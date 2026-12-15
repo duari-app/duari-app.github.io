@@ -290,6 +290,33 @@ let leafP=null;
 function loadLeaflet(){if(window.L)return Promise.resolve();if(leafP)return leafP;
   leafP=new Promise((ok,ng)=>{const c=document.createElement('link');c.rel='stylesheet';c.href=LEAF+'leaflet.css';document.head.appendChild(c);
     const j=document.createElement('script');j.src=LEAF+'leaflet.js';j.onload=ok;j.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(j)});return leafP}
+const normLm=t=>String(t||'').replace(/[\s　]/g,'').replace(/^(JR|ＪＲ)/,'').replace(/駅$/,'');
+const poiCache={};let poiT=null,poiLayer=null,poiSeq=0;
+const POIQ=b=>`[out:json][timeout:20];(nwr["railway"="station"]["name"](${b});nwr["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|aquarium|gallery)$"]["name"](${b});nwr["historic"~"^(castle|monument|memorial)$"]["name"]["wikidata"](${b});nwr["leisure"~"^(park|stadium)$"]["name"]["wikidata"](${b});nwr["man_made"="tower"]["name"]["wikidata"](${b});nwr["amenity"~"^(place_of_worship|university|library|townhall)$"]["name"]["wikidata"](${b}););out center 150;`;
+const mapHint=t=>{const h=$('#pmh');if(h)h.textContent=t};
+function schedulePois(){clearTimeout(poiT);poiT=setTimeout(loadPois,700)}
+async function loadPois(){
+  if(!lmap)return;
+  if(lmap.getZoom()<13){if(poiLayer)poiLayer.clearLayers();mapHint('地図を近づけると、駅や名所の「みんなのメモ」が灰色の印で出ます。');return}
+  mapHint('灰色の印は、まだ何も書かれていない「みんなのメモ」です。押すと開けます。');
+  const b=lmap.getBounds(),g=50,f=x=>Math.floor(x*g)/g,c=x=>Math.ceil(x*g)/g;
+  const key=[f(b.getSouth()),f(b.getWest()),c(b.getNorth()),c(b.getEast())].join(',');
+  let els=poiCache[key];
+  if(!els){const seq=++poiSeq;try{const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(POIQ(key))});if(!res.ok)throw 0;els=(await res.json()).elements||[];poiCache[key]=els}catch(e){console.warn(e);return}
+    if(seq!==poiSeq||!lmap)return}
+  if(!poiLayer)poiLayer=L.layerGroup().addTo(lmap);poiLayer.clearLayers();
+  const seen=[];
+  els.forEach(e=>{const lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;let name=e.tags?.['name:ja']||e.tags?.name;if(lat==null||!name)return;
+    if(e.tags.railway==='station'&&/[ぁ-んァ-ヶ一-龠]$/.test(name)&&!/駅$/.test(name))name+='駅';
+    const nz=normLm(name),pt={lat,lng};
+    if(seen.some(x=>x.n===nz&&distM(x,pt)<1500)||lms.some(l=>normLm(l.name)===nz&&distM(l,pt)<1500))return;seen.push({n:nz,lat,lng});
+    const ic=L.divIcon({className:'pinic emp',html:`<span style="--c:#8e8e93">${IC.place}</span>`,iconSize:[28,28],iconAnchor:[14,26]});
+    L.marker([lat,lng],{icon:ic,title:name}).addTo(poiLayer).on('click',()=>openPoi(`${e.type}/${e.id}`,name,lat,lng))});
+}
+async function openPoi(key,name,lat,lng){
+  if(!await ask(`<b>${esc(name)}</b>この場所の「みんなのメモ」を開きますか？`,'開く'))return;
+  guard(async()=>{if(!approved)throw INVITE_ONLY;const id=await rpc('open_landmark',{p_key:key,p_name:name,p_lat:lat,p_lng:lng});location.hash='lm-'+id});
+}
 function drawMap(codes,lmList){
   const el=$('#pmap');if(!el)return;
   loadLeaflet().then(()=>{
@@ -306,7 +333,10 @@ function drawMap(codes,lmList){
     (lmList||[]).forEach(l=>{const ic=L.divIcon({className:'pinic',html:`<span style="--c:#3f8f6e">${IC.place}</span>`,iconSize:[34,34],iconAnchor:[17,32]});
       L.marker([l.lat,l.lng],{icon:ic,title:l.name}).addTo(lmap).on('click',()=>{location.hash='lm-'+l.id});pts.push([l.lat,l.lng])});
     if(here){L.circleMarker([here.lat,here.lng],{radius:7,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap);pts.push([here.lat,here.lng])}
-    if(pts.length>1)lmap.fitBounds(pts,{padding:[40,40],maxZoom:16});else if(pts.length)lmap.setView(pts[0],15);else lmap.setView([36.2,138.2],4);
+    poiLayer=null;
+    if(here)lmap.setView([here.lat,here.lng],15);else if(pts.length>1)lmap.fitBounds(pts,{padding:[40,40],maxZoom:16});else if(pts.length)lmap.setView(pts[0],15);else lmap.setView([36.2,138.2],4);
+    lmap.on('moveend',schedulePois);schedulePois();
+    if(!here&&navigator.permissions&&navigator.geolocation){navigator.permissions.query({name:'geolocation'}).then(st=>{if(st.state==='granted')navigator.geolocation.getCurrentPosition(p=>{if(!lmap||here)return;here={lat:p.coords.latitude,lng:p.coords.longitude};lmap.setView([here.lat,here.lng],15);L.circleMarker([here.lat,here.lng],{radius:7,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap)},()=>{},{maximumAge:300000,timeout:8000})}).catch(()=>{})}
   }).catch(e=>{el.innerHTML=`<p class="empty">${esc(String(e))}</p>`});
 }
 const distM=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180;const dl=r(b.lat-a.lat),dg=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
@@ -327,7 +357,7 @@ async function openPlaces(){
     app.innerHTML=`<div class="nav">${logo}<span class="sp"></span><a class="nbtn r" href="#about" aria-label="きまり">${IC.help}</a></div>
      <h1 class="big">場所</h1>
      <p class="lead" style="margin:0 20px 12px">その場所から${200}m以内にいるときだけ、読んだり書いたりできるメモとノートです。</p>
-     <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div>
+     <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:#3c3c41"></p>
      <div class="sec">みんなのメモ</div>
      <div class="card"><p>駅や建物には、招待された人なら誰でも書ける「みんなのメモ」があります。名前でさがすと出てきます。読むのも書くのも、その場所から200m以内で。</p>
        <input type="text" id="lmQ" maxlength="40" placeholder="場所の名前（例：渋谷駅）" aria-label="さがす場所の名前"><button class="btn" id="lmS">さがす</button></div>
