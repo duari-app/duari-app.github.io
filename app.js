@@ -8,7 +8,7 @@ const ls={get(k,v){try{const x=localStorage.getItem('duari:'+k);return x==null?v
 const ymd=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const WD='日月火水木金土';
 const jd=s=>{const[y,m,d]=String(s).split('-').map(Number);return `${m}月${d}日（${WD[new Date(y,m-1,d).getDay()]}）`};
-const LIMIT=200;
+const LIMIT=400;
 let TEST=false,TOFF=0,banned=new Set(),amBanned=false,banUntil=null;const _realNow=Date.now.bind(Date);
 const per=d=>Math.max(2,(d&&d.max)||2);
 const dnum=ymdS=>{const [y,m,dd]=String(ymdS).split('-').map(Number);return Math.round(Date.UTC(y,m-1,dd)/864e5)};
@@ -549,7 +549,7 @@ function openAbout(){
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">きまり</span><span class="nbtn"></span></div>
    <button class="btn sub" id="bTour" style="margin:4px 16px 14px;width:calc(100% - 32px)">使い方の案内を見る</button>
    <div class="grp"><ul class="rules">
-    <li>1ページは1日。みんなの日記が並びます<span>200字まで、1日1回。</span></li>
+    <li>1ページは1日。みんなの日記が並びます<span>400字まで、1日1回。</span></li>
     <li>相手が書くまで、次は書けない</li>
     <li>書かなかった日は空いたまま</li>
     <li>書けない日が続いたら、次の人へ<span>次の日までに書かないと回ります。</span></li>
@@ -628,11 +628,11 @@ function bindRx(root,reload){
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
-  return `<div class="ent"><div class="ph">${av(p.author,d,'s')}<span>${esc(nameOf(p.author,d))}</span><span class="sp"></span><span>${w?w[1]:''}</span></div>${p.tz&&p.at?`<div class="lt">${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))} に書きました（現地時刻）</div>`:''}
-   ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
+  return `<div class="ent"><div class="ph">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}</span><span class="sp"></span><span class="pt">${p.tz&&p.at?`${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))}`:''}${w?' '+w[1]:''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
+   ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
-   ${p.ai||(!mine&&!cur.admin)?`<div class="pf"><span>${p.ai?'AIと書いた日記':''}</span>${!mine&&!cur.admin?`<button class="linkb" data-rep="${p.n}">管理人に知らせる</button>`:''}</div>`:''}</div>`;
+   ${p.ai?`<div class="pf"><span>AIと書いた日記</span></div>`:''}</div>`;
 }
 function drawDiary(){
   if(cur.writing||view!=='diary'||!cur.d)return;
@@ -663,18 +663,18 @@ function drawDiary(){
   const tp=cs?cs.es.find(e=>e.topic):null;
   const locked=!isHere(d);
   const placeLine=d.place?`<div class="lt">場所：${esc(d.place.name)}${cur.admin?'':locked?`（${d.place.radius}m以内で開けます）`:`の近くにいます（${new Date(d.hereUntil).getHours()}:${String(new Date(d.hereUntil).getMinutes()).padStart(2,'0')}まで）`}</div>`:'';
-  const page=locked?'':cs?`<article class="page"><div class="pgh"><b>${cs.g}ページ目</b><span>${esc(flag(baseCc(d)))} ${esc(jd(dateOfDay(cs.g)))}${isToday?'・今日':''}</span></div>${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
+  const page=locked?'':cs?`<article class="page">${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t">${esc(title)}</span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
-   <div class="turn"><div class="row" style="flex-wrap:nowrap">${grp?gIcon(d,'s'):pid?av(pid,d,'s'):''}<b>${esc(head)}</b></div>${sub?`<p>${esc(sub)}</p>`:''}${placeLine}${(ms=>{const zs=[];ms.forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?`<div class="lt">${grp?'みんな':'相手'}のいま　${zs.map(x=>`${esc(flag(x.cc))} ${esc(tzTime(Date.now(),x.z))}`).join('　')}</div>`:''})((d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz))}</div>
+   <div class="turn"><div class="row" style="flex-wrap:nowrap">${grp?gIcon(d,'s'):pid?av(pid,d,'s'):''}<b>${esc(head)}</b></div>${fuE?`<p>${esc(sub)}</p>`:''}${placeLine}${(ms=>{const zs=[];ms.forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?`<div class="lt">${grp?'みんな':'相手'}のいま　${zs.map(x=>`${esc(flag(x.cc))} ${esc(tzTime(Date.now(),x.z))}`).join('　')}</div>`:''})((d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz))}</div>
    ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><button class="btn sub" id="cp">リンクをコピー</button><p>リンクを開くだけで参加できます。</p></div>`:''}
    ${d.mode==='random'&&!cur.admin&&pages.length<3?'<div class="warn">本名や連絡先は書かないでください。</div>':''}
    ${locked?`<div class="env"><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b>「${esc(d.place.name)}」に置いてある日記です</b><p>${d.place.radius}m以内に来ると、読んだり書いたりできます。</p><button class="btn" id="bHere" style="max-width:280px">いまの場所で開く</button></div>`
    :page?`<div id="vw">${page}</div>${dock?`<div class="dock">${dock}</div>`:''}
-    <div class="flip"><button id="pv" aria-label="前のページ" ${pi<=0?'disabled':''}>${IC.back}</button><span>${esc(jd(dateOfDay(cs.g)))}・${cs.g} / ${totalOf(d,pages)}ページ</span><button id="nx" aria-label="次のページ" ${pi>=sheets.length-1?'disabled':''}>${IC.chev}</button></div>
-    <div class="dots" aria-hidden="true">${dots}</div>
-    <div class="legend"><span><i class="me"></i>${grp?'全員':'2人とも'}書いた日</span><span><i></i>書いていない人がいる日</span>${fu>=0?'<span><i class="new"></i>まだ読んでいない</span>':''}</div>`
+    <div class="flip"><button id="pv" aria-label="前のページ" ${pi<=0?'disabled':''}>${IC.back}</button><span>${esc(jd(dateOfDay(cs.g)))}${isToday?'・今日':''}・${cs.g}/${totalOf(d,pages)}</span><button id="nx" aria-label="次のページ" ${pi>=sheets.length-1?'disabled':''}>${IC.chev}</button></div>
+    <div class="dots" aria-hidden="true">${dots}</div>`
    :`<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>${dock?`<div class="dock">${dock}</div>`:''}`}
    ${st.k==='transit'&&!st.mine&&last?`<p class="empty">あと${esc(left(last.deliverAt-now))}で届きます。</p>`:''}`;
+  app.classList.toggle('fit',!!page);
   const goP=i=>{const n=Math.max(0,Math.min(i,sheets.length-1));if(n===cur.pi)return;const d=n>cur.pi?'n':'p';cur.pi=n;drawDiary();const v=$('#vw');if(v){v.classList.add('sl-'+d)}};
   const openP=n=>{const o=ls.get('opened-'+code,{});o[n]=1;ls.set('opened-'+code,o);if(info[code])info[code].unread=false;drawDiary()};
   $('#pv')&&($('#pv').onclick=()=>goP(pi-1));$('#nx')&&($('#nx').onclick=()=>goP(pi+1));
@@ -741,7 +741,7 @@ async function nextVolume(){const r=await rpc('next_volume',{p_diary:cur.d.id,p_
 
 /* ---------- write ---------- */
 function startWriting(){
-  const {code,pages,d}=cur;if(!isHere(d)){enterPlace();return}cur.writing=true;
+  const {code,pages,d}=cur;if(!isHere(d)){enterPlace();return}cur.writing=true;app.classList.remove('fit');
   const today=dayOf(d,pages,bymd(d));const key='draft-'+code;let wx=ls.get('wx-'+code+'-'+ymd(),'');
   app.innerHTML=`<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="nbtn r" id="ws">届ける</button></div>
    <div class="page"><div class="ph"><span>${esc(flag(baseCc(d)))} ${esc(jd(bymd(d)))}のページ</span><span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX).map(([k,v])=>`<button type="button" data-wx="${k}" aria-pressed="${wx===k}" aria-label="${v[0]}">${v[1]}</button>`).join('')}</span><span class="sp"></span><span id="cnt" style="font-weight:400;color:var(--sub)"></span></div>
@@ -858,7 +858,7 @@ let navBack=false;
 document.addEventListener('click',e=>{if(e.target.closest('.nbtn.l'))navBack=true},true);
 function route(){
   const dir=navBack?'back':'fwd';navBack=false;
-  app.classList.remove('in-fwd','in-back');void app.offsetWidth;app.classList.add('in-'+dir);
+  app.classList.remove('in-fwd','in-back','fit');void app.offsetWidth;app.classList.add('in-'+dir);
   route0();
 }
 function route0(){
