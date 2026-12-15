@@ -53,6 +53,7 @@ const NOCONN='つながりませんでした。電波のよいところで開き
 let sb=null,ready=false,failMsg='',user=null,me='',isOwner=false,noAdminYet=false,approved=false;
 let view='',unsub=[],tick=null,cur={},myList=[],info={},prof={},blocks=[],filter='all',query='';
 const myProf=()=>prof[me]||{};
+const IOS_BROWSER=/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
 
 /* ---------- Supabase とのやりとり ---------- */
 const NETERR='うまくいきませんでした。通信を確かめて、もう一度試してください';
@@ -285,7 +286,7 @@ function openMe(){
   const draw=()=>{
     app.innerHTML=`<div class="nav">${first?'<span class="nbtn"></span>':`<a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a>`}<span class="t">${first?'':'プロフィール'}</span><span class="nbtn"></span></div>
      ${first?`<h1 class="big">ようこそ</h1><p class="lead">1日1ページ。相手が書くまで、次は開けない交換日記。</p>
-     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>1ページは1日、みんなの日記が並ぶ</li><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li></ul></div>`:''}
+     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>1ページは1日、みんなの日記が並ぶ</li><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>iPhoneでは、Safariで開いたDuariと、ホーム画面に追加したDuariは別々になります。共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
      <div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
       <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけ。知らない人とのノートでは、写真は出ません。</p></div>
