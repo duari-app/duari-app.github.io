@@ -1314,6 +1314,10 @@ on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-fit', 'スクロールせずに見られるようにしました', '「はじめる」は4つから選ぶ形に。「みんなの日記」は上でさがせて、近くの3か所が地図の下に出ます。', '2026-12-15 21:00+00', true)
 on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values
+ ('2026-12-16-friends', '「2人」と「グループ」を「友だちと」にまとめました', '「はじめる」の「友だちと」で、2〜6人から人数を選んでつくります。グループでも「ひと晩おいて届く」が選べます。今あるノートはそのままです。', '2026-12-15 21:10+00', true)
+on conflict (key) do nothing;
+update announcements set body = replace(body, '「場所」タブ', '「みんなの日記」タブ') where key in ('2026-12-16-fav','2026-12-15-pois','2026-12-15-cluster');
 update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';
 update announcements set title = replace(title, 'みんなのメモ', 'みんなの日記'), body = replace(body, 'みんなのメモ', 'みんなの日記') where key <> '2026-12-16-rename' and (title like '%みんなのメモ%' or body like '%みんなのメモ%');
 update announcements set body = replace(replace(body, '灰色の印', 'ワイン色の印'), 'オレンジの印', 'ワイン色の印') where key = '2026-12-15-pois';

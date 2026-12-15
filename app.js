@@ -236,7 +236,7 @@ function drawShelf(){
   const gos=codes.filter(c=>info[c].go),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c));
   const all=Object.keys(info).filter(c=>!info[c].d.place).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
-  $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><h3>まだノートがありません</h3><p>2人で、グループで、知らない誰かと。<br>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
+  $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><h3>まだノートがありません</h3><p>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
    <div class="card"><h3>合言葉をもらった人</h3><p>6文字の合言葉で参加します。</p><input type="text" id="jc2" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin2">参加する</button></div>`
    :(all>3?`<div class="chips" role="tablist">${[['all','すべて',all],['pair','2人',cnt('pair')],['group','グループ',cnt('group')],['random','知らない人',cnt('random')]].map(([k,l,n])=>`<button role="tab" data-f="${k}" class="${filter===k?'on':''}" aria-selected="${filter===k}">${l} ${n}</button>`).join('')}</div>`:'')
    +(grp('あなたの番',gos)+grp('相手の番',rest)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>');
@@ -463,9 +463,8 @@ function openStart(){
      <button class="btn" id="bJoin">参加する</button></div>`;tabs('start');$('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);return}
   const SIC={'pair': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/></svg>', 'grp': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="2.8"/><circle cx="5.5" cy="10" r="2.3"/><circle cx="18.5" cy="10" r="2.3"/><path d="M7.5 19c.6-3 2.3-4.6 4.5-4.6s3.9 1.6 4.5 4.6M2 18.5c.4-2.2 1.7-3.5 3.5-3.5M22 18.5c-.4-2.2-1.7-3.5-3.5-3.5"/></svg>', 'lm': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/></svg>', 'str': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'};
   app.innerHTML=`<div class="nav"><span class="t">はじめる</span></div>
-   <div class="tiles">
-    <button class="tile2" data-k="pair">${SIC.pair}<b>2人で</b><span>恋人や友達と</span></button>
-    <button class="tile2" data-k="grp">${SIC.grp}<b>グループで</b><span>3〜6人で回し書き</span></button>
+   <div class="stiles">
+    <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜6人で</span></button>
     <a class="tile2" href="#places">${SIC.lm}<b>みんなの日記</b><span>駅や名所で</span></a>
     <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
    </div>
@@ -475,10 +474,10 @@ function openStart(){
   tabs('start');
   const cfg=$('#cfg');
   document.querySelectorAll('.tile2[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k,on=t.classList.contains('on');document.querySelectorAll('.tile2').forEach(x=>x.classList.remove('on'));if(on){cfg.hidden=true;return}t.classList.add('on');cfg.hidden=false;
-   if(k==='pair'){cfg.innerHTML=`<div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div><button class="btn" id="bPair">2人のノートをつくる</button>`;
-    $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget)}
-   else{cfg.innerHTML=`<input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前"><div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div><button class="btn" id="bGrp">グループのノートをつくる</button>`;
-    $('#bGrp').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'group',p_delivery:'now',p_max:+document.querySelector('input[name=gm]:checked').value,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget)}});
+   cfg.innerHTML=`<div class="seg" role="radiogroup" aria-label="人数">${[2,3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===2?'checked':''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div><button class="btn" id="bMk">ノートをつくる</button>`;
+    cfg.querySelectorAll('input[name=gm]').forEach(r=>r.onchange=()=>{$('#gn').hidden=+r.value<3});
+    $('#bMk').onclick=e=>guard(async()=>{const n=+document.querySelector('input[name=gm]:checked').value,dl=document.querySelector('input[name=dl]:checked')?.value||'now';
+     const r=await rpc('create_diary',n===2?{p_mode:'pair',p_delivery:dl,p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:dl,p_max:n,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget)});
   $('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);
 }
 function openStranger(){
@@ -904,7 +903,7 @@ function tourPages(){
    ...(STANDALONE?[]:[['home','まず、ホーム画面に追加しましょう',ios?'Safariの下にある<b>共有ボタン</b>（四角から矢印が出ているマーク）を押して、<b>「ホーム画面に追加」</b>を選びます。':'ブラウザの<b>メニュー</b>（右上の︙）から<b>「ホーム画面に追加」</b>を選びます。']]),
    ['pen','ペンネームを決めます','本名でなくて大丈夫です。'],
    ['shelf','「本棚」にノートが並びます','あなたの番のノートが上に来ます。'],
-   ['start','ノートをはじめる','2人・グループ・知らない人から選び、リンクを送ります。'],
+   ['start','ノートをはじめる','友だちか知らない人を選び、リンクを送ります。'],
    ['write','書くときのきまり','1日1回、順番に。届けたら書き直せません。'],
    ['react','写真とリアクション','写真は1枚。届いた日記には自撮りで反応できます。'],
    ['place','「みんなの日記」タブ','駅や名所の200m以内で開ける日記です。'],
