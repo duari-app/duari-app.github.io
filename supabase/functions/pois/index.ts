@@ -53,15 +53,8 @@ async function agg(a: number, o: number) {
  ?item wdt:P31 ?cls . VALUES ?cls { ${CLASSES} }
  FILTER NOT EXISTS { ?item wdt:P576 ?end }
 } LIMIT 50000`;
-  const ctl = new AbortController();
-  const tm = setTimeout(() => ctl.abort(), 55000);
   try {
-    const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), {
-      headers: { 'user-agent': 'Duari/1.0 (https://duari-app.github.io/)', accept: 'application/sparql-results+json' }, signal: ctl.signal,
-    });
-    clearTimeout(tm);
-    if (!r.ok) return json({ error: 'busy', status: r.status }, 503);
-    const d = await r.json();
+    const d = await wdFetch(q, 40000);
     const m = new Map<string, { lat: number; lng: number; n: number }>();
     for (const b of d.results.bindings) {
       const p = /Point\(([-\d.eE]+) ([-\d.eE]+)\)/.exec(b.loc.value);
@@ -77,6 +70,26 @@ async function agg(a: number, o: number) {
   } catch (err) {
     return json({ error: 'busy', detail: String(err) }, 503);
   }
+}
+
+// Wikidata が混んでいるとき（429・5xx・時間切れ）は、少し待って最大3回やり直す
+async function wdFetch(q: string, ms: number): Promise<any> {
+  let last = '';
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise((r) => setTimeout(r, i * 3000));
+    const ctl = new AbortController();
+    const tm = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), {
+        headers: { 'user-agent': 'Duari/1.0 (https://duari-app.github.io/)', accept: 'application/sparql-results+json' }, signal: ctl.signal,
+      });
+      clearTimeout(tm);
+      if (r.ok) return await r.json();
+      last = 'status ' + r.status;
+      if (r.status < 429 && r.status !== 408) break;
+    } catch (e) { clearTimeout(tm); last = String(e); }
+  }
+  throw new Error(last);
 }
 
 Deno.serve(async (req) => {
@@ -95,15 +108,7 @@ Deno.serve(async (req) => {
   if (hit) return json({ elements: hit }, 200, { 'cache-control': 'public, max-age=86400' });
   const s = t[0] / 10, w = t[1] / 10, n = (t[0] + 1) / 10, e = (t[1] + 1) / 10;
   try {
-    const ctl = new AbortController();
-    const tm = setTimeout(() => ctl.abort(), 40000);
-    const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparql(s, w, n, e)), {
-      headers: { 'user-agent': 'Duari/1.0 (https://duari-app.github.io/)', accept: 'application/sparql-results+json' },
-      signal: ctl.signal,
-    });
-    clearTimeout(tm);
-    if (!r.ok) return json({ error: 'busy', status: r.status }, 503);
-    const d = await r.json();
+    const d = await wdFetch(sparql(s, w, n, e), 20000);
     const seen = new Set<string>();
     const els: unknown[] = [];
     for (const b of d.results.bindings) {

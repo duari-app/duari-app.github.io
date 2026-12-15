@@ -296,7 +296,7 @@ let poiEls=[],poiT=null,clus=null,poiBusy=false;
 const poiTile=async k=>{const r=await fetch(window.DUARI_CONFIG.url+'/functions/v1/pois?tile='+k);if(!r.ok)throw 'busy';return (await r.json()).elements||[]};
 const mapHint=t=>{const h=$('#pmh');if(h)h.textContent=t};
 function schedulePois(){clearTimeout(poiT);poiT=setTimeout(loadPois,600)}
-const poiDone=new Set(),aggDone=new Set(),aggCells=new Map();
+let poiRetry=0;const poiDone=new Set(),aggDone=new Set(),aggCells=new Map();
 const aggTile=async k=>{const r=await fetch(window.DUARI_CONFIG.url+'/functions/v1/pois?agg='+k);if(!r.ok)throw 'busy';return (await r.json()).cells||[]};
 async function loadAgg(){
   const v=lmap.getBounds(),ks=[];
@@ -306,7 +306,9 @@ async function loadAgg(){
   poiBusy=true;mapHint('駅や名所の数を読みこんでいます…');let bad=0;const q=ks.slice(0,70);
   await Promise.all([0,1,2,3,4,5].map(async()=>{while(q.length){const k=q.shift();try{const cs=await aggTile(k);aggDone.add(k);cs.forEach(x=>aggCells.set(x.key,x));if(lmap&&lmap.getZoom()<10)drawPois()}catch(e){bad++}}}));
   poiBusy=false;if(!lmap)return;drawPois();
-  if(bad){const h=$('#pmh');if(h){h.innerHTML='一部を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}}
+  if(bad&&poiRetry<3){poiRetry++;mapHint('駅や名所の印を読みこんでいます…');setTimeout(()=>{if(lmap)loadPois()},4000*poiRetry);return}
+  if(!bad)poiRetry=0;
+  if(bad){poiRetry=0;const h=$('#pmh');if(h){h.innerHTML='一部を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}}
 }
 async function loadPois(){
   if(!lmap||poiBusy)return;
@@ -322,7 +324,9 @@ async function loadPois(){
   await Promise.all([0,1,2,3].map(async()=>{while(q.length){const k=q.shift();try{const els=await poiTile(k);poiDone.add(k);els.forEach(e=>{if(!have.has(e.type+e.id)){have.add(e.type+e.id);poiEls.push(e)}})}catch(e){bad++}}}));
   poiBusy=false;if(!lmap)return;
   drawPois();
-  if(bad){const h=$('#pmh');if(h){h.innerHTML='一部の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}}
+  if(bad&&poiRetry<3){poiRetry++;mapHint('駅や名所の印を読みこんでいます…');setTimeout(()=>{if(lmap)loadPois()},4000*poiRetry);return}
+  if(!bad)poiRetry=0;
+  if(bad){poiRetry=0;const h=$('#pmh');if(h){h.innerHTML='一部の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}}
 }
 function pinIcon(kind,n){const col=kind==='lm'?'#3f8f6e':kind==='emp'?'#ff9f0a':'#e0533d';
   return L.divIcon({className:'pinic '+kind,html:`<span style="--c:${col}">${IC.place}${n?`<i>${n}</i>`:''}</span>`,iconSize:[38,38],iconAnchor:[19,36]})}
