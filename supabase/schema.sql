@@ -960,6 +960,89 @@ begin
   return json_build_object('ok', false, 'dist', round(dist));
 end $$;
 
+-- ===== スマホの通知（Web Push）=====
+create table if not exists public.push_subs(
+  endpoint text primary key,
+  user_id uuid not null,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subs enable row level security;
+create table if not exists public.push_daily(user_id uuid not null, day date not null, primary key(user_id, day));
+alter table public.push_daily enable row level security;
+alter table public.pages add column if not exists pushed boolean not null default false;
+alter table public.notices add column if not exists pushed boolean not null default false;
+update public.pages set pushed = true where not pushed and deliver_at < now() - interval '1 hour';
+update public.notices set pushed = true where not pushed and at < now() - interval '1 hour';
+
+create or replace function public.save_push_sub(p_endpoint text, p_p256dh text, p_auth text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if p_endpoint !~ '^https://' or length(p_endpoint) > 1000 or length(p_p256dh) > 200 or length(p_auth) > 100 then
+    raise exception '通知の設定が正しくありません'; end if;
+  insert into push_subs(endpoint, user_id, p256dh, auth) values (p_endpoint, me, p_p256dh, p_auth)
+  on conflict (endpoint) do update set user_id = me, p256dh = excluded.p256dh, auth = excluded.auth, created_at = now();
+end $$;
+
+create or replace function public.delete_push_sub(p_endpoint text) returns void
+language sql security definer set search_path = public as $$
+  delete from push_subs where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+
+-- その人がいま書ける（自分の番で、今日まだ書いていない）ノートがあるか
+create or replace function public._my_turn(p_user uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare d diaries; last pages; cnt int;
+begin
+  for d in select x.* from diaries x join diary_members m on m.diary_id = x.id
+           where m.user_id = p_user and not x.closed and not x.is_test loop
+    select count(*) into cnt from diary_members where diary_id = d.id;
+    if cnt < 2 then continue; end if;
+    select * into last from pages where diary_id = d.id order by n desc limit 1;
+    if last.id is not null and last.deliver_at > now() then continue; end if;
+    if exists(select 1 from pages where diary_id = d.id and author = p_user and date = _today(d, 0)) then continue; end if;
+    if last.id is null or _holder(d, last, _today(d, 0)) = p_user then return true; end if;
+  end loop;
+  return false;
+end $$;
+
+-- 送る通知を集める（通知サーバーだけが呼ぶ）
+create or replace function public._push_collect()
+returns table(endpoint text, p256dh text, auth text, title text, body text, url text, tag text)
+language plpgsql security definer set search_path = public as $$
+declare r record; pg pages; d diaries; h uuid; lt timestamp; app text := 'https://duari-app.github.io/';
+begin
+  create temp table if not exists _msg(user_id uuid, title text, body text, url text, tag text) on commit drop;
+  -- 日記が届いた（あなたの番）
+  for pg in update pages set pushed = true where pushed = false and deliver_at <= now() returning * loop
+    select * into d from diaries where id = pg.diary_id;
+    if not found or d.is_test then continue; end if;
+    h := case when pg.n = (select max(n) from pages where diary_id = d.id) then _holder(d, pg, _today(d, 0)) end;
+    insert into _msg
+      select dm.user_id, 'Duari',
+             coalesce(p.name, 'だれか') || ' さんの日記が届きました' || case when dm.user_id = h then '。次はあなたの番です' else '' end,
+             app || '#d-' || d.code, 'd-' || d.code
+      from diary_members dm left join profiles p on p.id = pg.author
+      where dm.diary_id = d.id and dm.user_id <> pg.author;
+  end loop;
+  -- そっと知らせる・管理人から
+  with u as (update notices set pushed = true where pushed = false returning notices.user_id, notices.kind, notices.body)
+  insert into _msg select u.user_id, 'Duari', case when u.kind = 'nudge' then u.body else '管理人からお知らせがあります' end, app, 'n-' || u.kind from u;
+  -- 毎日20時（その人の国の時刻）：自分の番でまだ書いていない人へ
+  for r in select distinct s.user_id, coalesce(p.tz, 'Asia/Tokyo') as tz from push_subs s left join profiles p on p.id = s.user_id loop
+    begin lt := now() at time zone r.tz; exception when others then lt := now() at time zone 'Asia/Tokyo'; end;
+    if extract(hour from lt) <> 20 then continue; end if;
+    if exists(select 1 from push_daily pd where pd.user_id = r.user_id and pd.day = lt::date) then continue; end if;
+    insert into push_daily values (r.user_id, lt::date);
+    if _my_turn(r.user_id) then
+      insert into _msg values (r.user_id, 'Duari', '今日の日記を書きましょう。あなたの番のノートがあります', app || '#shelf', 'daily');
+    end if;
+  end loop;
+  return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
+end $$;
+
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
@@ -972,6 +1055,7 @@ begin
     execute format('revoke execute on function %s from authenticated, anon, public', f.sig);
   end loop;
 end $$;
+grant execute on function public._push_collect() to service_role;
 
 -- ---------- 写真の置き場所（Storage） ----------
 -- avatars/{自分のid}/… ：アイコン写真
