@@ -115,7 +115,7 @@ function sheet(items){
 }
 function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
 function tabs(on){
-  const t=[['shelf','本棚',IC.shelf],['places','場所',IC.place],['start','はじめる',IC.plus]];if(isOwner)t.push(['admin','管理人',IC.shield]);
+  const t=[['shelf','本棚',IC.shelf],['places','みんなの日記',IC.place],['start','はじめる',IC.plus]];if(isOwner)t.push(['admin','管理人',IC.shield]);
   const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
   $('#tabbar').innerHTML=t.map(([k,l,ic])=>`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places')?'<span class="bd"></span>':''}</a>`).join('');
   $('#tabbar').hidden=!on;
@@ -375,8 +375,8 @@ async function openPlaces(){
       const sub=i.unread?'ページが届きました':i.st.k==='mine'?'あなたの番です':i.st.k==='theirs'?`${nameOf(i.st.holder,d)} さんの番`:i.st.k==='wait'?(d.mode==='group'?'仲間を待っています':'相手を待っています'):i.st.k==='closed'?'終わりました':'';
       return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#8e2430'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここで開けます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
     app.innerHTML=`<div class="nav">${logo}<span class="sp"></span><a class="nbtn r" href="#about" aria-label="きまり">${IC.help}</a></div>
-     <h1 class="big">場所</h1>
-     <p class="lead" style="margin:0 20px 12px">200m以内に行くと開ける日記です。</p>
+     <h1 class="big">みんなの日記</h1>
+     <p class="lead" style="margin:0 20px 12px">駅や名所の200m以内で開けます。</p>
      ${favLms.length?`<div class="sec">お気に入り</div><div class="grp">${[...favLms].sort((a,b)=>here?distM(here,a)-distM(here,b):0).map(l=>`<a class="nr" href="#lm-${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here?(distM(here,l)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,l))):'押すと開きます'}</p></div></a>`).join('')}</div>`:''}
      <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:#3c3c41"></p><div id="pnear"></div>
      <div class="sec">みんなの日記</div>
@@ -476,7 +476,7 @@ function openStart(){
      <input type="text" id="gn" maxlength="16" placeholder="グループの名前（例：大学の4人）" aria-label="グループの名前">
      <div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div>
      <button class="btn sub" id="bGrp">グループのノートをつくる</button></div>
-   <div class="card"><h3>みんなの日記</h3><p>「場所」タブから開けます。</p><a class="btn sub" href="#places">場所タブへ</a></div>
+   <div class="card"><h3>みんなの日記</h3><p>駅や名所の近くで開ける日記です。</p><a class="btn sub" href="#places">開く</a></div>
    <div class="card"><h3>知らない誰かと</h3><p>ペンネームで文通。</p><a class="btn sub" href="#stranger">誰かとつながる</a></div>`;
   tabs('start');
   $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
@@ -910,7 +910,7 @@ function tourPages(){
    ['start','ノートをはじめる','2人・グループ・知らない人から選び、リンクを送ります。'],
    ['write','書くときのきまり','1日1回、順番に。届けたら書き直せません。'],
    ['react','写真とリアクション','写真は1枚。届いた日記には自撮りで反応できます。'],
-   ['place','「場所」タブ','駅や名所の200m以内で開ける日記です。'],
+   ['place','「みんなの日記」タブ','駅や名所の200m以内で開ける日記です。'],
    ['bell','通知をオンにすると便利です','右上の自分のアイコンからオンにできます。'],
    ['safe','困ったときは','「…」から知らせる・ブロックできます。']
   ];
