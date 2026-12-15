@@ -1,7 +1,8 @@
 -- 地図に出す日本の主要な駅・名所・大学（Wikidata から選んだもの。supabase/data/pois_jp.json）
 create table if not exists public.pois(id text primary key, name text not null, lat double precision not null, lng double precision not null, kind text not null);
 alter table public.pois enable row level security;
-truncate public.pois;
+create table if not exists public.pois_removed(id text primary key, name text, at timestamptz not null default now());
+delete from public.pois where id not like 'm:%';
 insert into public.pois(id,name,lat,lng,kind) values
 ('Q801658','横浜駅',35.46583,139.62278,'station'),
 ('Q801046','京都駅',34.98556,135.75861,'station'),
@@ -3011,4 +3012,6 @@ insert into public.pois(id,name,lat,lng,kind) values
 ('Q30266215','兵庫県立農業大学',34.91354,134.89433,'univ'),
 ('Q64143403','大手前栄養大学',34.68845,135.51922,'univ'),
 ('Q118522723','ビューティ&ウェルネス専門職大学',35.56937,139.57219,'univ'),
-('Q134626251','教育テック大学院大学',35.80642,139.36619,'univ');
+('Q134626251','教育テック大学院大学',35.80642,139.36619,'univ')
+on conflict (id) do nothing;
+delete from public.pois where id in (select id from public.pois_removed);
