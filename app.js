@@ -292,12 +292,13 @@ function loadLeaflet(){if(window.L&&L.markerClusterGroup)return Promise.resolve(
     const MC='https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/';const c2=document.createElement('link');c2.rel='stylesheet';c2.href=MC+'MarkerCluster.css';document.head.appendChild(c2);
     const j=document.createElement('script');j.src=LEAF+'leaflet.js';j.onload=()=>{const k=document.createElement('script');k.src=MC+'leaflet.markercluster.js';k.onload=ok;k.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(k)};j.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(j)});return leafP}
 const normLm=t=>String(t||'').replace(/[\s　]/g,'').replace(/^(JR|ＪＲ)/,'').replace(/駅$/,'');
-let poiEls=[],poiT=null,clus=null,poiBusy=false;
-const poiTile=async k=>{const r=await fetch(window.DUARI_CONFIG.url+'/functions/v1/pois?tile='+k);if(!r.ok)throw 'busy';return (await r.json()).elements||[]};
+let poiEls=[],poiT=null,clus=null,poiBusy=false,poiPending=false,poiOver=null;
+const tfetch=(u,ms=60000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);return fetch(u,{signal:c.signal}).finally(()=>clearTimeout(t))};
+const poiTile=async k=>{const r=await tfetch(window.DUARI_CONFIG.url+'/functions/v1/pois?tile='+k,45000);if(!r.ok)throw 'busy';return (await r.json()).elements||[]};
 const mapHint=t=>{const h=$('#pmh');if(h)h.textContent=t};
 function schedulePois(){clearTimeout(poiT);poiT=setTimeout(loadPois,600)}
 let poiRetry=0;const poiDone=new Set(),aggDone=new Set(),aggCells=new Map();
-const aggTile=async k=>{const r=await fetch(window.DUARI_CONFIG.url+'/functions/v1/pois?agg='+k);if(!r.ok)throw 'busy';return (await r.json()).cells||[]};
+const aggTile=async k=>{const r=await tfetch(window.DUARI_CONFIG.url+'/functions/v1/pois?agg='+k,150000);if(!r.ok)throw 'busy';return (await r.json()).cells||[]};
 async function loadAgg(){
   const v=lmap.getBounds(),ks=[];
   for(let a=Math.floor(v.getSouth());a<=Math.floor(v.getNorth());a++)for(let o=Math.floor(v.getWest());o<=Math.floor(v.getEast());o++){const k=a+','+o;if(!aggDone.has(k))ks.push(k)}
@@ -305,15 +306,15 @@ async function loadAgg(){
   const c=v.getCenter();ks.sort((x,y)=>{const d=k=>{const[a,o]=k.split(',').map(Number);return (a+.5-c.lat)**2+(o+.5-c.lng)**2};return d(x)-d(y)});
   poiBusy=true;mapHint('駅や名所の数を読みこんでいます…');let bad=0;const q=ks.slice(0,70);
   await Promise.all([0,1,2,3,4,5].map(async()=>{while(q.length){const k=q.shift();try{const cs=await aggTile(k);aggDone.add(k);cs.forEach(x=>aggCells.set(x.key,x));if(lmap&&lmap.getZoom()<10)drawPois()}catch(e){bad++}}}));
-  poiBusy=false;if(!lmap)return;drawPois();
+  poiBusy=false;if(!lmap)return;if(poiPending){poiPending=false;return loadPois()}drawPois();
   if(bad&&poiRetry<3){poiRetry++;mapHint('駅や名所の印を読みこんでいます…');setTimeout(()=>{if(lmap)loadPois()},4000*poiRetry);return}
   if(!bad)poiRetry=0;
   if(bad){poiRetry=0;const h=$('#pmh');if(h){h.innerHTML='一部を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}}
 }
 async function loadPois(){
-  if(!lmap||poiBusy)return;
+  if(!lmap)return;if(poiBusy){poiPending=true;return}
   const z=lmap.getZoom();
-  if(z<6){drawPois();mapHint('もう少し地図を近づけると、駅や名所の「みんなのメモ」の数が出ます。');return}
+  if(z<6){if(!poiOver){poiBusy=true;try{poiOver=await rpc('poi_overview',{})||[]}catch(e){poiOver=null}poiBusy=false;if(!lmap)return;if(poiPending){poiPending=false;return loadPois()}}drawPois();if(!poiOver||!poiOver.length)mapHint('もう少し地図を近づけると、駅や名所の「みんなのメモ」の数が出ます。');return}
   if(z<10)return loadAgg();
   const v=lmap.getBounds(),ks=[];
   for(let a=Math.floor(v.getSouth()*10);a<=Math.floor(v.getNorth()*10);a++)for(let o=Math.floor(v.getWest()*10);o<=Math.floor(v.getEast()*10);o++){const k=a+','+o;if(!poiDone.has(k))ks.push(k)}
@@ -322,7 +323,7 @@ async function loadPois(){
   const have=new Set(poiEls.map(e=>e.type+e.id));
   const q=ks.slice(0,40);
   await Promise.all([0,1,2,3].map(async()=>{while(q.length){const k=q.shift();try{const els=await poiTile(k);poiDone.add(k);els.forEach(e=>{if(!have.has(e.type+e.id)){have.add(e.type+e.id);poiEls.push(e)}})}catch(e){bad++}}}));
-  poiBusy=false;if(!lmap)return;
+  poiBusy=false;if(!lmap)return;if(poiPending){poiPending=false;return loadPois()}
   drawPois();
   if(bad&&poiRetry<3){poiRetry++;mapHint('駅や名所の印を読みこんでいます…');setTimeout(()=>{if(lmap)loadPois()},4000*poiRetry);return}
   if(!bad)poiRetry=0;
@@ -336,9 +337,9 @@ function drawPois(){
   const old=[];clus.eachLayer(m=>{if(m.options.poi)old.push(m)});old.forEach(m=>clus.removeLayer(m));
   const seen=[],add=[];
   if(lmap.getZoom()<10){
-    aggCells.forEach(x=>{const sz=x.n<10?40:x.n<100?48:56;add.push(L.marker([x.lat,x.lng],{poi:true,w:x.n,icon:L.divIcon({className:'clu',html:`<span style="width:${sz}px;height:${sz}px">${x.n}</span>`,iconSize:[sz,sz]})}).on('click',()=>lmap.setView([x.lat,x.lng],13)))});
+    const cells=lmap.getZoom()<6?(poiOver||[]):[...aggCells.values()];cells.forEach(x=>{const sz=x.n<10?40:x.n<100?48:56;add.push(L.marker([x.lat,x.lng],{poi:true,w:x.n,icon:L.divIcon({className:'clu',html:`<span style="width:${sz}px;height:${sz}px">${x.n}</span>`,iconSize:[sz,sz]})}).on('click',()=>lmap.setView([x.lat,x.lng],lmap.getZoom()<6?8:13)))});
     add.forEach(m=>clus.addLayer(m));
-    if(aggCells.size)mapHint('数字の丸は、そのあたりにある駅や名所の「みんなのメモ」の数です。押したり近づけたりすると、1つずつの印に分かれます。');
+    if(cells.length)mapHint('数字の丸は、そのあたりにある駅や名所の「みんなのメモ」の数です。押したり近づけたりすると、1つずつの印に分かれます。');
     return}
   poiEls.forEach(e=>{const lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;let name=e.tags?.['name:ja']||e.tags?.name;if(lat==null||!name)return;
     if(e.tags.railway==='station'&&/[ぁ-んァ-ヶ一-龠]$/.test(name)&&!/駅$/.test(name))name+='駅';
