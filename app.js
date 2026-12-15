@@ -268,17 +268,17 @@ async function searchPlace(name){
   let r;try{r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ja&q='+encodeURIComponent(name))}catch(e){throw '場所をさがせませんでした。少し待ってもう一度どうぞ'}
   if(!r.ok)throw '場所をさがせませんでした。少し待ってもう一度どうぞ';
   const js=await r.json();if(!js.length)throw `「${name}」が見つかりませんでした。駅名や建物の名前で試してください`;
-  return js.map(x=>({lat:+x.lat,lng:+x.lon,label:String(x.display_name||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,4).join('、')}));
+  return js.map(x=>({lat:+x.lat,lng:+x.lon,key:x.osm_type&&x.osm_id?`${x.osm_type}/${x.osm_id}`:null,name:String(x.name||x.display_name||'').split(',')[0].trim(),label:String(x.display_name||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,4).join('、')}));
 }
 function choosePlace(name,withHere){return new Promise(async(ok,ng)=>{let list;try{toast('さがしています…');list=await searchPlace(name)}catch(e){return ng(e)}
-  sheet([{hint:'どこに置きますか？'},...list.map(c=>({label:c.label,go:()=>ok(c)})),...(withHere?[{label:'いまいる場所にする',go:()=>ok('here')}]:[])]);
+  sheet([{hint:withHere==='lm'?'どの場所のメモを見ますか？':'どこに置きますか？'},...list.map(c=>({label:c.label,go:()=>ok(c)})),...(withHere===true?[{label:'いまいる場所にする',go:()=>ok('here')}]:[])]);
   const done=()=>{if(!$('#sheet').classList.contains('on'))ok(null);else setTimeout(done,300)};setTimeout(done,300)})}
 const LEAF='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
 let leafP=null;
 function loadLeaflet(){if(window.L)return Promise.resolve();if(leafP)return leafP;
   leafP=new Promise((ok,ng)=>{const c=document.createElement('link');c.rel='stylesheet';c.href=LEAF+'leaflet.css';document.head.appendChild(c);
     const j=document.createElement('script');j.src=LEAF+'leaflet.js';j.onload=ok;j.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(j)});return leafP}
-function drawMap(codes){
+function drawMap(codes,lmList){
   const el=$('#pmap');if(!el)return;
   loadLeaflet().then(()=>{
     if(!$('#pmap'))return;if(lmap){lmap.remove();lmap=null}
@@ -291,15 +291,20 @@ function drawMap(codes){
       L.circle([pl.lat,pl.lng],{radius:pl.radius||200,color:col,weight:1,fillOpacity:.08}).addTo(lmap);
       L.marker([pl.lat,pl.lng],{icon:ic}).addTo(lmap).on('click',()=>{location.hash='d-'+c});
       pts.push([pl.lat,pl.lng])});
+    (lmList||[]).forEach(l=>{const ic=L.divIcon({className:'pinic',html:`<span style="--c:#3f8f6e">${IC.place}</span>`,iconSize:[34,34],iconAnchor:[17,32]});
+      L.marker([l.lat,l.lng],{icon:ic,title:l.name}).addTo(lmap).on('click',()=>{location.hash='lm-'+l.id});pts.push([l.lat,l.lng])});
     if(here){L.circleMarker([here.lat,here.lng],{radius:7,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap);pts.push([here.lat,here.lng])}
     if(pts.length>1)lmap.fitBounds(pts,{padding:[40,40],maxZoom:16});else if(pts.length)lmap.setView(pts[0],15);else lmap.setView([36.2,138.2],4);
   }).catch(e=>{el.innerHTML=`<p class="empty">${esc(String(e))}</p>`});
 }
 const distM=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180;const dl=r(b.lat-a.lat),dg=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+let lms=[];
+async function loadLandmarks(){try{const [ls2,cs]=await Promise.all([q(sb.from('landmarks').select('id,name,lat,lng,radius_m')),rpc('landmark_counts')]);
+  const cn={};(cs||[]).forEach(c=>cn[c.landmark_id]=c);lms=(ls2||[]).map(l=>({...l,n:cn[l.id]?.n||0,last:cn[l.id]?Date.parse(cn[l.id].last_at):0})).filter(l=>l.n>0)}catch(e){console.warn(e)}}
 async function openPlaces(){
   view='places';stopSubs();
   const draw=()=>{
-    const keepN=$('#pN')?.value||'',keepM=document.querySelector('input[name=pm]:checked')?.value||'2';
+    const keepQ=$('#lmQ')?.value||'',keepN=$('#pN')?.value||'',keepM=document.querySelector('input[name=pm]:checked')?.value||'2';
     const codes=Object.keys(info).filter(c=>info[c].d.place);
     const dist=c=>here?distM(here,info[c].d.place):null;
     codes.sort((a,b)=>here?dist(a)-dist(b):((info[b].last?.at||info[b].d.created||0)-(info[a].last?.at||info[a].d.created||0)));
@@ -309,10 +314,15 @@ async function openPlaces(){
       return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#e0533d'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここで開けます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
     app.innerHTML=`<div class="nav">${logo}<span class="sp"></span><a class="nbtn r" href="#about" aria-label="きまり">${IC.help}</a></div>
      <h1 class="big">場所</h1>
-     <p class="lead" style="margin:0 20px 12px">決めた場所から${200}m以内にいるときだけ、読んだり書いたりできるノートです。駅や思い出の場所で、待ち合わせのように使えます。</p>
+     <p class="lead" style="margin:0 20px 12px">その場所から${200}m以内にいるときだけ、読んだり書いたりできるメモとノートです。</p>
      <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div>
+     <div class="sec">みんなのメモ</div>
+     <div class="card"><p>駅や建物には、招待された人なら誰でも書ける「みんなのメモ」があります。名前でさがすと出てきます。読むのも書くのも、その場所から200m以内で。</p>
+       <input type="text" id="lmQ" maxlength="40" placeholder="場所の名前（例：渋谷駅）" aria-label="さがす場所の名前"><button class="btn" id="lmS">さがす</button></div>
+     ${lms.length?`<div class="grp">${[...lms].sort((a,b)=>here?distM(here,a)-distM(here,b):b.last-a.last).slice(0,30).map(l=>`<a class="nr" href="#lm-${esc(l.id)}"><span class="av pav" style="--c:#3f8f6e">${IC.place}</span><div class="nm"><div><b>${esc(l.name)}</b><span class="md">メモ ${l.n}件</span></div><p>${here?(distM(here,l)<=l.radius_m?'いまここで開けます':'あと約'+distTxt(distM(here,l))):'最終 '+dt(l.last)}</p></div></a>`).join('')}</div>`:''}
+     <div class="sec">仲間だけの場所のノート</div>
      ${codes.length?`<button class="btn sub" id="pNear" style="margin:0 16px 8px;width:calc(100% - 32px)">${here?'いまの場所で並べ直す':'近い順に並べる'}</button><div class="grp">${codes.map(row).join('')}</div>`:`<p class="empty">まだ場所のノートはありません</p>`}
-     <div class="sec">場所のノートをつくる</div>
+     <div class="sec">場所のノートをつくる（仲間だけ）</div>
      <div class="card"><p>駅や建物の名前を入れて「名前でさがして置く」を押すと、候補から選べます。いまいる場所に置くこともできます。</p>
        <input type="text" id="pN" maxlength="24" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">
        <div class="seg" role="radiogroup" aria-label="だれと"><label><input type="radio" name="pm" value="2" checked>2人</label>${[3,4,5,6].map(n=>`<label><input type="radio" name="pm" value="${n}">${n}人</label>`).join('')}</div>
@@ -325,14 +335,44 @@ async function openPlaces(){
       await rpc('set_place',{p_diary:r.id,p_name:name,p_lat:c.lat,p_lng:c.lng,p_here:!remote});go(r.code)};
     $('#pMk').onclick=e=>guard(()=>mk(true),e.currentTarget);
     $('#pHere').onclick=e=>guard(()=>mk(false),e.currentTarget);
-    $('#pN').value=keepN;const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
+    $('#pN').value=keepN;$('#lmQ').value=keepQ;
+    $('#lmS').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#lmQ').value.trim();if(!name)throw '場所の名前を入れてください';const c=await choosePlace(name,'lm');if(!c)return;if(!c.key)throw 'この場所にはメモを置けません。ほかの候補を選んでください';const id=await rpc('open_landmark',{p_key:c.key,p_name:c.name||name,p_lat:c.lat,p_lng:c.lng});location.hash='lm-'+id},e.currentTarget);const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
     tabs('places');
-    drawMap(codes);
+    drawMap(codes,lms);
   };
   draw();
   if(!ready||!me)return;
-  try{await refreshInfo()}catch(e){}
+  try{await Promise.all([refreshInfo(),loadLandmarks()])}catch(e){}
   if(view==='places')draw();
+}
+
+/* ---------- landmark memo ---------- */
+async function openLandmark(id){
+  view='lm';stopSubs();
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty">ひらいています…</p>`;tabs('');
+  const load=async()=>{
+    let l,pr,ns=[];try{[l,pr]=await Promise.all([q(sb.from('landmarks').select('*').eq('id',id).maybeSingle()),q(sb.from('landmark_presence').select('until').eq('landmark_id',id).eq('user_id',me).maybeSingle())]);
+      if(l)ns=await q(sb.from('landmark_notes').select('*').eq('landmark_id',id).order('at',{ascending:false}).limit(100))}catch(e){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">${esc(NOCONN)}</p>`;return}
+    if(view!=='lm')return;
+    if(!l){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;return}
+    const until=pr?Date.parse(pr.until):0,open=until>Date.now()||isOwner;
+    const hm=t=>{const x=new Date(t);return `${x.getHours()}:${String(x.getMinutes()).padStart(2,'0')}`};
+    const mine=ns.filter(n=>n.author===me);
+    app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t">${esc(l.name)}</span><span class="nbtn"></span></div>
+     <div class="turn"><div class="row" style="flex-wrap:nowrap"><span class="av pav s" style="--c:#3f8f6e">${IC.place}</span><b>みんなのメモ</b></div><p>招待された人なら誰でも、ここから${l.radius_m}m以内で読み書きできます。ペンネームと書いたことは、ここに来た人みんなに見えます。</p>${open&&!isOwner?`<div class="lt">${hm(until)}まで開いています</div>`:''}</div>
+     ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>この場所の近くで開けます</h3><p>「${esc(l.name)}」から${l.radius_m}m以内に来たら、下のボタンを押してください。開くと30分読み書きできます。</p><button class="btn" id="lmIn">いまの場所で開く</button></div>${mine.length?`<div class="sec">あなたが置いたメモ</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
+     <div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="この場所に、ひとことメモを置く（200字まで・1日1回）" aria-label="メモ" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先など、自分が分かることは書かないでください。</p></div>
+     <div class="sec">置かれたメモ ${ns.length?ns.length+'件':''}</div>
+     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}${n.author===me?'（あなた）':''}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}${n.hidden?'・非表示':''}</span></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${n.author!==me?`<div class="row"><button data-lr="${esc(n.id)}">管理人に知らせる</button>${isOwner?`<button data-lh="${esc(n.id)}">${n.hidden?'表示にもどす':'非表示にする'}</button>`:`<button data-lb="${esc(n.author)}" style="color:#d70015">この人をブロック</button>`}</div>`:''}</div>`).join('')}</div>`:'<p class="empty">まだメモはありません。最初のひとことを置いてみませんか？</p>'}`}`;
+    $('#lmIn')&&($('#lmIn').onclick=e=>guard(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();const r=await rpc('enter_landmark',{p_id:id,p_lat:c.latitude,p_lng:c.longitude});
+      if(r.ok){toast('ひらきました（30分）');await load()}else explain(`<b>まだ遠いようです</b>「${esc(l.name)}」まで あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくと開けます。`)},e.currentTarget));
+    $('#lmW')&&($('#lmW').onclick=e=>guard(async()=>{const t=$('#lmT').value.trim();if(!t)throw 'なにか書いてから置きましょう';await rpc('write_landmark_note',{p_id:id,p_body:t});toast('メモを置きました');await load()},e.currentTarget));
+    app.querySelectorAll('[data-lr]').forEach(b=>b.onclick=async()=>{const ok=await ask('<b>このメモを管理人に知らせますか？</b>理由を選んでください。書いた人には伝わりません。','知らせる',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
+      const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:b.dataset.lr,p_reason:w});toast('管理人に知らせました')})});
+    app.querySelectorAll('[data-lb]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>この人をブロックしますか？</b>この人のメモが見えなくなり、知らない人モードでもつながらなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:b.dataset.lb});toast('ブロックしました');await load()})});
+    app.querySelectorAll('[data-lh]').forEach(b=>b.onclick=()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:b.dataset.lh});await load()}));
+  };
+  load();
 }
 
 /* ---------- start ---------- */
@@ -667,7 +707,7 @@ async function openAdmin(){
     const heads=ds.length?await rpc('page_heads',{p_ids:ds.slice(0,200).map(d=>d.id)}):[];
     const lastBy={};(heads||[]).forEach(h=>{if(!lastBy[h.diary_id]||lastBy[h.diary_id].n<h.n)lastBy[h.diary_id]={n:h.n,at:Date.parse(h.at)}});
     ds.forEach(d=>d.last=lastBy[d.id]||null);
-    const reps=rr.map(x=>({id:x.id,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,handled:x.handled,at:Date.parse(x.at)}));
+    const reps=rr.map(x=>({id:x.id,lmNote:x.lm_note,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,handled:x.handled,at:Date.parse(x.at)}));
     const rids=[...new Set(reps.map(x=>x.diaryId).filter(Boolean))];
     if(rids.length){const hp=await q(sb.from('pages').select('diary_id,n,hidden').in('diary_id',rids));reps.forEach(x=>{x.hidden=!!hp.find(p=>p.diary_id===x.diaryId&&p.n===x.n)?.hidden})}
     const codeOf={};ds.forEach(d=>codeOf[d.id]=d.code);reps.forEach(x=>x.diary=codeOf[x.diaryId]||'');
@@ -679,7 +719,7 @@ function drawAdmin(){
   const users=new Set(ds.filter(d=>!d.test).flatMap(d=>d.members||[]));const open=reps.filter(x=>!x.handled);const by=k=>ds.filter(d=>d.mode===k).length;
   const dname=d=>d.mode==='group'?(d.gname||'グループ'):(d.members||[]).map(id=>nameOf(id,d)).join(' と ')||'—';
   $('#adm').innerHTML=`<div class="sec">招待</div><div class="card"><p>Duariは招待制です。ノートのリンクで参加した人のほか、ここで作る「招待の合言葉」を入れた人も使えるようになります。</p><button class="btn sub" id="bInv">招待の合言葉をつくる（1人用）</button></div>`+testCard()+`<div class="tiles"><div class="tile ${open.length?'alert':''}"><b>${open.length}</b><span>未対応のお知らせ</span></div><div class="tile"><b>${users.size}</b><span>利用者</span></div><div class="tile"><b>${ds.length}</b><span>ノート（2人 ${by('pair')}・グループ ${by('group')}・知らない人 ${by('random')}）</span></div><div class="tile"><b>${nb}</b><span>ブロック</span></div></div>
-   <div class="sec">お知らせ</div><div class="grp">${reps.length?reps.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">ノート ${esc(x.diary)} の${esc(x.n||'')}番目の日記・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span style="color:#3c3c41">書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（利用停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.diary?`<a href="#d-${esc(x.diary)}">ノートを読む</a>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'日記を表示にもどす':'この日記を非表示'}</button>`:''}${x.author?`<button data-warn="${esc(x.author)}">書いた人に注意する</button>${banned.has(x.author)?`<button data-unban="${esc(x.author)}">利用を再開する</button>`:`<button data-ban="${esc(x.author)}" style="color:#d70015">利用を止める</button>`}<button data-out="${esc(x.author)}" style="color:#d70015">退会させる</button>`:''}${x.diaryId?`<button data-close="${esc(x.diaryId)}">ノートを閉じる</button>`:''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにして知らせる</button>`}</div></div>`).join(''):'<p class="empty">まだお知らせはありません。</p>'}</div>
+   <div class="sec">お知らせ</div><div class="grp">${reps.length?reps.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.lmNote?'みんなのメモ':`ノート ${esc(x.diary)} の${esc(x.n||'')}番目の日記`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span style="color:#3c3c41">書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（利用停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.diary?`<a href="#d-${esc(x.diary)}">ノートを読む</a>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">メモの表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'日記を表示にもどす':'この日記を非表示'}</button>`:''}${x.author?`<button data-warn="${esc(x.author)}">書いた人に注意する</button>${banned.has(x.author)?`<button data-unban="${esc(x.author)}">利用を再開する</button>`:`<button data-ban="${esc(x.author)}" style="color:#d70015">利用を止める</button>`}<button data-out="${esc(x.author)}" style="color:#d70015">退会させる</button>`:''}${x.diaryId?`<button data-close="${esc(x.diaryId)}">ノートを閉じる</button>`:''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにして知らせる</button>`}</div></div>`).join(''):'<p class="empty">まだお知らせはありません。</p>'}</div>
    <div class="sec">ノート（新しい順）</div><div class="grp">${ds.slice(0,200).map(d=>`<div class="ai"><div class="h"><b>${esc(dname(d))}</b><span class="pill ${d.closed?'':'open'}" style="${d.closed?'':'background:var(--fill);color:var(--ink)'}">${d.closed?'終わり':'使用中'}</span></div><span style="color:var(--sub)">${d.test?'テスト・':''}${esc(MODE[d.mode]||'')}・${(d.members||[]).length}/${d.max||2}人・${d.last?.n||0}件・最終 ${dt(d.last?.at)}${d.mode==='random'?'':`・合言葉 ${esc(d.code)}`}</span><div class="row"><a href="#d-${esc(d.code)}">読む</a>${d.closed?`<button data-reopen="${esc(d.id)}">再開する</button>`:`<button data-close="${esc(d.id)}">閉じる</button>`}</div></div>`).join('')||'<p class="empty">まだノートはありません。</p>'}</div>`;
   const act=async(fn,msg)=>{try{await fn();toast(msg);if(view==='admin')openAdmin()}catch(e){console.error(e);toast(typeof e==='string'?e:'できませんでした')}};
   bindTest(act);
@@ -694,6 +734,7 @@ function drawAdmin(){
     act(()=>rpc('admin_ban',{p_user:b.dataset.ban,p_days:days}),'利用を止めました')}});
   app.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人を退会させますか？</b>この人が入っているノートをすべて閉じ、期限なしで利用を止めます。ノートの中身は消えません。','退会させる',{red:true}))act(()=>rpc('admin_out',{p_user:b.dataset.out}),'退会させました')});
   app.querySelectorAll('[data-unban]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_unban',{p_user:b.dataset.unban}),'利用を再開しました'));
+  app.querySelectorAll('[data-lh2]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_toggle_lm_note',{p_note:b.dataset.lh2}),'メモの表示を切り替えました'));
   app.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_report_done',{p_report:b.dataset.done}),'対応済みにしました'));
 }
 
@@ -704,6 +745,7 @@ function route(){
   window.scrollTo(0,0);
   if(ready&&me&&!myProf().name&&h!=='about'&&h!=='me'){if(m)ls.set('after',h);location.hash='me';return}
   if(m&&ready&&me)return openDiary(m[1].toUpperCase());
+  const lm=h.match(/^lm-([0-9a-f-]{36})$/);if(lm&&ready&&me)return openLandmark(lm[1]);
   if(h==='places')return openPlaces();
   if(h==='start')return openStart();
   if(h==='stranger')return openStranger();
