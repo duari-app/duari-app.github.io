@@ -172,15 +172,15 @@ ol.steps li:first-child::before{top:0}
 <p>1つの日記に1枚だけ。撮り直しはできません。フラッシュはカメラの画面の稲妻マークで切り替えます。</p>
 </div>
 
-<h2 id="place">場所に置く日記</h2>
+<h2 id="place">場所のノート</h2>
 <div class="card">
-<p>2人とグループのノートは、ある場所に「置く」ことができます。置いたノートは、その場所から<b>200m以内</b>にいるときだけ読んだり書いたりできます。駅や思い出の場所で、待ち合わせのように使えます。</p>
+<p>下の「<b>場所</b>」タブは、決めた場所に置くノートの入口です。置いたノートは、その場所から<b>200m以内</b>にいるときだけ読んだり書いたりできます。駅や思い出の場所で、待ち合わせのように使えます。</p>
 <ol class="steps">
-<li>置きたい場所に行って、ノートの「…」→「このノートを場所に置く」。新しくつくるときは、「はじめる」で「場所に置く」にチェックしてつくってもOKです</li>
-<li>場所の名前（例：渋谷駅）を入れて「ここにする」。位置情報の確認が出たら「許可」してください</li>
+<li>置きたい場所に行って、「場所」タブを開きます</li>
+<li>場所の名前（例：渋谷駅）を入れ、2人か何人かを選んで <span class="btnlike">ここに置いてつくる</span>。位置情報の確認が出たら「許可」してください。あとはリンクか合言葉をメンバーに送ります</li>
 <li>読むとき・書くときは、その場所の近くで <span class="btnlike">いまの場所で開く</span>。開いてから30分使えます</li>
 </ol>
-<p style="margin-top:8px">遠いときは「あと約1.2km」のように出ます。場所を変えたり外したりするのも「…」からできます。場所が分かるのはノートのメンバーだけです。</p>
+<p style="margin-top:8px">遠いときは「あと約1.2km」のように出ます。「場所」タブの地図に、自分の場所のノートが印で出ます。「近い順に並べる」を押すと、近いノートから並びます。場所を変えるのはノートの「…」からできます。場所が分かるのはノートのメンバーだけです。</p>
 </div>
 
 <h2 id="safe">困ったとき</h2>
@@ -204,7 +204,7 @@ ol.steps li:first-child::before{top:0}
 <a class="top" href="#toc">目次にもどる</a>
 </main>
 <script>{
-const toc=[['home','ホーム画面に追加する'],['start','ペンネームを決める'],['join','ノートに参加する'],['new','自分でノートをはじめる'],['shelf','本棚の見かた'],['rules','日記のきまり'],['write','書く・読む'],['photo','写真をつける'],['place','場所に置く日記'],['safe','困ったとき'],['faq','よくある質問']];
+const toc=[['home','ホーム画面に追加する'],['start','ペンネームを決める'],['join','ノートに参加する'],['new','自分でノートをはじめる'],['shelf','本棚の見かた'],['rules','日記のきまり'],['write','書く・読む'],['photo','写真をつける'],['place','場所のノート'],['safe','困ったとき'],['faq','よくある質問']];
 const chev='<svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 document.getElementById('toc').innerHTML=toc.map(([id,t])=>`<a href="#${id}"><span>${t}</span>${chev}</a>`).join('');
 const setOs=os=>{document.querySelectorAll('[data-os]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os===os));document.querySelectorAll('[data-show]').forEach(e=>e.hidden=e.dataset.show!==os)};
