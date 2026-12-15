@@ -236,7 +236,7 @@ function drawShelf(){
   const gos=codes.filter(c=>info[c].go),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),sol=codes.filter(c=>info[c].d.mode==='solo'&&!gos.includes(c)&&!done.includes(c)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c)&&!sol.includes(c));
   const all=Object.keys(info).filter(c=>!info[c].d.place).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
-  $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><h3>まだノートがありません</h3><p>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
+  $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><svg class="dmk wait" viewBox="14 18 76 64" width="62" height="52" aria-hidden="true" style="margin-bottom:6px"><rect class="dm-b" x="22" y="22" width="13" height="56" rx="2.5" fill="#8e2430"/><path d="M51 22h6a28 28 0 0 1 0 56h-6V65h6a15 15 0 0 0 0-30h-6z" fill="none" stroke="#27395c" stroke-width="2" stroke-dasharray="4 4" class="dm-c"/></svg><h3>まだノートがありません</h3><p>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
    <div class="card"><h3>合言葉をもらった人</h3><p>6文字の合言葉で参加します。</p><input type="text" id="jc2" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin2">参加する</button></div>`
    :(all>3?`<div class="chips" role="tablist">${[['all','すべて',all],['pair','2人',cnt('pair')],['group','グループ',cnt('group')],['random','知らない人',cnt('random')],...(cnt('solo')?[['solo','1人',cnt('solo')]]:[])].map(([k,l,n])=>`<button role="tab" data-f="${k}" class="${filter===k?'on':''}" aria-selected="${filter===k}">${l} ${n}</button>`).join('')}</div>`:'')
    +(grp('あなたの番',gos)+grp('相手の番',rest)+grp('今日は書きました',sol)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>');
@@ -1025,7 +1025,7 @@ openShelf();
 
 // ===== はじめての人向けの使い方案内（1画面ずつ「次へ」で進む）=====
 const TOUR_IC={
- hello:`<svg viewBox="20 18 64 64" width="64" height="64" aria-hidden="true"><rect x="27" y="22" width="13" height="56" rx="2.5" fill="var(--wine)"/><path d="M46 22h6a28 28 0 0 1 0 56h-6V65h6a15 15 0 0 0 0-30h-6z" fill="var(--dblue)"/></svg>`,
+ hello:`<svg class="dmk meet" viewBox="14 18 76 64" width="80" height="68" aria-hidden="true"><rect class="dm-b" x="22" y="22" width="13" height="56" rx="2.5" fill="#8e2430"/><path class="dm-c" d="M51 22h6a28 28 0 0 1 0 56h-6V65h6a15 15 0 0 0 0-30h-6z" fill="#27395c"/></svg>`,
  home:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14V2.8M8.8 6 12 2.8 15.2 6"/></svg>',
  pen:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.8 4-5.7 7.5-5.7s6.3 1.9 7.5 5.7"/></svg>',
  shelf:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5v15M8.5 4.5v15M13 5.2l4.6 14.3"/><path d="M2.5 20.5h19"/></svg>',
