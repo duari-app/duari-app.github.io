@@ -30,8 +30,8 @@ create table if not exists public.profiles(
 create table if not exists public.diaries(
   id uuid primary key default gen_random_uuid(),
   code text not null unique check (code ~ '^[A-Z0-9]{6}$'),
-  mode text not null check (mode in ('pair','group','random')),
-  max_members int not null default 2 check (max_members between 2 and 6),
+  mode text not null check (mode in ('pair','group','random','solo')),
+  max_members int not null default 2 check (max_members between 1 and 6),
   delivery text not null default 'now' check (delivery in ('now','slow')),
   vol int not null default 1,
   prev_id uuid references public.diaries(id) on delete set null,
@@ -366,7 +366,7 @@ language plpgsql security definer set search_path = public as $$
 declare d diaries;
 begin
   insert into diaries(code, mode, max_members, delivery, created_by, tz, cc, gname, gcolor, is_test)
-  values (_gen_code(), p_mode, greatest(2, least(6, coalesce(p_max, 2))),
+  values (_gen_code(), p_mode, case when p_mode = 'solo' then 1 else greatest(2, least(6, coalesce(p_max, 2))) end,
           case when p_mode = 'random' then 'slow' else coalesce(p_delivery, 'now') end,
           p_by, p_tz, p_cc,
           case when p_mode = 'group' then coalesce(nullif(trim(p_gname), ''), 'グループ') end,
@@ -415,8 +415,8 @@ returns json language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); nick text := _need_profile(); d diaries;
 begin
   perform _need_approved();
-  if p_mode not in ('pair', 'group') then raise exception 'モードが正しくありません'; end if;
-  d := _new_diary(p_mode, me, nick, case when p_mode = 'pair' then 2 else p_max end, p_delivery, p_tz, p_cc, p_gname, p_gcolor, false);
+  if p_mode not in ('pair', 'group', 'solo') then raise exception 'モードが正しくありません'; end if;
+  d := _new_diary(p_mode, me, nick, case when p_mode = 'pair' then 2 when p_mode = 'solo' then 1 else p_max end, case when p_mode = 'solo' then 'now' else p_delivery end, p_tz, p_cc, p_gname, p_gcolor, false);
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
@@ -502,6 +502,14 @@ $$;
 
 -- 番の決め方（抜けた人・書かない人への対処）
 alter table public.diaries add column if not exists left_members jsonb not null default '[]';
+-- 1人の日記（solo）を足す
+do $$ declare c text; begin
+  for c in select conname from pg_constraint where conrelid = 'public.diaries'::regclass and contype = 'c'
+    and (pg_get_constraintdef(oid) like '%mode%' or pg_get_constraintdef(oid) like '%max_members%') loop
+    execute format('alter table public.diaries drop constraint %I', c); end loop;
+  alter table public.diaries add constraint diaries_mode_check check (mode in ('pair','group','random','solo'));
+  alter table public.diaries add constraint diaries_max_members_check check (max_members between 1 and 6);
+end $$;
 alter table public.diaries add column if not exists skip_days int default 1;
 alter table public.diaries alter column skip_days set default 1;
 
@@ -591,7 +599,7 @@ begin
     raise exception 'このノートは%月の分を書き終わりました。次の月のノートへどうぞ', extract(month from st); end if;
   select count(*) into cnt from diary_members where diary_id = d.id;
   select * into last from pages where diary_id = d.id order by n desc limit 1;
-  if cnt < 2 and (last.id is not null or d.mode = 'random') then raise exception 'まだ相手がいません'; end if;
+  if cnt < 2 and d.mode <> 'solo' and (last.id is not null or d.mode = 'random') then raise exception 'まだ相手がいません'; end if;
   if not tst then
     if last.id is not null then
       if last.deliver_at > now() then raise exception 'まだ日記が届いていません'; end if;
@@ -1322,6 +1330,9 @@ insert into announcements(key,title,body,at,pushed) values
 on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-rxsheet', 'リアクションが大きく見られるようになりました', 'リアクションを押すと下から出てきて、大きな丸で見られます。下の小さな丸で、ほかの人のリアクションに切り替えられます。下に引くと閉じます。写真を押すと画面いっぱいに大きくなります。', '2026-12-15 21:30+00', true)
+on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values
+ ('2026-12-16-solo', '1人で書く日記ができました', '「はじめる」の「1人で」から、自分だけの日記をつくれます。順番を待たずに、1日1ページ書けます。', '2026-12-15 21:40+00', true)
 on conflict (key) do nothing;
 update announcements set title='ノートの画面がスクロールしなくなりました', body='ページには日記の冒頭だけが出て、「続きを読む」を押すと全文が開きます。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。' where key='2026-12-16-short-page';
 update announcements set body = replace(body, '「場所」タブ', '「みんなの日記」タブ') where key in ('2026-12-16-fav','2026-12-15-pois','2026-12-15-cluster');
