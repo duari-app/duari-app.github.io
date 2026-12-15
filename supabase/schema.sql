@@ -1305,6 +1305,9 @@ on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-look', '見た目を落ち着いた色にしました', 'ボタンや印の色を、ロゴと同じワイン色にそろえました。背景を紙のような温かい色にし、太字や塗りつぶしのボタンを減らして、地図も色を抑えました。', '2026-12-15 20:30+00', true)
 on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values
+ ('2026-12-16-short', '説明を短くしました', 'アプリの中の説明を一言にし、なくても分かるところは消しました。くわしくは右上の「?」から見られます。', '2026-12-15 20:40+00', true)
+on conflict (key) do nothing;
 update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';
 update announcements set title = replace(title, 'みんなのメモ', 'みんなの日記'), body = replace(body, 'みんなのメモ', 'みんなの日記') where key <> '2026-12-16-rename' and (title like '%みんなのメモ%' or body like '%みんなのメモ%');
 update announcements set body = replace(replace(body, '灰色の印', 'ワイン色の印'), 'オレンジの印', 'ワイン色の印') where key = '2026-12-15-pois';
