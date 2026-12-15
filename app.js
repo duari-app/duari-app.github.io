@@ -672,7 +672,7 @@ function drawDiary(){
     <div class="legend"><span><i class="me"></i>${grp?'全員':'2人とも'}書いた日</span><span><i></i>書いていない人がいる日</span>${fu>=0?'<span><i class="new"></i>まだ読んでいない</span>':''}</div>`
    :`<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>${dock?`<div class="dock">${dock}</div>`:''}`}
    ${st.k==='transit'&&!st.mine&&last?`<p class="empty">${esc(nameOf(last.author,d))} さんの${pDay(last,d,pages)}ページ目の日記は、あと${esc(left(last.deliverAt-now))}で届きます。</p>`:''}`;
-  const goP=i=>{cur.pi=Math.max(0,Math.min(i,sheets.length-1));drawDiary()};
+  const goP=i=>{const n=Math.max(0,Math.min(i,sheets.length-1));if(n===cur.pi)return;const d=n>cur.pi?'n':'p';cur.pi=n;drawDiary();const v=$('#vw');if(v){v.classList.add('sl-'+d)}};
   const openP=n=>{const o=ls.get('opened-'+code,{});o[n]=1;ls.set('opened-'+code,o);if(info[code])info[code].unread=false;drawDiary()};
   $('#pv')&&($('#pv').onclick=()=>goP(pi-1));$('#nx')&&($('#nx').onclick=()=>goP(pi+1));
   app.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>goP(+x.dataset.go));
@@ -851,7 +851,14 @@ function drawAdmin(){
 }
 
 /* ---------- routing ---------- */
+let navBack=false;
+document.addEventListener('click',e=>{if(e.target.closest('.nbtn.l'))navBack=true},true);
 function route(){
+  const dir=navBack?'back':'fwd';navBack=false;
+  app.classList.remove('in-fwd','in-back');void app.offsetWidth;app.classList.add('in-'+dir);
+  route0();
+}
+function route0(){
   const h=location.hash.slice(1);const m=h.match(/^d-([A-Za-z0-9]{6})$/);
   if(/access_token=|error_description=/.test(h))return;
   window.scrollTo(0,0);
@@ -909,10 +916,12 @@ function showTour(){
   const el=document.createElement('div');el.id='tour';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el);
   const close=()=>{ls.set('tourSeen',1);el.remove();fin()};
   const draw=()=>{const [ic,t,b]=pages[i],last=i===pages.length-1;
+    const prevI=el._i;el._i=i;
     el.innerHTML=`<div class="tbar"><span class="tnum">${i+1} / ${pages.length}</span>${last?'':'<button class="tskip" id="tSkip">スキップ</button>'}</div>
      <div class="tbody"><div class="tic${ic==='hello'?' hello':''}">${TOUR_IC[ic]}</div><h1>${t}</h1><p>${b}</p></div>
      <div class="tdots">${pages.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
      <div class="tbtns">${i?'<button class="btn sub" id="tBack">もどる</button>':''}<button class="btn" id="tNext">${last?'はじめる':'次へ'}</button></div>`;
+    if(prevI!=null&&prevI!==i)el.querySelector('.tbody').classList.add(i>prevI?'sl-n':'sl-p');
     el.querySelector('#tNext').onclick=()=>{if(last)close();else{i++;draw()}};
     el.querySelector('#tBack')&&(el.querySelector('#tBack').onclick=()=>{i--;draw()});
     el.querySelector('#tSkip')&&(el.querySelector('#tSkip').onclick=close);

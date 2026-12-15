@@ -205,6 +205,29 @@ textarea{resize:vertical}
 #tour .tbtns .btn.sub{flex:0 0 34%}
 
 p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
+
+/* 動き（控えめ。「視差効果を減らす」設定の人には動かさない） */
+@media (prefers-reduced-motion:no-preference){
+ #app.in-fwd{animation:inF .26s cubic-bezier(.2,.8,.2,1)}
+ #app.in-back{animation:inB .26s cubic-bezier(.2,.8,.2,1)}
+ @keyframes inF{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+ @keyframes inB{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+ .sl-n{animation:slN .28s cubic-bezier(.2,.8,.2,1)}
+ .sl-p{animation:slP .28s cubic-bezier(.2,.8,.2,1)}
+ @keyframes slN{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+ @keyframes slP{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+ #tour{animation:fadeIn .3s ease}
+ @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+ .dlg.on{animation:fadeIn .18s ease}
+ .dlg.on .box{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+ @keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+ .dim.on{animation:fadeIn .2s ease}
+ .dim.on .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}
+ @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+ .btn,.tbar button,.nbtn,#tabbar a,.nr,.rx button{transition:transform .12s ease,opacity .12s ease}
+ .btn:active,.nr:active{transform:scale(.97);opacity:.85}
+ #tabbar a:active,.nbtn:active{transform:scale(.9)}
+}
 </style>
 </head>
 <body>
@@ -215,7 +238,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797362304"></script>
+<script src="app.js?v=1797363101"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
