@@ -364,7 +364,7 @@ async function openLandmark(id){
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty">ひらいています…</p>`;tabs('');
   const load=async()=>{
     let l,pr,ns=[];try{[l,pr]=await Promise.all([q(sb.from('landmarks').select('*').eq('id',id).maybeSingle()),q(sb.from('landmark_presence').select('until').eq('landmark_id',id).eq('user_id',me).maybeSingle())]);
-      if(l){ns=await q(sb.from('landmark_notes').select('*').eq('landmark_id',id).order('at',{ascending:false}).limit(100));if(ns.length){const rs=await q(sb.from('lm_reactions').select('note_id,user_id,kind').in('note_id',ns.map(n=>n.id)));ns.forEach(n=>n.reacts=rs.filter(r=>r.note_id===n.id))}}}catch(e){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">${esc(NOCONN)}</p>`;return}
+      if(l){ns=await q(sb.from('landmark_notes').select('*').eq('landmark_id',id).order('at',{ascending:false}).limit(100));if(ns.length){const rs=await q(sb.from('lm_reactions').select('note_id,user_id,kind,at').in('note_id',ns.map(n=>n.id)));ns.forEach(n=>n.reacts=rs.filter(r=>r.note_id===n.id))}}}catch(e){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">${esc(NOCONN)}</p>`;return}
     if(view!=='lm')return;
     if(!l){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;return}
     const until=pr?Date.parse(pr.until):0,open=until>Date.now()||isOwner;
@@ -450,7 +450,7 @@ function openStranger(){
 function shrinkSquare(file,size=320){return new Promise((ok,ng)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height);const c=document.createElement('canvas');c.width=c.height=size;c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ng('写真を読みこめませんでした'),'image/jpeg',.85)};im.onerror=()=>{URL.revokeObjectURL(u);ng('写真を読みこめませんでした')};im.src=u})}
 function shrink(file,max=1080){return new Promise((ok,ng)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ng('写真を読みこめませんでした'),'image/jpeg',.82)};im.onerror=()=>{URL.revokeObjectURL(u);ng('写真を読みこめませんでした')};im.src=u})}
 function shoot(face){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture',face);i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
-const duo=(ph,s=src)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img class="bk" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front&&s(ph.front)?`<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">`:''}</figure>`:'';
+const duo=(ph,s=src,ns=false)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img class="bk${ns?' ns':''}" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front&&s(ph.front)?`<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">`:''}</figure>`:'';
 function pickFile(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
 function openMe(){
   view='me';stopSubs();
@@ -532,7 +532,7 @@ async function loadDiary(code){
   await loadProfiles(d.members||[]);
   if(isOwner){const hid=pages.filter(p=>p.hidden&&p.id);if(hid.length){try{const hs=await q(sb.from('hidden_pages').select('page_id,body,photo').in('page_id',hid.map(p=>p.id)));hs.forEach(h=>{const p=pages.find(x=>x.id===h.page_id);if(p){p.text=h.body;p.photo=h.photo?{back:h.photo}:null}})}catch(e){}}}
   const pids=pages.filter(p=>p.id).map(p=>p.id);
-  if(pids.length){try{const rs=await q(sb.from('page_reactions').select('page_id,user_id,kind,photo').in('page_id',pids).order('at'));pages.forEach(p=>p.reacts=rs.filter(r=>r.page_id===p.id))}catch(e){console.warn(e)}}
+  if(pids.length){try{const rs=await q(sb.from('page_reactions').select('page_id,user_id,kind,photo,at').in('page_id',pids).order('at'));pages.forEach(p=>p.reacts=rs.filter(r=>r.page_id===p.id))}catch(e){console.warn(e)}}
   await sign([...pages.map(p=>p.photo?.back),...pages.flatMap(p=>(p.reacts||[]).map(r=>r.photo))]);
   return {d,pages};
 }
@@ -557,12 +557,13 @@ function openDiary(code){
 const RX={heart:'❤️',good:'👍',laugh:'😂',wow:'😮',sad:'😢'};
 function rxHtml(t,id,list,canAdd,photoOk,nameFn){
   const mine=(list||[]).find(r=>r.user_id===me);
-  const items=(list||[]).map(r=>{const nm=nameFn(r.user_id);const isMe=r.user_id===me;
-    return r.photo&&src(r.photo)?`<button class="rxi ${isMe?'me':''}" ${isMe?`data-rxdel="${t}|${esc(id)}"`:''} aria-label="${esc(nm)}のリアクション"><img src="${esc(src(r.photo))}" alt=""></button>`
-      :r.kind?`<button class="rxi e ${isMe?'me':''}" ${isMe?`data-rxdel="${t}|${esc(id)}"`:''} aria-label="${esc(nm)}のリアクション">${RX[r.kind]||''}</button>`:''}).join('');
-  const add=canAdd?`<button class="rxa" data-rxadd="${t}|${esc(id)}|${photoOk?1:0}" aria-label="${photoOk?'自撮りでリアクション':'リアクション'}">${photoOk?IC.rxcam:IC.rxface}</button>`:'';
-  return items||add?`<div class="rx">${items}${mine?'':add}</div>`:'';
+  const items=(list||[]).map(r=>{const nm=isMeName(r.user_id,nameFn);const isMe=r.user_id===me;const col=COLORS[hue(r.user_id)%COLORS.length];
+    const inner=r.photo&&src(r.photo)?`<img class="${isMe?'':'ns'}" src="${esc(src(r.photo))}" alt="" draggable="false">`:r.kind?(RX[r.kind]||''):'';if(!inner)return '';
+    return `<button class="rxw" data-rxinfo="${t}|${esc(id)}|${esc(r.user_id)}|${esc(nm)}|${esc(r.at||'')}|${r.kind&&!r.photo?esc(r.kind):''}" data-rxsrc="${r.photo?esc(src(r.photo)):''}"><span class="rxi ${r.photo?'':'e'}" style="--rc:${col}">${inner}</span><span class="rxn">${esc([...nm].slice(0,5).join(''))}</span></button>`}).join('');
+  const add=canAdd&&!mine?`<button class="rxw" data-rxadd="${t}|${esc(id)}|${photoOk?1:0}" aria-label="${photoOk?'自撮りでリアクション':'リアクション'}"><span class="rxa">${photoOk?IC.rxcam:IC.rxface}</span><span class="rxn">${photoOk?'自撮り':'リアクション'}</span></button>`:'';
+  return items||add?`<div class="rx">${items}${add}</div>`:'';
 }
+const isMeName=(uid,nameFn)=>uid===me?'あなた':nameFn(uid);
 async function rxAdd(t,id,photoOk,reload){
   if(photoOk){
     const f=await shoot('user');if(!f)return;
@@ -576,12 +577,14 @@ async function rxDel(t,id,reload){
 }
 function bindRx(root,reload){
   root.querySelectorAll('[data-rxadd]').forEach(b=>b.onclick=()=>{const [t,id,ph]=b.dataset.rxadd.split('|');rxAdd(t,id,ph==='1',reload)});
-  root.querySelectorAll('[data-rxdel]').forEach(b=>b.onclick=()=>{const [t,id]=b.dataset.rxdel.split('|');rxDel(t,id,reload)});
+  root.querySelectorAll('[data-rxinfo]').forEach(b=>b.onclick=async()=>{const [t,id,uid,nm,at,kd]=b.dataset.rxinfo.split('|');const when=at?dt(Date.parse(at)):'';const u=b.dataset.rxsrc;const big=u?`<img class="rxbig${uid===me?'':' ns'}" src="${esc(u)}" alt="" draggable="false">`:kd?`<div style="font-size:64px;line-height:1.2;margin:8px 0">${RX[kd]||''}</div>`:'';
+    if(uid===me){if(await ask(`${big}<b>あなたのリアクション</b>${esc(when)}`,'取り消す',{red:true}))guard(async()=>{await rpc(t==='p'?'react_page':'react_lm',t==='p'?{p_page:+id,p_kind:null}:{p_note:id,p_kind:null});await reload()})}
+    else explain(`${big}<b>${esc(nm)} さんのリアクション</b>${esc(when)}`)});
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
   return `<div class="ent"><div class="ph">${av(p.author,d,'s')}<span>${esc(nameOf(p.author,d))}</span><span class="sp"></span><span>${w?w[1]:''}</span></div>${p.tz&&p.at?`<div class="lt">${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))} に書きました（現地時刻）</div>`:''}
-   ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo):''}
+   ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
    ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
    ${p.ai||(!mine&&!cur.admin)?`<div class="pf"><span>${p.ai?'AIと書いた日記':''}</span>${!mine&&!cur.admin?`<button class="linkb" data-rep="${p.n}">管理人に知らせる</button>`:''}</div>`:''}</div>`;
@@ -823,6 +826,7 @@ function route(){
   openShelf();
 }
 window.addEventListener('hashchange',route);
+['contextmenu','dragstart','selectstart'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target&&e.target.classList&&e.target.classList.contains('ns'))e.preventDefault()}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sheet').classList.remove('on')}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!ready)return;if(view==='shelf')refreshInfo().then(drawShelf).catch(()=>{});else if(view==='diary'&&!cur.writing&&cur.reload)cur.reload()});
 openShelf();
