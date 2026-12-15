@@ -293,21 +293,22 @@ function loadLeaflet(){if(window.L&&L.markerClusterGroup)return Promise.resolve(
     const j=document.createElement('script');j.src=LEAF+'leaflet.js';j.onload=()=>{const k=document.createElement('script');k.src=MC+'leaflet.markercluster.js';k.onload=ok;k.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(k)};j.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(j)});return leafP}
 const normLm=t=>String(t||'').replace(/[\s　]/g,'').replace(/^(JR|ＪＲ)/,'').replace(/駅$/,'');
 let poiEls=[],poiFetched=[],poiT=null,clus=null,poiBusy=false;
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-const POIQ=(lat,lng,r)=>{const a=`(around:${r},${lat.toFixed(4)},${lng.toFixed(4)})`;return `[out:json][timeout:25];(nwr["railway"="station"]["name"]${a};nwr["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|aquarium|gallery)$"]["name"]${a};nwr["historic"~"^(castle|monument|memorial)$"]["name"]["wikidata"]${a};nwr["leisure"~"^(park|stadium)$"]["name"]["wikidata"]${a};nwr["man_made"="tower"]["name"]["wikidata"]${a};nwr["amenity"~"^(place_of_worship|university|library|townhall)$"]["name"]["wikidata"]${a};);out center 4000;`};
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+const POIQ=(bb)=>{const a=`(${bb.s.toFixed(4)},${bb.w.toFixed(4)},${bb.n.toFixed(4)},${bb.e.toFixed(4)})`;return `[out:json][timeout:20];(node["railway"="station"]["name"]${a};way["railway"="station"]["name"]${a};nw["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|aquarium)$"]["name"]${a};nw["historic"~"^(castle|monument)$"]["name"]["wikidata"]${a};nw["leisure"~"^(park|stadium)$"]["name"]["wikidata"]${a};nw["amenity"="university"]["name"]["wikidata"]${a};);out center 1500;`};
 const mapHint=t=>{const h=$('#pmh');if(h)h.textContent=t};
-async function overpass(q){for(const u of OVERPASS){try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),30000);const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ctl.signal});clearTimeout(tm);if(r.ok)return (await r.json()).elements||[]}catch(e){console.warn(u,e)}}throw '読みこめませんでした'}
+async function overpass(q){for(const u of OVERPASS){try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),25000);const r=await fetch(u+'?data='+encodeURIComponent(q),{signal:ctl.signal});clearTimeout(tm);if(r.ok)return (await r.json()).elements||[]}catch(e){console.warn(u,e)}}throw '読みこめませんでした'}
 function schedulePois(){clearTimeout(poiT);poiT=setTimeout(loadPois,600)}
 async function loadPois(){
   if(!lmap||poiBusy)return;
-  const c=lmap.getCenter(),ctr={lat:c.lat,lng:c.lng};
-  const b=lmap.getBounds(),half=Math.min(60000,Math.max(15000,distM(ctr,{lat:b.getNorth(),lng:b.getEast()})));
-  if(lmap.getZoom()<8){mapHint('地図を近づけると、駅や名所の「みんなのメモ」の印が出ます。');return}
-  if(!poiFetched.some(f=>distM(f,ctr)+half<=f.r)){
+  if(lmap.getZoom()<9){mapHint('地図を近づけると、駅や名所の「みんなのメモ」の印が出ます。');drawPois();return}
+  const v=lmap.getBounds(),c=v.getCenter(),hy=Math.min(0.2,(v.getNorth()-v.getSouth())*0.75),hx=Math.min(0.28,(v.getEast()-v.getWest())*0.75);
+  const want={s:c.lat-hy,n:c.lat+hy,w:c.lng-hx,e:c.lng+hx};
+  const inside=f=>f.s<=v.getSouth()&&f.n>=v.getNorth()&&f.w<=v.getWest()&&f.e>=v.getEast();
+  if(!poiFetched.some(inside)){
     poiBusy=true;mapHint('駅や名所の印を読みこんでいます…');
-    try{const els=await overpass(POIQ(ctr.lat,ctr.lng,Math.round(half)));poiFetched.push({...ctr,r:half});
+    try{const els=await overpass(POIQ(want));poiFetched.push(want);
       const have=new Set(poiEls.map(e=>e.type+e.id));els.forEach(e=>{if(!have.has(e.type+e.id))poiEls.push(e)})}
-    catch(e){poiBusy=false;mapHint('駅や名所の印を読みこめませんでした。少しして「場所」タブを開き直してください。');return}
+    catch(e){poiBusy=false;const h=$('#pmh');if(h){h.innerHTML='駅や名所の印を読みこめませんでした（地図のデータのサーバーが混んでいるようです）。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}drawPois();return}
     poiBusy=false;if(!lmap)return}
   drawPois();
 }
@@ -316,7 +317,7 @@ function pinIcon(kind,n){const col=kind==='lm'?'#3f8f6e':kind==='emp'?'#ff9f0a':
 let poiList=[];
 function drawPois(){
   if(!lmap||!clus)return;
-  const old=[];clus.eachLayer(m=>{if(m.options.poi)old.push(m)});clus.removeLayers(old);
+  const old=[];clus.eachLayer(m=>{if(m.options.poi)old.push(m)});old.forEach(m=>clus.removeLayer(m));
   const seen=[],add=[];
   poiEls.forEach(e=>{const lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;let name=e.tags?.['name:ja']||e.tags?.name;if(lat==null||!name)return;
     if(e.tags.railway==='station'&&/[ぁ-んァ-ヶ一-龠]$/.test(name)&&!/駅$/.test(name))name+='駅';
@@ -324,7 +325,7 @@ function drawPois(){
     if(seen.some(x=>x.n===nz&&distM(x,pt)<1500)||lms.some(l=>normLm(l.name)===nz&&distM(l,pt)<1500))return;
     const it={n:nz,lat,lng,name,key:`${e.type}/${e.id}`};seen.push(it);
     add.push(L.marker([lat,lng],{icon:pinIcon('emp'),title:name,poi:true}).on('click',()=>openPoi(it.key,name,lat,lng)))});
-  clus.addLayers(add);poiList=seen;
+  add.forEach(m=>clus.addLayer(m));poiList=seen;
   if(seen.length)mapHint('オレンジの印は、まだ何も書かれていない「みんなのメモ」、緑はメモがある場所です。数字の丸は、その中にある印の数です。押すと近づきます。');
   const base=here||{lat:lmap.getCenter().lat,lng:lmap.getCenter().lng};
   const near=[...seen].sort((a,b)=>distM(base,a)-distM(base,b)).slice(0,8);
@@ -343,7 +344,7 @@ function drawMap(codes,lmList){
     if(!$('#pmap'))return;if(lmap){lmap.remove();lmap=null}
     lmap=L.map('pmap',{zoomControl:true,attributionControl:true});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(lmap);
-    clus=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:56,spiderfyOnMaxZoom:true,chunkedLoading:true,
+    clus=!L.markerClusterGroup?L.layerGroup():L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:56,spiderfyOnMaxZoom:true,chunkedLoading:true,
       iconCreateFunction:c=>{const n=c.getChildCount();const sz=n<10?40:n<100?48:56;return L.divIcon({className:'clu',html:`<span style="width:${sz}px;height:${sz}px">${n}</span>`,iconSize:[sz,sz]})}});
     lmap.addLayer(clus);
     const pts=[];
