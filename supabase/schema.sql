@@ -1308,6 +1308,9 @@ on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-short', '説明を短くしました', 'アプリの中の説明を一言にし、なくても分かるところは消しました。くわしくは右上の「?」から見られます。', '2026-12-15 20:40+00', true)
 on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values
+ ('2026-12-16-tabname', '「場所」タブの名前を変えました', '下の「場所」タブは「みんなの日記」になりました。', '2026-12-15 20:50+00', true)
+on conflict (key) do nothing;
 update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';
 update announcements set title = replace(title, 'みんなのメモ', 'みんなの日記'), body = replace(body, 'みんなのメモ', 'みんなの日記') where key <> '2026-12-16-rename' and (title like '%みんなのメモ%' or body like '%みんなのメモ%');
 update announcements set body = replace(replace(body, '灰色の印', 'ワイン色の印'), 'オレンジの印', 'ワイン色の印') where key = '2026-12-15-pois';
