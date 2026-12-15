@@ -954,7 +954,8 @@ begin
   select * into pl from diary_places where diary_id = p_diary;
   if not found then return json_build_object('ok', true, 'dist', 0); end if;
   dist := _dist_m(pl.lat, pl.lng, p_lat, p_lng);
-  if dist <= pl.radius_m then
+  -- 管理人のテストモード中は、距離に関係なく開ける
+  if dist <= pl.radius_m or (is_admin() and exists(select 1 from admin_test where user_id = me)) then
     insert into place_presence(diary_id, user_id, until) values (p_diary, me, now() + interval '30 minutes')
     on conflict (diary_id, user_id) do update set until = excluded.until;
     return json_build_object('ok', true, 'dist', round(dist));
@@ -1132,7 +1133,7 @@ begin
   select * into l from landmarks where id = p_id;
   if not found then raise exception 'その場所が見つかりません'; end if;
   dist := _dist_m(l.lat, l.lng, p_lat, p_lng);
-  if dist <= l.radius_m then
+  if dist <= l.radius_m or (is_admin() and exists(select 1 from admin_test where user_id = me)) then
     insert into landmark_presence values (p_id, me, now() + interval '30 minutes')
     on conflict (landmark_id, user_id) do update set until = excluded.until;
     return json_build_object('ok', true, 'dist', round(dist));
@@ -1284,7 +1285,8 @@ insert into public.announcements(key, title, body, at, pushed) values
 ,
  ('2026-12-15-testmode', '管理人のテストモードを直しました', '管理人がテストモードをオフにすると、テスト中に作ったノートやテスト相手、テスト中に書いた日記・メモ・リアクションが自動で消えるようになりました。みなさんのノートには影響ありません。', '2026-12-15 07:40+00', true),
  ('2026-12-15-react2', 'リアクションが見やすくなりました', 'リアクションの下に名前が出るようになりました。リアクションを押すと、写真が大きく表示され、誰がいつリアクションしたか分かります。ほかの人の写真は長押しで保存できないようにしました。', '2026-12-15 07:50+00', true),
- ('2026-12-15-pois', '地図に駅や名所のメモが出るようになりました', '「場所」タブの地図を近づけると、駅や名所、大きな公園などに、まだ何も書かれていない「みんなのメモ」が灰色の印で出ます。押すとそのメモが開きます。書かれているメモは緑の印です。', '2026-12-15 08:00+00', true)
+ ('2026-12-15-pois', '地図に駅や名所のメモが出るようになりました', '「場所」タブの地図を近づけると、駅や名所、大きな公園などに、まだ何も書かれていない「みんなのメモ」が灰色の印で出ます。押すとそのメモが開きます。書かれているメモは緑の印です。', '2026-12-15 08:00+00', true),
+ ('2026-12-15-near', '近くのメモが探しやすくなりました', '「場所」タブを開くと、いまいる場所の地図が出て、その下に近くの駅・名所のメモが近い順に並びます。それぞれ、いまの場所からの距離が出ます。メモを読んだり書いたりできるのは、その場所から200m以内にいるときです。', '2026-12-15 08:10+00', true)
 on conflict (key) do nothing;
 
 -- ===== テストモード：オフにしたら、テスト中にやったことを全部消す =====
