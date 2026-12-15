@@ -280,7 +280,6 @@ async function searchPlace(name){
   return out.slice(0,10);
 }
 function choosePlace(name,withHere){return new Promise(async(ok,ng)=>{let list;try{toast('さがしています…');list=await searchPlace(name)}catch(e){return ng(e)}
-  if(list.length===1&&withHere!==true)return ok(list[0]);
   sheet([{hint:withHere==='lm'?'どの場所のメモを見ますか？':'どこに置きますか？'},...list.map(c=>({label:c.label,go:()=>ok(c)})),...(withHere===true?[{label:'いまいる場所にする',go:()=>ok('here')}]:[])]);
   const done=()=>{if(!$('#sheet').classList.contains('on'))ok(null);else setTimeout(done,300)};setTimeout(done,300)})}
 const LEAF='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
