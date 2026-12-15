@@ -1102,7 +1102,7 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); v uuid;
 begin
   if not is_approved() then raise exception 'Duariは招待制です。招待された人だけが使えます'; end if;
-  if p_key !~ '^[a-z]{1,10}/[0-9]{1,20}$' then raise exception '場所が正しくありません'; end if;
+  if p_key !~ '^[a-z]{1,10}/Q?[0-9]{1,20}$' then raise exception '場所が正しくありません'; end if;
   if p_lat is null or p_lng is null or abs(p_lat) > 90 or abs(p_lng) > 180 then raise exception '場所が正しくありません'; end if;
   -- 同じ名前の場所が近く（1.5km以内）にあれば、そのメモにまとめる（駅の改札ごとに分かれないように）
   select id into v from landmarks
@@ -1333,6 +1333,10 @@ begin
   delete from admin_test where user_id = me;
   return json_build_object('diaries', nd, 'pages', np, 'memos', nm, 'reactions', nr);
 end $$;
+
+-- ===== 地図の駅・名所の印のとっておき（Edge Function pois だけが読み書き）=====
+create table if not exists public.poi_cache(key text primary key, data jsonb not null, at timestamptz not null default now());
+alter table public.poi_cache enable row level security;
 
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;

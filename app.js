@@ -292,25 +292,24 @@ function loadLeaflet(){if(window.L&&L.markerClusterGroup)return Promise.resolve(
     const MC='https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/';const c2=document.createElement('link');c2.rel='stylesheet';c2.href=MC+'MarkerCluster.css';document.head.appendChild(c2);
     const j=document.createElement('script');j.src=LEAF+'leaflet.js';j.onload=()=>{const k=document.createElement('script');k.src=MC+'leaflet.markercluster.js';k.onload=ok;k.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(k)};j.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(j)});return leafP}
 const normLm=t=>String(t||'').replace(/[\s　]/g,'').replace(/^(JR|ＪＲ)/,'').replace(/駅$/,'');
-let poiEls=[],poiFetched=[],poiT=null,clus=null,poiBusy=false;
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-const POIQ=(bb)=>{const a=`(${bb.s.toFixed(4)},${bb.w.toFixed(4)},${bb.n.toFixed(4)},${bb.e.toFixed(4)})`;return `[out:json][timeout:20];(node["railway"="station"]["name"]${a};way["railway"="station"]["name"]${a};nw["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|aquarium)$"]["name"]${a};nw["historic"~"^(castle|monument)$"]["name"]["wikidata"]${a};nw["leisure"~"^(park|stadium)$"]["name"]["wikidata"]${a};nw["amenity"="university"]["name"]["wikidata"]${a};);out center 1500;`};
+let poiEls=[],poiT=null,clus=null,poiBusy=false;
+const poiTile=async k=>{const r=await fetch(window.DUARI_CONFIG.url+'/functions/v1/pois?tile='+k);if(!r.ok)throw 'busy';return (await r.json()).elements||[]};
 const mapHint=t=>{const h=$('#pmh');if(h)h.textContent=t};
-async function overpass(q){for(const u of OVERPASS){try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),25000);const r=await fetch(u+'?data='+encodeURIComponent(q),{signal:ctl.signal});clearTimeout(tm);if(r.ok)return (await r.json()).elements||[]}catch(e){console.warn(u,e)}}throw '読みこめませんでした'}
 function schedulePois(){clearTimeout(poiT);poiT=setTimeout(loadPois,600)}
+const poiDone=new Set(),poiFail=new Set();
 async function loadPois(){
   if(!lmap||poiBusy)return;
-  if(lmap.getZoom()<9){mapHint('地図を近づけると、駅や名所の「みんなのメモ」の印が出ます。');drawPois();return}
-  const v=lmap.getBounds(),c=v.getCenter(),hy=Math.min(0.2,(v.getNorth()-v.getSouth())*0.75),hx=Math.min(0.28,(v.getEast()-v.getWest())*0.75);
-  const want={s:c.lat-hy,n:c.lat+hy,w:c.lng-hx,e:c.lng+hx};
-  const inside=f=>f.s<=v.getSouth()&&f.n>=v.getNorth()&&f.w<=v.getWest()&&f.e>=v.getEast();
-  if(!poiFetched.some(inside)){
-    poiBusy=true;mapHint('駅や名所の印を読みこんでいます…');
-    try{const els=await overpass(POIQ(want));poiFetched.push(want);
-      const have=new Set(poiEls.map(e=>e.type+e.id));els.forEach(e=>{if(!have.has(e.type+e.id))poiEls.push(e)})}
-    catch(e){poiBusy=false;const h=$('#pmh');if(h){h.innerHTML='駅や名所の印を読みこめませんでした（地図のデータのサーバーが混んでいるようです）。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}drawPois();return}
-    poiBusy=false;if(!lmap)return}
+  if(lmap.getZoom()<10){mapHint('地図を近づけると、駅や名所の「みんなのメモ」の印が出ます。');drawPois();return}
+  const v=lmap.getBounds(),ks=[];
+  for(let a=Math.floor(v.getSouth()*10);a<=Math.floor(v.getNorth()*10);a++)for(let o=Math.floor(v.getWest()*10);o<=Math.floor(v.getEast()*10);o++){const k=a+','+o;if(!poiDone.has(k))ks.push(k)}
+  if(!ks.length){drawPois();return}
+  poiBusy=true;mapHint('駅や名所の印を読みこんでいます…');let bad=0;
+  const have=new Set(poiEls.map(e=>e.type+e.id));
+  const q=ks.slice(0,40);
+  await Promise.all([0,1,2,3].map(async()=>{while(q.length){const k=q.shift();try{const els=await poiTile(k);poiDone.add(k);els.forEach(e=>{if(!have.has(e.type+e.id)){have.add(e.type+e.id);poiEls.push(e)}})}catch(e){bad++}}}));
+  poiBusy=false;if(!lmap)return;
   drawPois();
+  if(bad){const h=$('#pmh');if(h){h.innerHTML='一部の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}}
 }
 function pinIcon(kind,n){const col=kind==='lm'?'#3f8f6e':kind==='emp'?'#ff9f0a':'#e0533d';
   return L.divIcon({className:'pinic '+kind,html:`<span style="--c:${col}">${IC.place}${n?`<i>${n}</i>`:''}</span>`,iconSize:[38,38],iconAnchor:[19,36]})}
