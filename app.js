@@ -336,7 +336,8 @@ function openAbout(){
     <li>1冊は1か月<span>はじめて書いた日が1ページ目で、その月の末日まで。月が変わると次の冊に進みます。</span></li>
     <li>届くまでの時間を選べる<span>すぐ届くか、ひと晩（8時間）おいて届くか。知らない人とは8時間です。</span></li>
     <li>管理人がいます<span>安全のため、管理人はすべてのノートを読むことができます。困ったときは「…」の「管理人に知らせる」から伝えられます。</span></li>
-   </ul></div>`;
+   </ul></div>
+   <div style="padding:4px 16px 24px"><a class="btn sub" href="guide.html" style="display:block;text-align:center;text-decoration:none">使い方ガイドを見る</a></div>`;
   tabs('');
 }
 
