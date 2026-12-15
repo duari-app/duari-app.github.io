@@ -1045,6 +1045,130 @@ begin
   return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
 end $$;
 
+-- ===== ランドマークのみんなのメモ（招待された人なら誰でも、200m以内で読み書き）=====
+create table if not exists public.landmarks(
+  id uuid primary key default gen_random_uuid(),
+  okey text not null unique,
+  name text not null,
+  lat double precision not null,
+  lng double precision not null,
+  radius_m int not null default 200,
+  created_by uuid,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.landmark_notes(
+  id uuid primary key default gen_random_uuid(),
+  landmark_id uuid not null references public.landmarks(id) on delete cascade,
+  author uuid not null,
+  author_name text not null,
+  body text not null check (char_length(body) between 1 and 200),
+  day date not null,
+  at timestamptz not null default now(),
+  hidden boolean not null default false
+);
+create index if not exists landmark_notes_lm on public.landmark_notes(landmark_id, at desc);
+create table if not exists public.landmark_presence(
+  landmark_id uuid not null references public.landmarks(id) on delete cascade,
+  user_id uuid not null,
+  until timestamptz not null,
+  primary key(landmark_id, user_id)
+);
+alter table public.reports add column if not exists lm_note uuid;
+alter table public.landmarks enable row level security;
+alter table public.landmark_notes enable row level security;
+alter table public.landmark_presence enable row level security;
+drop policy if exists r on public.landmarks;
+create policy r on public.landmarks for select using (public.is_approved());
+drop policy if exists r on public.landmark_notes;
+create policy r on public.landmark_notes for select using (
+  public.is_admin() or author = auth.uid() or (
+    public.is_approved() and not hidden
+    and exists(select 1 from public.landmark_presence lp where lp.landmark_id = landmark_notes.landmark_id and lp.user_id = auth.uid() and lp.until > now())
+    and not exists(select 1 from public.blocks b where b.blocker = auth.uid() and b.blocked = landmark_notes.author)));
+drop policy if exists r on public.landmark_presence;
+create policy r on public.landmark_presence for select using (user_id = auth.uid());
+
+-- 名前でさがした場所のメモ帳を開く（なければつくる）
+create or replace function public.open_landmark(p_key text, p_name text, p_lat double precision, p_lng double precision) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); v uuid;
+begin
+  if not is_approved() then raise exception 'Duariは招待制です。招待された人だけが使えます'; end if;
+  if p_key !~ '^[a-z]{1,10}/[0-9]{1,20}$' then raise exception '場所が正しくありません'; end if;
+  if p_lat is null or p_lng is null or abs(p_lat) > 90 or abs(p_lng) > 180 then raise exception '場所が正しくありません'; end if;
+  insert into landmarks(okey, name, lat, lng, created_by)
+  values (p_key, coalesce(nullif(left(trim(p_name), 40), ''), '名前のない場所'), p_lat, p_lng, me)
+  on conflict (okey) do nothing;
+  select id into v from landmarks where okey = p_key;
+  return v;
+end $$;
+
+-- メモのある場所の数（地図と一覧用）
+create or replace function public.landmark_counts() returns table(landmark_id uuid, n bigint, last_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select ln.landmark_id, count(*), max(ln.at) from landmark_notes ln
+  where public.is_approved() and not ln.hidden group by ln.landmark_id
+$$;
+
+create or replace function public.enter_landmark(p_id uuid, p_lat double precision, p_lng double precision) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); l landmarks; dist double precision;
+begin
+  if not is_approved() then raise exception 'Duariは招待制です。招待された人だけが使えます'; end if;
+  select * into l from landmarks where id = p_id;
+  if not found then raise exception 'その場所が見つかりません'; end if;
+  dist := _dist_m(l.lat, l.lng, p_lat, p_lng);
+  if dist <= l.radius_m then
+    insert into landmark_presence values (p_id, me, now() + interval '30 minutes')
+    on conflict (landmark_id, user_id) do update set until = excluded.until;
+    return json_build_object('ok', true, 'dist', round(dist));
+  end if;
+  return json_build_object('ok', false, 'dist', round(dist));
+end $$;
+
+-- メモを書く（1つの場所に1日1回、200字まで）
+create or replace function public.write_landmark_note(p_id uuid, p_body text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nm text := _need_profile(); b text := left(trim(coalesce(p_body, '')), 200); tz text; today date;
+begin
+  if not is_approved() then raise exception 'Duariは招待制です。招待された人だけが使えます'; end if;
+  if is_banned(me) then raise exception '管理人によって利用が止められています'; end if;
+  if b = '' then raise exception 'なにか書いてから置きましょう'; end if;
+  if not exists(select 1 from landmark_presence where landmark_id = p_id and user_id = me and until > now()) then
+    raise exception 'この場所の近くでだけ書けます'; end if;
+  select coalesce(p.tz, 'Asia/Tokyo') into tz from profiles p where p.id = me;
+  begin today := (now() at time zone tz)::date; exception when others then today := (now() at time zone 'Asia/Tokyo')::date; end;
+  if exists(select 1 from landmark_notes where landmark_id = p_id and author = me and day = today) then
+    raise exception 'この場所には今日もう書きました。また明日どうぞ'; end if;
+  insert into landmark_notes(landmark_id, author, author_name, body, day) values (p_id, me, nm, b, today);
+end $$;
+
+create or replace function public.report_landmark_note(p_note uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); n landmark_notes;
+begin
+  if not is_approved() then raise exception 'Duariは招待制です。招待された人だけが使えます'; end if;
+  select * into n from landmark_notes where id = p_note;
+  if not found then raise exception 'そのメモが見つかりません'; end if;
+  insert into reports(reporter, author, reason, excerpt, lm_note) values (me, n.author, left(coalesce(p_reason, ''), 60), left(n.body, 120), p_note);
+end $$;
+
+-- ブロック（ノートの外で。ランドマークのメモで使う）
+create or replace function public.block_person(p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if p_user is null or p_user = me then raise exception 'ブロックできません'; end if;
+  insert into blocks(blocker, blocked) values (me, p_user) on conflict do nothing;
+end $$;
+
+create or replace function public.admin_toggle_lm_note(p_note uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception '管理人だけができます'; end if;
+  update landmark_notes set hidden = not hidden where id = p_note;
+end $$;
+
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
