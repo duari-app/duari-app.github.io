@@ -790,6 +790,7 @@ begin
     exit when not exists(select 1 from app_invites where code = c);
   end loop;
   insert into app_invites(code, uses_left) values (c, greatest(1, least(50, coalesce(p_uses, 1))));
+  perform _alog('invite', null, null, c || '（' || greatest(1, least(50, coalesce(p_uses, 1))) || '人分）');
   return c;
 end $$;
 
@@ -807,6 +808,7 @@ begin
   perform _need_admin();
   update diaries set closed = p_closed, closed_by = null, closed_by_admin = p_closed,
     closed_at = case when p_closed then now() end, closed_reason = null where id = p_diary;
+  perform _alog(case when p_closed then 'close' else 'reopen' end, null, p_diary, null);
 end $$;
 
 create or replace function public.admin_toggle_hidden(p_diary uuid, p_n int) returns boolean
@@ -820,11 +822,13 @@ begin
     select * into h from hidden_pages where page_id = pg.id;
     update pages set hidden = false, body = coalesce(h.body, ''), photo = h.photo where id = pg.id;
     delete from hidden_pages where page_id = pg.id;
+    perform _alog('show', pg.author, p_diary, p_n::text || '番目の日記');
     return false;
   end if;
   insert into hidden_pages(page_id, body, photo) values (pg.id, pg.body, pg.photo)
   on conflict (page_id) do update set body = excluded.body, photo = excluded.photo;
   update pages set hidden = true, body = '', photo = null where id = pg.id;
+  perform _alog('hide', pg.author, p_diary, p_n::text || '番目の日記');
   return true;
 end $$;
 
@@ -833,6 +837,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform _need_admin();
   perform _notify(p_user, p_kind, left(p_body, 400));
+  perform _alog(case when p_kind = 'warn' then 'warn' else 'notify' end, p_user, null, left(p_body, 120));
 end $$;
 
 create or replace function public.admin_ban(p_user uuid, p_days int) returns void
@@ -843,6 +848,7 @@ begin
   insert into bans(user_id, until, is_out) values (p_user, u, false)
   on conflict (user_id) do update set at = now(), until = excluded.until, is_out = false;
   delete from match_waits where by_user = p_user;
+  perform _alog('ban', p_user, null, case when coalesce(p_days, 0) > 0 then p_days::text || '日' else '期限なし' end);
   perform _notify(p_user, 'ban', 'きまりに反する書き込みがあったため、管理人が利用を止めました（'
     || coalesce(to_char(u at time zone 'Asia/Tokyo', 'MM/DD HH24:MI') || ' まで', '期限なし') || '）。');
 end $$;
@@ -852,6 +858,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform _need_admin();
   delete from bans where user_id = p_user;
+  perform _alog('unban', p_user, null, null);
   perform _notify(p_user, 'unban', '利用を再開できるようになりました。');
 end $$;
 
@@ -864,6 +871,7 @@ begin
   insert into bans(user_id, until, is_out) values (p_user, null, true)
   on conflict (user_id) do update set at = now(), until = null, is_out = true;
   delete from match_waits where by_user = p_user;
+  perform _alog('out', p_user, null, null);
   perform _notify(p_user, 'ban', 'きまりに反する書き込みがあったため、管理人が退会の手続きをしました。');
 end $$;
 
@@ -873,6 +881,7 @@ declare r reports;
 begin
   perform _need_admin();
   update reports set handled = true where id = p_report returning * into r;
+  if found then perform _alog('report_done', r.author, r.diary_id, r.reason); end if;
   if found then perform _notify(r.reporter, 'result', 'お知らせいただいた件を確認し、対応しました。ありがとうございました。'); end if;
 end $$;
 
@@ -1201,6 +1210,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not is_admin() then raise exception '管理人だけができます'; end if;
   update landmark_notes set hidden = not hidden where id = p_note;
+  perform _alog('lm_toggle', (select author from landmark_notes where id = p_note), null, (select case when hidden then '隠した：' else 'もどした：' end || left(body, 40) from landmark_notes where id = p_note));
 end $$;
 
 -- ===== リアクション（日記とみんなの日記。コメントはなし）=====
@@ -1285,6 +1295,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not is_admin() then raise exception '管理人だけができます'; end if;
   insert into announcements(title, body) values (left(trim(p_title), 60), left(trim(p_body), 1000));
+  perform _alog('announce', null, null, p_title);
 end $$;
 
 create or replace function public.admin_delete_announcement(p_id uuid) returns void
@@ -1349,6 +1360,8 @@ insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-fly', 'さがすと地図がその場所へ飛びます', '「みんなの日記」で名前をさがして選ぶと、地図がその場所へ移って印が出ます。印を押すと開きます。駅や大学は、地図に入っている名前からもさがします。', '2026-12-15 21:50+00', true)
 on conflict (key) do nothing;
 update announcements set body='「みんなの日記」で名前をさがしたり、近くやお気に入りの一覧を押したりすると、地図がその場所へ移って印が出ます。印を押すと開きます。' where key='2026-12-16-fly';
+insert into announcements(key, title, body, at, pushed) values ('2026-12-16-admin', '管理人の見回りを強くしました', '管理人が、みんなの日記の見回りや、2つに分かれてしまったアカウントのまとめをできるようになりました。調整するときは「メンテナンス中」と表示されます。1人の日記は、今までどおり管理人も読めません。', '2026-12-15 22:40+00', true)
+on conflict (key) do nothing;
 update announcements set title='ノートの画面がスクロールしなくなりました', body='ページには日記の冒頭だけが出て、「続きを読む」を押すと全文が開きます。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。' where key='2026-12-16-short-page';
 update announcements set body = replace(body, '「場所」タブ', '「みんなの日記」タブ') where key in ('2026-12-16-fav','2026-12-15-pois','2026-12-15-cluster');
 update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';
@@ -1431,6 +1444,212 @@ create or replace function public.poi_all() returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_array(id, name, round(lat::numeric, 5), round(lng::numeric, 5))), '[]'::jsonb) from pois
 $$;
+
+-- ===== 管理人画面の追加機能（2026-12-16）=====
+-- 対応の記録
+create table if not exists public.admin_log(
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  action text not null,
+  target_user uuid,
+  target_diary uuid,
+  detail text
+);
+alter table public.admin_log enable row level security;
+drop policy if exists r on public.admin_log;
+create policy r on public.admin_log for select using (public.is_admin());
+create or replace function public._alog(p_action text, p_user uuid, p_diary uuid, p_detail text) returns void
+language sql security definer set search_path = public as $$
+  insert into admin_log(action, target_user, target_diary, detail) values (p_action, p_user, p_diary, left(p_detail, 300))
+$$;
+
+-- アプリの設定（メンテナンス中の表示など）。読むのは誰でも、変えるのは管理人だけ
+create table if not exists public.app_settings(
+  key text primary key,
+  value jsonb not null,
+  at timestamptz not null default now()
+);
+alter table public.app_settings enable row level security;
+drop policy if exists r on public.app_settings;
+create policy r on public.app_settings for select using (true);
+grant select on public.app_settings to anon, authenticated;
+create or replace function public.admin_set_maintenance(p_on boolean, p_msg text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  insert into app_settings(key, value) values ('maintenance', jsonb_build_object('on', p_on, 'msg', left(coalesce(p_msg, ''), 200)))
+  on conflict (key) do update set value = excluded.value, at = now();
+  perform _alog(case when p_on then 'maint_on' else 'maint_off' end, null, null, p_msg);
+end $$;
+
+-- 利用者の一覧（数字だけ。日記の中身は返さない）
+create or replace function public.admin_users() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  return coalesce((select jsonb_agg(x order by x->>'last' desc nulls last) from (
+    select jsonb_build_object(
+      'id', p.id, 'name', p.name, 'photo', p.photo, 'cc', p.cc, 'since', p.created_at,
+      'via', am.via, 'admin', exists(select 1 from admins a where a.user_id = p.id),
+      'ban', b.until, 'banned', b.user_id is not null and (b.until is null or b.until > now()), 'out', coalesce(b.is_out, false),
+      'notes', (select count(*) from diary_members m join diaries d on d.id = m.diary_id where m.user_id = p.id and not d.is_test),
+      'pages', (select count(*) from pages g where g.author = p.id),
+      'last', greatest((select max(at) from pages g where g.author = p.id), (select max(at) from landmark_notes l where l.author = p.id))
+    ) x from profiles p left join app_members am on am.user_id = p.id left join bans b on b.user_id = p.id
+    where not p.is_test) s), '[]'::jsonb);
+end $$;
+
+-- 同じノートに同じペンネームが2人いる＝二重アカウントの候補
+create or replace function public.admin_dupes() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  return coalesce((select jsonb_agg(jsonb_build_object('diary', d.code, 'gname', d.gname, 'name', pa.name,
+      'a', a.user_id, 'b', b.user_id,
+      'a_pages', (select count(*) from pages g where g.diary_id = d.id and g.author = a.user_id),
+      'b_pages', (select count(*) from pages g where g.diary_id = d.id and g.author = b.user_id),
+      'a_at', a.joined_at, 'b_at', b.joined_at))
+    from diary_members a join diary_members b on b.diary_id = a.diary_id and a.user_id < b.user_id
+    join profiles pa on pa.id = a.user_id join profiles pb on pb.id = b.user_id
+    join diaries d on d.id = a.diary_id
+    where lower(trim(pa.name)) = lower(trim(pb.name)) and not d.is_test), '[]'::jsonb);
+end $$;
+
+-- 二重アカウントをまとめる（from の分を to へ移し、from はノートから外す）
+create or replace function public.admin_merge_users(p_from uuid, p_to uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  if p_from = p_to then raise exception '同じ人です'; end if;
+  if not exists(select 1 from profiles where id = p_to) then raise exception 'まとめる先が見つかりません'; end if;
+  -- ノート：to がいないノートは from の席をそのまま to に、両方いるノートは from を外す
+  delete from diary_members m where m.user_id = p_from and exists(select 1 from diary_members x where x.diary_id = m.diary_id and x.user_id = p_to);
+  update diary_members set user_id = p_to where user_id = p_from;
+  update pages set author = p_to where author = p_from;
+  delete from page_reactions r where r.user_id = p_from and exists(select 1 from page_reactions x where x.page_id = r.page_id and x.user_id = p_to);
+  update page_reactions set user_id = p_to where user_id = p_from;
+  update landmark_notes set author = p_to where author = p_from;
+  delete from lm_reactions r where r.user_id = p_from and exists(select 1 from lm_reactions x where x.note_id = r.note_id and x.user_id = p_to);
+  update lm_reactions set user_id = p_to where user_id = p_from;
+  insert into lm_favs(user_id, landmark_id) select p_to, landmark_id from lm_favs where user_id = p_from on conflict do nothing;
+  delete from lm_favs where user_id = p_from;
+  insert into blocks(blocker, blocked) select p_to, blocked from blocks where blocker = p_from and blocked <> p_to on conflict do nothing;
+  delete from blocks where blocker = p_from;
+  update match_waits set by_user = p_to where by_user = p_from;
+  insert into app_members(user_id, via) select p_to, via from app_members where user_id = p_from on conflict do nothing;
+  perform _alog('merge', p_to, null, 'まとめた元：' || coalesce((select name from profiles where id = p_from), '') || '（' || left(p_from::text, 8) || '）');
+end $$;
+
+-- 招待の合言葉の一覧と取り消し
+create or replace function public.admin_invites() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  return coalesce((select jsonb_agg(jsonb_build_object('code', i.code, 'left', i.uses_left, 'at', i.created_at,
+      'used', (select coalesce(jsonb_agg(jsonb_build_object('id', m.user_id, 'name', p.name, 'at', m.at) order by m.at), '[]'::jsonb)
+               from app_members m left join profiles p on p.id = m.user_id where m.via = 'invite:' || i.code))
+    order by i.created_at desc) from app_invites i), '[]'::jsonb);
+end $$;
+create or replace function public.admin_revoke_invite(p_code text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  update app_invites set uses_left = 0 where code = p_code;
+  perform _alog('revoke_invite', null, null, p_code);
+end $$;
+
+-- みんなの日記の見回り（新しい順）
+create or replace function public.admin_lm_recent(p_limit int default 100) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  return coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'lm', l.name, 'lmid', l.id, 'author', n.author, 'name', n.author_name,
+      'body', n.body, 'at', n.at, 'hidden', n.hidden) order by n.at desc)
+    from (select * from landmark_notes order by at desc limit greatest(1, least(500, p_limit))) n join landmarks l on l.id = n.landmark_id), '[]'::jsonb);
+end $$;
+
+-- 利用状況の数字
+create or replace function public.admin_stats() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare jst date := (now() at time zone 'Asia/Tokyo')::date;
+begin
+  perform _need_admin();
+  return jsonb_build_object(
+    'users', (select count(*) from profiles where not is_test),
+    'new7', (select count(*) from profiles where not is_test and created_at > now() - interval '7 days'),
+    'today', (select count(distinct author) from (select author from pages where at > now() - interval '24 hours' union all select author from landmark_notes where at > now() - interval '24 hours') t),
+    'week', (select count(distinct author) from (select author from pages where at > now() - interval '7 days' union all select author from landmark_notes where at > now() - interval '7 days') t),
+    'streak7', (select count(*) from (select author from pages where (at at time zone 'Asia/Tokyo')::date > jst - 7
+                 group by author having count(distinct (at at time zone 'Asia/Tokyo')::date) >= 7) s),
+    'best', (select coalesce(max(c), 0) from (select author, count(distinct (at at time zone 'Asia/Tokyo')::date) c from pages group by author) s),
+    'pages', (select count(*) from pages p join diaries d on d.id = p.diary_id where not d.is_test),
+    'lmnotes', (select count(*) from landmark_notes),
+    'reactions', (select count(*) from page_reactions) + (select count(*) from lm_reactions),
+    'modes', (select coalesce(jsonb_object_agg(mode, c), '{}'::jsonb) from (select mode, count(*) c from diaries where not is_test and not closed group by mode) m)
+  );
+end $$;
+
+-- 対応の記録
+create or replace function public.admin_log_list(p_limit int default 200) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  return coalesce((select jsonb_agg(jsonb_build_object('at', l.at, 'action', l.action, 'user', p.name, 'diary', d.code, 'detail', l.detail) order by l.at desc)
+    from (select * from admin_log order by at desc limit greatest(1, least(1000, p_limit))) l
+    left join profiles p on p.id = l.target_user left join diaries d on d.id = l.target_diary), '[]'::jsonb);
+end $$;
+
+-- データの書き出し（バックアップ）。1人の日記の本文・写真は入れない
+create or replace function public.admin_export() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  perform _alog('export', null, null, null);
+  return jsonb_build_object(
+    'at', now(),
+    'profiles', (select coalesce(jsonb_agg(to_jsonb(p) - 'photo'), '[]') from profiles p),
+    'diaries', (select coalesce(jsonb_agg(to_jsonb(d)), '[]') from diaries d),
+    'members', (select coalesce(jsonb_agg(to_jsonb(m)), '[]') from diary_members m),
+    'pages', (select coalesce(jsonb_agg(case when d.mode = 'solo' then jsonb_build_object('diary_id', g.diary_id, 'n', g.n, 'author', g.author, 'date', g.date, 'at', g.at, 'solo', true) else to_jsonb(g) end), '[]')
+              from pages g join diaries d on d.id = g.diary_id),
+    'landmarks', (select coalesce(jsonb_agg(to_jsonb(l)), '[]') from landmarks l),
+    'landmark_notes', (select coalesce(jsonb_agg(to_jsonb(n)), '[]') from landmark_notes n),
+    'reports', (select coalesce(jsonb_agg(to_jsonb(r)), '[]') from reports r),
+    'bans', (select coalesce(jsonb_agg(to_jsonb(b)), '[]') from bans b),
+    'announcements', (select coalesce(jsonb_agg(to_jsonb(a)), '[]') from announcements a),
+    'admin_log', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from admin_log x)
+  );
+end $$;
+
+-- 地図の名所の追加・削除（元のリストから消したものは pois_removed に覚えておく）
+create table if not exists public.pois_removed(id text primary key, name text, at timestamptz not null default now());
+alter table public.pois_removed enable row level security;
+create or replace function public.admin_poi_add(p_name text, p_lat double precision, p_lng double precision, p_kind text default 'spot') returns text
+language plpgsql security definer set search_path = public as $$
+declare i text := 'm:' || replace(gen_random_uuid()::text, '-', '');
+begin
+  perform _need_admin();
+  if coalesce(trim(p_name), '') = '' then raise exception '名前を入れてください'; end if;
+  insert into pois(id, name, lat, lng, kind) values (i, left(trim(p_name), 60), p_lat, p_lng, coalesce(p_kind, 'spot'));
+  perform _alog('poi_add', null, null, p_name);
+  return i;
+end $$;
+create or replace function public.admin_poi_del(p_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare nm text;
+begin
+  perform _need_admin();
+  delete from pois where id = p_id returning name into nm;
+  if p_id not like 'm:%' then insert into pois_removed(id, name) values (p_id, nm) on conflict do nothing; end if;
+  perform _alog('poi_del', null, null, nm);
+end $$;
+create or replace function public.admin_poi_find(p_q text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'lat', lat, 'lng', lng, 'kind', kind))
+    from (select * from pois where name ilike '%' || p_q || '%' order by char_length(name) limit 30) s), '[]'::jsonb);
+end $$;
 
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
