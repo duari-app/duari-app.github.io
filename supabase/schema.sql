@@ -1032,6 +1032,9 @@ begin
   -- そっと知らせる・管理人から
   with u as (update notices set pushed = true where pushed = false returning notices.user_id, notices.kind, notices.body)
   insert into _msg select u.user_id, 'Duari', case when u.kind = 'nudge' then u.body else '管理人からお知らせがあります' end, app, 'n-' || u.kind from u;
+  -- お知らせ（全員へ）
+  with u as (update announcements set pushed = true where pushed = false returning announcements.title)
+  insert into _msg select distinct ps.user_id, 'Duariのお知らせ', u.title, app || '#news', 'news' from u cross join push_subs ps;
   -- 毎日20時（その人の国の時刻）：自分の番でまだ書いていない人へ
   for r in select distinct s.user_id, coalesce(p.tz, 'Asia/Tokyo') as tz from push_subs s left join profiles p on p.id = s.user_id loop
     begin lt := now() at time zone r.tz; exception when others then lt := now() at time zone 'Asia/Tokyo'; end;
@@ -1180,6 +1183,106 @@ begin
   update landmark_notes set hidden = not hidden where id = p_note;
 end $$;
 
+-- ===== リアクション（日記とみんなのメモ。コメントはなし）=====
+create table if not exists public.page_reactions(
+  page_id bigint not null references public.pages(id) on delete cascade,
+  user_id uuid not null,
+  kind text check (kind in ('heart','good','laugh','wow','sad')),
+  photo text,
+  at timestamptz not null default now(),
+  primary key(page_id, user_id)
+);
+create table if not exists public.lm_reactions(
+  note_id uuid not null references public.landmark_notes(id) on delete cascade,
+  user_id uuid not null,
+  kind text not null check (kind in ('heart','good','laugh','wow','sad')),
+  at timestamptz not null default now(),
+  primary key(note_id, user_id)
+);
+alter table public.page_reactions enable row level security;
+alter table public.lm_reactions enable row level security;
+drop policy if exists r on public.page_reactions;
+create policy r on public.page_reactions for select using (
+  public.is_admin() or exists(select 1 from public.pages p where p.id = page_id and public.is_member(p.diary_id)));
+drop policy if exists r on public.lm_reactions;
+create policy r on public.lm_reactions for select using (
+  exists(select 1 from public.landmark_notes n where n.id = note_id));
+
+drop function if exists public.react_page(bigint, text);
+create or replace function public.react_page(p_page bigint, p_kind text, p_photo text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); pg pages; md text;
+begin
+  perform _need_profile();
+  select * into pg from pages where id = p_page;
+  select mode into md from diaries where id = pg.diary_id;
+  if not found or not is_member(pg.diary_id) then raise exception 'このノートのメンバーではありません'; end if;
+  if pg.author = me then raise exception '自分の日記にはリアクションできません'; end if;
+  if pg.deliver_at > now() or pg.hidden then raise exception 'この日記にはリアクションできません'; end if;
+  if not place_ok(pg.diary_id) then raise exception 'このノートは、決めた場所の近くでだけ開けます'; end if;
+  if p_kind is null and p_photo is null then delete from page_reactions where page_id = p_page and user_id = me; return; end if;
+  if p_photo is not null then
+    if md = 'random' then raise exception '知らない人とのノートでは、写真のリアクションは使えません'; end if;
+    if p_photo not like 'pages/' || pg.diary_id || '/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
+    p_kind := null;
+  elsif p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'リアクションが正しくありません'; end if;
+  insert into page_reactions(page_id, user_id, kind, photo) values (p_page, me, p_kind, p_photo)
+  on conflict (page_id, user_id) do update set kind = excluded.kind, photo = excluded.photo, at = now();
+end $$;
+
+create or replace function public.react_lm(p_note uuid, p_kind text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); n landmark_notes;
+begin
+  perform _need_profile();
+  if not is_approved() then raise exception 'Duariは招待制です。招待された人だけが使えます'; end if;
+  select * into n from landmark_notes where id = p_note and not hidden;
+  if not found then raise exception 'そのメモが見つかりません'; end if;
+  if n.author = me then raise exception '自分のメモにはリアクションできません'; end if;
+  if not exists(select 1 from landmark_presence where landmark_id = n.landmark_id and user_id = me and until > now()) then
+    raise exception 'この場所の近くでだけできます'; end if;
+  if p_kind is null then delete from lm_reactions where note_id = p_note and user_id = me; return; end if;
+  if p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'リアクションが正しくありません'; end if;
+  insert into lm_reactions(note_id, user_id, kind) values (p_note, me, p_kind)
+  on conflict (note_id, user_id) do update set kind = excluded.kind, at = now();
+end $$;
+
+-- ===== お知らせ（新しい機能や直したところを、みんなに知らせる）=====
+create table if not exists public.announcements(
+  id uuid primary key default gen_random_uuid(),
+  key text unique,
+  title text not null check (char_length(title) between 1 and 60),
+  body text not null check (char_length(body) between 1 and 1000),
+  at timestamptz not null default now(),
+  pushed boolean not null default false
+);
+alter table public.announcements enable row level security;
+drop policy if exists r on public.announcements;
+create policy r on public.announcements for select using (auth.uid() is not null);
+
+create or replace function public.admin_announce(p_title text, p_body text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception '管理人だけができます'; end if;
+  insert into announcements(title, body) values (left(trim(p_title), 60), left(trim(p_body), 1000));
+end $$;
+
+create or replace function public.admin_delete_announcement(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception '管理人だけができます'; end if;
+  delete from announcements where id = p_id;
+end $$;
+
+-- これまでの更新（最初のお知らせ。通知は送らない）
+insert into public.announcements(key, title, body, at, pushed) values
+ ('2026-12-15-supabase', 'Duariが新しくなりました', '友達にリンクを送るだけで使えるようになりました。データは安全なサーバーに保存され、招待された人だけが使えます。ホーム画面に追加して使うのがおすすめです。使い方は「きまり」の一番下の「使い方ガイド」から見られます。', '2026-12-15 05:55+00', true),
+ ('2026-12-15-turn', '書かない人がいても止まらなくなりました', '番が来た次の日いっぱいまでに書かないと、番は次の人に回ります。待っている人は「…」から「そっと知らせる」で、番の人に知らせられます（1日1回）。グループで誰かがぬけても、番は順番どおりに回ります。', '2026-12-15 06:25+00', true),
+ ('2026-12-15-push', 'スマホに通知が届くようになりました', '日記が届いたとき、あなたの番が来たとき、「そっと知らせる」を押されたとき、毎日20時（あなたの番でまだ書いていないとき）に届きます。本棚の「通知をオンにしませんか？」か、右上の自分の名前→「スマホの通知」でオンにしてください。iPhoneはホーム画面に追加したDuariからオンにできます。', '2026-12-15 06:35+00', true),
+ ('2026-12-15-places', '「場所」タブができました', '下の「場所」タブで、場所のメモとノートが使えます。「みんなのメモ」は駅や建物の名前でさがすと開く、招待された人なら誰でも書けるメモです。読むのも書くのも、その場所から200m以内で。仲間だけで使う「場所のノート」もつくれます。地図に印が出ます。', '2026-12-15 07:10+00', true),
+ ('2026-12-15-react', '自撮りでリアクションできるようになりました', '相手の日記の下のカメラのボタンを押すと、その場で撮った自分の顔でリアクションできます。知らない人とのノートとみんなのメモでは、顔が出ないよう絵文字になります。自分のリアクションを押すと取り消せます。', '2026-12-15 07:30+00', true)
+on conflict (key) do nothing;
+
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
@@ -1222,4 +1325,5 @@ begin
   begin alter publication supabase_realtime add table public.pages; exception when others then null; end;
   begin alter publication supabase_realtime add table public.diaries; exception when others then null; end;
   begin alter publication supabase_realtime add table public.diary_members; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.page_reactions; exception when others then null; end;
 end $$;
