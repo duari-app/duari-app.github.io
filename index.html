@@ -48,6 +48,10 @@ main{max-width:600px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inse
 .rxbig{display:block;width:min(240px,62vw);aspect-ratio:1;object-fit:cover;border-radius:20px;margin:4px auto 12px}
 .ns{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .bell{position:relative}.bell .bd{position:absolute;top:9px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--acc)}
+.hipin{overflow:visible}.hipin span{display:block;width:44px;height:44px;color:var(--acc);filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));animation:hop 1s ease-in-out 3}
+.hipin span svg{width:44px;height:44px}.hipin span svg path{fill:currentColor;stroke:#fff;stroke-width:1.4}.hipin span svg circle{fill:#fff}
+.hipin b{position:absolute;left:50%;top:46px;transform:translateX(-50%);white-space:nowrap;background:var(--card);color:var(--ink);font-size:12px;font-weight:600;padding:2px 8px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+@keyframes hop{50%{transform:translateY(-8px)}}
 .pmap{height:clamp(220px,calc(100dvh - 520px),380px);margin:0 0 12px;border-radius:12px;overflow:hidden;background:#e5e5ea;z-index:0;position:relative}
 .pav svg{width:22px;height:22px}.pav svg path{stroke:#fff}.pav svg circle{fill:#fff}
 .pinic span i{position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#1c1c1e;color:#fff;font:700 11px/18px -apple-system,system-ui;text-align:center;font-style:normal;padding:0 4px}
@@ -272,7 +276,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797370178"></script>
+<script src="app.js?v=1797370812"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
