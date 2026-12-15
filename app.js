@@ -24,7 +24,7 @@ const monthOf=(d,pages)=>{const st=startOf(d,pages)||bymd(d);return +st.split('-
 const TOPICS=['今日いちばん長く見ていたもの','最近ちょっと笑ったこと','子どものころ好きだった味','いま窓の外に見えるもの','最近買ってよかったもの','行ってみたい場所とその理由','今週がんばったこと','眠る前によく考えること','好きな季節の匂い','最近聴いている音楽','ひとつだけ魔法が使えたら','今日の天気と気分','最近覚えた言葉','もらってうれしかった言葉','休みの日の理想の過ごし方','いまの自分に点数をつけるなら','最近気になっているもの','昔の自分に言いたいこと','好きな道や景色','明日楽しみにしていること'];
 const topicFor=(code,n)=>{let h=0;for(const c of code+n)h=(h*31+c.charCodeAt(0))>>>0;return TOPICS[h%TOPICS.length]};
 const WX={sun:['晴れ','☀️'],cloud:['くもり','☁️'],rain:['雨','☔️'],snow:['雪','❄️']};
-const COLORS=['#d9534f','#d49a2a','#3f8f6e','#4a6fb5','#8a5cb0','#c4607d','#3a8fa8','#7a7a7f'];
+const COLORS=['#9a4a4f','#a07c45','#4f7a68','#4c6488','#75618c','#a0687a','#4f7f8a','#77736c'];
 const GCOLORS=['#2f2f2f','#6b5a48','#27395c','#8e2430','#3f7d6e','#8a5cb0'];
 const MODE={pair:'2人',group:'グループ',random:'知らない人'};
 const WHY=['いやがらせや悪口','個人情報を聞かれた・書かれた','性的な内容','その他、気になること'];
@@ -306,7 +306,7 @@ async function loadPois(){
   catch(e){poiBusy=false;const h=$('#pmh');if(h){h.innerHTML='駅や名所の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}return}
   poiBusy=false;if(lmap)drawPois();
 }
-function pinIcon(kind,n){const col=kind==='lm'?'#3f8f6e':kind==='emp'?'#ff9f0a':'#e0533d';
+function pinIcon(kind,n){const col=kind==='lm'?'#4f7a68':kind==='emp'?'#8e2430':'#8e2430';
   return L.divIcon({className:'pinic '+kind,html:`<span style="--c:${col}">${IC.place}${n?`<i>${n}</i>`:''}</span>`,iconSize:[38,38],iconAnchor:[19,36]})}
 let poiList=[];
 let poiDrawn=null;
@@ -320,7 +320,7 @@ function drawPois(){
       const it={n:nz,lat,lng,name,key:`${e.type}/${e.id}`};seen.push(it);
       add.push(L.marker([lat,lng],{icon:pinIcon('emp'),title:name,poi:true}).on('click',()=>openPoi(it.key,name,lat,lng)))});
     if(clus.addLayers)clus.addLayers(add);else add.forEach(m=>clus.addLayer(m));poiList=seen;
-    mapHint('オレンジの印は、まだ何も書かれていない「みんなの日記」、緑は日記が書かれている場所です。数字の丸は、そのあたりにある印の数です。押すと近づきます。');
+    mapHint('ワイン色の印は、まだ何も書かれていない「みんなの日記」、緑は日記が書かれている場所です。数字の丸は、そのあたりにある印の数です。押すと近づきます。');
   }
   drawNear();
 }
@@ -329,7 +329,7 @@ function drawNear(){
   const inView=here&&lmap.getBounds().contains([here.lat,here.lng]);
   const base=inView?here:{lat:lmap.getCenter().lat,lng:lmap.getCenter().lng};
   const near=[...poiList].sort((a,b)=>distM(base,a)-distM(base,b)).slice(0,8);
-  box.innerHTML=near.length?`<div class="sec">${inView?'近くの駅・名所の日記':'地図の中の駅・名所の日記'}</div><div class="grp">${near.map((x,i)=>`<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:#ff9f0a">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b></div><p>${here?(distM(here,x)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,x))):'まだ何も書かれていません'}</p></div></button>`).join('')}</div>`:'';
+  box.innerHTML=near.length?`<div class="sec">${inView?'近くの駅・名所の日記':'地図の中の駅・名所の日記'}</div><div class="grp">${near.map((x,i)=>`<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:#8e2430">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b></div><p>${here?(distM(here,x)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,x))):'まだ何も書かれていません'}</p></div></button>`).join('')}</div>`:'';
   box.querySelectorAll('[data-poi]').forEach(b=>b.onclick=()=>{const x=near[+b.dataset.poi];openPoi(x.key,x.name,x.lat,x.lng)});
 }
 async function openPoi(key,name,lat,lng){
@@ -349,7 +349,7 @@ function drawMap(codes,lmList){
     lmap.addLayer(clus);
     const pts=[];
     codes.forEach(c=>{const d=info[c].d,pl=d.place;if(pl.lat==null)return;
-      L.circle([pl.lat,pl.lng],{radius:pl.radius||200,color:'#e0533d',weight:1,fillOpacity:.06}).addTo(lmap);
+      L.circle([pl.lat,pl.lng],{radius:pl.radius||200,color:'#8e2430',weight:1,fillOpacity:.06}).addTo(lmap);
       clus.addLayer(L.marker([pl.lat,pl.lng],{icon:pinIcon('mine'),title:d.place.name}).on('click',()=>{location.hash='d-'+c}));pts.push([pl.lat,pl.lng])});
     (lmList||[]).forEach(l=>{clus.addLayer(L.marker([l.lat,l.lng],{icon:pinIcon('lm',l.n),title:l.name}).on('click',()=>{location.hash='lm-'+l.id}));pts.push([l.lat,l.lng])});
     if(here){L.circleMarker([here.lat,here.lng],{radius:8,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap)}
@@ -373,7 +373,7 @@ async function openPlaces(){
     const row=c=>{const i=info[c],d=i.d,ms=(d.members||[]).filter(v=>v!==me);const m=dist(c);
       const near=m!=null&&m<=d.place.radius;
       const sub=i.unread?'ページが届きました':i.st.k==='mine'?'あなたの番です':i.st.k==='theirs'?`${nameOf(i.st.holder,d)} さんの番`:i.st.k==='wait'?(d.mode==='group'?'仲間を待っています':'相手を待っています'):i.st.k==='closed'?'終わりました':'';
-      return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#e0533d'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここで開けます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
+      return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#8e2430'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここで開けます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
     app.innerHTML=`<div class="nav">${logo}<span class="sp"></span><a class="nbtn r" href="#about" aria-label="きまり">${IC.help}</a></div>
      <h1 class="big">場所</h1>
      <p class="lead" style="margin:0 20px 12px">駅や名所、大学に置かれた「みんなの日記」です。その場所から200m以内にいるときだけ、読んだり書いたりできます。</p>
