@@ -55,7 +55,7 @@ const logo=`<a class="logo" href="#shelf" aria-label="Duari 本棚へ"><svg view
 const CFG=window.DUARI_CONFIG||{};
 const APP_URL=CFG.appUrl||(location.origin+location.pathname);
 const NOSETUP='まだ準備ができていません（config.js に Supabase の情報が入っていません）。';
-const NOCONN='つながりませんでした。電波のよいところで開き直してください。';
+const NOCONN='つながりませんでした。開き直してください。';
 let sb=null,ready=false,failMsg='',user=null,me='',isOwner=false,noAdminYet=false,approved=false;
 let view='',unsub=[],tick=null,cur={},myList=[],info={},prof={},blocks=[],filter='all',query='';
 const myProf=()=>prof[me]||{};
@@ -65,18 +65,18 @@ let swReg=null;if('serviceWorker' in navigator)navigator.serviceWorker.register(
 const b64u=x=>{const b=atob((x+'='.repeat((4-x.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 const pushIsOn=()=>PUSH_OK&&Notification.permission==='granted'&&!!ls.get('push',0);
 async function pushSave(ask){
-  if(!PUSH_OK)throw IS_IOS&&!STANDALONE?'iPhoneでは、ホーム画面に追加したDuariから通知をオンにできます':'このスマホのブラウザは通知に対応していません';
-  if(ask){const r=await Notification.requestPermission();if(r!=='granted')throw '通知が許可されませんでした。スマホの「設定」でDuariの通知を許可してください'}
+  if(!PUSH_OK)throw IS_IOS&&!STANDALONE?'ホーム画面のDuariからオンにできます':'このスマホのブラウザは通知に対応していません';
+  if(ask){const r=await Notification.requestPermission();if(r!=='granted')throw '「設定」でDuariの通知を許可してください'}
   const reg=swReg||await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapid)});
   const j=sub.toJSON();await rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});ls.set('push',1);
 }
 async function pushOff(){ls.set('push',0);try{const reg=swReg||await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await rpc('delete_push_sub',{p_endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){console.warn(e)}}
-const PUSH_WHAT='日記が届いたとき、あなたの番が来たとき、「そっと知らせる」を押されたとき、毎日20時（あなたの番でまだ書いていないとき）にお知らせします。';
+const PUSH_WHAT='あなたの番や、日記が届いたときに知らせます。';
 const IOS_BROWSER=/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
 
 /* ---------- Supabase とのやりとり ---------- */
-const NETERR='うまくいきませんでした。通信を確かめて、もう一度試してください';
+const NETERR='うまくいきませんでした。もう一度どうぞ';
 async function rpc(fn,args={}){const {data,error}=await sb.rpc(fn,args);if(error){console.error(fn,error);throw error.code==='P0001'?error.message:NETERR}if(data&&typeof data==='object'&&data.error)throw data.error;return data}
 async function q(p){const {data,error}=await p;if(error){console.error(error);throw NETERR}return data}
 const urls={};
@@ -157,13 +157,13 @@ async function guardLite(fn,btn){if(!ready||!me){notReady();return}if(btn)btn.di
 
 /* ---------- 場所に置く日記 ---------- */
 const distTxt=m=>m<1000?`${Math.round(m)}m`:m<100000?`${(m/1000).toFixed(1)}km`:`${Math.round(m/1000).toLocaleString()}km`;
-function whereAmI(){return new Promise((ok,ng)=>{if(!navigator.geolocation)return ng('この端末では場所を使えません');navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>ng(e.code===1?'場所の利用が許可されていません。ブラウザの設定で、このページに位置情報を許可してください':'場所が分かりませんでした。空が見えるところで、もう一度どうぞ'),{enableHighAccuracy:true,timeout:15000,maximumAge:20000})})}
+function whereAmI(){return new Promise((ok,ng)=>{if(!navigator.geolocation)return ng('この端末では場所を使えません');navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>ng(e.code===1?'位置情報を許可してください':'場所が分かりませんでした。もう一度どうぞ'),{enableHighAccuracy:true,timeout:15000,maximumAge:20000})})}
 const isHere=d=>!d.place||cur.admin||(d.hereUntil||0)>_realNow();
 async function enterPlace(btn){guard(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();const r=await rpc('enter_place',{p_diary:cur.d.id,p_lat:c.latitude,p_lng:c.longitude});
   if(r.ok){toast('ひらきました（30分）');await cur.reload()}else explain(`<b>まだ遠いようです</b>「${esc(cur.d.place.name)}」まで あと約${distTxt(r.dist)}。${cur.d.place.radius}m以内に近づくと開けます。`)},btn)}
 async function setPlace(){
   const {d}=cur;
-  const ok=await ask(`<b>${d.place?'場所を変える':'このノートを場所に置く'}</b>駅や建物の名前を入れると、候補から選べます。メンバーは、そこから${200}m以内にいるときだけ読み書きできます。`,'さがす',{opts:`<input type="text" id="plN" maxlength="30" value="${esc(d.place?.name||'')}" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">`,check:()=>{if(!($('#plN')?.value||'').trim()){toast('場所の名前を入れてください');return false}return true}});
+  const ok=await ask(`<b>${d.place?'場所を変える':'このノートを場所に置く'}</b>`,'さがす',{opts:`<input type="text" id="plN" maxlength="30" value="${esc(d.place?.name||'')}" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">`,check:()=>{if(!($('#plN')?.value||'').trim()){toast('場所の名前を入れてください');return false}return true}});
   if(!ok)return;const name=($('#plN')?.value||'').trim();
   guard(async()=>{if(!name)throw '場所の名前を入れてください';let c=await choosePlace(name,true);if(!c)return;let here=c==='here';if(here){toast('いまの場所を確かめています…');const g=await whereAmI();c={lat:g.latitude,lng:g.longitude}}await rpc('set_place',{p_diary:d.id,p_name:name,p_lat:c.lat,p_lng:c.lng,p_here:here});toast('場所を決めました');await cur.reload()});
 }
@@ -195,7 +195,7 @@ function state(d,pages){
 const go=code=>{if(location.hash==='#d-'+code)route();else location.hash='d-'+code};
 function joinByCode(v,btn){guard(async()=>{const c=String(v||'').replace(/\s/g,'').toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))throw '6文字の合言葉を入れてください';const r=await rpc('join_diary',{p_code:c});approved=true;
   if(r.invite){toast('ようこそ。ノートをはじめられるようになりました');location.hash='start';return}go(r.code)},btn)}
-const INVITE_ONLY='<b>Duariは招待制です</b>使っている人から届いたリンクか、6文字の合言葉で参加すると、自分でもノートをはじめられるようになります。';
+const INVITE_ONLY='<b>Duariは招待制です</b>届いたリンクか合言葉で参加すると使えます。';
 async function randomMatch(){if(!approved){explain(INVITE_ONLY);return}const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
 
 /* ---------- shelf ---------- */
@@ -237,7 +237,7 @@ function drawShelf(){
   const all=Object.keys(info).filter(c=>!info[c].d.place).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
   $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><h3>まだノートがありません</h3><p>2人で、グループで、知らない誰かと。<br>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
-   <div class="card"><h3>合言葉をもらった人</h3><p>相手から届いた6文字の合言葉を入れると、そのノートに参加できます。</p><input type="text" id="jc2" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin2">参加する</button></div>`
+   <div class="card"><h3>合言葉をもらった人</h3><p>6文字の合言葉で参加します。</p><input type="text" id="jc2" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin2">参加する</button></div>`
    :(all>3?`<div class="chips" role="tablist">${[['all','すべて',all],['pair','2人',cnt('pair')],['group','グループ',cnt('group')],['random','知らない人',cnt('random')]].map(([k,l,n])=>`<button role="tab" data-f="${k}" class="${filter===k?'on':''}" aria-selected="${filter===k}">${l} ${n}</button>`).join('')}</div>`:'')
    +(grp('あなたの番',gos)+grp('相手の番',rest)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>');
   $('#list').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;drawShelf()});
@@ -272,7 +272,7 @@ async function searchPlace(name){
   const wait=1100-(Date.now()-lastGeo);if(wait>0)await new Promise(r=>setTimeout(r,wait));lastGeo=Date.now();
   let r;try{r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&accept-language=ja&q='+encodeURIComponent(name))}catch(e){throw '場所をさがせませんでした。少し待ってもう一度どうぞ'}
   if(!r.ok)throw '場所をさがせませんでした。少し待ってもう一度どうぞ';
-  const js=await r.json();if(!js.length)throw `「${name}」が見つかりませんでした。駅名や建物の名前で試してください`;
+  const js=await r.json();if(!js.length)throw `「${name}」が見つかりませんでした`;
   const SKIP=/^(subway_entrance|entrance|platform|stop_position|stop|gate|ticket|turnstile|exit|elevator|escalator|parking|parking_entrance|taxi|bicycle_parking|toilets|atm|vending_machine)$/;
   const items=js.filter(x=>!SKIP.test(x.type||'')&&x.category!=='boundary'&&!(x.category==='place'&&/^(country|state|province|region|county|city|town|municipality|district|quarter|suburb|city_block|neighbourhood)$/.test(x.type||''))&&!/(改札|出口|入口|口$|ホーム|番線|乗り場|のりば)/.test(x.name||'')).map(x=>({lat:+x.lat,lng:+x.lon,key:x.osm_type&&x.osm_id?`${x.osm_type}/${x.osm_id}`:null,
     name:String(x.name||x.display_name||'').split(',')[0].trim(),label:String(x.display_name||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,4).join('、'),
@@ -281,7 +281,7 @@ async function searchPlace(name){
   items.forEach(it=>{if(it.rank>=2&&/[ぁ-んァ-ヶ一-龠]$/.test(it.name)&&!/駅$/.test(it.name))it.name+='駅'});
   items.forEach(it=>{const rest=it.label.split('、').slice(1,3).join('、');it.label=it.name+(rest?`（${rest}）`:'')});
   const out=[];for(const it of items.sort((a,b)=>b.rank-a.rank)){const k=nz(it.name);if(out.some(o=>{const m=nz(o.name);return m===k&&distM(o,it)<1500}))continue;out.push(it)}
-  if(!out.length)throw `「${name}」が見つかりませんでした。駅名や建物の名前で試してください`;
+  if(!out.length)throw `「${name}」が見つかりませんでした`;
   return out.slice(0,10);
 }
 function choosePlace(name,withHere){return new Promise(async(ok,ng)=>{let list;try{toast('さがしています…');list=await searchPlace(name)}catch(e){return ng(e)}
@@ -301,7 +301,7 @@ function schedulePois(){clearTimeout(poiT);poiT=setTimeout(loadPois,300)}
 async function loadPois(){
   if(!lmap)return;
   if(poiEls){drawPois();return}
-  if(poiBusy)return;poiBusy=true;mapHint('駅や名所の印を読みこんでいます…');
+  if(poiBusy)return;poiBusy=true;mapHint('読みこみ中…');
   try{const rows=await rpc('poi_all',{});poiEls=(rows||[]).map(r=>({type:'wd',id:r[0],lat:+r[2],lon:+r[3],tags:{name:r[1]}}))}
   catch(e){poiBusy=false;const h=$('#pmh');if(h){h.innerHTML='駅や名所の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}return}
   poiBusy=false;if(lmap)drawPois();
@@ -320,7 +320,7 @@ function drawPois(){
       const it={n:nz,lat,lng,name,key:`${e.type}/${e.id}`};seen.push(it);
       add.push(L.marker([lat,lng],{icon:pinIcon('emp'),title:name,poi:true}).on('click',()=>openPoi(it.key,name,lat,lng)))});
     if(clus.addLayers)clus.addLayers(add);else add.forEach(m=>clus.addLayer(m));poiList=seen;
-    mapHint('ワイン色の印は、まだ何も書かれていない「みんなの日記」、緑は日記が書かれている場所です。数字の丸は、そのあたりにある印の数です。押すと近づきます。');
+    mapHint('緑は日記がある場所です。');
   }
   drawNear();
 }
@@ -334,7 +334,7 @@ function drawNear(){
 }
 async function openPoi(key,name,lat,lng){
   const d=here?distM(here,{lat,lng}):null;
-  const why=d==null?'':d<=200?'いまここにいるので、読んだり書いたりできます。':`いまの場所から 約${distTxt(d)}。読んだり書いたりできるのは200m以内に来たときです。`;
+  const why=d==null?'':d<=200?'いまここで開けます。':`あと約${distTxt(d)}。200m以内で開けます。`;
   if(!await ask(`<b>${esc(name)}</b>まだ何も書かれていない「みんなの日記」です。${why}`,'開く'))return;
   guard(async()=>{if(!approved)throw INVITE_ONLY;const id=await rpc('open_landmark',{p_key:key,p_name:name,p_lat:lat,p_lng:lng});location.hash='lm-'+id});
 }
@@ -376,11 +376,11 @@ async function openPlaces(){
       return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#8e2430'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここで開けます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
     app.innerHTML=`<div class="nav">${logo}<span class="sp"></span><a class="nbtn r" href="#about" aria-label="きまり">${IC.help}</a></div>
      <h1 class="big">場所</h1>
-     <p class="lead" style="margin:0 20px 12px">駅や名所、大学に置かれた「みんなの日記」です。その場所から200m以内にいるときだけ、読んだり書いたりできます。</p>
+     <p class="lead" style="margin:0 20px 12px">200m以内に行くと開ける日記です。</p>
      ${favLms.length?`<div class="sec">お気に入り</div><div class="grp">${[...favLms].sort((a,b)=>here?distM(here,a)-distM(here,b):0).map(l=>`<a class="nr" href="#lm-${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here?(distM(here,l)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,l))):'押すと開きます'}</p></div></a>`).join('')}</div>`:''}
      <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:#3c3c41"></p><div id="pnear"></div>
      <div class="sec">みんなの日記</div>
-     <div class="card"><p>駅や建物には、招待された人なら誰でも書ける「みんなの日記」があります。名前でさがすと出てきます。読むのも書くのも、その場所から200m以内で。</p>
+     <div class="card"><p>名前でさがせます。</p>
        <input type="text" id="lmQ" maxlength="40" placeholder="場所の名前（例：渋谷駅）" aria-label="さがす場所の名前"><button class="btn" id="lmS">さがす</button></div>
      ${lms.length?`<div class="grp">${[...lms].sort((a,b)=>here?distM(here,a)-distM(here,b):b.last-a.last).slice(0,30).map(l=>`<a class="nr" href="#lm-${esc(l.id)}"><span class="av pav" style="--c:#3f8f6e">${IC.place}</span><div class="nm"><div><b>${esc(l.name)}</b><span class="md">日記 ${l.n}件</span></div><p>${here?(distM(here,l)<=l.radius_m?'いまここで開けます':'あと約'+distTxt(distM(here,l))):'最終 '+dt(l.last)}</p></div></a>`).join('')}</div>`:''}
 `;
@@ -391,7 +391,7 @@ async function openPlaces(){
       const r=await rpc('create_diary',n===2?{p_mode:'pair',p_delivery:'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:'now',p_max:n,p_gname:name,p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});
       await rpc('set_place',{p_diary:r.id,p_name:name,p_lat:c.lat,p_lng:c.lng,p_here:!remote});go(r.code)};
     $('#lmQ').value=keepQ;
-    $('#lmS').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#lmQ').value.trim();if(!name)throw '場所の名前を入れてください';const c=await choosePlace(name,'lm');if(!c)return;if(!c.key)throw 'この場所には日記を置けません。ほかの候補を選んでください';const id=await rpc('open_landmark',{p_key:c.key,p_name:c.name||name,p_lat:c.lat,p_lng:c.lng});location.hash='lm-'+id},e.currentTarget);const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
+    $('#lmS').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#lmQ').value.trim();if(!name)throw '場所の名前を入れてください';const c=await choosePlace(name,'lm');if(!c)return;if(!c.key)throw 'ここには置けません';const id=await rpc('open_landmark',{p_key:c.key,p_name:c.name||name,p_lat:c.lat,p_lng:c.lng});location.hash='lm-'+id},e.currentTarget);const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
     tabs('places');
     drawMap(codes,lms);
   };
@@ -399,7 +399,7 @@ async function openPlaces(){
   if(!ready||!me)return;
   try{await Promise.all([refreshInfo(),loadLandmarks(),loadFavs()])}catch(e){}
   if(view==='places')draw();
-  if(!here&&!placesAsked){placesAsked=true;try{const c=await whereAmI();here={lat:c.latitude,lng:c.longitude};if(view==='places')draw()}catch(e){if(view==='places')mapHint('位置情報が使えないため、いまの場所が分かりません。地図を動かすか、名前でさがしてください。')}}
+  if(!here&&!placesAsked){placesAsked=true;try{const c=await whereAmI();here={lat:c.latitude,lng:c.longitude};if(view==='places')draw()}catch(e){if(view==='places')mapHint('いまの場所が分かりません。')}}
 }
 
 /* ---------- landmark memo ---------- */
@@ -417,19 +417,19 @@ async function openLandmark(id){
     const mine=ns.filter(n=>n.author===me);
     const fav=favSet.has(id);
     app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t">${esc(l.name)}</span><button class="nbtn r fav${fav?' on':''}" id="bFav" aria-pressed="${fav}" aria-label="${fav?'お気に入りから外す':'お気に入りに入れる'}">${fav?IC.starOn:IC.star}</button></div>
-     <div class="turn"><div class="row" style="flex-wrap:nowrap"><span class="av pav s" style="--c:#3f8f6e">${IC.place}</span><b>みんなの日記</b></div><p>招待された人なら誰でも、ここから${l.radius_m}m以内で読み書きできます。ペンネームと書いたことは、ここに来た人みんなに見えます。</p>${open&&!isOwner?`<div class="lt">${hm(until)}まで開いています</div>`:''}</div>
-     ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>この場所の近くで開けます</h3><p>「${esc(l.name)}」から${l.radius_m}m以内に来たら、下のボタンを押してください。開くと30分読み書きできます。${here?`<br><b>いまの場所から 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</b>`:''}</p><button class="btn" id="lmIn">いまの場所で開く</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
-     ${until<=Date.now()?`<div class="card"><p>管理人なので読めますが、書くにはこの場所で開く必要があります（テストモード中は、どこからでも開けます）。</p><button class="btn sub" id="lmIn">いまの場所で開く</button></div>`:`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="この場所に、ひとこと日記を書く（200字まで・1日1回）" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先など、自分が分かることは書かないでください。</p></div>`}
+     <div class="turn"><div class="row" style="flex-wrap:nowrap"><span class="av pav s" style="--c:#3f8f6e">${IC.place}</span><b>みんなの日記</b></div><p>${l.radius_m}m以内で読み書きできます。ここに来た人みんなに見えます。</p>${open&&!isOwner?`<div class="lt">${hm(until)}まで開いています</div>`:''}</div>
+     ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>この場所の近くで開けます</h3><p>${l.radius_m}m以内で開けます。${here?`<br><b>いまの場所から 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</b>`:''}</p><button class="btn" id="lmIn">いまの場所で開く</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
+     ${until<=Date.now()?`<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所で開く</button></div>`:`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="この場所に、ひとこと日記を書く（200字まで・1日1回）" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先は書かないでください。</p></div>`}
      <div class="sec">この場所の日記 ${ns.length?ns.length+'件':''}</div>
-     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}${n.author===me?'（あなた）':''}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}${n.hidden?'・非表示':''}</span></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}${n.author!==me?`<div class="row"><button data-lr="${esc(n.id)}">管理人に知らせる</button>${isOwner?`<button data-lh="${esc(n.id)}">${n.hidden?'表示にもどす':'非表示にする'}</button>`:`<button data-lb="${esc(n.author)}" style="color:#d70015">この人をブロック</button>`}</div>`:''}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。最初のひとことを置いてみませんか？</p>'}`}`;
+     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}${n.author===me?'（あなた）':''}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}${n.hidden?'・非表示':''}</span></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}${n.author!==me?`<div class="row"><button data-lr="${esc(n.id)}">管理人に知らせる</button>${isOwner?`<button data-lh="${esc(n.id)}">${n.hidden?'表示にもどす':'非表示にする'}</button>`:`<button data-lb="${esc(n.author)}" style="color:#d70015">この人をブロック</button>`}</div>`:''}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
     bindRx(app,load);
-     $('#bFav').onclick=e=>guardLite(async()=>{if(!approved)throw INVITE_ONLY;const on=await rpc('toggle_lm_fav',{p_lm:id});const b=$('#bFav');if(!b)return;if(on){favSet.add(id);favLms.unshift({id,name:l.name,lat:l.lat,lng:l.lng})}else{favSet.delete(id);favLms=favLms.filter(x=>x.id!==id)}b.classList.toggle('on',on);b.innerHTML=on?IC.starOn:IC.star;b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに入れる');toast(on?'お気に入りに入れました。「場所」タブの一番上に出ます':'お気に入りから外しました')},e.currentTarget);
+     $('#bFav').onclick=e=>guardLite(async()=>{if(!approved)throw INVITE_ONLY;const on=await rpc('toggle_lm_fav',{p_lm:id});const b=$('#bFav');if(!b)return;if(on){favSet.add(id);favLms.unshift({id,name:l.name,lat:l.lat,lng:l.lng})}else{favSet.delete(id);favLms=favLms.filter(x=>x.id!==id)}b.classList.toggle('on',on);b.innerHTML=on?IC.starOn:IC.star;b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに入れる');toast(on?'お気に入りに入れました':'お気に入りから外しました')},e.currentTarget);
     $('#lmIn')&&($('#lmIn').onclick=e=>guard(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();const r=await rpc('enter_landmark',{p_id:id,p_lat:c.latitude,p_lng:c.longitude});
       if(r.ok){toast('ひらきました（30分）');await load()}else explain(`<b>まだ遠いようです</b>「${esc(l.name)}」まで あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくと開けます。`)},e.currentTarget));
     $('#lmW')&&($('#lmW').onclick=e=>guard(async()=>{const t=$('#lmT').value.trim();if(!t)throw 'なにか書いてから置きましょう';await rpc('write_landmark_note',{p_id:id,p_body:t});toast('日記を書きました');await load()},e.currentTarget));
     app.querySelectorAll('[data-lr]').forEach(b=>b.onclick=async()=>{const ok=await ask('<b>この日記を管理人に知らせますか？</b>理由を選んでください。書いた人には伝わりません。','知らせる',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
       const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:b.dataset.lr,p_reason:w});toast('管理人に知らせました')})});
-    app.querySelectorAll('[data-lb]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>この人をブロックしますか？</b>この人の場所の日記が見えなくなり、知らない人モードでもつながらなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:b.dataset.lb});toast('ブロックしました');await load()})});
+    app.querySelectorAll('[data-lb]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>この人をブロックしますか？</b>この人の日記が見えなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:b.dataset.lb});toast('ブロックしました');await load()})});
     app.querySelectorAll('[data-lh]').forEach(b=>b.onclick=()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:b.dataset.lh});await load()}));
   };
   load();
@@ -444,7 +444,7 @@ async function showNews(){
   if(tourDone)await tourDone;
   await loadNews();const un=unseenNews();if(!un.length||!myProf().name)return;
   const top=un.slice(0,3);
-  await explain(`<b>お知らせ${un.length>1?`（${un.length}件）`:''}</b>`+top.map(n=>`<div style="text-align:left;margin-top:10px"><b style="font-size:15px">${esc(n.title)}</b><span style="display:block;font-size:14px;line-height:1.55">${esc(n.body)}</span></div>`).join('')+(un.length>3?`<div style="margin-top:10px;font-size:14px">ほかのお知らせは、本棚の右上のベルから見られます。</div>`:''));
+  await explain(`<b>お知らせ${un.length>1?`（${un.length}件）`:''}</b>`+top.map(n=>`<div style="text-align:left;margin-top:10px"><b style="font-size:15px">${esc(n.title)}</b><span style="display:block;font-size:14px;line-height:1.55">${esc(n.body)}</span></div>`).join('')+(un.length>3?`<div style="margin-top:10px;font-size:14px"></div>`:''));
   ls.set('newsSeen',Date.parse(news[0].at));if(view==='shelf')openShelf();
 }
 async function openNews(){
@@ -466,18 +466,18 @@ function openStart(){
      <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
      <button class="btn" id="bJoin">参加する</button></div>`;tabs('start');$('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);return}
   app.innerHTML=`<div class="nav"><span class="t">はじめる</span></div>
-   <div class="card"><h3>合言葉をもらった人</h3><p>相手から届いた6文字の合言葉を入れると、そのノートに参加できます。</p>
+   <div class="card"><h3>合言葉をもらった人</h3><p>6文字の合言葉で参加します。</p>
      <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
      <button class="btn sub" id="bJoin">参加する</button></div>
-   <div class="card"><h3>2人で</h3><p>恋人や友達と1冊。リンクか合言葉を相手に送ります。</p>
+   <div class="card"><h3>2人で</h3><p>恋人や友達と1冊。</p>
      <div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div>
      <button class="btn" id="bPair">2人のノートをつくる</button></div>
    <div class="card"><h3>グループで</h3><p>3〜6人で回し書き。参加した順に回ります。</p>
      <input type="text" id="gn" maxlength="16" placeholder="グループの名前（例：大学の4人）" aria-label="グループの名前">
      <div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div>
      <button class="btn sub" id="bGrp">グループのノートをつくる</button></div>
-   <div class="card"><h3>みんなの日記</h3><p>駅や名所、大学には、その場所の近くでだけ読み書きできる「みんなの日記」があります。下の「場所」タブの地図から開けます。</p><a class="btn sub" href="#places">場所タブへ</a></div>
-   <div class="card"><h3>知らない誰かと</h3><p>ペンネームだけで文通。ノートは8時間後に届きます。</p><a class="btn sub" href="#stranger">誰かとつながる</a></div>`;
+   <div class="card"><h3>みんなの日記</h3><p>「場所」タブから開けます。</p><a class="btn sub" href="#places">場所タブへ</a></div>
+   <div class="card"><h3>知らない誰かと</h3><p>ペンネームで文通。</p><a class="btn sub" href="#stranger">誰かとつながる</a></div>`;
   tabs('start');
   $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
   $('#bGrp').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'group',p_delivery:'now',p_max:+document.querySelector('input[name=gm]:checked').value,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
@@ -486,9 +486,9 @@ function openStart(){
 function openStranger(){
   view='stranger';stopSubs();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#start" aria-label="もどる">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
-   <div class="warn"><b>個人情報は書かないでください。</b><br>本名・連絡先・住所・学校や職場など、自分が特定される情報は書かないでください。</div>
-   <div class="card"><h3>守ってくれる仕組み</h3><p>・嫌なページは「知らせる」で管理人に伝えられます<br>・「ブロック」すると、その人とは二度とつながりません<br>・いつでも、このノートを終わりにできます<br>・写真のアイコンは出ず、名前の1文字だけが見えます<br>・相手に見えるのは、国旗と現地の時刻まで。町や住所は分かりません</p></div>
-   <div class="card"><p>同じボタンを押した誰かと、2人で1冊。日記は書いて8時間後に届き、最初のページにはお題が出ます。すでにノートを交換している人とはつながりません。</p></div>
+   <div class="warn">本名・連絡先・住所は書かないでください。</div>
+   <div class="card"><p>写真は出ません。いやな相手はブロックできます。</p></div>
+   <div class="card"><p>誰かと2人で1冊。日記は8時間後に届きます。</p></div>
    <button class="btn" id="bRand">誰かとつながる</button>`;
   tabs('start');
   $('#bRand').onclick=e=>guard(randomMatch,e.currentTarget);
@@ -507,18 +507,18 @@ function openMe(){
   const draw=()=>{
     app.innerHTML=`<div class="nav">${first?'<span class="nbtn"></span>':`<a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a>`}<span class="t">${first?'':'プロフィール'}</span><span class="nbtn"></span></div>
      ${first?`<h1 class="big">ようこそ</h1><p class="lead">1日1ページ。相手が書くまで、次は開けない交換日記。</p>
-     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>1ページは1日、みんなの日記が並ぶ</li><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>iPhoneでは、Safariで開いたDuariと、ホーム画面に追加したDuariは別々になります。共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
+     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>1ページは1日、みんなの日記が並ぶ</li><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
      <div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
       <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
-     <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけ。知らない人とのノートでは、写真は出ません。</p></div>
+     <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけです。</p></div>
      <button class="btn" id="save">${first?'はじめる':'保存する'}</button>
-     ${first?'':`<div class="sec">スマホの通知</div><div class="card"><p>${pushIsOn()?'<b>オンになっています。</b>':''}${PUSH_WHAT}${!PUSH_OK&&IS_IOS&&!STANDALONE?'<br>iPhoneでは、ホーム画面に追加したDuariから設定できます。':''}</p><button class="btn sub" id="bPush">${pushIsOn()?'通知をオフにする':'通知をオンにする'}</button></div>`}
+     ${first?'':`<div class="sec">スマホの通知</div><div class="card"><p>${pushIsOn()?'<b>オンになっています。</b>':''}${PUSH_WHAT}${!PUSH_OK&&IS_IOS&&!STANDALONE?'<br>ホーム画面のDuariから設定できます。':''}</p><button class="btn sub" id="bPush">${pushIsOn()?'通知をオフにする':'通知をオンにする'}</button></div>`}
      <div class="sec">ほかの端末でも使う</div>
-     <div class="card">${anon?`<p>いまは、この端末だけで使っています。メールを登録しておくと、機種変更やほかの端末でも同じノートを開けます。</p>
+     <div class="card">${anon?`<p>メールを登録すると、機種変更しても続けられます。</p>
        <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
-       <button class="btn sub" id="bEm">メールを登録する</button>`:`<p>登録したメール：<b>${esc(mail)}</b><br>ほかの端末では「メールでログイン」から、このメールで入れます。</p>`}
+       <button class="btn sub" id="bEm">メールを登録する</button>`:`<p>登録したメール：<b>${esc(mail)}</b><br>ほかの端末では「メールでログイン」から。</p>`}
        ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'前に使っていた人は、メールでログイン':'別のメールでログインする'}</button></div>
-     ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>まだ管理人がいません。アプリを作った人が、管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`;
+     ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`;
     const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
     $('#pick').onclick=pk;$('#pick2').onclick=pk;
     $('#bPush')&&($('#bPush').onclick=e=>guardLite(async()=>{if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}const n=$('#pn').value;draw();$('#pn').value=n},e.currentTarget));
@@ -531,7 +531,7 @@ function openMe(){
       const {error}=await sb.auth.updateUser({email:em},{emailRedirectTo:APP_URL});if(error){console.error(error);throw /already/i.test(error.message)?'そのメールはもう使われています。「メールでログイン」をどうぞ':'送れませんでした。少し待ってもう一度どうぞ'}
       explain('<b>確認のメールを送りました</b>届いたメールのリンクを開くと、登録が終わります。')},e.currentTarget));
     $('#bLogin').onclick=emailLogin;
-    $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の合言葉</b>管理人は、すべてのノートを読めて、通報への対応ができます。','管理人になる',{opts:'<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="管理人の合言葉" aria-label="管理人の合言葉">'}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;toast('管理人になりました');location.hash='admin'},e.currentTarget));
+    $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の合言葉</b>','管理人になる',{opts:'<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="管理人の合言葉" aria-label="管理人の合言葉">'}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;toast('管理人になりました');location.hash='admin'},e.currentTarget));
   };
   draw();tabs('');
 }
@@ -540,7 +540,7 @@ async function emailLogin(){
   if(!ok)return;const em=($('#lem')?.value||'').trim();if(!/^\S+@\S+\.\S+$/.test(em)){toast('メールアドレスを確かめてください');return}
   const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:APP_URL}});
   if(error){console.error(error);toast(/not found|signups not allowed/i.test(error.message)?'そのメールは登録されていません':'送れませんでした。少し待ってもう一度どうぞ');return}
-  const ok2=await ask('<b>メールを送りました</b>メールのリンクを開くか、メールに書かれた数字を入れてください。','ログイン',{opts:'<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="メールに書かれた数字" aria-label="数字">'});
+  const ok2=await ask('<b>メールを送りました</b>メールの数字を入れてください。','ログイン',{opts:'<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="メールに書かれた数字" aria-label="数字">'});
   if(!ok2)return;const code=($('#otp')?.value||'').replace(/\D/g,'');if(!code)return;
   const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:'email'});
   if(e2){console.error(e2);toast('数字がちがうか、時間が切れました');return}
@@ -553,16 +553,16 @@ function openAbout(){
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">きまり</span><span class="nbtn"></span></div>
    <button class="btn sub" id="bTour" style="margin:4px 16px 14px;width:calc(100% - 32px)">使い方の案内を見る</button>
    <div class="grp"><ul class="rules">
-    <li>1ページは1日。みんなの日記が並びます<span>それぞれ自分の1日を、400字まで1回だけ書きます。グループなら全員分が並びます。</span></li>
-    <li>相手が書くまで、次は書けない<span>ノートは順番に回ります。書いた日記は、その日のページに入ります。</span></li>
-    <li>書かなかった日は空いたまま<span>番の人が書かずに日が変わると、その日の欄は空いたまま次の日へ。日付はノートの「日付の基準」の国の0時で変わります。</span></li>
-    <li>書けない日が続いたら、次の人へ<span>番が来た次の日いっぱいまでに書かないと、番は次の人（2人なら相手）に回ります。「…」から、番の人にそっと知らせることもできます（1日1回）。</span></li>
-    <li>届けた日記は書き直せない<span>手書きの日記と同じです。</span></li>
-    <li>1冊は1か月<span>はじめて書いた日が1ページ目で、その月の末日まで。月が変わると次の冊に進みます。</span></li>
-    <li>届くまでの時間を選べる<span>すぐ届くか、ひと晩（8時間）おいて届くか。知らない人とは8時間です。</span></li>
-    <li>管理人がいます<span>安全のため、管理人はすべてのノートを読むことができます。困ったときは「…」の「管理人に知らせる」から伝えられます。</span></li>
+    <li>1ページは1日。みんなの日記が並びます<span>400字まで、1日1回。</span></li>
+    <li>相手が書くまで、次は書けない</li>
+    <li>書かなかった日は空いたまま</li>
+    <li>書けない日が続いたら、次の人へ<span>次の日までに書かないと回ります。</span></li>
+    <li>届けた日記は書き直せない</li>
+    <li>1冊は1か月</li>
+    <li>届くまでの時間を選べる<span>すぐか、8時間後。</span></li>
+    <li>管理人がいます<span>安全のため、すべてのノートを読めます。</span></li>
    </ul></div>
-   <div style="padding:4px 16px 24px"><a class="btn sub" href="guide.html" style="display:block;text-align:center;text-decoration:none">使い方ガイドを見る</a></div>`;
+   <div style="padding:16px 16px 24px"><a class="btn sub" href="guide.html" style="display:block;text-align:center;text-decoration:none">使い方ガイドを見る</a></div>`;
   tabs('');$('#bTour').onclick=()=>showTour();
 }
 
@@ -653,7 +653,7 @@ function drawDiary(){
   if(cur.pi==null||cur.piLen!==vis.length){cur.piLen=vis.length;cur.pi=fu>=0?fu:sheets.length-1}
   const pi=Math.max(0,Math.min(cur.pi,sheets.length-1));const cs=sheets[pi];const cu=cs?cs.es.find(unread):null;
   const head={mine:'あなたの番',tomorrow:'今日はもう書きました',theirs:`${nameOf(st.holder,d)} さんの番`,transit:st.mine?'配達中':'ノートが向かっています',wait:d.mode==='random'?'つながる相手を探しています':grp?'仲間を待っています':'相手を待っています',full:`${monthOf(d,pages)}月のノートを書き終えました`,closed:'この交換日記は終わりました',admin:'管理人として閲覧中'}[st.k];
-  const sub=fuE?`${nameOf(fuE.author,d)} さんから新しいページが届いています`:{mine:'今日のページに、あなたの日記を書きましょう',tomorrow:'相手が書いたら、明日のページに書けます',theirs:(grp?'ノートは順番に回ります':'返ってくるまで、次のページは書けません')+(d.skipDays>0?`。${d.skipDays===1?'明日いっぱい':d.skipDays+'日'}書かないと、${grp?'次の人':'あなた'}に番が回ります`:''),transit:last?`あと${left(last.deliverAt-now)}で届きます`:'',wait:d.mode==='random'?'誰かが「誰かとつながる」を押すと、このノートにつながります。すでにノートを交換している人とはつながりません。閉じても大丈夫です':grp?`このリンクを仲間に送ってください（${ms.length}/${d.max}人。2人そろえば書けます）`:'このリンクを相手に送ってください',full:'この1冊は本棚にしまわれました',closed:d.closedBy==='admin'?'管理人によって閉じられました':'',admin:'参加者には、あなたが読んだことは表示されません'}[st.k]||'';
+  const sub=fuE?`${nameOf(fuE.author,d)} さんから新しいページが届いています`:{mine:'今日のページに、あなたの日記を書きましょう',tomorrow:'相手が書いたら、明日のページに書けます',theirs:(grp?'ノートは順番に回ります':'返ってくるまで、次のページは書けません')+(d.skipDays>0?`。${d.skipDays===1?'明日いっぱい':d.skipDays+'日'}書かないと、${grp?'次の人':'あなた'}に番が回ります`:''),transit:last?`あと${left(last.deliverAt-now)}で届きます`:'',wait:d.mode==='random'?'つながるまで待ちます。閉じても大丈夫です':grp?`リンクを仲間に送ってください（${ms.length}/${d.max}人）`:'このリンクを相手に送ってください',full:'この1冊は本棚にしまわれました',closed:d.closedBy==='admin'?'管理人によって閉じられました':'',admin:'参加者には、あなたが読んだことは表示されません'}[st.k]||'';
   let dock='';
   if(cu)dock=`<button class="btn" id="dk" data-a="open">ひらいて読む</button>`;
   else if(fu>=0)dock=`<button class="btn" id="dk" data-a="jump">届いたページを読む</button>`;
@@ -670,15 +670,15 @@ function drawDiary(){
   const page=locked?'':cs?`<article class="page"><div class="pgh"><b>${cs.g}ページ目</b><span>${esc(flag(baseCc(d)))} ${esc(jd(dateOfDay(cs.g)))}${isToday?'・今日':''}</span></div>${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t">${esc(title)}</span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
    <div class="turn"><div class="row" style="flex-wrap:nowrap">${grp?gIcon(d,'s'):pid?av(pid,d,'s'):''}<b>${esc(head)}</b></div>${sub?`<p>${esc(sub)}</p>`:''}${placeLine}${(ms=>{const zs=[];ms.forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?`<div class="lt">${grp?'みんな':'相手'}のいま　${zs.map(x=>`${esc(flag(x.cc))} ${esc(tzTime(Date.now(),x.z))}`).join('　')}</div>`:''})((d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz))}</div>
-   ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><button class="btn sub" id="cp">リンクをコピー</button><p>相手はリンクを開いて「参加する」を押すだけ。リンクが使えないときは、Duariの「はじめる」で合言葉を入れても参加できます。</p></div>`:''}
-   ${d.mode==='random'&&!cur.admin&&pages.length<3?'<div class="warn">知らない人とのノートです。本名・連絡先・住所など、自分が特定される情報は書かないでください。</div>':''}
+   ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><button class="btn sub" id="cp">リンクをコピー</button><p>リンクを開くだけで参加できます。</p></div>`:''}
+   ${d.mode==='random'&&!cur.admin&&pages.length<3?'<div class="warn">本名や連絡先は書かないでください。</div>':''}
    ${locked?`<div class="env"><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b>「${esc(d.place.name)}」に置いてある日記です</b><p>${d.place.radius}m以内に来ると、読んだり書いたりできます。</p><button class="btn" id="bHere" style="max-width:280px">いまの場所で開く</button></div>`
    :page?`<div id="vw">${page}</div>${dock?`<div class="dock">${dock}</div>`:''}
     <div class="flip"><button id="pv" aria-label="前のページ" ${pi<=0?'disabled':''}>${IC.back}</button><span>${esc(jd(dateOfDay(cs.g)))}・${cs.g} / ${totalOf(d,pages)}ページ</span><button id="nx" aria-label="次のページ" ${pi>=sheets.length-1?'disabled':''}>${IC.chev}</button></div>
     <div class="dots" aria-hidden="true">${dots}</div>
     <div class="legend"><span><i class="me"></i>${grp?'全員':'2人とも'}書いた日</span><span><i></i>書いていない人がいる日</span>${fu>=0?'<span><i class="new"></i>まだ読んでいない</span>':''}</div>`
    :`<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>${dock?`<div class="dock">${dock}</div>`:''}`}
-   ${st.k==='transit'&&!st.mine&&last?`<p class="empty">${esc(nameOf(last.author,d))} さんの${pDay(last,d,pages)}ページ目の日記は、あと${esc(left(last.deliverAt-now))}で届きます。</p>`:''}`;
+   ${st.k==='transit'&&!st.mine&&last?`<p class="empty">あと${esc(left(last.deliverAt-now))}で届きます。</p>`:''}`;
   const goP=i=>{const n=Math.max(0,Math.min(i,sheets.length-1));if(n===cur.pi)return;const d=n>cur.pi?'n':'p';cur.pi=n;drawDiary();const v=$('#vw');if(v){v.classList.add('sl-'+d)}};
   const openP=n=>{const o=ls.get('opened-'+code,{});o[n]=1;ls.set('opened-'+code,o);if(info[code])info[code].unread=false;drawDiary()};
   $('#pv')&&($('#pv').onclick=()=>goP(pi-1));$('#nx')&&($('#nx').onclick=()=>goP(pi+1));
@@ -703,7 +703,7 @@ function tzPicker(){
   const add=(tz,cc,who)=>{if(!tz||seen.has(tz))return;seen.add(tz);opts.push({label:`${flag(cc||TZC[tz])} ${tzName(tz)}${who?'・'+who:''}${tz===baseTz(d)?'　✓':''}`,go:()=>guard(async()=>{await rpc('set_diary_tz',{p_diary:d.id,p_tz:tz,p_cc:cc||TZC[tz]||null});toast('日付の基準を変えました');cur.reload()})})};
   (d.members||[]).forEach(id=>add(prof[id]?.tz,prof[id]?.cc,id===me?'あなた':nameOf(id,d)+' さん'));
   add(myTz,myCc,'この端末');
-  sheet([{hint:'ページの日付・1日1回・月の区切りを、どこの時間で数えるかを選びます。書いた人の国旗と現地時刻は、そのまま残ります。'},...opts]);
+  sheet([{hint:'どこの国の日付で数えるかを選びます。'},...opts]);
 }
 function moreMenu(st,cp){
   const {d,code}=cur;const grp=d.mode==='group';const pid=(d.members||[]).find(v=>v!==me);const items=[];
@@ -725,12 +725,12 @@ async function endDiary(){
   const {d}=cur;const grp=d.mode==='group';const solo=(d.members||[]).length<2;
   if(grp&&!solo){if(!await ask('<b>このノートからぬけますか？</b>ノートはほかの仲間で回り続けます。','ぬける',{red:true}))return;
     return guard(async()=>{await rpc('leave_diary',{p_diary:d.id});location.hash='shelf'})}
-  if(!await ask(solo?'<b>このノートを消しますか？</b>まだ誰も参加していないので、本棚から消えます。':'<b>この交換日記を終わりにしますか？</b>ふたりとも新しいページを書けなくなります。読み返しはできます。',solo?'消す':'終わりにする',{red:true}))return;
+  if(!await ask(solo?'<b>このノートを消しますか？</b>まだ誰も参加していないので、本棚から消えます。':'<b>この交換日記を終わりにしますか？</b>読み返しはできます。',solo?'消す':'終わりにする',{red:true}))return;
   guard(async()=>{const r=await rpc('close_diary',{p_diary:d.id});if(r==='deleted')location.hash='shelf';else cur.reload()});
 }
 async function blockPartner(pid){
   const {d}=cur;
-  if(!await ask(`<b>${esc(nameOf(pid,d))} さんをブロックしますか？</b>この交換日記は終わりになり、この人とは二度とつながりません。相手には「終わりました」とだけ表示されます。`,'ブロック',{red:true}))return;
+  if(!await ask(`<b>${esc(nameOf(pid,d))} さんをブロックしますか？</b>この人とは二度とつながりません。`,'ブロック',{red:true}))return;
   guard(async()=>{await rpc('block_user',{p_diary:d.id,p_user:pid});blocks=[...new Set([...blocks,pid])];toast('ブロックしました');cur.reload()});
 }
 async function groupSettings(){
@@ -780,7 +780,7 @@ function startWriting(){
 /* ---------- report ---------- */
 async function report(n){
   let reason='';
-  const ok=await ask('<b>管理人に知らせる</b>このページの文章と理由が、管理人に送られます。相手には伝わりません。','送る',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){toast('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
+  const ok=await ask('<b>管理人に知らせる</b>相手には伝わりません。','送る',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){toast('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
   if(!ok)return;
   guard(async()=>{await rpc('report_page',{p_diary:cur.d.id,p_n:n,p_reason:reason});toast('管理人に知らせました。ありがとうございます')});
 }
@@ -791,7 +791,7 @@ const dt=t=>{if(!t)return '—';const d=new Date(t);return `${d.getMonth()+1}/${
 function askText(msg,def){return ask(msg,'送る',{opts:`<textarea id="askT" class="ta" style="min-height:90px;background:var(--fill);border-radius:10px;padding:8px">${esc(def)}</textarea>`}).then(ok=>ok?($('#askT')?.value||'').trim()||null:null)}
 function testCard(){
   const on=TEST;
-  return `<div class="sec">テストモード</div><div class="card"><p>${on?'<b>オン</b>：テスト用のノートでは、番や1日1回を気にせず、誰としてでも書けます。本物のノートはふだんどおりです。':'オフ：オンにすると、テスト用のノートで制限なしに試せます。ほかの人のノートには影響しません。'}</p>
+  return `<div class="sec">テストモード</div><div class="card"><p>${on?'<b>オン</b>：テストノートは制限なしで書けます。':'オフ'}</p>
    <button class="btn ${on?'sub':''}" id="tOn">${on?'テストモードをオフにする':'テストモードをオンにする'}</button>
    ${on?`<div class="sec" style="margin:8px 0 0">テスト用のデータ</div>
    <button class="btn sub" id="tPair">2人のテストノートを作る</button>
@@ -805,18 +805,18 @@ function bindTest(act){
   const setOff=n=>{ls.set('testoff',n);location.hash='admin';location.reload()};
   $('#tOn')&&($('#tOn').onclick=async()=>{
     if(!TEST){try{await rpc('admin_test_start')}catch(e){toast(typeof e==='string'?e:NETERR);return}ls.set('testmode',true);location.hash='admin';location.reload();return}
-    if(!await ask('<b>テストモードをオフにしますか？</b>テストノート・テスト相手と、テストモード中に書いた日記・リアクションなどを全部消します。テストモードの前からある本物のノートは消えません。','オフにして消す',{red:true}))return;
+    if(!await ask('<b>テストモードをオフにしますか？</b>テスト中のデータを全部消します。本物のノートは残ります。','オフにして消す',{red:true}))return;
     try{const r=await rpc('admin_test_end');ls.set('testmode',false);ls.set('testoff',0);ls.set('clrMsg',`テストのデータを消しました（ノート${r.diaries}冊・日記${r.pages}件・場所の日記${r.memos}件・リアクション${r.reactions}件）`);location.hash='admin';location.reload()}catch(e){toast(typeof e==='string'?e:NETERR)}});
   $('#tPair')&&($('#tPair').onclick=()=>act(async()=>{const r=await rpc('admin_make_test',{p_n:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},'2人のテストノートを作りました'));
   $('#tGrp')&&($('#tGrp').onclick=()=>act(async()=>{const r=await rpc('admin_make_test',{p_n:3,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},'3人のテストノートを作りました'));
-  $('#tWait')&&($('#tWait').onclick=()=>act(()=>rpc('admin_make_wait'),'テスト相手が待っています。「はじめる」→「誰かとつながる」で試せます'));
+  $('#tWait')&&($('#tWait').onclick=()=>act(()=>rpc('admin_make_wait'),'テスト相手が待っています'));
   $('#tP1')&&($('#tP1').onclick=()=>setOff(TOFF+1));$('#tP7')&&($('#tP7').onclick=()=>setOff(TOFF+7));$('#tP0')&&($('#tP0').onclick=()=>setOff(0));
   $('#tClr')&&($('#tClr').onclick=async()=>{if(await ask('<b>テスト用のデータを全部消しますか？</b>テストノートとテスト相手が消えます。本物のノートは消えません。','消す',{red:true}))act(async()=>{const n=await rpc('admin_clear_test');toast(n+'冊のテストノートとテスト相手を消しました')},'消しました')});
 }
 async function openAdmin(){
   view='admin';stopSubs();tabs('admin');
   {const m=ls.get('clrMsg','');if(m){ls.set('clrMsg','');setTimeout(()=>toast(m),400)}}
-  app.innerHTML=`<div class="nav"><span class="t">管理人</span></div><p class="lead" style="margin-top:4px">あなただけに見える画面です。どのノートも「読む」から本文を読めます。</p><div id="adm"><p class="empty">集計しています…</p></div>`;
+  app.innerHTML=`<div class="nav"><span class="t">管理人</span></div><div id="adm"><p class="empty">集計しています…</p></div>`;
   try{
     const [dr,rr,bq,nq,pr]=await Promise.all([q(sb.from('diaries').select(DSEL).order('created_at',{ascending:false}).limit(1000)),q(sb.from('reports').select('*').order('at',{ascending:false}).limit(500)),sb.from('blocks').select('*',{count:'exact',head:true}),q(sb.from('bans').select('*')),q(sb.from('profiles').select('id,name,photo,tz,cc'))]);
     banned=new Set(nq.filter(x=>!x.until||Date.parse(x.until)>Date.now()).map(x=>x.user_id));
@@ -836,7 +836,7 @@ function drawAdmin(){
   if(view!=='admin')return;const {ds,reps,nb}=adm;
   const users=new Set(ds.filter(d=>!d.test).flatMap(d=>d.members||[]));const open=reps.filter(x=>!x.handled);const by=k=>ds.filter(d=>d.mode===k).length;
   const dname=d=>d.mode==='group'?(d.gname||'グループ'):(d.members||[]).map(id=>nameOf(id,d)).join(' と ')||'—';
-  $('#adm').innerHTML=`<div class="sec">お知らせ</div><div class="card"><p>新しい機能や直したところを、みんなに知らせます。次に開いたときに表示され、通知がオンの人にはスマホにも届きます。</p><input type="text" id="anT" maxlength="60" placeholder="見出し（例：写真が送れるようになりました）" aria-label="見出し"><textarea class="ta" id="anB" maxlength="1000" placeholder="くわしく" aria-label="本文" style="min-height:90px"></textarea><button class="btn sub" id="anP">お知らせを出す</button><a class="linkbtn" href="#news" style="align-self:flex-start">これまでのお知らせ</a></div><div class="sec">招待</div><div class="card"><p>Duariは招待制です。ノートのリンクで参加した人のほか、ここで作る「招待の合言葉」を入れた人も使えるようになります。</p><button class="btn sub" id="bInv">招待の合言葉をつくる（1人用）</button></div>`+testCard()+`<div class="tiles"><div class="tile ${open.length?'alert':''}"><b>${open.length}</b><span>未対応のお知らせ</span></div><div class="tile"><b>${users.size}</b><span>利用者</span></div><div class="tile"><b>${ds.length}</b><span>ノート（2人 ${by('pair')}・グループ ${by('group')}・知らない人 ${by('random')}）</span></div><div class="tile"><b>${nb}</b><span>ブロック</span></div></div>
+  $('#adm').innerHTML=`<div class="sec">お知らせ</div><div class="card"><p>みんなに知らせます。</p><input type="text" id="anT" maxlength="60" placeholder="見出し（例：写真が送れるようになりました）" aria-label="見出し"><textarea class="ta" id="anB" maxlength="1000" placeholder="くわしく" aria-label="本文" style="min-height:90px"></textarea><button class="btn sub" id="anP">お知らせを出す</button><a class="linkbtn" href="#news" style="align-self:flex-start">これまでのお知らせ</a></div><div class="sec">招待</div><div class="card"><p>この合言葉を入れた人が使えるようになります。</p><button class="btn sub" id="bInv">招待の合言葉をつくる（1人用）</button></div>`+testCard()+`<div class="tiles"><div class="tile ${open.length?'alert':''}"><b>${open.length}</b><span>未対応のお知らせ</span></div><div class="tile"><b>${users.size}</b><span>利用者</span></div><div class="tile"><b>${ds.length}</b><span>ノート（2人 ${by('pair')}・グループ ${by('group')}・知らない人 ${by('random')}）</span></div><div class="tile"><b>${nb}</b><span>ブロック</span></div></div>
    <div class="sec">お知らせ</div><div class="grp">${reps.length?reps.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.lmNote?'みんなの日記':`ノート ${esc(x.diary)} の${esc(x.n||'')}番目の日記`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span style="color:#3c3c41">書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（利用停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.diary?`<a href="#d-${esc(x.diary)}">ノートを読む</a>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">日記の表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'日記を表示にもどす':'この日記を非表示'}</button>`:''}${x.author?`<button data-warn="${esc(x.author)}">書いた人に注意する</button>${banned.has(x.author)?`<button data-unban="${esc(x.author)}">利用を再開する</button>`:`<button data-ban="${esc(x.author)}" style="color:#d70015">利用を止める</button>`}<button data-out="${esc(x.author)}" style="color:#d70015">退会させる</button>`:''}${x.diaryId?`<button data-close="${esc(x.diaryId)}">ノートを閉じる</button>`:''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにして知らせる</button>`}</div></div>`).join(''):'<p class="empty">まだお知らせはありません。</p>'}</div>
    <div class="sec">ノート（新しい順）</div><div class="grp">${ds.slice(0,200).map(d=>`<div class="ai"><div class="h"><b>${esc(dname(d))}</b><span class="pill ${d.closed?'':'open'}" style="${d.closed?'':'background:var(--fill);color:var(--ink)'}">${d.closed?'終わり':'使用中'}</span></div><span style="color:var(--sub)">${d.test?'テスト・':''}${esc(MODE[d.mode]||'')}・${(d.members||[]).length}/${d.max||2}人・${d.last?.n||0}件・最終 ${dt(d.last?.at)}${d.mode==='random'?'':`・合言葉 ${esc(d.code)}`}</span><div class="row"><a href="#d-${esc(d.code)}">読む</a>${d.closed?`<button data-reopen="${esc(d.id)}">再開する</button>`:`<button data-close="${esc(d.id)}">閉じる</button>`}</div></div>`).join('')||'<p class="empty">まだノートはありません。</p>'}</div>`;
   const act=async(fn,msg)=>{try{await fn();toast(msg);if(view==='admin')openAdmin()}catch(e){console.error(e);toast(typeof e==='string'?e:'できませんでした')}};
@@ -849,9 +849,9 @@ function drawAdmin(){
   app.querySelectorAll('[data-hide]').forEach(b=>b.onclick=()=>act(()=>{const [c,n]=b.dataset.hide.split('|');return rpc('admin_toggle_hidden',{p_diary:c,p_n:+n})},'日記の表示を切り替えました'));
   app.querySelectorAll('[data-warn]').forEach(b=>b.onclick=async()=>{const t=await askText('<b>書いた人に注意を送る</b>次にアプリを開いたとき、本人にだけ表示されます。','相手を傷つける書き込みはやめてください。くり返すと利用を止めることがあります。');if(t)act(()=>rpc('admin_notify',{p_user:b.dataset.warn,p_kind:'warn',p_body:t}),'注意を送りました')});
   const DUR=[[3,'3日'],[7,'7日'],[30,'30日'],[0,'期限なし']];
-  app.querySelectorAll('[data-ban]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人の利用を止めますか？</b>止めているあいだは日記を書けず、知らない人ともつながりません。期限が来るか、再開すると戻ります。','止める',{red:true,opts:DUR.map(([d,l],i)=>`<label><input type="radio" name="dur" value="${d}" ${i===1?'checked':''}>${l}</label>`).join('')})){const days=+(document.querySelector('input[name=dur]:checked')?.value||7);
+  app.querySelectorAll('[data-ban]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人の利用を止めますか？</b>止めているあいだは書けません。','止める',{red:true,opts:DUR.map(([d,l],i)=>`<label><input type="radio" name="dur" value="${d}" ${i===1?'checked':''}>${l}</label>`).join('')})){const days=+(document.querySelector('input[name=dur]:checked')?.value||7);
     act(()=>rpc('admin_ban',{p_user:b.dataset.ban,p_days:days}),'利用を止めました')}});
-  app.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人を退会させますか？</b>この人が入っているノートをすべて閉じ、期限なしで利用を止めます。ノートの中身は消えません。','退会させる',{red:true}))act(()=>rpc('admin_out',{p_user:b.dataset.out}),'退会させました')});
+  app.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人を退会させますか？</b>ノートをすべて閉じ、利用を止めます。','退会させる',{red:true}))act(()=>rpc('admin_out',{p_user:b.dataset.out}),'退会させました')});
   app.querySelectorAll('[data-unban]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_unban',{p_user:b.dataset.unban}),'利用を再開しました'));
   app.querySelectorAll('[data-lh2]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_toggle_lm_note',{p_note:b.dataset.lh2}),'日記の表示を切り替えました'));
   app.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_report_done',{p_report:b.dataset.done}),'対応済みにしました'));
@@ -903,16 +903,16 @@ const TOUR_IC={
 function tourPages(){
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
   const p=[
-   ['hello','ようこそ、Duariへ','1日1ページ。相手が書くまで、次は開けない交換日記です。<br>これから、使い方を1つずつ紹介します。'],
-   ...(STANDALONE?[]:[['home','まず、ホーム画面に追加しましょう',ios?'Safariの下にある<b>共有ボタン</b>（四角から矢印が出ているマーク）を押して、<b>「ホーム画面に追加」</b>を選びます。<br>そのあとは、ホーム画面のDuariから開いてください。Safariで書いたノートは、ホーム画面のDuariには引き継がれません。':'ブラウザの<b>メニュー</b>（右上の︙）から<b>「ホーム画面に追加」</b>を選びます。<br>そのあとは、ホーム画面のDuariから開いてください。']]),
-   ['pen','ペンネームを決めます','最初に、ペンネームとアイコンの写真を決めます。<br>相手に見えるのは、ペンネームとアイコンだけです。本名でなくて大丈夫です。'],
-   ['shelf','「本棚」にノートが並びます','下の<b>「本棚」</b>には、あなたのノートが並びます。<br><b>あなたの番</b>のノートが上に来るので、上から書いていけばOKです。'],
-   ['start','ノートをはじめる','下の<b>「はじめる」</b>から、<b>2人</b>・<b>グループ（3〜6人）</b>・<b>知らない人</b>のどれかを選びます。<br>つくったら、リンクか合言葉を友達に送ります。もらった人は、リンクを開くだけで参加できます。'],
-   ['write','書くときのきまり','1ページは1日。みんなの日記が並びます。<br>ノートは<b>順番</b>に回り、相手が書くまで次は書けません。<br>届けた日記は書き直せません。番が来て1日書かないと、次の人に回ります。'],
-   ['react','写真とリアクション','日記には、<b>いまの写真を1枚</b>つけられます。<br>届いた日記には、その場で撮った<b>自撮り</b>でリアクションできます。押すと、誰がいつ送ったかが見られます。'],
-   ['place','「場所」タブ','地図には、駅・名所・大学の<b>「みんなの日記」</b>があります。<br>その場所の<b>200m以内</b>に行くと、読んだり書いたりできます。遠くから見ると、数字の丸にまとまっています。'],
-   ['bell','通知をオンにすると便利です','あなたの番が来たときや、毎日20時にまだ書いていないとき、スマホに知らせます。<br><b>プロフィール</b>（右上の自分のアイコン）からオンにできます。'],
-   ['safe','困ったときは','いやなことがあったら、ノートの<b>「…」</b>から管理人に知らせたり、ブロックしたりできます。<br>右上の<b>「?」</b>から、きまりとこの案内をいつでも見直せます。']
+   ['hello','ようこそ、Duariへ','相手が書くまで、次は開けない交換日記。'],
+   ...(STANDALONE?[]:[['home','まず、ホーム画面に追加しましょう',ios?'Safariの下にある<b>共有ボタン</b>（四角から矢印が出ているマーク）を押して、<b>「ホーム画面に追加」</b>を選びます。':'ブラウザの<b>メニュー</b>（右上の︙）から<b>「ホーム画面に追加」</b>を選びます。']]),
+   ['pen','ペンネームを決めます','本名でなくて大丈夫です。'],
+   ['shelf','「本棚」にノートが並びます','あなたの番のノートが上に来ます。'],
+   ['start','ノートをはじめる','2人・グループ・知らない人から選び、リンクを送ります。'],
+   ['write','書くときのきまり','1日1回、順番に。届けたら書き直せません。'],
+   ['react','写真とリアクション','写真は1枚。届いた日記には自撮りで反応できます。'],
+   ['place','「場所」タブ','駅や名所の200m以内で開ける日記です。'],
+   ['bell','通知をオンにすると便利です','右上の自分のアイコンからオンにできます。'],
+   ['safe','困ったときは','「…」から知らせる・ブロックできます。']
   ];
   return p;
 }
