@@ -158,9 +158,9 @@ async function enterPlace(btn){guard(async()=>{toast('いまの場所を確か�
   if(r.ok){toast('ひらきました（30分）');await cur.reload()}else explain(`<b>まだ遠いようです</b>「${esc(cur.d.place.name)}」まで あと約${distTxt(r.dist)}。${cur.d.place.radius}m以内に近づくと開けます。`)},btn)}
 async function setPlace(){
   const {d}=cur;
-  const ok=await ask(`<b>${d.place?'場所を変える':'このノートを場所に置く'}</b>いまいる場所が、このノートの場所になります。メンバーは、そこから${200}m以内にいるときだけ読み書きできます。`,'ここにする',{opts:`<input type="text" id="plN" maxlength="30" value="${esc(d.place?.name||'')}" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">`,check:()=>{if(!($('#plN')?.value||'').trim()){toast('場所の名前を入れてください');return false}return true}});
+  const ok=await ask(`<b>${d.place?'場所を変える':'このノートを場所に置く'}</b>駅や建物の名前を入れると、候補から選べます。メンバーは、そこから${200}m以内にいるときだけ読み書きできます。`,'さがす',{opts:`<input type="text" id="plN" maxlength="30" value="${esc(d.place?.name||'')}" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">`,check:()=>{if(!($('#plN')?.value||'').trim()){toast('場所の名前を入れてください');return false}return true}});
   if(!ok)return;const name=($('#plN')?.value||'').trim();
-  guard(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();await rpc('set_place',{p_diary:d.id,p_name:name,p_lat:c.latitude,p_lng:c.longitude});toast('場所を決めました');await cur.reload()});
+  guard(async()=>{if(!name)throw '場所の名前を入れてください';let c=await choosePlace(name,true);if(!c)return;let here=c==='here';if(here){toast('いまの場所を確かめています…');const g=await whereAmI();c={lat:g.latitude,lng:g.longitude}}await rpc('set_place',{p_diary:d.id,p_name:name,p_lat:c.lat,p_lng:c.lng,p_here:here});toast('場所を決めました');await cur.reload()});
 }
 async function clearPlace(){
   if(!await ask('<b>場所をはずしますか？</b>どこにいても読み書きできるノートに戻ります。','はずす',{red:true}))return;
@@ -262,7 +262,17 @@ async function openShelf(){
 }
 
 /* ---------- places ---------- */
-let here=null,lmap=null;
+let here=null,lmap=null,lastGeo=0;
+async function searchPlace(name){
+  const wait=1100-(Date.now()-lastGeo);if(wait>0)await new Promise(r=>setTimeout(r,wait));lastGeo=Date.now();
+  let r;try{r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ja&q='+encodeURIComponent(name))}catch(e){throw '場所をさがせませんでした。少し待ってもう一度どうぞ'}
+  if(!r.ok)throw '場所をさがせませんでした。少し待ってもう一度どうぞ';
+  const js=await r.json();if(!js.length)throw `「${name}」が見つかりませんでした。駅名や建物の名前で試してください`;
+  return js.map(x=>({lat:+x.lat,lng:+x.lon,label:String(x.display_name||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,4).join('、')}));
+}
+function choosePlace(name,withHere){return new Promise(async(ok,ng)=>{let list;try{toast('さがしています…');list=await searchPlace(name)}catch(e){return ng(e)}
+  sheet([{hint:'どこに置きますか？'},...list.map(c=>({label:c.label,go:()=>ok(c)})),...(withHere?[{label:'いまいる場所にする',go:()=>ok('here')}]:[])]);
+  const done=()=>{if(!$('#sheet').classList.contains('on'))ok(null);else setTimeout(done,300)};setTimeout(done,300)})}
 const LEAF='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
 let leafP=null;
 function loadLeaflet(){if(window.L)return Promise.resolve();if(leafP)return leafP;
@@ -303,15 +313,18 @@ async function openPlaces(){
      <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div>
      ${codes.length?`<button class="btn sub" id="pNear" style="margin:0 16px 8px;width:calc(100% - 32px)">${here?'いまの場所で並べ直す':'近い順に並べる'}</button><div class="grp">${codes.map(row).join('')}</div>`:`<p class="empty">まだ場所のノートはありません</p>`}
      <div class="sec">場所のノートをつくる</div>
-     <div class="card"><p>いまいる場所が、そのノートの場所になります。置きたい場所に行ってからつくってください。</p>
+     <div class="card"><p>駅や建物の名前を入れて「名前でさがして置く」を押すと、候補から選べます。いまいる場所に置くこともできます。</p>
        <input type="text" id="pN" maxlength="24" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">
        <div class="seg" role="radiogroup" aria-label="だれと"><label><input type="radio" name="pm" value="2" checked>2人</label>${[3,4,5,6].map(n=>`<label><input type="radio" name="pm" value="${n}">${n}人</label>`).join('')}</div>
-       <button class="btn" id="pMk">ここに置いてつくる</button><p>つくったら、リンクか合言葉をメンバーに送ってください。場所が分かるのはメンバーだけです。</p></div>`;
+       <button class="btn" id="pMk">名前でさがして置く</button><button class="btn sub" id="pHere">いまいる場所に置く</button><p>つくったら、リンクか合言葉をメンバーに送ってください。場所が分かるのはメンバーだけです。</p></div>`;
     $('#pNear')&&($('#pNear').onclick=e=>guardLite(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();here={lat:c.latitude,lng:c.longitude};draw()},e.currentTarget));
-    $('#pMk').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#pN').value.trim();if(!name)throw '場所の名前を入れてください';
-      const n=+document.querySelector('input[name=pm]:checked').value;toast('いまの場所を確かめています…');const c=await whereAmI();
+    const mk=async(remote)=>{if(!approved)throw INVITE_ONLY;const name=$('#pN').value.trim();if(!name)throw '場所の名前を入れてください';
+      const n=+document.querySelector('input[name=pm]:checked').value;let c;
+      if(remote){c=await choosePlace(name);if(!c)return}else{toast('いまの場所を確かめています…');const g=await whereAmI();c={lat:g.latitude,lng:g.longitude}}
       const r=await rpc('create_diary',n===2?{p_mode:'pair',p_delivery:'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:'now',p_max:n,p_gname:name,p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});
-      await rpc('set_place',{p_diary:r.id,p_name:name,p_lat:c.latitude,p_lng:c.longitude});go(r.code)},e.currentTarget);
+      await rpc('set_place',{p_diary:r.id,p_name:name,p_lat:c.lat,p_lng:c.lng,p_here:!remote});go(r.code)};
+    $('#pMk').onclick=e=>guard(()=>mk(true),e.currentTarget);
+    $('#pHere').onclick=e=>guard(()=>mk(false),e.currentTarget);
     $('#pN').value=keepN;const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
     tabs('places');
     drawMap(codes);
