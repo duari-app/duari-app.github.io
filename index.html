@@ -37,7 +37,7 @@ main{max-width:600px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inse
 .logo .du{color:var(--wine)}.logo .ar{color:var(--dblue)}
 .mebtn{display:flex;align-items:center;gap:6px;background:var(--card);border:0;border-radius:99px;padding:3px 10px 3px 3px;font-size:13px;min-height:34px}
 .big{font-size:30px;font-weight:700;letter-spacing:.02em;line-height:1.15;margin:6px 4px 14px}
-.ent .duo{float:right;margin:4px 0 4px 10px;width:72px}.ent .duo.big{float:none;width:min(280px,100%);margin:6px 0}
+.ent .duo{float:right;margin:4px 0 4px 10px;width:56px}#full .ent .duo{width:96px}.ent .duo.big{float:none;width:min(280px,100%);margin:6px 0}
 .rxi{width:34px!important;height:34px!important;font-size:17px!important}.rxa{width:34px!important;height:34px!important}.rxw{width:auto!important}.rxw .rxn{display:none}
 .rx{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;align-items:center;margin-top:8px}.rx>*{flex:none}
 .rxw{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px;width:52px;color:inherit}
@@ -148,7 +148,7 @@ textarea{resize:vertical}
 .ptx.more::after{content:'続きを読む';position:absolute;right:0;bottom:0;padding-left:28px;font-size:13px;line-height:26px;color:var(--acc);background:linear-gradient(90deg,transparent,var(--card) 26px)}
 #full{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);animation:fadeIn .15s}
 #full .fnav{display:flex;align-items:center;min-height:52px}#full .fnav .t{flex:1;text-align:center;font-weight:600}
-#full .fbody{flex:1;min-height:0;overflow-y:auto;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+#full .fbody{flex:0 1 auto;min-height:0;overflow-y:auto;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 main.fit{height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
 main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-radius:14px}
 /* write */
@@ -260,7 +260,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797368196"></script>
+<script src="app.js?v=1797368795"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
