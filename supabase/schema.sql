@@ -1088,6 +1088,10 @@ create policy r on public.landmark_notes for select using (
 drop policy if exists r on public.landmark_presence;
 create policy r on public.landmark_presence for select using (user_id = auth.uid());
 
+create or replace function public._lm_norm(t text) returns text language sql immutable as $$
+  select regexp_replace(regexp_replace(regexp_replace(coalesce(t, ''), '[\s　]', '', 'g'), '^(JR|ＪＲ)', ''), '駅$', '')
+$$;
+
 -- 名前でさがした場所のメモ帳を開く（なければつくる）
 create or replace function public.open_landmark(p_key text, p_name text, p_lat double precision, p_lng double precision) returns uuid
 language plpgsql security definer set search_path = public as $$
@@ -1096,6 +1100,13 @@ begin
   if not is_approved() then raise exception 'Duariは招待制です。招待された人だけが使えます'; end if;
   if p_key !~ '^[a-z]{1,10}/[0-9]{1,20}$' then raise exception '場所が正しくありません'; end if;
   if p_lat is null or p_lng is null or abs(p_lat) > 90 or abs(p_lng) > 180 then raise exception '場所が正しくありません'; end if;
+  -- 同じ名前の場所が近く（1.5km以内）にあれば、そのメモにまとめる（駅の改札ごとに分かれないように）
+  select id into v from landmarks
+    where okey = p_key or (_dist_m(lat, lng, p_lat, p_lng) < 1500 and (
+            _lm_norm(name) = _lm_norm(p_name) or strpos(_lm_norm(name), _lm_norm(p_name)) > 0 or strpos(_lm_norm(p_name), _lm_norm(name)) > 0)
+          and length(_lm_norm(p_name)) >= 2 and length(_lm_norm(name)) >= 2)
+    order by (okey = p_key) desc, created_at limit 1;
+  if v is not null then return v; end if;
   insert into landmarks(okey, name, lat, lng, created_by)
   values (p_key, coalesce(nullif(left(trim(p_name), 40), ''), '名前のない場所'), p_lat, p_lng, me)
   on conflict (okey) do nothing;
