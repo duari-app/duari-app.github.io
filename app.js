@@ -53,6 +53,20 @@ const NOCONN='つながりませんでした。電波のよいところで開き
 let sb=null,ready=false,failMsg='',user=null,me='',isOwner=false,noAdminYet=false,approved=false;
 let view='',unsub=[],tick=null,cur={},myList=[],info={},prof={},blocks=[],filter='all',query='';
 const myProf=()=>prof[me]||{};
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),STANDALONE=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+const PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!CFG.vapid;
+let swReg=null;if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(e=>console.warn(e));
+const b64u=x=>{const b=atob((x+'='.repeat((4-x.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+const pushIsOn=()=>PUSH_OK&&Notification.permission==='granted'&&!!ls.get('push',0);
+async function pushSave(ask){
+  if(!PUSH_OK)throw IS_IOS&&!STANDALONE?'iPhoneでは、ホーム画面に追加したDuariから通知をオンにできます':'このスマホのブラウザは通知に対応していません';
+  if(ask){const r=await Notification.requestPermission();if(r!=='granted')throw '通知が許可されませんでした。スマホの「設定」でDuariの通知を許可してください'}
+  const reg=swReg||await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapid)});
+  const j=sub.toJSON();await rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});ls.set('push',1);
+}
+async function pushOff(){ls.set('push',0);try{const reg=swReg||await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await rpc('delete_push_sub',{p_endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){console.warn(e)}}
+const PUSH_WHAT='日記が届いたとき、あなたの番が来たとき、「そっと知らせる」を押されたとき、毎日20時（あなたの番でまだ書いていないとき）にお知らせします。';
 const IOS_BROWSER=/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
 
 /* ---------- Supabase とのやりとり ---------- */
@@ -230,8 +244,13 @@ async function openShelf(){
    <h1 class="big">本棚</h1>
    ${!ready?`<div class="warn">${failMsg?esc(failMsg):'読み込んでいます…'}</div>`:''}
    ${Object.keys(info).length>5?'<input type="text" class="search" id="q" placeholder="名前でさがす" aria-label="名前でさがす">':''}
-   <div id="list">${ready?'<p class="empty">ノートを集めています…</p>':''}</div>`;
+   <div id="pa"></div><div id="list">${ready?'<p class="empty">ノートを集めています…</p>':''}</div>`;
   $('#meb').onclick=()=>location.hash='me';
+  if(ready&&me&&approved&&PUSH_OK&&Notification.permission==='default'&&!ls.get('pushAsk',0)&&(STANDALONE||!IS_IOS)){
+    $('#pa').innerHTML=`<div class="card"><h3>通知をオンにしませんか？</h3><p>${PUSH_WHAT}</p><button class="btn" id="paY">通知をオンにする</button><button class="btn sub" id="paN">あとで</button></div>`;
+    $('#paY').onclick=e=>guardLite(async()=>{ls.set('pushAsk',1);await pushSave(true);$('#pa').innerHTML='';toast('通知をオンにしました')},e.currentTarget);
+    $('#paN').onclick=()=>{ls.set('pushAsk',1);$('#pa').innerHTML='';toast('プロフィールから、いつでもオンにできます')};
+  }
   const qi=$('#q');if(qi){qi.value=query;qi.oninput=()=>{query=qi.value.trim();drawShelf()}}
   tabs('shelf');
   if(!ready||!me)return;
@@ -255,15 +274,18 @@ function openStart(){
      <button class="btn sub" id="bJoin">参加する</button></div>
    <div class="card"><h3>2人で</h3><p>恋人や友達と1冊。リンクか合言葉を相手に送ります。</p>
      <div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div>
+     <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="plP"> 場所に置く（つくったあと、いまいる場所に決めます）</label>
      <button class="btn" id="bPair">2人のノートをつくる</button></div>
    <div class="card"><h3>グループで</h3><p>3〜6人で回し書き。参加した順に回ります。</p>
      <input type="text" id="gn" maxlength="16" placeholder="グループの名前（例：大学の4人）" aria-label="グループの名前">
      <div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div>
+     <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="plG"> 場所に置く（つくったあと、いまいる場所に決めます）</label>
      <button class="btn sub" id="bGrp">グループのノートをつくる</button></div>
+   <div class="card"><h3>場所に置く日記</h3><p>駅や思い出の場所など、決めた場所から200m以内にいるときだけ読み書きできるノートです。上の「場所に置く」にチェックしてつくるか、いまのノートの「…」→「このノートを場所に置く」から決められます。</p></div>
    <div class="card"><h3>知らない誰かと</h3><p>ペンネームだけで文通。ノートは8時間後に届きます。</p><a class="btn sub" href="#stranger">誰かとつながる</a></div>`;
   tabs('start');
-  $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
-  $('#bGrp').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'group',p_delivery:'now',p_max:+document.querySelector('input[name=gm]:checked').value,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
+  $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});if($('#plP')?.checked)ls.set('autoPlace',r.code);go(r.code)},e.currentTarget);
+  $('#bGrp').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'group',p_delivery:'now',p_max:+document.querySelector('input[name=gm]:checked').value,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});if($('#plG')?.checked)ls.set('autoPlace',r.code);go(r.code)},e.currentTarget);
   $('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);
 }
 function openStranger(){
@@ -295,6 +317,7 @@ function openMe(){
       <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけ。知らない人とのノートでは、写真は出ません。</p></div>
      <button class="btn" id="save">${first?'はじめる':'保存する'}</button>
+     ${first?'':`<div class="sec">スマホの通知</div><div class="card"><p>${pushIsOn()?'<b>オンになっています。</b>':''}${PUSH_WHAT}${!PUSH_OK&&IS_IOS&&!STANDALONE?'<br>iPhoneでは、ホーム画面に追加したDuariから設定できます。':''}</p><button class="btn sub" id="bPush">${pushIsOn()?'通知をオフにする':'通知をオンにする'}</button></div>`}
      <div class="sec">ほかの端末でも使う</div>
      <div class="card">${anon?`<p>いまは、この端末だけで使っています。メールを登録しておくと、機種変更やほかの端末でも同じノートを開けます。</p>
        <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
@@ -303,6 +326,7 @@ function openMe(){
      ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>まだ管理人がいません。アプリを作った人が、管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`;
     const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
     $('#pick').onclick=pk;$('#pick2').onclick=pk;
+    $('#bPush')&&($('#bPush').onclick=e=>guardLite(async()=>{if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}const n=$('#pn').value;draw();$('#pn').value=n},e.currentTarget));
     $('#pn').oninput=()=>{const v=document.querySelector('.prof span.av.xl');if(v)v.textContent=[...$('#pn').value.trim()][0]||'？'};
     $('#rmph')&&($('#rmph').onclick=()=>{const n=$('#pn').value;photo=null;draw();$('#pn').value=n});
     $('#save').onclick=e=>guardLite(async()=>{const name=$('#pn').value.trim().slice(0,16);if(!name)throw 'ペンネームを書いてください';
@@ -377,6 +401,7 @@ function openDiary(code){
     const fresh=!cur.d;cur.d=r.d;cur.pages=r.pages;cur.admin=!(r.d.members||[]).includes(me)&&isOwner;
     if(fresh&&!cur.admin){unsub.push(live([['pages','diary_id=eq.'+r.d.id],['diaries','id=eq.'+r.d.id],['diary_members','diary_id=eq.'+r.d.id]],()=>{if(view==='diary'&&cur.code===code)load()}))}
     drawDiary();
+    if(fresh&&!cur.admin&&ls.get('autoPlace','')===code){ls.set('autoPlace','');setTimeout(setPlace,300)}
   };
   cur.reload=()=>load();
   load(true);
@@ -637,6 +662,7 @@ openShelf();
   if(isOwner&&ls.get('testmode',false)){TEST=true;TOFF=+ls.get('testoff',0)||0;if(TOFF)Date.now=()=>_realNow()+TOFF*864e5;document.body.insertAdjacentHTML('afterbegin',`<div class="testbar">テストモード中${TOFF?`・${TOFF}日後の世界`:''}</div>`)}
   await loadProfiles([me],true);
   if(myProf().name&&(myProf().tz!==(myTz||null)||myProf().cc!==(myCc||null))){rpc('touch_profile',{p_tz:myTz||null,p_cc:myCc||null}).then(()=>{prof[me]={...prof[me],tz:myTz,cc:myCc}}).catch(()=>{})}
+  if(pushIsOn())pushSave(false).catch(e=>console.warn(e));
   try{const bl=await q(sb.from('blocks').select('blocked').eq('blocker',me));blocks=bl.map(x=>x.blocked)}catch(e){}
   try{const ns=await q(sb.from('notices').select('*').eq('user_id',me).eq('seen',false).order('at'));
     if(ns.length){setTimeout(()=>{explain(ns.map(x=>'<b>'+esc({nudge:'あなたの番です',warn:'管理人からの注意',result:'お知らせへの対応',ban:'利用の停止',unban:'利用の再開'}[x.kind]||'管理人から')+'</b>'+esc(x.body)).join('<br><br>'));rpc('mark_notices_seen',{p_ids:ns.map(x=>x.id)}).catch(()=>{})},600)}}catch(e){}
