@@ -46,6 +46,8 @@ const IC={
  cam:'<svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="#fff" stroke-width="1.9"/></svg>',
  env:'<svg viewBox="0 0 48 36" width="56" height="42"><rect x="2" y="2" width="44" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m3 4 21 16L45 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>',
  pin:'<svg viewBox="0 0 16 16" width="13" height="13"><path d="M5 1.5h6l-1 4 2.5 2.5h-9L6 5.5zM8 8v6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+ star:'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>',
+ starOn:'<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>',
  chev:'<svg viewBox="0 0 8 14" width="8" height="14"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 const logo=`<a class="logo" href="#shelf" aria-label="Duari 本棚へ"><svg viewBox="20 18 64 64" width="22" height="22" aria-hidden="true"><rect x="27" y="22" width="13" height="56" rx="2.5" fill="var(--wine)"/><path d="M46 22h6a28 28 0 0 1 0 56h-6V65h6a15 15 0 0 0 0-30h-6z" fill="var(--dblue)"/></svg><span><span class="du">Du</span><span class="ar">ari</span></span></a>`;
@@ -357,7 +359,8 @@ function drawMap(codes,lmList){
   }).catch(e=>{el.innerHTML=`<p class="empty">${esc(String(e))}</p>`});
 }
 const distM=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180;const dl=r(b.lat-a.lat),dg=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
-let lms=[];
+let lms=[],favLms=[],favSet=new Set();
+async function loadFavs(){try{const r=await q(sb.from('lm_favs').select('landmark_id,at').eq('user_id',me).order('at',{ascending:false}));favSet=new Set(r.map(x=>x.landmark_id));const ls2=r.length?await q(sb.from('landmarks').select('id,name,lat,lng').in('id',r.map(x=>x.landmark_id))):[];const by=Object.fromEntries(ls2.map(x=>[x.id,x]));favLms=r.map(x=>by[x.landmark_id]).filter(Boolean)}catch(e){console.warn(e)}}
 async function loadLandmarks(){try{const [ls2,cs]=await Promise.all([q(sb.from('landmarks').select('id,name,lat,lng,radius_m')),rpc('landmark_counts')]);
   const cn={};(cs||[]).forEach(c=>cn[c.landmark_id]=c);lms=(ls2||[]).map(l=>({...l,n:cn[l.id]?.n||0,last:cn[l.id]?Date.parse(cn[l.id].last_at):0})).filter(l=>l.n>0)}catch(e){console.warn(e)}}
 async function openPlaces(){
@@ -373,7 +376,8 @@ async function openPlaces(){
       return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#e0533d'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここで開けます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
     app.innerHTML=`<div class="nav">${logo}<span class="sp"></span><a class="nbtn r" href="#about" aria-label="きまり">${IC.help}</a></div>
      <h1 class="big">場所</h1>
-     <p class="lead" style="margin:0 20px 12px">その場所から${200}m以内にいるときだけ、読んだり書いたりできるメモとノートです。</p>
+     <p class="lead" style="margin:0 20px 12px">駅や名所、大学に置かれた「みんなの日記」です。その場所から200m以内にいるときだけ、読んだり書いたりできます。</p>
+     ${favLms.length?`<div class="sec">お気に入り</div><div class="grp">${[...favLms].sort((a,b)=>here?distM(here,a)-distM(here,b):0).map(l=>`<a class="nr" href="#lm-${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here?(distM(here,l)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,l))):'押すと開きます'}</p></div></a>`).join('')}</div>`:''}
      <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:#3c3c41"></p><div id="pnear"></div>
      <div class="sec">みんなの日記</div>
      <div class="card"><p>駅や建物には、招待された人なら誰でも書ける「みんなの日記」があります。名前でさがすと出てきます。読むのも書くのも、その場所から200m以内で。</p>
@@ -393,7 +397,7 @@ async function openPlaces(){
   };
   draw();
   if(!ready||!me)return;
-  try{await Promise.all([refreshInfo(),loadLandmarks()])}catch(e){}
+  try{await Promise.all([refreshInfo(),loadLandmarks(),loadFavs()])}catch(e){}
   if(view==='places')draw();
   if(!here&&!placesAsked){placesAsked=true;try{const c=await whereAmI();here={lat:c.latitude,lng:c.longitude};if(view==='places')draw()}catch(e){if(view==='places')mapHint('位置情報が使えないため、いまの場所が分かりません。地図を動かすか、名前でさがしてください。')}}
 }
@@ -407,16 +411,19 @@ async function openLandmark(id){
       if(l){ns=await q(sb.from('landmark_notes').select('*').eq('landmark_id',id).order('at',{ascending:false}).limit(100));if(ns.length){const rs=await q(sb.from('lm_reactions').select('note_id,user_id,kind,at').in('note_id',ns.map(n=>n.id)));ns.forEach(n=>n.reacts=rs.filter(r=>r.note_id===n.id))}}}catch(e){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">${esc(NOCONN)}</p>`;return}
     if(view!=='lm')return;
     if(!l){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;return}
+    if(!favLms.length&&!favSet.size)await loadFavs();
     const until=pr?Date.parse(pr.until):0,open=until>Date.now()||isOwner;
     const hm=t=>{const x=new Date(t);return `${x.getHours()}:${String(x.getMinutes()).padStart(2,'0')}`};
     const mine=ns.filter(n=>n.author===me);
-    app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t">${esc(l.name)}</span><span class="nbtn"></span></div>
+    const fav=favSet.has(id);
+    app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t">${esc(l.name)}</span><button class="nbtn r fav${fav?' on':''}" id="bFav" aria-pressed="${fav}" aria-label="${fav?'お気に入りから外す':'お気に入りに入れる'}">${fav?IC.starOn:IC.star}</button></div>
      <div class="turn"><div class="row" style="flex-wrap:nowrap"><span class="av pav s" style="--c:#3f8f6e">${IC.place}</span><b>みんなの日記</b></div><p>招待された人なら誰でも、ここから${l.radius_m}m以内で読み書きできます。ペンネームと書いたことは、ここに来た人みんなに見えます。</p>${open&&!isOwner?`<div class="lt">${hm(until)}まで開いています</div>`:''}</div>
      ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>この場所の近くで開けます</h3><p>「${esc(l.name)}」から${l.radius_m}m以内に来たら、下のボタンを押してください。開くと30分読み書きできます。${here?`<br><b>いまの場所から 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</b>`:''}</p><button class="btn" id="lmIn">いまの場所で開く</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
      ${until<=Date.now()?`<div class="card"><p>管理人なので読めますが、書くにはこの場所で開く必要があります（テストモード中は、どこからでも開けます）。</p><button class="btn sub" id="lmIn">いまの場所で開く</button></div>`:`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="この場所に、ひとこと日記を書く（200字まで・1日1回）" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先など、自分が分かることは書かないでください。</p></div>`}
      <div class="sec">この場所の日記 ${ns.length?ns.length+'件':''}</div>
      ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}${n.author===me?'（あなた）':''}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}${n.hidden?'・非表示':''}</span></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}${n.author!==me?`<div class="row"><button data-lr="${esc(n.id)}">管理人に知らせる</button>${isOwner?`<button data-lh="${esc(n.id)}">${n.hidden?'表示にもどす':'非表示にする'}</button>`:`<button data-lb="${esc(n.author)}" style="color:#d70015">この人をブロック</button>`}</div>`:''}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。最初のひとことを置いてみませんか？</p>'}`}`;
     bindRx(app,load);
+     $('#bFav').onclick=e=>guardLite(async()=>{if(!approved)throw INVITE_ONLY;const on=await rpc('toggle_lm_fav',{p_lm:id});const b=$('#bFav');if(!b)return;if(on){favSet.add(id);favLms.unshift({id,name:l.name,lat:l.lat,lng:l.lng})}else{favSet.delete(id);favLms=favLms.filter(x=>x.id!==id)}b.classList.toggle('on',on);b.innerHTML=on?IC.starOn:IC.star;b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに入れる');toast(on?'お気に入りに入れました。「場所」タブの一番上に出ます':'お気に入りから外しました')},e.currentTarget);
     $('#lmIn')&&($('#lmIn').onclick=e=>guard(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();const r=await rpc('enter_landmark',{p_id:id,p_lat:c.latitude,p_lng:c.longitude});
       if(r.ok){toast('ひらきました（30分）');await load()}else explain(`<b>まだ遠いようです</b>「${esc(l.name)}」まで あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくと開けます。`)},e.currentTarget));
     $('#lmW')&&($('#lmW').onclick=e=>guard(async()=>{const t=$('#lmT').value.trim();if(!t)throw 'なにか書いてから置きましょう';await rpc('write_landmark_note',{p_id:id,p_body:t});toast('日記を書きました');await load()},e.currentTarget));
