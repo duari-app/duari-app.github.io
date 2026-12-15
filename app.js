@@ -50,13 +50,13 @@ const CFG=window.DUARI_CONFIG||{};
 const APP_URL=CFG.appUrl||(location.origin+location.pathname);
 const NOSETUP='まだ準備ができていません（config.js に Supabase の情報が入っていません）。';
 const NOCONN='つながりませんでした。電波のよいところで開き直してください。';
-let sb=null,ready=false,failMsg='',user=null,me='',isOwner=false,noAdminYet=false;
+let sb=null,ready=false,failMsg='',user=null,me='',isOwner=false,noAdminYet=false,approved=false;
 let view='',unsub=[],tick=null,cur={},myList=[],info={},prof={},blocks=[],filter='all',query='';
 const myProf=()=>prof[me]||{};
 
 /* ---------- Supabase とのやりとり ---------- */
 const NETERR='うまくいきませんでした。通信を確かめて、もう一度試してください';
-async function rpc(fn,args={}){const {data,error}=await sb.rpc(fn,args);if(error){console.error(fn,error);throw error.code==='P0001'?error.message:NETERR}return data}
+async function rpc(fn,args={}){const {data,error}=await sb.rpc(fn,args);if(error){console.error(fn,error);throw error.code==='P0001'?error.message:NETERR}if(data&&typeof data==='object'&&data.error)throw data.error;return data}
 async function q(p){const {data,error}=await p;if(error){console.error(error);throw NETERR}return data}
 const urls={};
 async function sign(paths){
@@ -107,7 +107,7 @@ function av(id,d,size=''){
   if(p&&!hidePhoto&&src(p))return `<img class="av ${size}" src="${esc(src(p))}" alt="${esc(n)}">`;
   return `<span class="av ${size}" style="--c:${COLORS[hue(id)%COLORS.length]}" aria-label="${esc(n)}">${esc(n.slice(0,1))}</span>`;
 }
-function gIcon(d,size=''){const n=d.gname||'グループ';return `<span class="av gi ${size}" style="--c:${d.gcolor||GCOLORS[0]}" aria-label="${esc(n)}">${esc(n.slice(0,1))}</span>`}
+function gIcon(d,size=''){const n=d.gname||'グループ';const c=/^#[0-9a-fA-F]{6}$/.test(d.gcolor||'')?d.gcolor:GCOLORS[0];return `<span class="av gi ${size}" style="--c:${c}" aria-label="${esc(n)}">${esc(n.slice(0,1))}</span>`}
 async function loadProfiles(ids,force){
   const need=[...new Set(ids)].filter(id=>id&&(force||!(id in prof)));
   if(!need.length)return;
@@ -168,8 +168,10 @@ function state(d,pages){
   return{k:'mine',today};
 }
 const go=code=>{if(location.hash==='#d-'+code)route();else location.hash='d-'+code};
-function joinByCode(v,btn){guard(async()=>{const c=String(v||'').replace(/\s/g,'').toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))throw '6文字の合言葉を入れてください';const r=await rpc('join_diary',{p_code:c});await refreshInfo();go(r.code)},btn)}
-async function randomMatch(){const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
+function joinByCode(v,btn){guard(async()=>{const c=String(v||'').replace(/\s/g,'').toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))throw '6文字の合言葉を入れてください';const r=await rpc('join_diary',{p_code:c});approved=true;
+  if(r.invite){toast('ようこそ。ノートをはじめられるようになりました');location.hash='start';return}go(r.code)},btn)}
+const INVITE_ONLY='<b>Duariは招待制です</b>使っている人から届いたリンクか、6文字の合言葉で参加すると、自分でもノートをはじめられるようになります。';
+async function randomMatch(){if(!approved){explain(INVITE_ONLY);return}const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
 
 /* ---------- shelf ---------- */
 async function refreshInfo(){
@@ -237,6 +239,11 @@ async function openShelf(){
 /* ---------- start ---------- */
 function openStart(){
   view='start';stopSubs();
+  if(ready&&!approved){app.innerHTML=`<div class="nav"><span class="t">はじめる</span></div>
+   <div class="warn">${INVITE_ONLY}</div>
+   <div class="card"><h3>合言葉をもらった人</h3><p>届いた6文字の合言葉を入れてください。</p>
+     <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
+     <button class="btn" id="bJoin">参加する</button></div>`;tabs('start');$('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);return}
   app.innerHTML=`<div class="nav"><span class="t">はじめる</span></div>
    <div class="card"><h3>合言葉をもらった人</h3><p>相手から届いた6文字の合言葉を入れると、そのノートに参加できます。</p>
      <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
@@ -288,8 +295,8 @@ function openMe(){
        <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
        <button class="btn sub" id="bEm">メールを登録する</button>`:`<p>登録したメール：<b>${esc(mail)}</b><br>ほかの端末では「メールでログイン」から、このメールで入れます。</p>`}
        ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'前に使っていた人は、メールでログイン':'別のメールでログインする'}</button></div>
-     ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>まだ管理人がいません。アプリを作った人だけが押してください。最初に押した1人が管理人になります。</p><button class="btn sub" id="bAdm">わたしが管理人になる</button></div>`:''}`;
-    const pk=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
+     ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>まだ管理人がいません。アプリを作った人が、管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`;
+    const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
     $('#pick').onclick=pk;$('#pick2').onclick=pk;
     $('#pn').oninput=()=>{const v=document.querySelector('.prof span.av.xl');if(v)v.textContent=[...$('#pn').value.trim()][0]||'？'};
     $('#rmph')&&($('#rmph').onclick=()=>{const n=$('#pn').value;photo=null;draw();$('#pn').value=n});
@@ -300,7 +307,7 @@ function openMe(){
       const {error}=await sb.auth.updateUser({email:em},{emailRedirectTo:APP_URL});if(error){console.error(error);throw /already/i.test(error.message)?'そのメールはもう使われています。「メールでログイン」をどうぞ':'送れませんでした。少し待ってもう一度どうぞ'}
       explain('<b>確認のメールを送りました</b>届いたメールのリンクを開くと、登録が終わります。')},e.currentTarget));
     $('#bLogin').onclick=emailLogin;
-    $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{if(!await ask('<b>あなたを管理人にしますか？</b>管理人は、すべてのノートを読めて、通報への対応ができます。あとから変えるには Supabase の画面で直す必要があります。','管理人になる'))return;await rpc('claim_admin');isOwner=true;noAdminYet=false;toast('管理人になりました');location.hash='admin'},e.currentTarget));
+    $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の合言葉</b>管理人は、すべてのノートを読めて、通報への対応ができます。','管理人になる',{opts:'<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="管理人の合言葉" aria-label="管理人の合言葉">'}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;toast('管理人になりました');location.hash='admin'},e.currentTarget));
   };
   draw();tabs('');
 }
@@ -566,11 +573,13 @@ function drawAdmin(){
   if(view!=='admin')return;const {ds,reps,nb}=adm;
   const users=new Set(ds.filter(d=>!d.test).flatMap(d=>d.members||[]));const open=reps.filter(x=>!x.handled);const by=k=>ds.filter(d=>d.mode===k).length;
   const dname=d=>d.mode==='group'?(d.gname||'グループ'):(d.members||[]).map(id=>nameOf(id,d)).join(' と ')||'—';
-  $('#adm').innerHTML=testCard()+`<div class="tiles"><div class="tile ${open.length?'alert':''}"><b>${open.length}</b><span>未対応のお知らせ</span></div><div class="tile"><b>${users.size}</b><span>利用者</span></div><div class="tile"><b>${ds.length}</b><span>ノート（2人 ${by('pair')}・グループ ${by('group')}・知らない人 ${by('random')}）</span></div><div class="tile"><b>${nb}</b><span>ブロック</span></div></div>
+  $('#adm').innerHTML=`<div class="sec">招待</div><div class="card"><p>Duariは招待制です。ノートのリンクで参加した人のほか、ここで作る「招待の合言葉」を入れた人も使えるようになります。</p><button class="btn sub" id="bInv">招待の合言葉をつくる（1人用）</button></div>`+testCard()+`<div class="tiles"><div class="tile ${open.length?'alert':''}"><b>${open.length}</b><span>未対応のお知らせ</span></div><div class="tile"><b>${users.size}</b><span>利用者</span></div><div class="tile"><b>${ds.length}</b><span>ノート（2人 ${by('pair')}・グループ ${by('group')}・知らない人 ${by('random')}）</span></div><div class="tile"><b>${nb}</b><span>ブロック</span></div></div>
    <div class="sec">お知らせ</div><div class="grp">${reps.length?reps.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">ノート ${esc(x.diary)} の${esc(x.n||'')}番目の日記・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span style="color:#3c3c41">書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（利用停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.diary?`<a href="#d-${esc(x.diary)}">ノートを読む</a>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'日記を表示にもどす':'この日記を非表示'}</button>`:''}${x.author?`<button data-warn="${esc(x.author)}">書いた人に注意する</button>${banned.has(x.author)?`<button data-unban="${esc(x.author)}">利用を再開する</button>`:`<button data-ban="${esc(x.author)}" style="color:#d70015">利用を止める</button>`}<button data-out="${esc(x.author)}" style="color:#d70015">退会させる</button>`:''}${x.diaryId?`<button data-close="${esc(x.diaryId)}">ノートを閉じる</button>`:''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにして知らせる</button>`}</div></div>`).join(''):'<p class="empty">まだお知らせはありません。</p>'}</div>
    <div class="sec">ノート（新しい順）</div><div class="grp">${ds.slice(0,200).map(d=>`<div class="ai"><div class="h"><b>${esc(dname(d))}</b><span class="pill ${d.closed?'':'open'}" style="${d.closed?'':'background:var(--fill);color:var(--ink)'}">${d.closed?'終わり':'使用中'}</span></div><span style="color:var(--sub)">${d.test?'テスト・':''}${esc(MODE[d.mode]||'')}・${(d.members||[]).length}/${d.max||2}人・${d.last?.n||0}件・最終 ${dt(d.last?.at)}${d.mode==='random'?'':`・合言葉 ${esc(d.code)}`}</span><div class="row"><a href="#d-${esc(d.code)}">読む</a>${d.closed?`<button data-reopen="${esc(d.id)}">再開する</button>`:`<button data-close="${esc(d.id)}">閉じる</button>`}</div></div>`).join('')||'<p class="empty">まだノートはありません。</p>'}</div>`;
   const act=async(fn,msg)=>{try{await fn();toast(msg);if(view==='admin')openAdmin()}catch(e){console.error(e);toast(typeof e==='string'?e:'できませんでした')}};
   bindTest(act);
+  $('#bInv').onclick=e=>guardLite(async()=>{const c=await rpc('admin_make_invite',{p_uses:1});const t=`Duariに招待します。\n${APP_URL}\n開いてペンネームを決めたら、「はじめる」でこの合言葉を入れてください：${c}`;
+    explain(`<b>招待の合言葉：${esc(c)}</b>1人だけ使えます。下の文を送ってください。<br><br>${esc(t).replace(/\n/g,'<br>')}`);try{await navigator.clipboard.writeText(t);toast('案内文をコピーしました')}catch(_){}},e.currentTarget);
   app.querySelectorAll('[data-close]').forEach(b=>b.onclick=async()=>{if(await ask('<b>このノートを閉じますか？</b>参加者はもう書けなくなります。','閉じる',{red:true}))act(()=>rpc('admin_set_closed',{p_diary:b.dataset.close,p_closed:true}),'ノートを閉じました')});
   app.querySelectorAll('[data-reopen]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_set_closed',{p_diary:b.dataset.reopen,p_closed:false}),'ノートを再開しました'));
   app.querySelectorAll('[data-hide]').forEach(b=>b.onclick=()=>act(()=>{const [c,n]=b.dataset.hide.split('|');return rpc('admin_toggle_hidden',{p_diary:c,p_n:+n})},'日記の表示を切り替えました'));
@@ -613,8 +622,8 @@ openShelf();
   sb.auth.onAuthStateChange((ev,s)=>{if(s?.user){user=s.user;if(s.user.id!==me)location.reload()}});
   if(/access_token=|error_description=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
   try{
-    const [adm1,has,bn]=await Promise.all([sb.from('admins').select('user_id').eq('user_id',me).maybeSingle(),rpc('has_admin'),sb.from('bans').select('*').eq('user_id',me).maybeSingle()]);
-    isOwner=!!adm1.data;noAdminYet=!has;
+    const [stt,bn]=await Promise.all([rpc('my_status'),sb.from('bans').select('*').eq('user_id',me).maybeSingle()]);
+    isOwner=!!stt.admin;noAdminYet=!stt.has_admin;approved=!!stt.approved;
     if(bn.data){amBanned=!bn.data.until||Date.parse(bn.data.until)>Date.now();banUntil=bn.data.until?Date.parse(bn.data.until):null}
   }catch(e){console.warn(e)}
   if(isOwner&&ls.get('testmode',false)){TEST=true;TOFF=+ls.get('testoff',0)||0;if(TOFF)Date.now=()=>_realNow()+TOFF*864e5;document.body.insertAdjacentHTML('afterbegin',`<div class="testbar">テストモード中${TOFF?`・${TOFF}日後の世界`:''}</div>`)}

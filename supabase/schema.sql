@@ -155,11 +155,43 @@ create table if not exists public.place_presence(
   primary key(diary_id, user_id)
 );
 
+-- 招待制：使える人（合言葉・リンクで参加した人、招待の合言葉を使った人、管理人）
+create table if not exists public.app_members(
+  user_id uuid primary key,
+  via text,
+  at timestamptz not null default now()
+);
+
+-- 管理人が出す「招待の合言葉」
+create table if not exists public.app_invites(
+  code text primary key check (code ~ '^[A-Z0-9]{6}$'),
+  uses_left int not null default 1,
+  created_at timestamptz not null default now()
+);
+
+-- 合言葉の当てずっぽう対策（まちがえた回数）
+create table if not exists public.join_fails(
+  user_id uuid not null,
+  at timestamptz not null default now()
+);
+create index if not exists join_fails_user on public.join_fails(user_id, at);
+
+-- 管理人になるための秘密の合言葉（ハッシュだけを保存）
+create table if not exists public.admin_secret(
+  id int primary key default 1 check (id = 1),
+  hash text not null
+);
+
 -- ---------- 判定用の関数 ----------
 
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists(select 1 from admins where user_id = auth.uid())
+$$;
+
+create or replace function public.is_approved() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from app_members where user_id = auth.uid()) or public.is_admin()
 $$;
 
 create or replace function public.is_member(p_diary uuid) returns boolean
@@ -224,6 +256,10 @@ alter table public.blocks enable row level security;
 alter table public.reports enable row level security;
 alter table public.notices enable row level security;
 alter table public.bans enable row level security;
+alter table public.app_members enable row level security;
+alter table public.app_invites enable row level security;
+alter table public.join_fails enable row level security;
+alter table public.admin_secret enable row level security;
 alter table public.diary_places enable row level security;
 alter table public.place_presence enable row level security;
 
@@ -252,6 +288,10 @@ drop policy if exists r on public.notices;
 create policy r on public.notices for select using (user_id = auth.uid() or public.is_admin());
 drop policy if exists r on public.bans;
 create policy r on public.bans for select using (user_id = auth.uid() or public.is_admin());
+drop policy if exists r on public.app_members;
+create policy r on public.app_members for select using (user_id = auth.uid() or public.is_admin());
+drop policy if exists r on public.app_invites;
+create policy r on public.app_invites for select using (public.is_admin());
 drop policy if exists r on public.diary_places;
 create policy r on public.diary_places for select using (public.is_member(diary_id) or public.is_admin());
 drop policy if exists r on public.place_presence;
@@ -314,6 +354,12 @@ begin
   return n;
 end $$;
 
+create or replace function public._need_approved() returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_approved() then raise exception 'Duariは招待制です。もらったリンクか合言葉から始めてください'; end if;
+end $$;
+
 create or replace function public._new_diary(p_mode text, p_by uuid, p_nick text, p_max int, p_delivery text,
   p_tz text, p_cc text, p_gname text, p_gcolor text, p_test boolean) returns public.diaries
 language plpgsql security definer set search_path = public as $$
@@ -324,7 +370,7 @@ begin
           case when p_mode = 'random' then 'slow' else coalesce(p_delivery, 'now') end,
           p_by, p_tz, p_cc,
           case when p_mode = 'group' then coalesce(nullif(trim(p_gname), ''), 'グループ') end,
-          case when p_mode = 'group' then coalesce(p_gcolor, '#2f2f2f') end,
+          case when p_mode = 'group' then case when p_gcolor ~ '^#[0-9a-fA-F]{6}$' then p_gcolor else '#2f2f2f' end end,
           coalesce(p_test, false))
   returning * into d;
   insert into diary_members(diary_id, user_id, nick, pos) values (d.id, p_by, p_nick, 0);
@@ -368,6 +414,7 @@ create or replace function public.create_diary(p_mode text, p_delivery text defa
 returns json language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); nick text := _need_profile(); d diaries;
 begin
+  perform _need_approved();
   if p_mode not in ('pair', 'group') then raise exception 'モードが正しくありません'; end if;
   d := _new_diary(p_mode, me, nick, case when p_mode = 'pair' then 2 else p_max end, p_delivery, p_tz, p_cc, p_gname, p_gcolor, false);
   return json_build_object('id', d.id, 'code', d.code);
@@ -376,19 +423,32 @@ end $$;
 -- 合言葉で参加する
 create or replace function public.join_diary(p_code text) returns json
 language plpgsql security definer set search_path = public as $$
-declare me uuid := _me(); nick text := _need_profile(); d diaries; cnt int;
+declare me uuid := _me(); nick text := _need_profile(); d diaries; cnt int; c text; inv app_invites;
 begin
-  select * into d from diaries where code = upper(regexp_replace(coalesce(p_code, ''), '\s', '', 'g')) for update;
-  if not found then raise exception 'その合言葉のノートは見つかりませんでした'; end if;
+  c := upper(regexp_replace(coalesce(p_code, ''), '\s', '', 'g'));
+  if (select count(*) from join_fails where user_id = me and at > now() - interval '1 hour') >= 10 then
+    raise exception '合言葉を何度もまちがえたので、1時間ほど待ってからもう一度どうぞ'; end if;
+  select * into d from diaries where code = c for update;
+  if not found or (d.mode = 'random' and not exists(select 1 from diary_members where diary_id = d.id and user_id = me)) then
+    -- 招待の合言葉かどうか
+    select * into inv from app_invites where code = c and uses_left > 0 for update;
+    if found then
+      update app_invites set uses_left = uses_left - 1 where code = c;
+      insert into app_members(user_id, via) values (me, 'invite:' || c) on conflict do nothing;
+      return json_build_object('invite', true);
+    end if;
+    insert into join_fails(user_id) values (me);
+    return json_build_object('error', 'その合言葉のノートは見つかりませんでした');
+  end if;
   if exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
     return json_build_object('id', d.id, 'code', d.code);
   end if;
-  if d.mode = 'random' then raise exception 'その合言葉のノートは見つかりませんでした'; end if;
   if d.closed then raise exception 'このノートは終わっています'; end if;
   select count(*) into cnt from diary_members where diary_id = d.id;
   if cnt >= d.max_members then raise exception 'このノートはもう全員そろっています'; end if;
   insert into diary_members(diary_id, user_id, nick, pos)
   values (d.id, me, nick, (select coalesce(max(pos), -1) + 1 from diary_members where diary_id = d.id));
+  insert into app_members(user_id, via) values (me, 'diary:' || d.code) on conflict do nothing;
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
@@ -398,6 +458,7 @@ returns json language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); nick text := _need_profile(); t boolean := coalesce(p_test, false) and is_admin();
   w record; mine record; d diaries;
 begin
+  perform _need_approved();
   perform pg_advisory_xact_lock(hashtext('duari_random_match'));
   for w in select mw.diary_id, mw.by_user, dd.code, dd.closed,
       (select count(*) from diary_members x where x.diary_id = mw.diary_id) as cnt,
@@ -524,6 +585,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform _me();
   if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  if p_gcolor is not null and p_gcolor !~ '^#[0-9a-fA-F]{6}$' then raise exception '色が正しくありません'; end if;
   update diaries set gname = coalesce(nullif(left(trim(p_gname), 16), ''), 'グループ'), gcolor = p_gcolor
   where id = p_diary and mode = 'group';
 end $$;
@@ -569,6 +631,7 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); cnt int;
 begin
   perform 1 from diaries where id = p_diary for update;
+  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
   delete from diary_members where diary_id = p_diary and user_id = me;
   select count(*) into cnt from diary_members where diary_id = p_diary;
   if cnt < 2 and exists(select 1 from pages where diary_id = p_diary) then
@@ -611,13 +674,41 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- 最初の1人だけが管理人になれる
-create or replace function public.claim_admin() returns void
+drop function if exists public.claim_admin();
+create or replace function public.claim_admin(p_secret text) returns json
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
 begin
   perform pg_advisory_xact_lock(hashtext('duari_claim_admin'));
   if exists(select 1 from admins) then raise exception 'もう管理人がいます'; end if;
+  if (select count(*) from join_fails where user_id = me and at > now() - interval '1 hour') >= 10 then
+    raise exception 'まちがいが多いので、1時間ほど待ってからもう一度どうぞ'; end if;
+  if not exists(select 1 from admin_secret where hash = encode(sha256(convert_to(upper(trim(coalesce(p_secret, ''))), 'UTF8')), 'hex')) then
+    insert into join_fails(user_id) values (me);
+    return json_build_object('error', '管理人の合言葉がちがいます'); end if;
   insert into admins(user_id) values (me);
+  insert into app_members(user_id, via) values (me, 'admin') on conflict do nothing;
+  return json_build_object('ok', true);
+end $$;
+
+-- 自分の状態（使えるか・管理人か）
+create or replace function public.my_status() returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('approved', public.is_approved(), 'admin', public.is_admin(), 'has_admin', exists(select 1 from admins))
+$$;
+
+-- 管理人：招待の合言葉をつくる
+create or replace function public.admin_make_invite(p_uses int default 1) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  perform _need_admin();
+  loop
+    c := _gen_code();
+    exit when not exists(select 1 from app_invites where code = c);
+  end loop;
+  insert into app_invites(code, uses_left) values (c, greatest(1, least(50, coalesce(p_uses, 1))));
+  return c;
 end $$;
 
 -- ---------- 管理人だけが使う関数 ----------
@@ -809,6 +900,15 @@ end $$;
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
+-- 名前が _ で始まる関数は内部用。直接は呼べないようにする
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname like '\_%' loop
+    execute format('revoke execute on function %s from authenticated, anon, public', f.sig);
+  end loop;
+end $$;
 
 -- ---------- 写真の置き場所（Storage） ----------
 -- avatars/{自分のid}/… ：アイコン写真
@@ -820,7 +920,7 @@ on conflict (id) do update set public = false, file_size_limit = excluded.file_s
 drop policy if exists duari_photos_insert on storage.objects;
 create policy duari_photos_insert on storage.objects for insert to authenticated with check (
   bucket_id = 'photos' and (
-    ((storage.foldername(name))[1] = 'avatars' and (storage.foldername(name))[2] = auth.uid()::text)
+    ((storage.foldername(name))[1] = 'avatars' and (storage.foldername(name))[2] = auth.uid()::text and public.is_approved())
     or ((storage.foldername(name))[1] = 'pages' and (storage.foldername(name))[3] = auth.uid()::text
         and public.is_member_txt((storage.foldername(name))[2]))));
 
