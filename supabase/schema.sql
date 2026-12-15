@@ -1338,6 +1338,20 @@ end $$;
 create table if not exists public.poi_cache(key text primary key, data jsonb not null, at timestamptz not null default now());
 alter table public.poi_cache enable row level security;
 
+-- 遠くから見るとき用：読みこみ済みの地域ごとの数（1度ごと）
+create or replace function public.poi_overview() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('key', key, 'lat', lat, 'lng', lng, 'n', n)), '[]'::jsonb) from (
+    select p.key,
+      sum((c->>'lat')::float * (c->>'n')::int) / sum((c->>'n')::int) lat,
+      sum((c->>'lng')::float * (c->>'n')::int) / sum((c->>'n')::int) lng,
+      sum((c->>'n')::int) n
+    from poi_cache p, jsonb_array_elements(p.data) c
+    where p.key like 'wa:%'
+    group by p.key) t where n > 0
+$$;
+grant execute on function public.poi_overview() to anon, authenticated;
+
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
