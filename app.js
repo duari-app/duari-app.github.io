@@ -905,3 +905,8 @@ openShelf();
   route();
 })();
 }
+
+// 新しい版が出ていたら自動で読みこみ直す（ホーム画面のアプリに古い版が残らないように）
+(function(){const mine=(document.querySelector('script[src^="app.js"]')||{}).getAttribute?.('src')||'';let busy=false;
+  async function check(){if(busy||!mine.includes('?v='))return;busy=true;try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/app\.js\?v=\d+/);if(m&&mine!==m[0]&&!sessionStorage.getItem('upd:'+m[0])){sessionStorage.setItem('upd:'+m[0],'1');location.replace(location.pathname+'?r='+Date.now()+location.hash)}}catch(e){}busy=false}
+  setTimeout(check,1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});})();
