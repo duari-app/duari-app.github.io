@@ -379,22 +379,14 @@ async function openPlaces(){
      <div class="card"><p>駅や建物には、招待された人なら誰でも書ける「みんなのメモ」があります。名前でさがすと出てきます。読むのも書くのも、その場所から200m以内で。</p>
        <input type="text" id="lmQ" maxlength="40" placeholder="場所の名前（例：渋谷駅）" aria-label="さがす場所の名前"><button class="btn" id="lmS">さがす</button></div>
      ${lms.length?`<div class="grp">${[...lms].sort((a,b)=>here?distM(here,a)-distM(here,b):b.last-a.last).slice(0,30).map(l=>`<a class="nr" href="#lm-${esc(l.id)}"><span class="av pav" style="--c:#3f8f6e">${IC.place}</span><div class="nm"><div><b>${esc(l.name)}</b><span class="md">メモ ${l.n}件</span></div><p>${here?(distM(here,l)<=l.radius_m?'いまここで開けます':'あと約'+distTxt(distM(here,l))):'最終 '+dt(l.last)}</p></div></a>`).join('')}</div>`:''}
-     <div class="sec">仲間だけの場所のノート</div>
-     ${codes.length?`<button class="btn sub" id="pNear" style="margin:0 16px 8px;width:calc(100% - 32px)">${here?'いまの場所で並べ直す':'近い順に並べる'}</button><div class="grp">${codes.map(row).join('')}</div>`:`<p class="empty">まだ場所のノートはありません</p>`}
-     <div class="sec">場所のノートをつくる（仲間だけ）</div>
-     <div class="card"><p>駅や建物の名前を入れて「名前でさがして置く」を押すと、候補から選べます。いまいる場所に置くこともできます。</p>
-       <input type="text" id="pN" maxlength="24" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">
-       <div class="seg" role="radiogroup" aria-label="だれと"><label><input type="radio" name="pm" value="2" checked>2人</label>${[3,4,5,6].map(n=>`<label><input type="radio" name="pm" value="${n}">${n}人</label>`).join('')}</div>
-       <button class="btn" id="pMk">名前でさがして置く</button><button class="btn sub" id="pHere">いまいる場所に置く</button><p>つくったら、リンクか合言葉をメンバーに送ってください。場所が分かるのはメンバーだけです。</p></div>`;
+`;
     $('#pNear')&&($('#pNear').onclick=e=>guardLite(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();here={lat:c.latitude,lng:c.longitude};draw()},e.currentTarget));
     const mk=async(remote)=>{if(!approved)throw INVITE_ONLY;const name=$('#pN').value.trim();if(!name)throw '場所の名前を入れてください';
       const n=+document.querySelector('input[name=pm]:checked').value;let c;
       if(remote){c=await choosePlace(name);if(!c)return}else{toast('いまの場所を確かめています…');const g=await whereAmI();c={lat:g.latitude,lng:g.longitude}}
       const r=await rpc('create_diary',n===2?{p_mode:'pair',p_delivery:'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:'now',p_max:n,p_gname:name,p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});
       await rpc('set_place',{p_diary:r.id,p_name:name,p_lat:c.lat,p_lng:c.lng,p_here:!remote});go(r.code)};
-    $('#pMk').onclick=e=>guard(()=>mk(true),e.currentTarget);
-    $('#pHere').onclick=e=>guard(()=>mk(false),e.currentTarget);
-    $('#pN').value=keepN;$('#lmQ').value=keepQ;
+    $('#lmQ').value=keepQ;
     $('#lmS').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#lmQ').value.trim();if(!name)throw '場所の名前を入れてください';const c=await choosePlace(name,'lm');if(!c)return;if(!c.key)throw 'この場所にはメモを置けません。ほかの候補を選んでください';const id=await rpc('open_landmark',{p_key:c.key,p_name:c.name||name,p_lat:c.lat,p_lng:c.lng});location.hash='lm-'+id},e.currentTarget);const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
     tabs('places');
     drawMap(codes,lms);
