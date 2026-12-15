@@ -471,7 +471,7 @@ function openStart(){
      <button class="btn sub" id="bJoin">参加する</button></div>
    <div class="card"><h3>2人で</h3><p>恋人や友達と1冊。</p>
      <div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div>
-     <button class="btn" id="bPair">2人のノートをつくる</button></div>
+     <button class="btn sub" id="bPair">2人のノートをつくる</button></div>
    <div class="card"><h3>グループで</h3><p>3〜6人で回し書き。参加した順に回ります。</p>
      <input type="text" id="gn" maxlength="16" placeholder="グループの名前（例：大学の4人）" aria-label="グループの名前">
      <div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div>
