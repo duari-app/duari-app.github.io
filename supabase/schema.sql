@@ -569,7 +569,7 @@ create or replace function public.write_page(p_diary uuid, p_body text, p_weathe
 returns int language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); d diaries; adm boolean := is_admin(); tst boolean; v_author uuid;
   off int := 0; today date; st date; dayn int; last pages; holder uuid; cnt int; num int;
-  b text := left(trim(coalesce(p_body, '')), 400);
+  b text := left(trim(coalesce(p_body, '')), 200);
 begin
   perform _need_profile();
   select * into d from diaries where id = p_diary for update;
@@ -1316,6 +1316,9 @@ insert into announcements(key,title,body,at,pushed) values
 on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-friends', '「2人」と「グループ」を「友だちと」にまとめました', '「はじめる」の「友だちと」で、2〜6人から人数を選んでつくります。グループでも「ひと晩おいて届く」が選べます。今あるノートはそのままです。', '2026-12-15 21:10+00', true)
+on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values
+ ('2026-12-16-short-page', '日記は200字までになりました', '1ページがスクロールせずに見られるように、日記は200字までにしました。写真は小さく出て、押すと大きくなります。今までの日記はそのまま読めます。', '2026-12-15 21:20+00', true)
 on conflict (key) do nothing;
 update announcements set body = replace(body, '「場所」タブ', '「みんなの日記」タブ') where key in ('2026-12-16-fav','2026-12-15-pois','2026-12-15-cluster');
 update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';

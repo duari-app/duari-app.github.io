@@ -8,7 +8,7 @@ const ls={get(k,v){try{const x=localStorage.getItem('duari:'+k);return x==null?v
 const ymd=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const WD='日月火水木金土';
 const jd=s=>{const[y,m,d]=String(s).split('-').map(Number);return `${m}月${d}日（${WD[new Date(y,m-1,d).getDay()]}）`};
-const LIMIT=400;
+const LIMIT=200;
 let TEST=false,TOFF=0,banned=new Set(),amBanned=false,banUntil=null;const _realNow=Date.now.bind(Date);
 const per=d=>Math.max(2,(d&&d.max)||2);
 const dnum=ymdS=>{const [y,m,dd]=String(ymdS).split('-').map(Number);return Math.round(Date.UTC(y,m-1,dd)/864e5)};
@@ -549,7 +549,7 @@ function openAbout(){
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">きまり</span><span class="nbtn"></span></div>
    <button class="btn sub" id="bTour" style="margin:4px 16px 14px;width:calc(100% - 32px)">使い方の案内を見る</button>
    <div class="grp"><ul class="rules">
-    <li>1ページは1日。みんなの日記が並びます<span>400字まで、1日1回。</span></li>
+    <li>1ページは1日。みんなの日記が並びます<span>200字まで、1日1回。</span></li>
     <li>相手が書くまで、次は書けない</li>
     <li>書かなかった日は空いたまま</li>
     <li>書けない日が続いたら、次の人へ<span>次の日までに書かないと回ります。</span></li>
@@ -687,7 +687,7 @@ function drawDiary(){
   $('#dk')&&($('#dk').onclick=e=>{const a=e.currentTarget.dataset.a;if(a==='open')openP(cu.n);else if(a==='jump')goP(fu);else if(a==='write')startWriting();else if(a==='next')guard(nextVolume,e.currentTarget)});
   app.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(+b.dataset.rep));
   bindRx(app,()=>cur.reload());
-  app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>f.classList.toggle('sw'));
+  app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>f.classList.toggle('big'));
   $('#more')&&($('#more').onclick=()=>moreMenu(st,cs?cs.es.filter(e=>!unread(e)&&e.author!==me).slice(-1)[0]:null));
   clearTimeout(tick);
   const nt=[...pages.map(p=>p.deliverAt||0),d.place&&!cur.admin?(d.hereUntil||0):0].filter(t=>t>now).sort((a,b)=>a-b)[0];
