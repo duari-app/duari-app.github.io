@@ -37,6 +37,7 @@ const IC={
  help:'<svg class="i" viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1.1c0 1.9-2.8 2.3-2.8 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.1" fill="currentColor"/></svg>',
  close:'<svg class="i" viewBox="0 0 16 16" width="16" height="16"><path d="M2 2l12 12M14 2 2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
  shelf:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3.5 4h4v16h-4zM9.5 4h4v16h-4z" fill="currentColor"/><path d="m15.3 5.3 3.7-1 3.7 14.8-3.7 1z" fill="currentColor"/></svg>',
+ place:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="9.8" r="2.6" fill="currentColor"/></svg>',
  plus:'<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
  shield:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="m12 2.5 8 3.2v6c0 4.9-3.4 8.8-8 10.1-4.6-1.3-8-5.2-8-10.1v-6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
  cam:'<svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="#fff" stroke-width="1.9"/></svg>',
@@ -107,11 +108,11 @@ function sheet(items){
   $('#shNo').onclick=close;$('#sheet').onclick=e=>{if(e.target.id==='sheet')close()};
   $('#sheetBox').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{close();items[+b.dataset.i].go()});
 }
-function stopSubs(){clearTimeout(tick);unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
+function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
 function tabs(on){
-  const t=[['shelf','本棚',IC.shelf],['start','はじめる',IC.plus]];if(isOwner)t.push(['admin','管理人',IC.shield]);
-  const turn=Object.values(info).some(i=>i&&i.go);
-  $('#tabbar').innerHTML=t.map(([k,l,ic])=>`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${k==='shelf'&&turn&&on!=='shelf'?'<span class="bd"></span>':''}</a>`).join('');
+  const t=[['shelf','本棚',IC.shelf],['places','場所',IC.place],['start','はじめる',IC.plus]];if(isOwner)t.push(['admin','管理人',IC.shield]);
+  const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
+  $('#tabbar').innerHTML=t.map(([k,l,ic])=>`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places')?'<span class="bd"></span>':''}</a>`).join('');
   $('#tabbar').hidden=!on;
 }
 
@@ -200,8 +201,8 @@ async function refreshInfo(){
   if(ids.length){
     const [ds,heads]=await Promise.all([q(sb.from('diaries').select(DSEL).in('id',ids)),rpc('page_heads',{p_ids:ids})]);
     const lastBy={};(heads||[]).forEach(h=>{const p=mapP(h);if(!lastBy[h.diary_id]||lastBy[h.diary_id].n<p.n)lastBy[h.diary_id]=p});
-    let pls=[];try{pls=await q(sb.from('diary_places').select('diary_id,name').in('diary_id',ids))}catch(e){}
-    for(const r of ds){const d=mapD(r);const pl=pls.find(x=>x.diary_id===d.id);if(pl)d.place={name:pl.name};const last=lastBy[d.id]||null;next[d.code]={d,last,st:state(d,last?[last]:[])}}
+    let pls=[];try{pls=await q(sb.from('diary_places').select('diary_id,name,lat,lng,radius_m').in('diary_id',ids))}catch(e){}
+    for(const r of ds){const d=mapD(r);const pl=pls.find(x=>x.diary_id===d.id);if(pl)d.place={name:pl.name,lat:pl.lat,lng:pl.lng,radius:pl.radius_m};const last=lastBy[d.id]||null;next[d.code]={d,last,st:state(d,last?[last]:[])}}
   }
   info=next;myList=Object.values(info).map(i=>({id:i.d.id,code:i.d.code}));
   await loadProfiles(Object.values(info).flatMap(i=>i.d.members||[]));
@@ -216,19 +217,19 @@ function rowOf(code){
   const who=grp?others.map(id=>nameOf(id,d)).join('・'):'';
   const done=st.k==='full'||st.k==='closed';
   const pinned=(ls.get('pins',[])).includes(code);
-  return `<a class="nr ${i.go?'go':''} ${done?'done':''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b><span class="md">${d.test?'テスト・':''}${MODE[d.mode]||''}${d.vol>1?`・${d.vol}冊目`:''}${d.place?`・${esc(d.place.name)}`:''}</span></div><p>${esc(msg||'')}</p>${grp&&who?`<p style="font-weight:400;color:var(--sub)">${esc(who)}</p>`:''}</div><span class="rt">${pinned?`<span class="pin">${IC.pin}</span>`:''}<small>${esc(when(l?.at||d.created))}</small>${i.go?'<span class="bdg">1</span>':''}</span></a>`;
+  return `<a class="nr ${i.go?'go':''} ${done?'done':''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b><span class="md">${d.test?'テスト・':''}${MODE[d.mode]||''}${d.vol>1?`・${d.vol}冊目`:''}</span></div><p>${esc(msg||'')}</p>${grp&&who?`<p style="font-weight:400;color:var(--sub)">${esc(who)}</p>`:''}</div><span class="rt">${pinned?`<span class="pin">${IC.pin}</span>`:''}<small>${esc(when(l?.at||d.created))}</small>${i.go?'<span class="bdg">1</span>':''}</span></a>`;
 }
 function drawShelf(){
   if(view!=='shelf')return;
   const pins=ls.get('pins',[]);
-  let codes=Object.keys(info);
+  let codes=Object.keys(info).filter(c=>!info[c].d.place);
   const cnt=k=>codes.filter(c=>info[c].d.mode===k).length;
   if(filter!=='all')codes=codes.filter(c=>info[c].d.mode===filter);
   if(query){const qq=query.toLowerCase();codes=codes.filter(c=>{const d=info[c].d;return [d.gname,...(d.members||[]).map(id=>nameOf(id,d))].some(s=>String(s||'').toLowerCase().includes(qq))})}
   const t=c=>info[c].last?.at||info[c].d.created||0;
   codes.sort((a,b)=>(pins.includes(b)-pins.includes(a))||(t(b)-t(a)));
   const gos=codes.filter(c=>info[c].go),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c));
-  const all=Object.keys(info).length;
+  const all=Object.keys(info).filter(c=>!info[c].d.place).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
   $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><h3>まだノートがありません</h3><p>2人で、グループで、知らない誰かと。<br>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
    <div class="card"><h3>合言葉をもらった人</h3><p>相手から届いた6文字の合言葉を入れると、そのノートに参加できます。</p><input type="text" id="jc2" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin2">参加する</button></div>`
@@ -260,6 +261,67 @@ async function openShelf(){
   unsub.push(live([['diary_members','user_id=eq.'+me],['pages'],['diaries']],async()=>{if(view!=='shelf')return;try{await refreshInfo();drawShelf()}catch(e){}}));
 }
 
+/* ---------- places ---------- */
+let here=null,lmap=null;
+const LEAF='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
+let leafP=null;
+function loadLeaflet(){if(window.L)return Promise.resolve();if(leafP)return leafP;
+  leafP=new Promise((ok,ng)=>{const c=document.createElement('link');c.rel='stylesheet';c.href=LEAF+'leaflet.css';document.head.appendChild(c);
+    const j=document.createElement('script');j.src=LEAF+'leaflet.js';j.onload=ok;j.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(j)});return leafP}
+function drawMap(codes){
+  const el=$('#pmap');if(!el)return;
+  loadLeaflet().then(()=>{
+    if(!$('#pmap'))return;if(lmap){lmap.remove();lmap=null}
+    lmap=L.map('pmap',{zoomControl:false,attributionControl:true});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(lmap);
+    const pts=[];
+    codes.forEach(c=>{const d=info[c].d,pl=d.place;if(pl.lat==null)return;
+      const col=d.mode==='group'?(d.gcolor||'#2f2f2f'):'#e0533d';
+      const ic=L.divIcon({className:'pinic',html:`<span style="--c:${col}">${IC.place}</span>`,iconSize:[34,34],iconAnchor:[17,32]});
+      L.circle([pl.lat,pl.lng],{radius:pl.radius||200,color:col,weight:1,fillOpacity:.08}).addTo(lmap);
+      L.marker([pl.lat,pl.lng],{icon:ic}).addTo(lmap).on('click',()=>{location.hash='d-'+c});
+      pts.push([pl.lat,pl.lng])});
+    if(here){L.circleMarker([here.lat,here.lng],{radius:7,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap);pts.push([here.lat,here.lng])}
+    if(pts.length>1)lmap.fitBounds(pts,{padding:[40,40],maxZoom:16});else if(pts.length)lmap.setView(pts[0],15);else lmap.setView([36.2,138.2],4);
+  }).catch(e=>{el.innerHTML=`<p class="empty">${esc(String(e))}</p>`});
+}
+const distM=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180;const dl=r(b.lat-a.lat),dg=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+async function openPlaces(){
+  view='places';stopSubs();
+  const draw=()=>{
+    const keepN=$('#pN')?.value||'',keepM=document.querySelector('input[name=pm]:checked')?.value||'2';
+    const codes=Object.keys(info).filter(c=>info[c].d.place);
+    const dist=c=>here?distM(here,info[c].d.place):null;
+    codes.sort((a,b)=>here?dist(a)-dist(b):((info[b].last?.at||info[b].d.created||0)-(info[a].last?.at||info[a].d.created||0)));
+    const row=c=>{const i=info[c],d=i.d,ms=(d.members||[]).filter(v=>v!==me);const m=dist(c);
+      const near=m!=null&&m<=d.place.radius;
+      const sub=i.unread?'ページが届きました':i.st.k==='mine'?'あなたの番です':i.st.k==='theirs'?`${nameOf(i.st.holder,d)} さんの番`:i.st.k==='wait'?(d.mode==='group'?'仲間を待っています':'相手を待っています'):i.st.k==='closed'?'終わりました':'';
+      return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#e0533d'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここで開けます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
+    app.innerHTML=`<div class="nav">${logo}<span class="sp"></span><a class="nbtn r" href="#about" aria-label="きまり">${IC.help}</a></div>
+     <h1 class="big">場所</h1>
+     <p class="lead" style="margin:0 20px 12px">決めた場所から${200}m以内にいるときだけ、読んだり書いたりできるノートです。駅や思い出の場所で、待ち合わせのように使えます。</p>
+     <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div>
+     ${codes.length?`<button class="btn sub" id="pNear" style="margin:0 16px 8px;width:calc(100% - 32px)">${here?'いまの場所で並べ直す':'近い順に並べる'}</button><div class="grp">${codes.map(row).join('')}</div>`:`<p class="empty">まだ場所のノートはありません</p>`}
+     <div class="sec">場所のノートをつくる</div>
+     <div class="card"><p>いまいる場所が、そのノートの場所になります。置きたい場所に行ってからつくってください。</p>
+       <input type="text" id="pN" maxlength="24" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">
+       <div class="seg" role="radiogroup" aria-label="だれと"><label><input type="radio" name="pm" value="2" checked>2人</label>${[3,4,5,6].map(n=>`<label><input type="radio" name="pm" value="${n}">${n}人</label>`).join('')}</div>
+       <button class="btn" id="pMk">ここに置いてつくる</button><p>つくったら、リンクか合言葉をメンバーに送ってください。場所が分かるのはメンバーだけです。</p></div>`;
+    $('#pNear')&&($('#pNear').onclick=e=>guardLite(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();here={lat:c.latitude,lng:c.longitude};draw()},e.currentTarget));
+    $('#pMk').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#pN').value.trim();if(!name)throw '場所の名前を入れてください';
+      const n=+document.querySelector('input[name=pm]:checked').value;toast('いまの場所を確かめています…');const c=await whereAmI();
+      const r=await rpc('create_diary',n===2?{p_mode:'pair',p_delivery:'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:'now',p_max:n,p_gname:name,p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});
+      await rpc('set_place',{p_diary:r.id,p_name:name,p_lat:c.latitude,p_lng:c.longitude});go(r.code)},e.currentTarget);
+    $('#pN').value=keepN;const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
+    tabs('places');
+    drawMap(codes);
+  };
+  draw();
+  if(!ready||!me)return;
+  try{await refreshInfo()}catch(e){}
+  if(view==='places')draw();
+}
+
 /* ---------- start ---------- */
 function openStart(){
   view='start';stopSubs();
@@ -274,18 +336,16 @@ function openStart(){
      <button class="btn sub" id="bJoin">参加する</button></div>
    <div class="card"><h3>2人で</h3><p>恋人や友達と1冊。リンクか合言葉を相手に送ります。</p>
      <div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div>
-     <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="plP"> 場所に置く（つくったあと、いまいる場所に決めます）</label>
      <button class="btn" id="bPair">2人のノートをつくる</button></div>
    <div class="card"><h3>グループで</h3><p>3〜6人で回し書き。参加した順に回ります。</p>
      <input type="text" id="gn" maxlength="16" placeholder="グループの名前（例：大学の4人）" aria-label="グループの名前">
      <div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div>
-     <label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="plG"> 場所に置く（つくったあと、いまいる場所に決めます）</label>
      <button class="btn sub" id="bGrp">グループのノートをつくる</button></div>
-   <div class="card"><h3>場所に置く日記</h3><p>駅や思い出の場所など、決めた場所から200m以内にいるときだけ読み書きできるノートです。上の「場所に置く」にチェックしてつくるか、いまのノートの「…」→「このノートを場所に置く」から決められます。</p></div>
+   <div class="card"><h3>場所のノート</h3><p>決めた場所の近くでだけ読み書きできるノートは、下の「場所」タブからつくれます。</p><a class="btn sub" href="#places">場所のノートへ</a></div>
    <div class="card"><h3>知らない誰かと</h3><p>ペンネームだけで文通。ノートは8時間後に届きます。</p><a class="btn sub" href="#stranger">誰かとつながる</a></div>`;
   tabs('start');
-  $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});if($('#plP')?.checked)ls.set('autoPlace',r.code);go(r.code)},e.currentTarget);
-  $('#bGrp').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'group',p_delivery:'now',p_max:+document.querySelector('input[name=gm]:checked').value,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});if($('#plG')?.checked)ls.set('autoPlace',r.code);go(r.code)},e.currentTarget);
+  $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
+  $('#bGrp').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'group',p_delivery:'now',p_max:+document.querySelector('input[name=gm]:checked').value,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
   $('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);
 }
 function openStranger(){
@@ -401,7 +461,6 @@ function openDiary(code){
     const fresh=!cur.d;cur.d=r.d;cur.pages=r.pages;cur.admin=!(r.d.members||[]).includes(me)&&isOwner;
     if(fresh&&!cur.admin){unsub.push(live([['pages','diary_id=eq.'+r.d.id],['diaries','id=eq.'+r.d.id],['diary_members','diary_id=eq.'+r.d.id]],()=>{if(view==='diary'&&cur.code===code)load()}))}
     drawDiary();
-    if(fresh&&!cur.admin&&ls.get('autoPlace','')===code){ls.set('autoPlace','');setTimeout(setPlace,300)}
   };
   cur.reload=()=>load();
   load(true);
@@ -484,7 +543,7 @@ function moreMenu(st,cp){
   if(cp&&cp.author!==me)items.push({label:'このページを管理人に知らせる',go:()=>report(cp.n)});
   if(st.k==='theirs'&&!d.closed)items.push({label:`${nameOf(st.holder,d)} さんにそっと知らせる`,go:()=>guard(async()=>{await rpc('nudge',{p_diary:d.id});toast('知らせました。Duariを開いたときに表示されます')})});
   if(grp)items.push({label:'グループの名前とアイコン',go:groupSettings});
-  if(d.mode!=='random'&&!d.closed){if(d.place){items.push({label:`場所を変える（いま ${d.place.name}）`,go:setPlace});items.push({label:'場所をはずす',go:clearPlace})}else items.push({label:'このノートを場所に置く',go:setPlace})}
+  if(d.place&&!d.closed)items.push({label:`場所を変える（いま ${d.place.name}）`,go:setPlace});
   items.push({label:`日付の基準を変える（いま ${flag(baseCc(d))} ${tzName(baseTz(d))}）`,go:tzPicker});
   const pins=ls.get('pins',[]);const pinned=pins.includes(code);
   items.push({label:pinned?'本棚の上への固定をやめる':'本棚の一番上に固定する',go:()=>{ls.set('pins',pinned?pins.filter(x=>x!==code):[...pins,code]);toast(pinned?'固定をやめました':'本棚の上に固定しました')}});
@@ -632,6 +691,7 @@ function route(){
   window.scrollTo(0,0);
   if(ready&&me&&!myProf().name&&h!=='about'&&h!=='me'){if(m)ls.set('after',h);location.hash='me';return}
   if(m&&ready&&me)return openDiary(m[1].toUpperCase());
+  if(h==='places')return openPlaces();
   if(h==='start')return openStart();
   if(h==='stranger')return openStranger();
   if(h==='me'&&ready&&me)return openMe();
