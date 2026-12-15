@@ -196,13 +196,15 @@ textarea{resize:vertical}
 #tour .tic{width:120px;height:120px;border-radius:30px;background:var(--card);color:var(--acc);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:8px}
 #tour .tic.hello{border-radius:50%}
 #tour h1{font-size:23px;line-height:1.35;margin:0;font-weight:700}
-#tour p{font-size:16px;line-height:1.75;margin:0;max-width:340px;color:var(--sub)}
-#tour p b{color:inherit;font-weight:700;color:light-dark(#000,#fff)}
+#tour p{font-size:16px;line-height:1.75;margin:0;max-width:340px;color:var(--sub);text-align:left;align-self:stretch}
+#tour p b{font-weight:700;color:light-dark(#000,#fff);white-space:nowrap}
 #tour .tdots{display:flex;justify-content:center;gap:7px;margin:12px 0 16px}
 #tour .tdots i{width:7px;height:7px;border-radius:50%;background:light-dark(#d1d1d6,#48484a)}
 #tour .tdots i.on{background:var(--acc)}
 #tour .tbtns{display:flex;gap:10px}
 #tour .tbtns .btn.sub{flex:0 0 34%}
+
+p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 </style>
 </head>
 <body>
@@ -213,6 +215,7 @@ textarea{resize:vertical}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797361828"></script>
+<script src="app.js?v=1797362304"></script>
+<script src="budoux.js?v=1" defer></script>
 </body>
 </html>

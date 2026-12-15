@@ -65,6 +65,8 @@ ol.steps li:first-child::before{top:0}
 .top{display:block;text-align:center;color:var(--acc);font-weight:600;text-decoration:none;margin:28px 0 0;font-size:15px}
 .cta{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;text-decoration:none;margin:20px 0 0}
 [hidden]{display:none!important}
+
+p,li,h1,h2,h3{text-wrap:pretty;line-break:strict}
 </style>
 </head>
 <body>
@@ -208,5 +210,6 @@ const setOs=os=>{document.querySelectorAll('[data-os]').forEach(b=>b.setAttribut
 document.querySelectorAll('[data-os]').forEach(b=>b.addEventListener('click',()=>setOs(b.dataset.os)));
 if(/Android/i.test(navigator.userAgent))setOs('and');
 }</script>
+<script src="budoux.js?v=1" defer></script>
 </body>
 </html>
