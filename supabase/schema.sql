@@ -500,6 +500,68 @@ language sql stable security definer set search_path = public as $$
   order by p.diary_id, p.n
 $$;
 
+-- 番の決め方（抜けた人・書かない人への対処）
+alter table public.diaries add column if not exists left_members jsonb not null default '[]';
+alter table public.diaries add column if not exists skip_days int default 1;
+alter table public.diaries alter column skip_days set default 1;
+
+-- いまの番の人：最後に書いた人の次（抜けた人は元の位置で数える）。
+-- 書いた日の翌日いっぱいまでは次の人の番。それを過ぎると skip_days 日ごとに次の人へ回る
+create or replace function public._holder(d diaries, last pages, today date) returns uuid
+language plpgsql stable security definer set search_path = public as $$
+declare ids uuid[]; ps int[]; n int; lp int; base int := 1; steps int := 0;
+begin
+  if last.id is null then return null; end if;
+  select array_agg(user_id order by pos), array_agg(pos order by pos) into ids, ps
+    from diary_members where diary_id = d.id;
+  n := coalesce(array_length(ids, 1), 0);
+  if n = 0 then return null; end if;
+  select pos into lp from diary_members where diary_id = d.id and user_id = last.author;
+  if lp is null then
+    select (e->>'pos')::int into lp from jsonb_array_elements(coalesce(d.left_members, '[]'::jsonb)) e
+      where e->>'id' = last.author::text order by e->>'at' desc limit 1;
+  end if;
+  if lp is not null then
+    for i in 1..n loop if ps[i] > lp then base := i; exit; end if; end loop;
+  end if;
+  if coalesce(d.skip_days, 0) > 0 and last.date is not null then
+    steps := greatest(0, today - last.date - 1) / d.skip_days;
+  end if;
+  return ids[((base - 1 + steps) % n) + 1];
+end $$;
+revoke all on function public._holder(diaries, pages, date) from public, anon, authenticated;
+
+
+-- 催促（そっと知らせる）：1人1ノート1日1回
+create table if not exists public.nudges(
+  diary_id uuid not null references public.diaries(id) on delete cascade,
+  from_user uuid not null,
+  day date not null,
+  primary key(diary_id, from_user, day)
+);
+alter table public.nudges enable row level security;
+
+create or replace function public.nudge(p_diary uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); d diaries; last pages; today date; holder uuid; nm text; t text;
+begin
+  select * into d from diaries where id = p_diary;
+  if not found or not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  if d.closed then raise exception 'このノートは終わっています'; end if;
+  select * into last from pages where diary_id = d.id order by n desc limit 1;
+  if last.id is null or last.deliver_at > now() then raise exception 'いまは知らせられません'; end if;
+  today := _today(d, 0);
+  holder := _holder(d, last, today);
+  if holder is null or holder = me then raise exception 'いまはあなたの番です'; end if;
+  if exists(select 1 from pages where diary_id = d.id and author = holder and date = today) then
+    raise exception 'その人は今日もう書きました'; end if;
+  insert into nudges(diary_id, from_user, day) values (d.id, me, today) on conflict do nothing;
+  if not found then raise exception '今日はもう知らせました。また明日どうぞ'; end if;
+  nm := coalesce((select name from profiles where id = me), 'だれか');
+  t := case when d.mode = 'group' then 'グループ「' || coalesce(d.gname, 'グループ') || '」' else nm || ' さんとのノート' end;
+  perform _notify(holder, 'nudge', t || 'で、あなたの番です。' || nm || ' さんが日記を待っています。');
+end $$;
+
 -- 日記を書いて届ける
 create or replace function public.write_page(p_diary uuid, p_body text, p_weather text default null,
   p_topic text default null, p_photo text default null, p_tz text default null, p_cc text default null,
@@ -533,10 +595,7 @@ begin
   if not tst then
     if last.id is not null then
       if last.deliver_at > now() then raise exception 'まだ日記が届いていません'; end if;
-      select m2.user_id into holder from diary_members m1
-        join lateral (select user_id from diary_members x where x.diary_id = d.id
-                      order by (x.pos <= m1.pos), x.pos limit 1) m2 on true
-        where m1.diary_id = d.id and m1.user_id = last.author;
+      holder := _holder(d, last, today);
       if holder is not null and holder <> me then raise exception '今はほかの人の番です'; end if;
     end if;
     if exists(select 1 from pages pg where pg.diary_id = d.id and pg.author = me and pg.date = today) then
@@ -628,10 +687,14 @@ end $$;
 -- グループからぬける
 create or replace function public.leave_diary(p_diary uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare me uuid := _me(); cnt int;
+declare me uuid := _me(); cnt int; m diary_members;
 begin
   perform 1 from diaries where id = p_diary for update;
-  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  select * into m from diary_members where diary_id = p_diary and user_id = me;
+  if not found then raise exception 'このノートのメンバーではありません'; end if;
+  update diaries set left_members = coalesce(left_members, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
+    'id', me, 'pos', m.pos, 'nick', coalesce((select name from profiles where id = me), m.nick), 'at', now()))
+  where id = p_diary;
   delete from diary_members where diary_id = p_diary and user_id = me;
   select count(*) into cnt from diary_members where diary_id = p_diary;
   if cnt < 2 and exists(select 1 from pages where diary_id = p_diary) then
