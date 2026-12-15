@@ -1289,6 +1289,9 @@ insert into public.announcements(key, title, body, at, pushed) values
  ('2026-12-15-near', '近くのメモが探しやすくなりました', '「場所」タブを開くと、いまいる場所の地図が出て、その下に近くの駅・名所のメモが近い順に並びます。それぞれ、いまの場所からの距離が出ます。メモを読んだり書いたりできるのは、その場所から200m以内にいるときです。', '2026-12-15 08:10+00', true),
  ('2026-12-15-cluster', '地図の印が遠くからでも見えるようになりました', '「みんなのメモ」の印をオレンジにして大きくしました。地図を遠くから見ると、近くの印がまとまって数字の丸（その中にある印の数）になり、近づくにつれて1つずつに分かれます。印を押すと、名前といまの場所からの距離が出ます。', '2026-12-15 08:20+00', true)
 on conflict (key) do nothing;
+insert into announcements(key, title, body, at, pushed) values
+ ('2026-12-15-pois-jp', '地図の印を日本の主な駅と名所にしぼりました', '地図に出す「みんなのメモ」を、日本の主な駅と、有名な名所・お寺・神社・城・公園など約2,300か所にしぼりました。一度にまとめて読みこむので、すぐに表示されます。海外の印はしばらくお休みです。', '2026-12-15 09:40+00', true)
+on conflict (key) do nothing;
 update announcements set body = replace(body, '灰色の印', 'オレンジの印') where key = '2026-12-15-pois';
 
 -- ===== テストモード：オフにしたら、テスト中にやったことを全部消す =====
@@ -1334,23 +1337,16 @@ begin
   return json_build_object('diaries', nd, 'pages', np, 'memos', nm, 'reactions', nr);
 end $$;
 
--- ===== 地図の駅・名所の印のとっておき（Edge Function pois だけが読み書き）=====
-create table if not exists public.poi_cache(key text primary key, data jsonb not null, at timestamptz not null default now());
-alter table public.poi_cache enable row level security;
+drop table if exists public.poi_cache;
 
--- 遠くから見るとき用：読みこみ済みの地域ごとの数（1度ごと）
-create or replace function public.poi_overview() returns jsonb
+-- 地図の駅・名所（日本の主要なものだけ。中身は supabase/pois_jp.sql で入れる）
+create table if not exists public.pois(id text primary key, name text not null, lat double precision not null, lng double precision not null, kind text not null);
+alter table public.pois enable row level security;
+drop function if exists public.poi_overview();
+create or replace function public.poi_all() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('key', key, 'lat', lat, 'lng', lng, 'n', n)), '[]'::jsonb) from (
-    select p.key,
-      sum((c->>'lat')::float * (c->>'n')::int) / sum((c->>'n')::int) lat,
-      sum((c->>'lng')::float * (c->>'n')::int) / sum((c->>'n')::int) lng,
-      sum((c->>'n')::int) n
-    from poi_cache p, jsonb_array_elements(p.data) c
-    where p.key like 'wa:%'
-    group by p.key) t where n > 0
+  select coalesce(jsonb_agg(jsonb_build_array(id, name, round(lat::numeric, 5), round(lng::numeric, 5))), '[]'::jsonb) from pois
 $$;
-grant execute on function public.poi_overview() to anon, authenticated;
 
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
