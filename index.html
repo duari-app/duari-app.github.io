@@ -37,7 +37,8 @@ main{max-width:600px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inse
 .logo .du{color:var(--wine)}.logo .ar{color:var(--dblue)}
 .mebtn{display:flex;align-items:center;gap:6px;background:var(--card);border:0;border-radius:99px;padding:3px 10px 3px 3px;font-size:13px;min-height:34px}
 .big{font-size:30px;font-weight:700;letter-spacing:.02em;line-height:1.15;margin:6px 4px 14px}
-.rx{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.duo.big{width:min(280px,100%)}
+.rx{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;align-items:center;margin-top:8px}.rx>*{flex:none}
 .rxw{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px;width:52px;color:inherit}
 .rxi{width:44px;height:44px;border-radius:50%;overflow:hidden;background:var(--fill);display:grid;place-items:center;font-size:21px;box-shadow:0 0 0 2px var(--rc,#c7c7cc)}
 .rxi img{width:100%;height:100%;object-fit:cover}
@@ -108,7 +109,7 @@ textarea{resize:vertical}
 .code{font:700 30px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.3em;text-align:center;background:var(--fill);border-radius:12px;padding:16px 0 16px .3em}
 .page{background:var(--card);border-radius:12px;padding:16px 16px 12px}
 .pgh{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;padding-bottom:10px;border-bottom:1px solid var(--line)}.pgh span{font-size:14px;color:#3c3c41}
-.duo{position:relative;margin:10px 0 4px;max-width:280px;aspect-ratio:3/4;background:var(--fill);border-radius:12px;overflow:hidden;cursor:pointer}
+.duo{position:relative;margin:8px 0 2px;width:88px;transition:width .2s;aspect-ratio:3/4;background:var(--fill);border-radius:12px;overflow:hidden;cursor:pointer}
 .duo img{display:block;object-fit:cover}.duo .bk{width:100%;height:100%}
 .duo .fr{position:absolute;left:10px;top:10px;width:30%;aspect-ratio:3/4;border:2px solid #fff;border-radius:10px;box-shadow:0 2px 8px #0004}
 .duo.sw .bk{position:absolute;left:10px;top:10px;width:30%;height:auto;aspect-ratio:3/4;border:2px solid #fff;border-radius:10px;z-index:2}.duo.sw .fr{position:static;width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
@@ -121,7 +122,7 @@ textarea{resize:vertical}
 .ph{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
 .ph .sp{flex:1}
 .ptopic{font-size:13px;color:var(--sub);margin-top:6px}
-.ptx{font-size:15px;line-height:28px;margin-top:8px;white-space:pre-wrap;word-break:break-word;background-image:repeating-linear-gradient(transparent 0 27px,var(--line) 27px 28px);min-height:112px}
+.ptx{font-size:15px;line-height:28px;margin-top:8px;white-space:pre-wrap;word-break:break-word;background-image:repeating-linear-gradient(transparent 0 27px,var(--line) 27px 28px);min-height:56px}
 .pf{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub);margin-top:10px}
 .linkb{background:none;border:0;color:var(--acc);font-size:13px;padding:6px 0;min-height:32px}
 .env{background:var(--card);border-radius:12px;padding:34px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
@@ -249,7 +250,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797367282"></script>
+<script src="app.js?v=1797367523"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
