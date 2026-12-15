@@ -751,7 +751,10 @@ function testCard(){
 }
 function bindTest(act){
   const setOff=n=>{ls.set('testoff',n);location.hash='admin';location.reload()};
-  $('#tOn')&&($('#tOn').onclick=()=>{ls.set('testmode',!TEST);if(TEST)ls.set('testoff',0);location.hash='admin';location.reload()});
+  $('#tOn')&&($('#tOn').onclick=async()=>{
+    if(!TEST){try{await rpc('admin_test_start')}catch(e){toast(typeof e==='string'?e:NETERR);return}ls.set('testmode',true);location.hash='admin';location.reload();return}
+    if(!await ask('<b>テストモードをオフにしますか？</b>テストノート・テスト相手と、テストモード中に書いた日記・メモ・リアクションなどを全部消します。テストモードの前からある本物のノートは消えません。','オフにして消す',{red:true}))return;
+    try{const r=await rpc('admin_test_end');ls.set('testmode',false);ls.set('testoff',0);ls.set('clrMsg',`テストのデータを消しました（ノート${r.diaries}冊・日記${r.pages}件・メモ${r.memos}件・リアクション${r.reactions}件）`);location.hash='admin';location.reload()}catch(e){toast(typeof e==='string'?e:NETERR)}});
   $('#tPair')&&($('#tPair').onclick=()=>act(async()=>{const r=await rpc('admin_make_test',{p_n:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},'2人のテストノートを作りました'));
   $('#tGrp')&&($('#tGrp').onclick=()=>act(async()=>{const r=await rpc('admin_make_test',{p_n:3,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},'3人のテストノートを作りました'));
   $('#tWait')&&($('#tWait').onclick=()=>act(()=>rpc('admin_make_wait'),'テスト相手が待っています。「はじめる」→「誰かとつながる」で試せます'));
@@ -760,6 +763,7 @@ function bindTest(act){
 }
 async function openAdmin(){
   view='admin';stopSubs();tabs('admin');
+  {const m=ls.get('clrMsg','');if(m){ls.set('clrMsg','');setTimeout(()=>toast(m),400)}}
   app.innerHTML=`<div class="nav"><span class="t">管理人</span></div><p class="lead" style="margin-top:4px">あなただけに見える画面です。どのノートも「読む」から本文を読めます。</p><div id="adm"><p class="empty">集計しています…</p></div>`;
   try{
     const [dr,rr,bq,nq,pr]=await Promise.all([q(sb.from('diaries').select(DSEL).order('created_at',{ascending:false}).limit(1000)),q(sb.from('reports').select('*').order('at',{ascending:false}).limit(500)),sb.from('blocks').select('*',{count:'exact',head:true}),q(sb.from('bans').select('*')),q(sb.from('profiles').select('id,name,photo,tz,cc'))]);
