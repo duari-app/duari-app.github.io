@@ -1362,6 +1362,8 @@ on conflict (key) do nothing;
 update announcements set body='「みんなの日記」で名前をさがしたり、近くやお気に入りの一覧を押したりすると、地図がその場所へ移って印が出ます。印を押すと開きます。' where key='2026-12-16-fly';
 insert into announcements(key, title, body, at, pushed) values ('2026-12-16-admin', '管理人の見回りを強くしました', '管理人が、みんなの日記の見回りや、2つに分かれてしまったアカウントのまとめをできるようになりました。調整するときは「メンテナンス中」と表示されます。1人の日記は、今までどおり管理人も読めません。', '2026-12-15 22:40+00', true)
 on conflict (key) do nothing;
+insert into announcements(key, title, body, at, pushed) values ('2026-12-16-mark', 'Duariの小さな印', 'ロゴのDから作った「ふたりのD」を、ようこそ案内と空の本棚に置きました。ふたつが近づいて、1つのDになります。', '2026-12-15 22:50+00', true)
+on conflict (key) do nothing;
 update announcements set title='ノートの画面がスクロールしなくなりました', body='ページには日記の冒頭だけが出て、「続きを読む」を押すと全文が開きます。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。' where key='2026-12-16-short-page';
 update announcements set body = replace(body, '「場所」タブ', '「みんなの日記」タブ') where key in ('2026-12-16-fav','2026-12-15-pois','2026-12-15-cluster');
 update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';
