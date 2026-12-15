@@ -620,11 +620,25 @@ async function rxDel(t,id,reload){
   if(!await ask('<b>リアクションを取り消しますか？</b>','取り消す',{red:true}))return;
   guard(async()=>{await rpc(t==='p'?'react_page':'react_lm',t==='p'?{p_page:+id,p_kind:null}:{p_note:id,p_kind:null});await reload()});
 }
+function rxSheet(b,reload){
+  const all=[...b.closest('.rx').querySelectorAll('[data-rxinfo]')];let k=all.indexOf(b);
+  $('#rxs')?.remove();const o=document.createElement('div');o.id='rxs';
+  const show=()=>{const x=all[k];const [t,id,uid,nm,at,kd]=x.dataset.rxinfo.split('|');const u=x.dataset.rxsrc;const isMe=uid===me;
+   const big=u?`<img class="${isMe?'':'ns'}" src="${esc(u)}" alt="" draggable="false">`:`<span class="em">${kd?(RX[kd]||''):''}</span>`;
+   o.innerHTML=`<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i>
+    <div class="bigc" style="--rc:${COLORS[hue(uid)%COLORS.length]}">${big}${u&&kd&&RX[kd]?`<span class="bdge">${RX[kd]}</span>`:''}</div>
+    <b class="nm">${isMe?'あなた':esc(nm)}</b><span class="tm">${at?esc(dt(Date.parse(at))):''}</span>
+    ${isMe?'<button class="linkb" id="rxDel" style="color:var(--red)">取り消す</button>':''}
+    ${all.length>1?`<div class="row2">${all.map((y,i)=>`<button data-i="${i}" class="${i===k?'on':''}" aria-label="${esc(y.dataset.rxinfo.split('|')[3])}">${y.querySelector('.rxi').outerHTML}</button>`).join('')}</div>`:''}</div>`;
+   o.querySelectorAll('[data-i]').forEach(y=>y.onclick=ev=>{ev.stopPropagation();k=+y.dataset.i;show()});
+   o.querySelector('.sh').onclick=ev=>ev.stopPropagation();
+   $('#rxDel')&&($('#rxDel').onclick=()=>guard(async()=>{o.remove();await rpc(t==='p'?'react_page':'react_lm',t==='p'?{p_page:+id,p_kind:null}:{p_note:id,p_kind:null});await reload()}));};
+  show();document.body.appendChild(o);o.onclick=()=>o.remove();
+  let sy=null;o.addEventListener('touchstart',e=>{sy=e.touches[0].clientY},{passive:true});o.addEventListener('touchend',e=>{if(sy!=null&&e.changedTouches[0].clientY-sy>60)o.remove();sy=null});
+}
 function bindRx(root,reload){
   root.querySelectorAll('[data-rxadd]').forEach(b=>b.onclick=()=>{const [t,id,ph]=b.dataset.rxadd.split('|');rxAdd(t,id,ph==='1',reload)});
-  root.querySelectorAll('[data-rxinfo]').forEach(b=>b.onclick=async()=>{const [t,id,uid,nm,at,kd]=b.dataset.rxinfo.split('|');const when=at?dt(Date.parse(at)):'';const u=b.dataset.rxsrc;const big=u?`<img class="rxbig${uid===me?'':' ns'}" src="${esc(u)}" alt="" draggable="false">`:kd?`<div style="font-size:64px;line-height:1.2;margin:8px 0">${RX[kd]||''}</div>`:'';
-    if(uid===me){if(await ask(`${big}<b>あなたのリアクション</b>${esc(when)}`,'取り消す',{red:true}))guard(async()=>{await rpc(t==='p'?'react_page':'react_lm',t==='p'?{p_page:+id,p_kind:null}:{p_note:id,p_kind:null});await reload()})}
-    else explain(`${big}<b>${esc(nm)} さんのリアクション</b>${esc(when)}`)});
+  root.querySelectorAll('[data-rxinfo]').forEach(b=>b.onclick=()=>rxSheet(b,reload));
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
