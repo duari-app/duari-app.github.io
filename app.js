@@ -111,7 +111,7 @@ function sheet(items){
   $('#shNo').onclick=close;$('#sheet').onclick=e=>{if(e.target.id==='sheet')close()};
   $('#sheetBox').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{close();items[+b.dataset.i].go()});
 }
-function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
+function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
 function tabs(on){
   const t=[['shelf','本棚',IC.shelf],['places','場所',IC.place],['start','はじめる',IC.plus]];if(isOwner)t.push(['admin','管理人',IC.shield]);
   const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
@@ -287,60 +287,73 @@ function choosePlace(name,withHere){return new Promise(async(ok,ng)=>{let list;t
   const done=()=>{if(!$('#sheet').classList.contains('on'))ok(null);else setTimeout(done,300)};setTimeout(done,300)})}
 const LEAF='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
 let leafP=null;
-function loadLeaflet(){if(window.L)return Promise.resolve();if(leafP)return leafP;
+function loadLeaflet(){if(window.L&&L.markerClusterGroup)return Promise.resolve();if(leafP)return leafP;
   leafP=new Promise((ok,ng)=>{const c=document.createElement('link');c.rel='stylesheet';c.href=LEAF+'leaflet.css';document.head.appendChild(c);
-    const j=document.createElement('script');j.src=LEAF+'leaflet.js';j.onload=ok;j.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(j)});return leafP}
+    const MC='https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/';const c2=document.createElement('link');c2.rel='stylesheet';c2.href=MC+'MarkerCluster.css';document.head.appendChild(c2);
+    const j=document.createElement('script');j.src=LEAF+'leaflet.js';j.onload=()=>{const k=document.createElement('script');k.src=MC+'leaflet.markercluster.js';k.onload=ok;k.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(k)};j.onerror=()=>{leafP=null;ng('地図を読みこめませんでした')};document.head.appendChild(j)});return leafP}
 const normLm=t=>String(t||'').replace(/[\s　]/g,'').replace(/^(JR|ＪＲ)/,'').replace(/駅$/,'');
-const poiCache={};let poiT=null,poiLayer=null,poiSeq=0;
-const POIQ=b=>`[out:json][timeout:20];(nwr["railway"="station"]["name"](${b});nwr["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|aquarium|gallery)$"]["name"](${b});nwr["historic"~"^(castle|monument|memorial)$"]["name"]["wikidata"](${b});nwr["leisure"~"^(park|stadium)$"]["name"]["wikidata"](${b});nwr["man_made"="tower"]["name"]["wikidata"](${b});nwr["amenity"~"^(place_of_worship|university|library|townhall)$"]["name"]["wikidata"](${b}););out center 150;`;
+let poiEls=[],poiFetched=[],poiT=null,clus=null,poiBusy=false;
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+const POIQ=(lat,lng,r)=>{const a=`(around:${r},${lat.toFixed(4)},${lng.toFixed(4)})`;return `[out:json][timeout:25];(nwr["railway"="station"]["name"]${a};nwr["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|aquarium|gallery)$"]["name"]${a};nwr["historic"~"^(castle|monument|memorial)$"]["name"]["wikidata"]${a};nwr["leisure"~"^(park|stadium)$"]["name"]["wikidata"]${a};nwr["man_made"="tower"]["name"]["wikidata"]${a};nwr["amenity"~"^(place_of_worship|university|library|townhall)$"]["name"]["wikidata"]${a};);out center 4000;`};
 const mapHint=t=>{const h=$('#pmh');if(h)h.textContent=t};
-function schedulePois(){clearTimeout(poiT);poiT=setTimeout(loadPois,700)}
+async function overpass(q){for(const u of OVERPASS){try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),30000);const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:ctl.signal});clearTimeout(tm);if(r.ok)return (await r.json()).elements||[]}catch(e){console.warn(u,e)}}throw '読みこめませんでした'}
+function schedulePois(){clearTimeout(poiT);poiT=setTimeout(loadPois,600)}
 async function loadPois(){
-  if(!lmap)return;
-  if(lmap.getZoom()<13){if(poiLayer)poiLayer.clearLayers();const bx=$('#pnear');if(bx)bx.innerHTML='';mapHint('地図を近づけると、駅や名所の「みんなのメモ」が灰色の印で出ます。');return}
-  mapHint('灰色の印は、まだ何も書かれていない「みんなのメモ」です。押すと開けます。');
-  const b=lmap.getBounds(),g=50,f=x=>Math.floor(x*g)/g,c=x=>Math.ceil(x*g)/g;
-  const key=[f(b.getSouth()),f(b.getWest()),c(b.getNorth()),c(b.getEast())].join(',');
-  let els=poiCache[key];
-  if(!els){const seq=++poiSeq;try{const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(POIQ(key))});if(!res.ok)throw 0;els=(await res.json()).elements||[];poiCache[key]=els}catch(e){console.warn(e);return}
-    if(seq!==poiSeq||!lmap)return}
-  if(!poiLayer)poiLayer=L.layerGroup().addTo(lmap);poiLayer.clearLayers();
-  const seen=[];
-  els.forEach(e=>{const lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;let name=e.tags?.['name:ja']||e.tags?.name;if(lat==null||!name)return;
+  if(!lmap||poiBusy)return;
+  const c=lmap.getCenter(),ctr={lat:c.lat,lng:c.lng};
+  const b=lmap.getBounds(),half=Math.min(60000,Math.max(15000,distM(ctr,{lat:b.getNorth(),lng:b.getEast()})));
+  if(lmap.getZoom()<8){mapHint('地図を近づけると、駅や名所の「みんなのメモ」の印が出ます。');return}
+  if(!poiFetched.some(f=>distM(f,ctr)+half<=f.r)){
+    poiBusy=true;mapHint('駅や名所の印を読みこんでいます…');
+    try{const els=await overpass(POIQ(ctr.lat,ctr.lng,Math.round(half)));poiFetched.push({...ctr,r:half});
+      const have=new Set(poiEls.map(e=>e.type+e.id));els.forEach(e=>{if(!have.has(e.type+e.id))poiEls.push(e)})}
+    catch(e){poiBusy=false;mapHint('駅や名所の印を読みこめませんでした。少しして「場所」タブを開き直してください。');return}
+    poiBusy=false;if(!lmap)return}
+  drawPois();
+}
+function pinIcon(kind,n){const col=kind==='lm'?'#3f8f6e':kind==='emp'?'#ff9f0a':'#e0533d';
+  return L.divIcon({className:'pinic '+kind,html:`<span style="--c:${col}">${IC.place}${n?`<i>${n}</i>`:''}</span>`,iconSize:[38,38],iconAnchor:[19,36]})}
+let poiList=[];
+function drawPois(){
+  if(!lmap||!clus)return;
+  const old=[];clus.eachLayer(m=>{if(m.options.poi)old.push(m)});clus.removeLayers(old);
+  const seen=[],add=[];
+  poiEls.forEach(e=>{const lat=e.lat??e.center?.lat,lng=e.lon??e.center?.lon;let name=e.tags?.['name:ja']||e.tags?.name;if(lat==null||!name)return;
     if(e.tags.railway==='station'&&/[ぁ-んァ-ヶ一-龠]$/.test(name)&&!/駅$/.test(name))name+='駅';
     const nz=normLm(name),pt={lat,lng};
-    if(seen.some(x=>x.n===nz&&distM(x,pt)<1500)||lms.some(l=>normLm(l.name)===nz&&distM(l,pt)<1500))return;seen.push({n:nz,lat,lng,name,key:`${e.type}/${e.id}`});
-    const ic=L.divIcon({className:'pinic emp',html:`<span style="--c:#8e8e93">${IC.place}</span>`,iconSize:[28,28],iconAnchor:[14,26]});
-    L.marker([lat,lng],{icon:ic,title:name}).addTo(poiLayer).on('click',()=>openPoi(`${e.type}/${e.id}`,name,lat,lng))});
+    if(seen.some(x=>x.n===nz&&distM(x,pt)<1500)||lms.some(l=>normLm(l.name)===nz&&distM(l,pt)<1500))return;
+    const it={n:nz,lat,lng,name,key:`${e.type}/${e.id}`};seen.push(it);
+    add.push(L.marker([lat,lng],{icon:pinIcon('emp'),title:name,poi:true}).on('click',()=>openPoi(it.key,name,lat,lng)))});
+  clus.addLayers(add);poiList=seen;
+  if(seen.length)mapHint('オレンジの印は、まだ何も書かれていない「みんなのメモ」、緑はメモがある場所です。数字の丸は、その中にある印の数です。押すと近づきます。');
   const base=here||{lat:lmap.getCenter().lat,lng:lmap.getCenter().lng};
-  const near=seen.map((x,i)=>x).sort((a,b)=>distM(base,a)-distM(base,b)).slice(0,8);
-  const box=$('#pnear');if(box){box.innerHTML=near.length?`<div class="sec">${here?'近くの駅・名所のメモ':'地図の中の駅・名所のメモ'}</div><div class="grp">${near.map((x,i)=>`<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:#8e8e93">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b></div><p>${here?(distM(here,x)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,x))):'まだ何も書かれていません'}</p></div></button>`).join('')}</div>`:'';
+  const near=[...seen].sort((a,b)=>distM(base,a)-distM(base,b)).slice(0,8);
+  const box=$('#pnear');if(box){box.innerHTML=near.length?`<div class="sec">${here?'近くの駅・名所のメモ':'地図の中の駅・名所のメモ'}</div><div class="grp">${near.map((x,i)=>`<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:#ff9f0a">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b></div><p>${here?(distM(here,x)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,x))):'まだ何も書かれていません'}</p></div></button>`).join('')}</div>`:'';
     box.querySelectorAll('[data-poi]').forEach(b=>b.onclick=()=>{const x=near[+b.dataset.poi];openPoi(x.key,x.name,x.lat,x.lng)})}
 }
 async function openPoi(key,name,lat,lng){
-  if(!await ask(`<b>${esc(name)}</b>この場所の「みんなのメモ」を開きますか？`,'開く'))return;
+  const d=here?distM(here,{lat,lng}):null;
+  const why=d==null?'':d<=200?'いまここにいるので、読んだり書いたりできます。':`いまの場所から 約${distTxt(d)}。読んだり書いたりできるのは200m以内に来たときです。`;
+  if(!await ask(`<b>${esc(name)}</b>まだ何も書かれていない「みんなのメモ」です。${why}`,'開く'))return;
   guard(async()=>{if(!approved)throw INVITE_ONLY;const id=await rpc('open_landmark',{p_key:key,p_name:name,p_lat:lat,p_lng:lng});location.hash='lm-'+id});
 }
 function drawMap(codes,lmList){
   const el=$('#pmap');if(!el)return;
   loadLeaflet().then(()=>{
     if(!$('#pmap'))return;if(lmap){lmap.remove();lmap=null}
-    lmap=L.map('pmap',{zoomControl:false,attributionControl:true});
+    lmap=L.map('pmap',{zoomControl:true,attributionControl:true});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(lmap);
+    clus=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:56,spiderfyOnMaxZoom:true,chunkedLoading:true,
+      iconCreateFunction:c=>{const n=c.getChildCount();const sz=n<10?40:n<100?48:56;return L.divIcon({className:'clu',html:`<span style="width:${sz}px;height:${sz}px">${n}</span>`,iconSize:[sz,sz]})}});
+    lmap.addLayer(clus);
     const pts=[];
     codes.forEach(c=>{const d=info[c].d,pl=d.place;if(pl.lat==null)return;
-      const col=d.mode==='group'?(d.gcolor||'#2f2f2f'):'#e0533d';
-      const ic=L.divIcon({className:'pinic',html:`<span style="--c:${col}">${IC.place}</span>`,iconSize:[34,34],iconAnchor:[17,32]});
-      L.circle([pl.lat,pl.lng],{radius:pl.radius||200,color:col,weight:1,fillOpacity:.08}).addTo(lmap);
-      L.marker([pl.lat,pl.lng],{icon:ic}).addTo(lmap).on('click',()=>{location.hash='d-'+c});
-      pts.push([pl.lat,pl.lng])});
-    (lmList||[]).forEach(l=>{const ic=L.divIcon({className:'pinic',html:`<span style="--c:#3f8f6e">${IC.place}</span>`,iconSize:[34,34],iconAnchor:[17,32]});
-      L.marker([l.lat,l.lng],{icon:ic,title:l.name}).addTo(lmap).on('click',()=>{location.hash='lm-'+l.id});pts.push([l.lat,l.lng])});
-    if(here){L.circleMarker([here.lat,here.lng],{radius:7,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap);pts.push([here.lat,here.lng])}
-    poiLayer=null;
-    if(here)lmap.setView([here.lat,here.lng],15);else if(pts.length>1)lmap.fitBounds(pts,{padding:[40,40],maxZoom:16});else if(pts.length)lmap.setView(pts[0],15);else lmap.setView([36.2,138.2],4);
-    lmap.on('moveend',schedulePois);schedulePois();
-    if(!here&&navigator.permissions&&navigator.geolocation){navigator.permissions.query({name:'geolocation'}).then(st=>{if(st.state==='granted')navigator.geolocation.getCurrentPosition(p=>{if(!lmap||here)return;here={lat:p.coords.latitude,lng:p.coords.longitude};lmap.setView([here.lat,here.lng],15);L.circleMarker([here.lat,here.lng],{radius:7,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap)},()=>{},{maximumAge:300000,timeout:8000})}).catch(()=>{})}
+      L.circle([pl.lat,pl.lng],{radius:pl.radius||200,color:'#e0533d',weight:1,fillOpacity:.06}).addTo(lmap);
+      clus.addLayer(L.marker([pl.lat,pl.lng],{icon:pinIcon('mine'),title:d.place.name}).on('click',()=>{location.hash='d-'+c}));pts.push([pl.lat,pl.lng])});
+    (lmList||[]).forEach(l=>{clus.addLayer(L.marker([l.lat,l.lng],{icon:pinIcon('lm',l.n),title:l.name}).on('click',()=>{location.hash='lm-'+l.id}));pts.push([l.lat,l.lng])});
+    if(here){L.circleMarker([here.lat,here.lng],{radius:8,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap)}
+    if(here)lmap.setView([here.lat,here.lng],14);else if(pts.length>1)lmap.fitBounds(pts,{padding:[40,40],maxZoom:15});else if(pts.length)lmap.setView(pts[0],14);else lmap.setView([36.2,138.2],4);
+    lmap.on('moveend',schedulePois);drawPois();schedulePois();
   }).catch(e=>{el.innerHTML=`<p class="empty">${esc(String(e))}</p>`});
 }
 const distM=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180;const dl=r(b.lat-a.lat),dg=r(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
