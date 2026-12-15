@@ -1103,7 +1103,7 @@ begin
   -- 同じ名前の場所が近く（1.5km以内）にあれば、そのメモにまとめる（駅の改札ごとに分かれないように）
   select id into v from landmarks
     where okey = p_key or (_dist_m(lat, lng, p_lat, p_lng) < 1500 and (
-            _lm_norm(name) = _lm_norm(p_name) or strpos(_lm_norm(name), _lm_norm(p_name)) > 0 or strpos(_lm_norm(p_name), _lm_norm(name)) > 0)
+            _lm_norm(name) = _lm_norm(p_name))
           and length(_lm_norm(p_name)) >= 2 and length(_lm_norm(name)) >= 2)
     order by (okey = p_key) desc, created_at limit 1;
   if v is not null then return v; end if;

@@ -265,19 +265,19 @@ async function openShelf(){
 let here=null,lmap=null,lastGeo=0;
 async function searchPlace(name){
   const wait=1100-(Date.now()-lastGeo);if(wait>0)await new Promise(r=>setTimeout(r,wait));lastGeo=Date.now();
-  let r;try{r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&accept-language=ja&q='+encodeURIComponent(name))}catch(e){throw '場所をさがせませんでした。少し待ってもう一度どうぞ'}
+  let r;try{r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&accept-language=ja&q='+encodeURIComponent(name))}catch(e){throw '場所をさがせませんでした。少し待ってもう一度どうぞ'}
   if(!r.ok)throw '場所をさがせませんでした。少し待ってもう一度どうぞ';
   const js=await r.json();if(!js.length)throw `「${name}」が見つかりませんでした。駅名や建物の名前で試してください`;
   const SKIP=/^(subway_entrance|entrance|platform|stop_position|stop|gate|ticket|turnstile|exit|elevator|escalator|parking|parking_entrance|taxi|bicycle_parking|toilets|atm|vending_machine)$/;
-  const items=js.filter(x=>!SKIP.test(x.type||'')&&!/(改札|出口|入口|口$|ホーム|番線|乗り場|のりば)/.test(x.name||'')).map(x=>({lat:+x.lat,lng:+x.lon,key:x.osm_type&&x.osm_id?`${x.osm_type}/${x.osm_id}`:null,
+  const items=js.filter(x=>!SKIP.test(x.type||'')&&x.category!=='boundary'&&!(x.category==='place'&&/^(country|state|province|region|county|city|town|municipality|district|quarter|suburb|city_block|neighbourhood)$/.test(x.type||''))&&!/(改札|出口|入口|口$|ホーム|番線|乗り場|のりば)/.test(x.name||'')).map(x=>({lat:+x.lat,lng:+x.lon,key:x.osm_type&&x.osm_id?`${x.osm_type}/${x.osm_id}`:null,
     name:String(x.name||x.display_name||'').split(',')[0].trim(),label:String(x.display_name||'').split(',').map(t=>t.trim()).filter(Boolean).slice(0,4).join('、'),
     rank:(/station/.test(x.type||'')?2:0)+(+x.importance||0)}));
   const nz=t=>String(t||'').replace(/[\s　]/g,'').replace(/^(JR|ＪＲ)/,'').replace(/駅$/,'');
   items.forEach(it=>{if(it.rank>=2&&/[ぁ-んァ-ヶ一-龠]$/.test(it.name)&&!/駅$/.test(it.name))it.name+='駅'});
   items.forEach(it=>{const rest=it.label.split('、').slice(1,3).join('、');it.label=it.name+(rest?`（${rest}）`:'')});
-  const out=[];for(const it of items.sort((a,b)=>b.rank-a.rank)){const k=nz(it.name);if(out.some(o=>{const m=nz(o.name);return (m===k||m.includes(k)||k.includes(m))&&distM(o,it)<1500}))continue;out.push(it)}
+  const out=[];for(const it of items.sort((a,b)=>b.rank-a.rank)){const k=nz(it.name);if(out.some(o=>{const m=nz(o.name);return m===k&&distM(o,it)<1500}))continue;out.push(it)}
   if(!out.length)throw `「${name}」が見つかりませんでした。駅名や建物の名前で試してください`;
-  return out.slice(0,6);
+  return out.slice(0,10);
 }
 function choosePlace(name,withHere){return new Promise(async(ok,ng)=>{let list;try{toast('さがしています…');list=await searchPlace(name)}catch(e){return ng(e)}
   if(list.length===1&&withHere!==true)return ok(list[0]);
