@@ -634,11 +634,16 @@ function entryHtml(p,d){
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
    ${p.ai?`<div class="pf"><span>AIと書いた日記</span></div>`:''}</div>`;
 }
+function viewPhoto(f){
+  const im=f.querySelector('img.bk');if(!im)return;$('#pview')?.remove();
+  const v=document.createElement('div');v.id='pview';v.innerHTML=`<img class="${im.classList.contains('ns')?'ns':''}" src="${esc(im.src)}" alt="写真" draggable="false"><button class="nbtn" id="pvx" aria-label="とじる">${IC.close}</button>`;
+  document.body.appendChild(v);v.onclick=()=>v.remove();
+}
 function openFull(e,d){
   $('#full')?.remove();const o=document.createElement('div');o.id='full';
   o.innerHTML=`<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button><span class="t">${esc(nameOf(e.author,d))}</span><span class="nbtn"></span></div><div class="fbody">${entryHtml(e,d)}</div>`;
   document.body.appendChild(o);const close=()=>{o.remove();if(view==='diary'&&cur.d)drawDiary()};
-  $('#fx').onclick=close;bindRx(o,()=>{o.remove();cur.reload()});o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>f.classList.toggle('big'));
+  $('#fx').onclick=close;bindRx(o,()=>{o.remove();cur.reload()});o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
 }
 function drawDiary(){
   if(cur.writing||view!=='diary'||!cur.d)return;
@@ -693,7 +698,7 @@ function drawDiary(){
   $('#dk')&&($('#dk').onclick=e=>{const a=e.currentTarget.dataset.a;if(a==='open')openP(cu.n);else if(a==='jump')goP(fu);else if(a==='write')startWriting();else if(a==='next')guard(nextVolume,e.currentTarget)});
   app.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(+b.dataset.rep));
   bindRx(app,()=>cur.reload());
-  app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>f.classList.toggle('big'));
+  app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>viewPhoto(f));
   const clampN=cs&&cs.es.length>2?2:4;
   app.querySelectorAll('#vw .ent[data-en] .ptx').forEach(x=>{x.style.setProperty('--cl',clampN);x.classList.add('clamp');if(x.scrollHeight>x.clientHeight+4){x.classList.add('more');x.onclick=()=>{const e=cs.es.find(v=>String(v.n)===x.closest('.ent').dataset.en);if(e)openFull(e,d)}}else x.classList.remove('clamp')});
   $('#more')&&($('#more').onclick=()=>moreMenu(st,cs?cs.es.filter(e=>!unread(e)&&e.author!==me).slice(-1)[0]:null));
