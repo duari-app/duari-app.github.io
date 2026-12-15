@@ -207,6 +207,17 @@ language sql stable security definer set search_path = public as $$
     else false end
 $$;
 
+-- 管理人が読めるノートか（1人の日記は管理人も読めない：ユーザー決定 2026-12-16）
+create or replace function public.admin_can(p_diary uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() and not exists(select 1 from diaries where id = p_diary and mode = 'solo')
+$$;
+create or replace function public.admin_can_txt(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case when p ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then public.admin_can(p::uuid) else false end
+$$;
+
 create or replace function public.is_banned(p_user uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists(select 1 from bans where user_id = p_user and (until is null or until > now()))
@@ -268,13 +279,13 @@ create policy r on public.admins for select using (user_id = auth.uid());
 drop policy if exists r on public.profiles;
 create policy r on public.profiles for select using (id = auth.uid() or public.is_admin());
 drop policy if exists r on public.diaries;
-create policy r on public.diaries for select using (public.is_member(id) or public.is_admin());
+create policy r on public.diaries for select using (public.is_member(id) or public.admin_can(id));
 drop policy if exists r on public.diary_members;
-create policy r on public.diary_members for select using (public.is_member(diary_id) or public.is_admin());
+create policy r on public.diary_members for select using (public.is_member(diary_id) or public.admin_can(diary_id));
 -- 届く前（8時間後の配達中）の日記は、書いた本人と管理人にしか見えない
 drop policy if exists r on public.pages;
 create policy r on public.pages for select using (
-  public.is_admin() or (public.is_member(diary_id) and public.place_ok(diary_id)
+  public.admin_can(diary_id) or (public.is_member(diary_id) and public.place_ok(diary_id)
     and (author = auth.uid() or deliver_at <= now())));
 drop policy if exists r on public.hidden_pages;
 create policy r on public.hidden_pages for select using (public.is_admin());
@@ -293,7 +304,7 @@ create policy r on public.app_members for select using (user_id = auth.uid() or 
 drop policy if exists r on public.app_invites;
 create policy r on public.app_invites for select using (public.is_admin());
 drop policy if exists r on public.diary_places;
-create policy r on public.diary_places for select using (public.is_member(diary_id) or public.is_admin());
+create policy r on public.diary_places for select using (public.is_member(diary_id) or public.admin_can(diary_id));
 drop policy if exists r on public.place_presence;
 create policy r on public.place_presence for select using (user_id = auth.uid() or public.is_admin());
 
@@ -496,7 +507,7 @@ create or replace function public.page_heads(p_ids uuid[])
 returns table(diary_id uuid, n int, day int, author uuid, date date, at timestamptz, deliver_at timestamptz)
 language sql stable security definer set search_path = public as $$
   select p.diary_id, p.n, p.day, p.author, p.date, p.at, p.deliver_at from pages p
-  where p.diary_id = any(p_ids) and (public.is_member(p.diary_id) or public.is_admin())
+  where p.diary_id = any(p_ids) and (public.is_member(p.diary_id) or public.admin_can(p.diary_id))
   order by p.diary_id, p.n
 $$;
 
@@ -1212,7 +1223,7 @@ alter table public.page_reactions enable row level security;
 alter table public.lm_reactions enable row level security;
 drop policy if exists r on public.page_reactions;
 create policy r on public.page_reactions for select using (
-  public.is_admin() or exists(select 1 from public.pages p where p.id = page_id and public.is_member(p.diary_id)));
+  exists(select 1 from public.pages p where p.id = page_id and (public.is_member(p.diary_id) or public.admin_can(p.diary_id))));
 drop policy if exists r on public.lm_reactions;
 create policy r on public.lm_reactions for select using (
   exists(select 1 from public.landmark_notes n where n.id = note_id));
@@ -1332,7 +1343,7 @@ insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-rxsheet', 'リアクションが大きく見られるようになりました', 'リアクションを押すと下から出てきて、大きな丸で見られます。下の小さな丸で、ほかの人のリアクションに切り替えられます。下に引くと閉じます。写真を押すと画面いっぱいに大きくなります。', '2026-12-15 21:30+00', true)
 on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
- ('2026-12-16-solo', '1人で書く日記ができました', '「はじめる」の「1人で」から、自分だけの日記をつくれます。順番を待たずに、1日1ページ書けます。', '2026-12-15 21:40+00', true)
+ ('2026-12-16-solo', '1人で書く日記ができました', '「はじめる」の「1人で」から、自分だけの日記をつくれます。順番を待たずに1日1ページ書けて、ほかの人も管理人も読めません。', '2026-12-15 21:40+00', true)
 on conflict (key) do nothing;
 update announcements set title='ノートの画面がスクロールしなくなりました', body='ページには日記の冒頭だけが出て、「続きを読む」を押すと全文が開きます。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。' where key='2026-12-16-short-page';
 update announcements set body = replace(body, '「場所」タブ', '「みんなの日記」タブ') where key in ('2026-12-16-fav','2026-12-15-pois','2026-12-15-cluster');
@@ -1448,7 +1459,7 @@ create policy duari_photos_insert on storage.objects for insert to authenticated
 drop policy if exists duari_photos_select on storage.objects;
 create policy duari_photos_select on storage.objects for select to authenticated using (
   bucket_id = 'photos' and (
-    public.is_admin()
+    (public.is_admin() and ((storage.foldername(name))[1] <> 'pages' or public.admin_can_txt((storage.foldername(name))[2])))
     or ((storage.foldername(name))[1] = 'avatars' and public.can_see_photo_txt((storage.foldername(name))[2]))
     or ((storage.foldername(name))[1] = 'pages' and public.is_member_txt((storage.foldername(name))[2])
         and public.place_ok_txt((storage.foldername(name))[2]))));

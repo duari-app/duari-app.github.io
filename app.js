@@ -558,7 +558,7 @@ function openAbout(){
     <li>届けた日記は書き直せない</li>
     <li>1冊は1か月</li>
     <li>届くまでの時間を選べる<span>すぐか、8時間後。</span></li>
-    <li>管理人がいます<span>安全のため、すべてのノートを読めます。</span></li>
+    <li>管理人がいます<span>安全のため、ノートを読めます（1人の日記は読めません）。</span></li>
    </ul></div>
    <div style="padding:16px 16px 24px"><a class="btn sub" href="guide.html" style="display:block;text-align:center;text-decoration:none">使い方ガイドを見る</a></div>`;
   tabs('');$('#bTour').onclick=()=>showTour();
