@@ -320,7 +320,7 @@ function drawPois(){
       const it={n:nz,lat,lng,name,key:`${e.type}/${e.id}`};seen.push(it);
       add.push(L.marker([lat,lng],{icon:pinIcon('emp'),title:name,poi:true}).on('click',()=>openPoi(it.key,name,lat,lng)))});
     if(clus.addLayers)clus.addLayers(add);else add.forEach(m=>clus.addLayer(m));poiList=seen;
-    mapHint('緑は日記がある場所です。');
+    mapHint(lms.length?'緑は日記がある場所です。':'');
   }
   drawNear();
 }
