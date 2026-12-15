@@ -1,0 +1,841 @@
+-- =============================================================
+-- Duari（交換日記）Supabase 用の設定
+-- Supabase の「SQL Editor」にこのファイルの中身を全部貼って「Run」を押してください。
+-- 何度実行しても大丈夫なように書いてあります（作り直しのときも同じ手順）。
+-- =============================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------- テーブル ----------
+
+-- 管理人（最初に「管理人になる」を押した1人だけ）
+create table if not exists public.admins(
+  user_id uuid primary key,
+  at timestamptz not null default now()
+);
+
+-- プロフィール（ペンネーム・写真アイコン・タイムゾーン）
+create table if not exists public.profiles(
+  id uuid primary key,
+  name text not null check (char_length(name) between 1 and 16),
+  photo text,
+  tz text,
+  cc text,
+  is_test boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- ノート（1冊＝1か月）
+create table if not exists public.diaries(
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique check (code ~ '^[A-Z0-9]{6}$'),
+  mode text not null check (mode in ('pair','group','random')),
+  max_members int not null default 2 check (max_members between 2 and 6),
+  delivery text not null default 'now' check (delivery in ('now','slow')),
+  vol int not null default 1,
+  prev_id uuid references public.diaries(id) on delete set null,
+  next_id uuid references public.diaries(id) on delete set null,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  closed boolean not null default false,
+  closed_by uuid,
+  closed_by_admin boolean not null default false,
+  closed_reason text,
+  closed_at timestamptz,
+  tz text,
+  cc text,
+  gname text,
+  gcolor text,
+  start_date date,
+  is_test boolean not null default false
+);
+
+-- ノートのメンバー（pos の順に番が回る）
+create table if not exists public.diary_members(
+  diary_id uuid not null references public.diaries(id) on delete cascade,
+  user_id uuid not null,
+  nick text,
+  pos int not null,
+  joined_at timestamptz not null default now(),
+  primary key(diary_id, user_id)
+);
+create index if not exists diary_members_user on public.diary_members(user_id);
+
+-- 日記（ページの中の1人分）
+create table if not exists public.pages(
+  id bigint generated always as identity primary key,
+  diary_id uuid not null references public.diaries(id) on delete cascade,
+  n int not null,
+  day int not null,
+  author uuid not null,
+  body text not null default '' check (char_length(body) <= 400),
+  date date not null,
+  at timestamptz not null default now(),
+  deliver_at timestamptz not null default now(),
+  topic text,
+  weather text,
+  tz text,
+  cc text,
+  photo text,
+  ai boolean not null default false,
+  hidden boolean not null default false,
+  unique(diary_id, n)
+);
+
+-- 管理人が非表示にした日記の本文（管理人だけ読める）
+create table if not exists public.hidden_pages(
+  page_id bigint primary key references public.pages(id) on delete cascade,
+  body text,
+  photo text,
+  at timestamptz not null default now()
+);
+
+-- 知らない人モードの待ちノート
+create table if not exists public.match_waits(
+  diary_id uuid primary key references public.diaries(id) on delete cascade,
+  by_user uuid not null,
+  at timestamptz not null default now()
+);
+
+create table if not exists public.blocks(
+  blocker uuid not null,
+  blocked uuid not null,
+  at timestamptz not null default now(),
+  primary key(blocker, blocked)
+);
+
+create table if not exists public.reports(
+  id uuid primary key default gen_random_uuid(),
+  reporter uuid not null,
+  diary_id uuid references public.diaries(id) on delete set null,
+  page_n int,
+  author uuid,
+  reason text not null,
+  excerpt text,
+  handled boolean not null default false,
+  at timestamptz not null default now()
+);
+
+create table if not exists public.notices(
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  kind text not null,
+  body text not null,
+  seen boolean not null default false,
+  at timestamptz not null default now()
+);
+create index if not exists notices_user on public.notices(user_id);
+
+create table if not exists public.bans(
+  user_id uuid primary key,
+  at timestamptz not null default now(),
+  until timestamptz,
+  is_out boolean not null default false
+);
+
+
+-- 場所に置く日記：ノートの場所（ノートとは別に持つ。公開範囲は今は members のみ。あとで public を足せる）
+create table if not exists public.diary_places(
+  diary_id uuid primary key references public.diaries(id) on delete cascade,
+  name text not null check (char_length(name) between 1 and 30),
+  lat double precision not null check (lat between -90 and 90),
+  lng double precision not null check (lng between -180 and 180),
+  radius_m int not null default 200 check (radius_m between 50 and 5000),
+  visibility text not null default 'members' check (visibility in ('members','public')),
+  set_by uuid,
+  at timestamptz not null default now()
+);
+
+-- その場所の近くにいると確かめられた記録（30分有効）
+create table if not exists public.place_presence(
+  diary_id uuid not null references public.diaries(id) on delete cascade,
+  user_id uuid not null,
+  until timestamptz not null,
+  primary key(diary_id, user_id)
+);
+
+-- ---------- 判定用の関数 ----------
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from admins where user_id = auth.uid())
+$$;
+
+create or replace function public.is_member(p_diary uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from diary_members where diary_id = p_diary and user_id = auth.uid())
+$$;
+
+-- 写真の置き場所（文字列）から、メンバーかどうかを調べる
+create or replace function public.is_member_txt(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case when p ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then exists(select 1 from diary_members where diary_id = p::uuid and user_id = auth.uid())
+    else false end
+$$;
+
+create or replace function public.is_banned(p_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from bans where user_id = p_user and (until is null or until > now()))
+$$;
+
+
+-- 場所つきのノートなら、近くにいると確かめられているか（場所なしなら常に true）
+create or replace function public.place_ok(p_diary uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not exists(select 1 from diary_places where diary_id = p_diary)
+    or exists(select 1 from place_presence where diary_id = p_diary and user_id = auth.uid() and until > now())
+$$;
+
+-- 写真アイコンを見てよいか：本人・管理人・知らない人モード以外のノートで一緒の人
+create or replace function public.can_see_photo(p_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p_user = auth.uid() or public.is_admin() or exists(
+    select 1 from diary_members a
+    join diary_members b on b.diary_id = a.diary_id
+    join diaries d on d.id = a.diary_id
+    where a.user_id = auth.uid() and b.user_id = p_user and d.mode <> 'random')
+$$;
+
+create or replace function public.place_ok_txt(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case when p ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then public.place_ok(p::uuid) else false end
+$$;
+
+create or replace function public.can_see_photo_txt(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case when p ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then public.can_see_photo(p::uuid) else false end
+$$;
+
+-- ---------- 読み取りの決まり（RLS） ----------
+-- 書き込みはすべて下の関数（RPC）経由。テーブルへの直接の書き込みはできない。
+
+alter table public.admins enable row level security;
+alter table public.profiles enable row level security;
+alter table public.diaries enable row level security;
+alter table public.diary_members enable row level security;
+alter table public.pages enable row level security;
+alter table public.hidden_pages enable row level security;
+alter table public.match_waits enable row level security;
+alter table public.blocks enable row level security;
+alter table public.reports enable row level security;
+alter table public.notices enable row level security;
+alter table public.bans enable row level security;
+alter table public.diary_places enable row level security;
+alter table public.place_presence enable row level security;
+
+drop policy if exists r on public.admins;
+create policy r on public.admins for select using (user_id = auth.uid());
+drop policy if exists r on public.profiles;
+create policy r on public.profiles for select using (id = auth.uid() or public.is_admin());
+drop policy if exists r on public.diaries;
+create policy r on public.diaries for select using (public.is_member(id) or public.is_admin());
+drop policy if exists r on public.diary_members;
+create policy r on public.diary_members for select using (public.is_member(diary_id) or public.is_admin());
+-- 届く前（8時間後の配達中）の日記は、書いた本人と管理人にしか見えない
+drop policy if exists r on public.pages;
+create policy r on public.pages for select using (
+  public.is_admin() or (public.is_member(diary_id) and public.place_ok(diary_id)
+    and (author = auth.uid() or deliver_at <= now())));
+drop policy if exists r on public.hidden_pages;
+create policy r on public.hidden_pages for select using (public.is_admin());
+drop policy if exists r on public.match_waits;
+create policy r on public.match_waits for select using (public.is_admin());
+drop policy if exists r on public.blocks;
+create policy r on public.blocks for select using (blocker = auth.uid() or public.is_admin());
+drop policy if exists r on public.reports;
+create policy r on public.reports for select using (reporter = auth.uid() or public.is_admin());
+drop policy if exists r on public.notices;
+create policy r on public.notices for select using (user_id = auth.uid() or public.is_admin());
+drop policy if exists r on public.bans;
+create policy r on public.bans for select using (user_id = auth.uid() or public.is_admin());
+drop policy if exists r on public.diary_places;
+create policy r on public.diary_places for select using (public.is_member(diary_id) or public.is_admin());
+drop policy if exists r on public.place_presence;
+create policy r on public.place_presence for select using (user_id = auth.uid() or public.is_admin());
+
+revoke insert, update, delete on all tables in schema public from anon, authenticated;
+
+-- ---------- 内部で使う関数 ----------
+
+create or replace function public._me() returns uuid
+language plpgsql stable as $$
+begin
+  if auth.uid() is null then raise exception 'ログインしていません'; end if;
+  return auth.uid();
+end $$;
+
+create or replace function public._gen_code() returns text
+language plpgsql as $$
+declare a text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; s text; i int;
+begin
+  loop
+    s := '';
+    for i in 1..6 loop s := s || substr(a, 1 + floor(random() * length(a))::int, 1); end loop;
+    exit when not exists(select 1 from public.diaries where code = s);
+  end loop;
+  return s;
+end $$;
+
+create or replace function public._base_tz(d public.diaries) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce(d.tz,
+    (select p.tz from diary_members m join profiles p on p.id = m.user_id where m.diary_id = d.id order by m.pos limit 1),
+    'Asia/Tokyo')
+$$;
+
+create or replace function public._today(d public.diaries, p_offset int default 0) returns date
+language sql stable as $$
+  select ((now() + make_interval(days => coalesce(p_offset, 0))) at time zone public._base_tz(d))::date
+$$;
+
+create or replace function public._month_end(p date) returns date
+language sql immutable as $$
+  select (date_trunc('month', p) + interval '1 month - 1 day')::date
+$$;
+
+create or replace function public._notify(p_user uuid, p_kind text, p_body text) returns void
+language sql security definer set search_path = public as $$
+  insert into notices(user_id, kind, body) values (p_user, p_kind, p_body)
+$$;
+
+create or replace function public._need_profile() returns text
+language plpgsql stable security definer set search_path = public as $$
+declare n text;
+begin
+  select name into n from profiles where id = public._me();
+  if n is null then raise exception '先にペンネームを決めてください'; end if;
+  if public.is_banned(auth.uid()) and not public.is_admin() then
+    raise exception '管理人によって利用が止められています。いまは書けません';
+  end if;
+  return n;
+end $$;
+
+create or replace function public._new_diary(p_mode text, p_by uuid, p_nick text, p_max int, p_delivery text,
+  p_tz text, p_cc text, p_gname text, p_gcolor text, p_test boolean) returns public.diaries
+language plpgsql security definer set search_path = public as $$
+declare d diaries;
+begin
+  insert into diaries(code, mode, max_members, delivery, created_by, tz, cc, gname, gcolor, is_test)
+  values (_gen_code(), p_mode, greatest(2, least(6, coalesce(p_max, 2))),
+          case when p_mode = 'random' then 'slow' else coalesce(p_delivery, 'now') end,
+          p_by, p_tz, p_cc,
+          case when p_mode = 'group' then coalesce(nullif(trim(p_gname), ''), 'グループ') end,
+          case when p_mode = 'group' then coalesce(p_gcolor, '#2f2f2f') end,
+          coalesce(p_test, false))
+  returning * into d;
+  insert into diary_members(diary_id, user_id, nick, pos) values (d.id, p_by, p_nick, 0);
+  return d;
+end $$;
+
+-- ---------- 利用者が使う関数（RPC） ----------
+
+-- 他の人のペンネームなど（同じノートの人だけ。知らない人モードだけの相手には写真を出さない）
+create or replace function public.get_profiles(p_ids uuid[])
+returns table(id uuid, name text, photo text, tz text, cc text)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.name, case when public.can_see_photo(p.id) then p.photo end, p.tz, p.cc
+  from profiles p
+  where p.id = any(p_ids) and (
+    p.id = auth.uid() or public.is_admin() or exists(
+      select 1 from diary_members a join diary_members b on b.diary_id = a.diary_id
+      where a.user_id = auth.uid() and b.user_id = p.id))
+$$;
+
+create or replace function public.save_profile(p_name text, p_photo text, p_tz text, p_cc text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); n text := left(trim(coalesce(p_name, '')), 16);
+begin
+  if n = '' then raise exception 'ペンネームを書いてください'; end if;
+  if p_photo is not null and p_photo not like 'avatars/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
+  insert into profiles(id, name, photo, tz, cc) values (me, n, p_photo, p_tz, p_cc)
+  on conflict (id) do update set name = excluded.name, photo = excluded.photo, tz = excluded.tz, cc = excluded.cc, updated_at = now();
+  update diary_members set nick = n where user_id = me;
+end $$;
+
+create or replace function public.touch_profile(p_tz text, p_cc text) returns void
+language sql security definer set search_path = public as $$
+  update profiles set tz = p_tz, cc = p_cc, updated_at = now()
+  where id = auth.uid() and (tz is distinct from p_tz or cc is distinct from p_cc)
+$$;
+
+-- 2人・グループのノートをつくる
+create or replace function public.create_diary(p_mode text, p_delivery text default 'now', p_max int default 2,
+  p_gname text default null, p_gcolor text default null, p_tz text default null, p_cc text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nick text := _need_profile(); d diaries;
+begin
+  if p_mode not in ('pair', 'group') then raise exception 'モードが正しくありません'; end if;
+  d := _new_diary(p_mode, me, nick, case when p_mode = 'pair' then 2 else p_max end, p_delivery, p_tz, p_cc, p_gname, p_gcolor, false);
+  return json_build_object('id', d.id, 'code', d.code);
+end $$;
+
+-- 合言葉で参加する
+create or replace function public.join_diary(p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nick text := _need_profile(); d diaries; cnt int;
+begin
+  select * into d from diaries where code = upper(regexp_replace(coalesce(p_code, ''), '\s', '', 'g')) for update;
+  if not found then raise exception 'その合言葉のノートは見つかりませんでした'; end if;
+  if exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
+    return json_build_object('id', d.id, 'code', d.code);
+  end if;
+  if d.mode = 'random' then raise exception 'その合言葉のノートは見つかりませんでした'; end if;
+  if d.closed then raise exception 'このノートは終わっています'; end if;
+  select count(*) into cnt from diary_members where diary_id = d.id;
+  if cnt >= d.max_members then raise exception 'このノートはもう全員そろっています'; end if;
+  insert into diary_members(diary_id, user_id, nick, pos)
+  values (d.id, me, nick, (select coalesce(max(pos), -1) + 1 from diary_members where diary_id = d.id));
+  return json_build_object('id', d.id, 'code', d.code);
+end $$;
+
+-- 知らない誰かとつながる
+create or replace function public.random_match(p_test boolean default false, p_tz text default null, p_cc text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nick text := _need_profile(); t boolean := coalesce(p_test, false) and is_admin();
+  w record; mine record; d diaries;
+begin
+  perform pg_advisory_xact_lock(hashtext('duari_random_match'));
+  for w in select mw.diary_id, mw.by_user, dd.code, dd.closed,
+      (select count(*) from diary_members x where x.diary_id = mw.diary_id) as cnt,
+      coalesce((select p.is_test from profiles p where p.id = mw.by_user), false) as tst
+    from match_waits mw join diaries dd on dd.id = mw.diary_id
+    where mw.by_user <> me order by mw.at
+  loop
+    if w.closed or w.cnt >= 2 then delete from match_waits where diary_id = w.diary_id; continue; end if;
+    if w.tst <> t then continue; end if;
+    if exists(select 1 from diary_members a join diary_members b on b.diary_id = a.diary_id
+              where a.user_id = me and b.user_id = w.by_user) then continue; end if;
+    if exists(select 1 from blocks where (blocker = me and blocked = w.by_user) or (blocker = w.by_user and blocked = me)) then continue; end if;
+    if is_banned(w.by_user) then continue; end if;
+    insert into diary_members(diary_id, user_id, nick, pos) values (w.diary_id, me, nick, 1);
+    delete from match_waits where diary_id = w.diary_id;
+    -- 自分の空の待ちノートは片づける
+    for mine in select mw.diary_id from match_waits mw where mw.by_user = me loop
+      delete from match_waits where diary_id = mine.diary_id;
+      if (select count(*) from diary_members where diary_id = mine.diary_id) <= 1
+         and not exists(select 1 from pages where diary_id = mine.diary_id) then
+        delete from diaries where id = mine.diary_id;
+      end if;
+    end loop;
+    return json_build_object('id', w.diary_id, 'code', w.code);
+  end loop;
+  select mw.diary_id, dd.code into mine from match_waits mw join diaries dd on dd.id = mw.diary_id where mw.by_user = me limit 1;
+  if found then return json_build_object('id', mine.diary_id, 'code', mine.code); end if;
+  d := _new_diary('random', me, nick, 2, 'slow', p_tz, p_cc, null, null, t);
+  insert into match_waits(diary_id, by_user) values (d.id, me);
+  return json_build_object('id', d.id, 'code', d.code);
+end $$;
+
+-- 日記の見出しだけ（配達中のものも含む。本文は入らない）：番と「届くまで」の表示に使う
+create or replace function public.page_heads(p_ids uuid[])
+returns table(diary_id uuid, n int, day int, author uuid, date date, at timestamptz, deliver_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select p.diary_id, p.n, p.day, p.author, p.date, p.at, p.deliver_at from pages p
+  where p.diary_id = any(p_ids) and (public.is_member(p.diary_id) or public.is_admin())
+  order by p.diary_id, p.n
+$$;
+
+-- 日記を書いて届ける
+create or replace function public.write_page(p_diary uuid, p_body text, p_weather text default null,
+  p_topic text default null, p_photo text default null, p_tz text default null, p_cc text default null,
+  p_as uuid default null, p_offset int default 0)
+returns int language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); d diaries; adm boolean := is_admin(); tst boolean; v_author uuid;
+  off int := 0; today date; st date; dayn int; last pages; holder uuid; cnt int; num int;
+  b text := left(trim(coalesce(p_body, '')), 400);
+begin
+  perform _need_profile();
+  select * into d from diaries where id = p_diary for update;
+  if not found or not exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
+    raise exception 'このノートのメンバーではありません'; end if;
+  if d.closed then raise exception 'このノートは終わっています'; end if;
+  if b = '' then raise exception 'なにか書いてから届けましょう'; end if;
+  if not place_ok(d.id) and not adm then raise exception 'このノートは、決めた場所の近くでだけ書けます'; end if;
+  tst := d.is_test and adm;
+  if adm then off := coalesce(p_offset, 0); end if;
+  if off <> 0 and not d.is_test then raise exception 'テストモードで日付を進めているあいだは、本物のノートには書けません'; end if;
+  v_author := me;
+  if tst and p_as is not null and exists(select 1 from diary_members where diary_id = d.id and user_id = p_as) then v_author := p_as; end if;
+  today := _today(d, off);
+  st := coalesce(d.start_date, today);
+  dayn := today - st + 1;
+  if dayn < 1 then raise exception 'まだこのノートの日付になっていません'; end if;
+  if dayn > _month_end(st) - st + 1 then
+    raise exception 'このノートは%月の分を書き終わりました。次の月のノートへどうぞ', extract(month from st); end if;
+  select count(*) into cnt from diary_members where diary_id = d.id;
+  select * into last from pages where diary_id = d.id order by n desc limit 1;
+  if cnt < 2 and (last.id is not null or d.mode = 'random') then raise exception 'まだ相手がいません'; end if;
+  if not tst then
+    if last.id is not null then
+      if last.deliver_at > now() then raise exception 'まだ日記が届いていません'; end if;
+      select m2.user_id into holder from diary_members m1
+        join lateral (select user_id from diary_members x where x.diary_id = d.id
+                      order by (x.pos <= m1.pos), x.pos limit 1) m2 on true
+        where m1.diary_id = d.id and m1.user_id = last.author;
+      if holder is not null and holder <> me then raise exception '今はほかの人の番です'; end if;
+    end if;
+    if exists(select 1 from pages pg where pg.diary_id = d.id and pg.author = me and pg.date = today) then
+      raise exception '今日はもう書きました'; end if;
+  end if;
+  if p_photo is not null and p_photo not like 'pages/' || d.id || '/' || me || '/%' then
+    raise exception '写真の場所が正しくありません'; end if;
+  if d.start_date is null then update diaries set start_date = st where id = d.id; end if;
+  num := coalesce(last.n, 0) + 1;
+  insert into pages(diary_id, n, day, author, body, date, deliver_at, topic, weather, tz, cc, photo)
+  values (d.id, num, dayn, v_author, b, today,
+          case when d.delivery = 'slow' and not d.is_test then now() + interval '8 hours' else now() end,
+          left(p_topic, 60), case when p_weather in ('sun','cloud','rain','snow') then p_weather end,
+          case when v_author = me then p_tz else (select pr.tz from profiles pr where pr.id = v_author) end,
+          case when v_author = me then p_cc else (select pr.cc from profiles pr where pr.id = v_author) end,
+          p_photo);
+  return num;
+end $$;
+
+-- 次の月のノート
+create or replace function public.next_volume(p_diary uuid, p_offset int default 0) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); d diaries; nd diaries; c text; off int := 0;
+begin
+  select * into d from diaries where id = p_diary for update;
+  if not found or not is_member(d.id) then raise exception 'このノートのメンバーではありません'; end if;
+  if d.next_id is not null then
+    select code into c from diaries where id = d.next_id;
+    return json_build_object('id', d.next_id, 'code', c);
+  end if;
+  if is_admin() then off := coalesce(p_offset, 0); end if;
+  if d.start_date is null or _today(d, off) <= _month_end(d.start_date) then
+    raise exception 'まだこの月のノートは終わっていません'; end if;
+  insert into diaries(code, mode, max_members, delivery, vol, prev_id, created_by, tz, cc, gname, gcolor, is_test, closed)
+  values (_gen_code(), d.mode, d.max_members, d.delivery, d.vol + 1, d.id, me, d.tz, d.cc, d.gname, d.gcolor, d.is_test, d.closed)
+  returning * into nd;
+  insert into diary_members(diary_id, user_id, nick, pos)
+    select nd.id, user_id, nick, pos from diary_members where diary_id = d.id;
+  update diaries set next_id = nd.id where id = d.id;
+  return json_build_object('id', nd.id, 'code', nd.code);
+end $$;
+
+-- グループの名前と色
+create or replace function public.set_group(p_diary uuid, p_gname text, p_gcolor text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _me();
+  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  update diaries set gname = coalesce(nullif(left(trim(p_gname), 16), ''), 'グループ'), gcolor = p_gcolor
+  where id = p_diary and mode = 'group';
+end $$;
+
+-- 日付の基準（国・タイムゾーン）
+create or replace function public.set_diary_tz(p_diary uuid, p_tz text, p_cc text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _me();
+  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  update diaries set tz = p_tz, cc = p_cc where id = p_diary;
+end $$;
+
+-- 終わりにする（まだ誰も参加していなければ消す）
+create or replace function public.close_diary(p_diary uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); cnt int;
+begin
+  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  select count(*) into cnt from diary_members where diary_id = p_diary;
+  if cnt <= 1 and not exists(select 1 from pages where diary_id = p_diary) then
+    delete from diaries where id = p_diary;
+    return 'deleted';
+  end if;
+  update diaries set closed = true, closed_by = me, closed_by_admin = false, closed_reason = null, closed_at = now()
+  where id = p_diary;
+  return 'closed';
+end $$;
+
+create or replace function public.reopen_diary(p_diary uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  update diaries set closed = false, closed_by = null, closed_at = null
+  where id = p_diary and closed_by = me and not closed_by_admin
+    and coalesce(closed_reason, '') <> 'block' and mode <> 'group';
+  if not found then raise exception '再開できませんでした'; end if;
+end $$;
+
+-- グループからぬける
+create or replace function public.leave_diary(p_diary uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); cnt int;
+begin
+  perform 1 from diaries where id = p_diary for update;
+  delete from diary_members where diary_id = p_diary and user_id = me;
+  select count(*) into cnt from diary_members where diary_id = p_diary;
+  if cnt < 2 and exists(select 1 from pages where diary_id = p_diary) then
+    update diaries set closed = true, closed_at = now() where id = p_diary;
+  end if;
+  if cnt = 0 then delete from diaries where id = p_diary; end if;
+end $$;
+
+-- ブロック（このノートは終わり、二度とつながらない）
+create or replace function public.block_user(p_diary uuid, p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  insert into blocks(blocker, blocked) values (me, p_user) on conflict do nothing;
+  update diaries set closed = true, closed_by = me, closed_reason = 'block', closed_at = now() where id = p_diary;
+end $$;
+
+-- 管理人に知らせる（本文の抜き出しはサーバーで行う）
+create or replace function public.report_page(p_diary uuid, p_n int, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); pg pages;
+begin
+  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  select * into pg from pages where diary_id = p_diary and n = p_n and deliver_at <= now();
+  if not found then raise exception 'その日記は見つかりませんでした'; end if;
+  insert into reports(reporter, diary_id, page_n, author, reason, excerpt)
+  values (me, p_diary, p_n, pg.author, left(coalesce(p_reason, 'その他'), 60), pg.body);
+end $$;
+
+create or replace function public.mark_notices_seen(p_ids uuid[]) returns void
+language sql security definer set search_path = public as $$
+  update notices set seen = true where user_id = auth.uid() and id = any(p_ids)
+$$;
+
+-- 管理人がまだいなければ true
+create or replace function public.has_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from admins)
+$$;
+
+-- 最初の1人だけが管理人になれる
+create or replace function public.claim_admin() returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  perform pg_advisory_xact_lock(hashtext('duari_claim_admin'));
+  if exists(select 1 from admins) then raise exception 'もう管理人がいます'; end if;
+  insert into admins(user_id) values (me);
+end $$;
+
+-- ---------- 管理人だけが使う関数 ----------
+
+create or replace function public._need_admin() returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception '管理人だけができる操作です'; end if;
+end $$;
+
+create or replace function public.admin_set_closed(p_diary uuid, p_closed boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  update diaries set closed = p_closed, closed_by = null, closed_by_admin = p_closed,
+    closed_at = case when p_closed then now() end, closed_reason = null where id = p_diary;
+end $$;
+
+create or replace function public.admin_toggle_hidden(p_diary uuid, p_n int) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare pg pages; h hidden_pages;
+begin
+  perform _need_admin();
+  select * into pg from pages where diary_id = p_diary and n = p_n for update;
+  if not found then raise exception 'その日記は見つかりませんでした'; end if;
+  if pg.hidden then
+    select * into h from hidden_pages where page_id = pg.id;
+    update pages set hidden = false, body = coalesce(h.body, ''), photo = h.photo where id = pg.id;
+    delete from hidden_pages where page_id = pg.id;
+    return false;
+  end if;
+  insert into hidden_pages(page_id, body, photo) values (pg.id, pg.body, pg.photo)
+  on conflict (page_id) do update set body = excluded.body, photo = excluded.photo;
+  update pages set hidden = true, body = '', photo = null where id = pg.id;
+  return true;
+end $$;
+
+create or replace function public.admin_notify(p_user uuid, p_kind text, p_body text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  perform _notify(p_user, p_kind, left(p_body, 400));
+end $$;
+
+create or replace function public.admin_ban(p_user uuid, p_days int) returns void
+language plpgsql security definer set search_path = public as $$
+declare u timestamptz := case when coalesce(p_days, 0) > 0 then now() + make_interval(days => p_days) end;
+begin
+  perform _need_admin();
+  insert into bans(user_id, until, is_out) values (p_user, u, false)
+  on conflict (user_id) do update set at = now(), until = excluded.until, is_out = false;
+  delete from match_waits where by_user = p_user;
+  perform _notify(p_user, 'ban', 'きまりに反する書き込みがあったため、管理人が利用を止めました（'
+    || coalesce(to_char(u at time zone 'Asia/Tokyo', 'MM/DD HH24:MI') || ' まで', '期限なし') || '）。');
+end $$;
+
+create or replace function public.admin_unban(p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  delete from bans where user_id = p_user;
+  perform _notify(p_user, 'unban', '利用を再開できるようになりました。');
+end $$;
+
+create or replace function public.admin_out(p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  update diaries set closed = true, closed_by_admin = true, closed_at = now()
+  where not closed and id in (select diary_id from diary_members where user_id = p_user);
+  insert into bans(user_id, until, is_out) values (p_user, null, true)
+  on conflict (user_id) do update set at = now(), until = null, is_out = true;
+  delete from match_waits where by_user = p_user;
+  perform _notify(p_user, 'ban', 'きまりに反する書き込みがあったため、管理人が退会の手続きをしました。');
+end $$;
+
+create or replace function public.admin_report_done(p_report uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare r reports;
+begin
+  perform _need_admin();
+  update reports set handled = true where id = p_report returning * into r;
+  if found then perform _notify(r.reporter, 'result', 'お知らせいただいた件を確認し、対応しました。ありがとうございました。'); end if;
+end $$;
+
+-- テストモード：テスト相手（架空の人）とテストノートを作る
+create or replace function public._fake(i int) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare id uuid := gen_random_uuid();
+  names text[] := array['テスト太郎','テスト花子','テスト次郎','テスト桜','テスト健'];
+  tzs text[] := array['Asia/Tokyo','Europe/London','America/New_York','Australia/Sydney','Asia/Seoul'];
+  ccs text[] := array['JP','GB','US','AU','KR'];
+  k int := (i % 5) + 1;
+begin
+  insert into profiles(id, name, tz, cc, is_test) values (id, names[k], tzs[k], ccs[k], true);
+  return id;
+end $$;
+
+create or replace function public.admin_make_test(p_n int, p_tz text default null, p_cc text default null) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nick text := _need_profile(); d diaries; i int; f uuid;
+begin
+  perform _need_admin();
+  d := _new_diary(case when p_n = 2 then 'pair' else 'group' end, me, nick, p_n, 'now', p_tz, p_cc, 'テストグループ', '#2f2f2f', true);
+  for i in 1..(p_n - 1) loop
+    f := _fake(i - 1);
+    insert into diary_members(diary_id, user_id, nick, pos) select d.id, f, name, i from profiles where id = f;
+  end loop;
+  return json_build_object('id', d.id, 'code', d.code);
+end $$;
+
+create or replace function public.admin_make_wait() returns void
+language plpgsql security definer set search_path = public as $$
+declare f uuid; d diaries; p profiles;
+begin
+  perform _need_admin();
+  f := _fake(floor(random() * 5)::int);
+  select * into p from profiles where id = f;
+  d := _new_diary('random', f, p.name, 2, 'slow', p.tz, p.cc, null, null, true);
+  insert into match_waits(diary_id, by_user) values (d.id, f);
+end $$;
+
+create or replace function public.admin_clear_test() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  perform _need_admin();
+  delete from match_waits where by_user in (select id from profiles where is_test);
+  with x as (delete from diaries where is_test returning 1) select count(*) into n from x;
+  delete from diary_members where user_id in (select id from profiles where is_test);
+  delete from profiles where is_test;
+  return n;
+end $$;
+
+
+-- ---------- 場所に置く日記 ----------
+
+-- 2点間の距離（メートル）
+create or replace function public._dist_m(lat1 double precision, lng1 double precision, lat2 double precision, lng2 double precision)
+returns double precision language sql immutable as $$
+  select 2 * 6371000 * asin(sqrt(
+    power(sin(radians(lat2 - lat1) / 2), 2) +
+    cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lng2 - lng1) / 2), 2)))
+$$;
+
+-- ノートの場所を決める（いまいる場所を使う）。2人・グループのノートだけ
+create or replace function public.set_place(p_diary uuid, p_name text, p_lat double precision, p_lng double precision) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); d diaries;
+begin
+  select * into d from diaries where id = p_diary;
+  if not found or not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  if d.mode = 'random' then raise exception '知らない人とのノートには場所をつけられません'; end if;
+  if p_lat is null or p_lng is null then raise exception '場所が分かりませんでした'; end if;
+  insert into diary_places(diary_id, name, lat, lng, set_by)
+  values (p_diary, coalesce(nullif(left(trim(p_name), 30), ''), '決めた場所'), p_lat, p_lng, me)
+  on conflict (diary_id) do update set name = excluded.name, lat = excluded.lat, lng = excluded.lng, set_by = me, at = now();
+  -- 決めた人はその場所にいるので、そのまま開ける
+  insert into place_presence(diary_id, user_id, until) values (p_diary, me, now() + interval '30 minutes')
+  on conflict (diary_id, user_id) do update set until = excluded.until;
+end $$;
+
+create or replace function public.clear_place(p_diary uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _me();
+  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  delete from diary_places where diary_id = p_diary;
+  delete from place_presence where diary_id = p_diary;
+end $$;
+
+-- いまの場所で開く：近ければ30分のあいだ読み書きできる。距離（メートル）を返す
+create or replace function public.enter_place(p_diary uuid, p_lat double precision, p_lng double precision) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); pl diary_places; dist double precision;
+begin
+  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  select * into pl from diary_places where diary_id = p_diary;
+  if not found then return json_build_object('ok', true, 'dist', 0); end if;
+  dist := _dist_m(pl.lat, pl.lng, p_lat, p_lng);
+  if dist <= pl.radius_m then
+    insert into place_presence(diary_id, user_id, until) values (p_diary, me, now() + interval '30 minutes')
+    on conflict (diary_id, user_id) do update set until = excluded.until;
+    return json_build_object('ok', true, 'dist', round(dist));
+  end if;
+  return json_build_object('ok', false, 'dist', round(dist));
+end $$;
+
+-- 関数を呼べるのはログインした人だけ
+revoke execute on all functions in schema public from public, anon;
+grant execute on all functions in schema public to authenticated;
+
+-- ---------- 写真の置き場所（Storage） ----------
+-- avatars/{自分のid}/… ：アイコン写真
+-- pages/{ノートのid}/{自分のid}/… ：日記につけた写真
+insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 3145728, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists duari_photos_insert on storage.objects;
+create policy duari_photos_insert on storage.objects for insert to authenticated with check (
+  bucket_id = 'photos' and (
+    ((storage.foldername(name))[1] = 'avatars' and (storage.foldername(name))[2] = auth.uid()::text)
+    or ((storage.foldername(name))[1] = 'pages' and (storage.foldername(name))[3] = auth.uid()::text
+        and public.is_member_txt((storage.foldername(name))[2]))));
+
+drop policy if exists duari_photos_select on storage.objects;
+create policy duari_photos_select on storage.objects for select to authenticated using (
+  bucket_id = 'photos' and (
+    public.is_admin()
+    or ((storage.foldername(name))[1] = 'avatars' and public.can_see_photo_txt((storage.foldername(name))[2]))
+    or ((storage.foldername(name))[1] = 'pages' and public.is_member_txt((storage.foldername(name))[2])
+        and public.place_ok_txt((storage.foldername(name))[2]))));
+
+-- ---------- すぐ画面に反映させる（Realtime） ----------
+do $$
+begin
+  begin alter publication supabase_realtime add table public.pages; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.diaries; exception when others then null; end;
+  begin alter publication supabase_realtime add table public.diary_members; exception when others then null; end;
+end $$;
