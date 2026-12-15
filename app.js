@@ -468,7 +468,7 @@ function openStart(){
      <input type="text" id="gn" maxlength="16" placeholder="グループの名前（例：大学の4人）" aria-label="グループの名前">
      <div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div>
      <button class="btn sub" id="bGrp">グループのノートをつくる</button></div>
-   <div class="card"><h3>場所のノート</h3><p>決めた場所の近くでだけ読み書きできるノートは、下の「場所」タブからつくれます。</p><a class="btn sub" href="#places">場所のノートへ</a></div>
+   <div class="card"><h3>みんなのメモ</h3><p>駅や名所、大学には、その場所の近くでだけ読み書きできる「みんなのメモ」があります。下の「場所」タブの地図から開けます。</p><a class="btn sub" href="#places">場所タブへ</a></div>
    <div class="card"><h3>知らない誰かと</h3><p>ペンネームだけで文通。ノートは8時間後に届きます。</p><a class="btn sub" href="#stranger">誰かとつながる</a></div>`;
   tabs('start');
   $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
