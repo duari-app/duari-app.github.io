@@ -146,6 +146,9 @@ textarea{resize:vertical}
 .ptx.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--cl,4);overflow:hidden;min-height:0}
 .ptx.more{cursor:pointer;position:relative}
 .ptx.more::after{content:'続きを読む';position:absolute;right:0;bottom:0;padding-left:28px;font-size:13px;line-height:26px;color:var(--acc);background:linear-gradient(90deg,transparent,var(--card) 26px)}
+#pview{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);animation:fadeIn .15s}
+#pview img{max-width:100vw;max-height:88vh;object-fit:contain}
+#pview #pvx{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;color:#fff}#pview #pvx svg{width:20px;height:20px}
 #full{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);animation:fadeIn .15s}
 #full .fnav{display:flex;align-items:center;min-height:52px}#full .fnav .t{flex:1;text-align:center;font-weight:600}
 #full .fbody{flex:0 1 auto;min-height:0;overflow-y:auto;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}
@@ -260,7 +263,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797368795"></script>
+<script src="app.js?v=1797369485"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
