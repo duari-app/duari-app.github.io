@@ -434,6 +434,7 @@ const newsSeen=()=>ls.get('newsSeen',0);
 const unseenNews=()=>news.filter(n=>Date.parse(n.at)>newsSeen());
 async function loadNews(){try{news=await q(sb.from('announcements').select('*').order('at',{ascending:false}).limit(100))}catch(e){console.warn(e)}}
 async function showNews(){
+  if(tourDone)await tourDone;
   await loadNews();const un=unseenNews();if(!un.length||!myProf().name)return;
   const top=un.slice(0,3);
   await explain(`<b>お知らせ${un.length>1?`（${un.length}件）`:''}</b>`+top.map(n=>`<div style="text-align:left;margin-top:10px"><b style="font-size:15px">${esc(n.title)}</b><span style="display:block;font-size:14px;line-height:1.55">${esc(n.body)}</span></div>`).join('')+(un.length>3?`<div style="margin-top:10px;font-size:14px">ほかのお知らせは、本棚の右上のベルから見られます。</div>`:''));
@@ -543,6 +544,7 @@ async function emailLogin(){
 function openAbout(){
   view='about';stopSubs();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">きまり</span><span class="nbtn"></span></div>
+   <button class="btn sub" id="bTour" style="margin:4px 16px 14px;width:calc(100% - 32px)">使い方の案内を見る</button>
    <div class="grp"><ul class="rules">
     <li>1ページは1日。みんなの日記が並びます<span>それぞれ自分の1日を、400字まで1回だけ書きます。グループなら全員分が並びます。</span></li>
     <li>相手が書くまで、次は書けない<span>ノートは順番に回ります。書いた日記は、その日のページに入ります。</span></li>
@@ -554,7 +556,7 @@ function openAbout(){
     <li>管理人がいます<span>安全のため、管理人はすべてのノートを読むことができます。困ったときは「…」の「管理人に知らせる」から伝えられます。</span></li>
    </ul></div>
    <div style="padding:4px 16px 24px"><a class="btn sub" href="guide.html" style="display:block;text-align:center;text-decoration:none">使い方ガイドを見る</a></div>`;
-  tabs('');
+  tabs('');$('#bTour').onclick=()=>showTour();
 }
 
 /* ---------- notebook ---------- */
@@ -871,6 +873,56 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sheet').classLi
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!ready)return;if(view==='shelf')refreshInfo().then(drawShelf).catch(()=>{});else if(view==='diary'&&!cur.writing&&cur.reload)cur.reload()});
 openShelf();
 
+// ===== はじめての人向けの使い方案内（1画面ずつ「次へ」で進む）=====
+const TOUR_IC={
+ hello:`<svg viewBox="20 18 64 64" width="64" height="64" aria-hidden="true"><rect x="27" y="22" width="13" height="56" rx="2.5" fill="var(--wine)"/><path d="M46 22h6a28 28 0 0 1 0 56h-6V65h6a15 15 0 0 0 0-30h-6z" fill="var(--dblue)"/></svg>`,
+ home:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 9.5H6.5v11h11v-11h-2"/><path d="M12 14V2.8M8.8 6 12 2.8 15.2 6"/></svg>',
+ pen:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.8 4-5.7 7.5-5.7s6.3 1.9 7.5 5.7"/></svg>',
+ shelf:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5v15M8.5 4.5v15M13 5.2l4.6 14.3"/><path d="M2.5 20.5h19"/></svg>',
+ start:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M7.5 12h9"/></svg>',
+ write:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8 11.5h8M8 15h8M8 18.5h5"/></svg>',
+ react:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2l1.5-2h5.6l1.5 2h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.8" r="3.6"/></svg>',
+ place:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s-6.5-6.2-6.5-11.5a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11.5-6.5 11.5z"/><circle cx="12" cy="10" r="2.4"/></svg>',
+ bell:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
+ safe:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7.5 3v5.7c0 4.6-3.1 8.2-7.5 9.7-4.4-1.5-7.5-5.1-7.5-9.7V5.8z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.6"/></svg>'
+};
+function tourPages(){
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  const p=[
+   ['hello','ようこそ、Duariへ','1日1ページ。相手が書くまで、次は開けない交換日記です。<br>これから、使い方を1つずつ紹介します。'],
+   ...(STANDALONE?[]:[['home','まず、ホーム画面に追加しましょう',ios?'Safariの下にある<b>共有ボタン</b>（四角から矢印が出ているマーク）を押して、<b>「ホーム画面に追加」</b>を選びます。<br>そのあとは、ホーム画面のDuariから開いてください。Safariで書いたノートは、ホーム画面のDuariには引き継がれません。':'ブラウザの<b>メニュー</b>（右上の︙）から<b>「ホーム画面に追加」</b>を選びます。<br>そのあとは、ホーム画面のDuariから開いてください。']]),
+   ['pen','ペンネームを決めます','最初に、ペンネームとアイコンの写真を決めます。<br>相手に見えるのは、ペンネームとアイコンだけです。本名でなくて大丈夫です。'],
+   ['shelf','「本棚」にノートが並びます','下の<b>「本棚」</b>には、あなたのノートが並びます。<br><b>あなたの番</b>のノートが上に来るので、上から書いていけばOKです。'],
+   ['start','ノートをはじめる','下の<b>「はじめる」</b>から、<b>2人</b>・<b>グループ（3〜6人）</b>・<b>知らない人</b>のどれかを選びます。<br>つくったら、リンクか合言葉を友達に送ります。もらった人は、リンクを開くだけで参加できます。'],
+   ['write','書くときのきまり','1ページは1日。みんなの日記が並びます。<br>ノートは<b>順番</b>に回り、相手が書くまで次は書けません。<br>届けた日記は書き直せません。番が来て1日書かないと、次の人に回ります。'],
+   ['react','写真とリアクション','日記には、<b>いまの写真を1枚</b>つけられます。<br>届いた日記には、その場で撮った<b>自撮り</b>でリアクションできます。押すと、誰がいつ送ったかが見られます。'],
+   ['place','「場所」タブ','地図には、駅・名所・大学の<b>「みんなのメモ」</b>があります。<br>その場所の<b>200m以内</b>に行くと、読んだり書いたりできます。遠くから見ると、数字の丸にまとまっています。'],
+   ['bell','通知をオンにすると便利です','あなたの番が来たときや、毎日20時にまだ書いていないとき、スマホに知らせます。<br><b>プロフィール</b>（右上の自分のアイコン）からオンにできます。'],
+   ['safe','困ったときは','いやなことがあったら、ノートの<b>「…」</b>から管理人に知らせたり、ブロックしたりできます。<br>右上の<b>「?」</b>から、きまりとこの案内をいつでも見直せます。']
+  ];
+  return p;
+}
+let tourDone=null;
+function showTour(){
+  if(document.getElementById('tour'))return tourDone;
+  const pages=tourPages();let i=0,fin;tourDone=new Promise(r=>fin=r);
+  const el=document.createElement('div');el.id='tour';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el);
+  const close=()=>{ls.set('tourSeen',1);el.remove();fin()};
+  const draw=()=>{const [ic,t,b]=pages[i],last=i===pages.length-1;
+    el.innerHTML=`<div class="tbar"><span class="tnum">${i+1} / ${pages.length}</span>${last?'':'<button class="tskip" id="tSkip">スキップ</button>'}</div>
+     <div class="tbody"><div class="tic${ic==='hello'?' hello':''}">${TOUR_IC[ic]}</div><h1>${t}</h1><p>${b}</p></div>
+     <div class="tdots">${pages.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
+     <div class="tbtns">${i?'<button class="btn sub" id="tBack">もどる</button>':''}<button class="btn" id="tNext">${last?'はじめる':'次へ'}</button></div>`;
+    el.querySelector('#tNext').onclick=()=>{if(last)close();else{i++;draw()}};
+    el.querySelector('#tBack')&&(el.querySelector('#tBack').onclick=()=>{i--;draw()});
+    el.querySelector('#tSkip')&&(el.querySelector('#tSkip').onclick=close);
+  };
+  let sx=null;el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+  el.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(dx<-60&&i<pages.length-1){i++;draw()}else if(dx>60&&i>0){i--;draw()}},{passive:true});
+  draw();return tourDone;
+}
+if(!ls.get('tourSeen',0))showTour();
+
 (async()=>{
   if(!CFG.url||!CFG.key||!window.supabase){failMsg=window.supabase?NOSETUP:NOCONN;route();return}
   sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -902,3 +954,4 @@ openShelf();
 (function(){const mine=(document.querySelector('script[src^="app.js"]')||{}).getAttribute?.('src')||'';let busy=false;
   async function check(){if(busy||!mine.includes('?v='))return;busy=true;try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/app\.js\?v=\d+/);if(m&&mine!==m[0]&&!sessionStorage.getItem('upd:'+m[0])){sessionStorage.setItem('upd:'+m[0],'1');location.replace(location.pathname+'?r='+Date.now()+location.hash)}}catch(e){}busy=false}
   setTimeout(check,1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});})();
+

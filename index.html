@@ -187,6 +187,22 @@ textarea{resize:vertical}
 .rules li:first-child{border-top:0}
 .rules li span{display:block;color:var(--sub);font-size:13px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#tour{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 20px calc(env(safe-area-inset-bottom) + 16px);overflow:auto}
+#tour .tbar{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+#tour .tnum{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+#tour .tskip{border:0;background:none;color:var(--acc);font-size:16px;font-weight:600;min-height:44px;padding:0 4px}
+#tour .tbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:10px 4px}
+#tour .tic{width:120px;height:120px;border-radius:30px;background:var(--card);color:var(--acc);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:8px}
+#tour .tic.hello{border-radius:50%}
+#tour h1{font-size:23px;line-height:1.35;margin:0;font-weight:700}
+#tour p{font-size:16px;line-height:1.75;margin:0;max-width:340px;color:var(--sub)}
+#tour p b{color:inherit;font-weight:700;color:light-dark(#000,#fff)}
+#tour .tdots{display:flex;justify-content:center;gap:7px;margin:12px 0 16px}
+#tour .tdots i{width:7px;height:7px;border-radius:50%;background:light-dark(#d1d1d6,#48484a)}
+#tour .tdots i.on{background:var(--acc)}
+#tour .tbtns{display:flex;gap:10px}
+#tour .tbtns .btn.sub{flex:0 0 34%}
 </style>
 </head>
 <body>
@@ -197,6 +213,6 @@ textarea{resize:vertical}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797361450"></script>
+<script src="app.js?v=1797361828"></script>
 </body>
 </html>
