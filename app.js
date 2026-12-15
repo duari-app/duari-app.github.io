@@ -69,8 +69,8 @@ const src=p=>urls[p]||'';
 async function upload(dir,blob){const path=`${dir}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',upsert:false});if(error){console.error(error);throw '写真を送れませんでした'}urls[path]=URL.createObjectURL(blob);return path}
 function mapD(r){
   const ms=[...(r.diary_members||[])].sort((a,b)=>a.pos-b.pos);
-  const nick={};ms.forEach(m=>nick[m.user_id]=m.nick);
-  return {id:r.id,code:r.code,mode:r.mode,max:r.max_members,delivery:r.delivery,vol:r.vol,prevId:r.prev_id,nextId:r.next_id,members:ms.map(m=>m.user_id),nick,created:Date.parse(r.created_at),closed:r.closed,closedBy:r.closed_by_admin?'admin':r.closed_by,closedReason:r.closed_reason,tz:r.tz,cc:r.cc,gname:r.gname,gcolor:r.gcolor,start:r.start_date,test:r.is_test};
+  const nick={};(Array.isArray(r.left_members)?r.left_members:[]).forEach(l=>{if(l&&l.id)nick[l.id]=l.nick});ms.forEach(m=>nick[m.user_id]=m.nick);
+  return {id:r.id,code:r.code,mode:r.mode,max:r.max_members,delivery:r.delivery,vol:r.vol,prevId:r.prev_id,nextId:r.next_id,members:ms.map(m=>m.user_id),pos:Object.fromEntries(ms.map(m=>[m.user_id,m.pos])),left:Array.isArray(r.left_members)?r.left_members:[],skipDays:r.skip_days==null?0:r.skip_days,nick,created:Date.parse(r.created_at),closed:r.closed,closedBy:r.closed_by_admin?'admin':r.closed_by,closedReason:r.closed_reason,tz:r.tz,cc:r.cc,gname:r.gname,gcolor:r.gcolor,start:r.start_date,test:r.is_test};
 }
 function mapP(r){return {id:r.id,n:r.n,day:r.day,author:r.author,text:r.body??null,date:r.date,at:Date.parse(r.at),deliverAt:Date.parse(r.deliver_at),topic:r.topic||null,weather:r.weather||null,tz:r.tz||null,cc:r.cc||null,photo:r.photo?{back:r.photo}:null,hidden:!!r.hidden,ai:!!r.ai,full:r.body!==undefined}}
 const DSEL='*,diary_members(user_id,nick,pos)';
@@ -153,7 +153,11 @@ async function clearPlace(){
 }
 
 /* ---------- data ops ---------- */
-function holderOf(d,last){const m=d.members||[];if(!last)return null;const i=m.indexOf(last.author);return i<0?null:m[(i+1)%m.length]}
+function holderOf(d,last){const m=d.members||[];if(!last||!m.length)return null;const pos=d.pos||{};
+  let lp=pos[last.author];if(lp==null){const l=(d.left||[]).filter(x=>x.id===last.author).pop();lp=l?l.pos:null}
+  let base=0;if(lp!=null){const i=m.findIndex(id=>pos[id]>lp);base=i<0?0:i}
+  const steps=d.skipDays>0&&last.date?Math.max(0,Math.floor((dnum(bymd(d))-dnum(last.date)-1)/d.skipDays)):0;
+  return m[(base+steps)%m.length]}
 function state(d,pages){
   const ms=d.members||[];
   if(d.closed)return{k:'closed'};
@@ -332,6 +336,7 @@ function openAbout(){
     <li>1ページは1日。みんなの日記が並びます<span>それぞれ自分の1日を、400字まで1回だけ書きます。グループなら全員分が並びます。</span></li>
     <li>相手が書くまで、次は書けない<span>ノートは順番に回ります。書いた日記は、その日のページに入ります。</span></li>
     <li>書かなかった日は空いたまま<span>番の人が書かずに日が変わると、その日の欄は空いたまま次の日へ。日付はノートの「日付の基準」の国の0時で変わります。</span></li>
+    <li>書けない日が続いたら、次の人へ<span>番が来た次の日いっぱいまでに書かないと、番は次の人（2人なら相手）に回ります。「…」から、番の人にそっと知らせることもできます（1日1回）。</span></li>
     <li>届けた日記は書き直せない<span>手書きの日記と同じです。</span></li>
     <li>1冊は1か月<span>はじめて書いた日が1ページ目で、その月の末日まで。月が変わると次の冊に進みます。</span></li>
     <li>届くまでの時間を選べる<span>すぐ届くか、ひと晩（8時間）おいて届くか。知らない人とは8時間です。</span></li>
@@ -398,7 +403,7 @@ function drawDiary(){
   if(cur.pi==null||cur.piLen!==vis.length){cur.piLen=vis.length;cur.pi=fu>=0?fu:sheets.length-1}
   const pi=Math.max(0,Math.min(cur.pi,sheets.length-1));const cs=sheets[pi];const cu=cs?cs.es.find(unread):null;
   const head={mine:'あなたの番',tomorrow:'今日はもう書きました',theirs:`${nameOf(st.holder,d)} さんの番`,transit:st.mine?'配達中':'ノートが向かっています',wait:d.mode==='random'?'つながる相手を探しています':grp?'仲間を待っています':'相手を待っています',full:`${monthOf(d,pages)}月のノートを書き終えました`,closed:'この交換日記は終わりました',admin:'管理人として閲覧中'}[st.k];
-  const sub=fuE?`${nameOf(fuE.author,d)} さんから新しいページが届いています`:{mine:'今日のページに、あなたの日記を書きましょう',tomorrow:'相手が書いたら、明日のページに書けます',theirs:grp?'ノートは順番に回ります':'返ってくるまで、次のページは書けません',transit:last?`あと${left(last.deliverAt-now)}で届きます`:'',wait:d.mode==='random'?'誰かが「誰かとつながる」を押すと、このノートにつながります。すでにノートを交換している人とはつながりません。閉じても大丈夫です':grp?`このリンクを仲間に送ってください（${ms.length}/${d.max}人。2人そろえば書けます）`:'このリンクを相手に送ってください',full:'この1冊は本棚にしまわれました',closed:d.closedBy==='admin'?'管理人によって閉じられました':'',admin:'参加者には、あなたが読んだことは表示されません'}[st.k]||'';
+  const sub=fuE?`${nameOf(fuE.author,d)} さんから新しいページが届いています`:{mine:'今日のページに、あなたの日記を書きましょう',tomorrow:'相手が書いたら、明日のページに書けます',theirs:(grp?'ノートは順番に回ります':'返ってくるまで、次のページは書けません')+(d.skipDays>0?`。${d.skipDays===1?'明日いっぱい':d.skipDays+'日'}書かないと、${grp?'次の人':'あなた'}に番が回ります`:''),transit:last?`あと${left(last.deliverAt-now)}で届きます`:'',wait:d.mode==='random'?'誰かが「誰かとつながる」を押すと、このノートにつながります。すでにノートを交換している人とはつながりません。閉じても大丈夫です':grp?`このリンクを仲間に送ってください（${ms.length}/${d.max}人。2人そろえば書けます）`:'このリンクを相手に送ってください',full:'この1冊は本棚にしまわれました',closed:d.closedBy==='admin'?'管理人によって閉じられました':'',admin:'参加者には、あなたが読んだことは表示されません'}[st.k]||'';
   let dock='';
   if(cu)dock=`<button class="btn" id="dk" data-a="open">ひらいて読む</button>`;
   else if(fu>=0)dock=`<button class="btn" id="dk" data-a="jump">届いたページを読む</button>`;
@@ -414,7 +419,7 @@ function drawDiary(){
   const placeLine=d.place?`<div class="lt">場所：${esc(d.place.name)}${cur.admin?'':locked?`（${d.place.radius}m以内で開けます）`:`の近くにいます（${new Date(d.hereUntil).getHours()}:${String(new Date(d.hereUntil).getMinutes()).padStart(2,'0')}まで）`}</div>`:'';
   const page=locked?'':cs?`<article class="page"><div class="pgh"><b>${cs.g}ページ目</b><span>${esc(flag(baseCc(d)))} ${esc(jd(dateOfDay(cs.g)))}${isToday?'・今日':''}</span></div>${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t">${esc(title)}</span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
-   <div class="turn"><div class="row" style="flex-wrap:nowrap">${grp?gIcon(d,'s'):pid?av(pid,d,'s'):''}<b>${esc(head)}</b></div>${sub?`<p>${esc(sub)}</p>`:''}${placeLine}${(ms=>ms.length?`<div class="lt">${ms.map(id=>`${esc(flag(prof[id]?.cc))} ${esc(nameOf(id,d))}さんのいま ${esc(tzTime(Date.now(),prof[id].tz))}`).join('　')}</div>`:'')((d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz))}</div>
+   <div class="turn"><div class="row" style="flex-wrap:nowrap">${grp?gIcon(d,'s'):pid?av(pid,d,'s'):''}<b>${esc(head)}</b></div>${sub?`<p>${esc(sub)}</p>`:''}${placeLine}${(d.left||[]).filter(l=>l&&l.at&&Date.now()-Date.parse(l.at)<14*864e5).map(l=>`<div class="lt">${esc(l.nick||'だれか')} さんがこのノートからぬけました</div>`).join('')}${(ms=>ms.length?`<div class="lt">${ms.map(id=>`${esc(flag(prof[id]?.cc))} ${esc(nameOf(id,d))}さんのいま ${esc(tzTime(Date.now(),prof[id].tz))}`).join('　')}</div>`:'')((d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz))}</div>
    ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><button class="btn sub" id="cp">リンクをコピー</button><p>相手はリンクを開いて「参加する」を押すだけ。リンクが使えないときは、Duariの「はじめる」で合言葉を入れても参加できます。</p></div>`:''}
    ${d.mode==='random'&&!cur.admin&&pages.length<3?'<div class="warn">知らない人とのノートです。本名・連絡先・住所など、自分が特定される情報は書かないでください。</div>':''}
    ${locked?`<div class="env"><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b>「${esc(d.place.name)}」に置いてある日記です</b><p>${d.place.radius}m以内に来ると、読んだり書いたりできます。</p><button class="btn" id="bHere" style="max-width:280px">いまの場所で開く</button></div>`
@@ -452,6 +457,7 @@ function tzPicker(){
 function moreMenu(st,cp){
   const {d,code}=cur;const grp=d.mode==='group';const pid=(d.members||[]).find(v=>v!==me);const items=[];
   if(cp&&cp.author!==me)items.push({label:'このページを管理人に知らせる',go:()=>report(cp.n)});
+  if(st.k==='theirs'&&!d.closed)items.push({label:`${nameOf(st.holder,d)} さんにそっと知らせる`,go:()=>guard(async()=>{await rpc('nudge',{p_diary:d.id});toast('知らせました。Duariを開いたときに表示されます')})});
   if(grp)items.push({label:'グループの名前とアイコン',go:groupSettings});
   if(d.mode!=='random'&&!d.closed){if(d.place){items.push({label:`場所を変える（いま ${d.place.name}）`,go:setPlace});items.push({label:'場所をはずす',go:clearPlace})}else items.push({label:'このノートを場所に置く',go:setPlace})}
   items.push({label:`日付の基準を変える（いま ${flag(baseCc(d))} ${tzName(baseTz(d))}）`,go:tzPicker});
@@ -633,7 +639,7 @@ openShelf();
   if(myProf().name&&(myProf().tz!==(myTz||null)||myProf().cc!==(myCc||null))){rpc('touch_profile',{p_tz:myTz||null,p_cc:myCc||null}).then(()=>{prof[me]={...prof[me],tz:myTz,cc:myCc}}).catch(()=>{})}
   try{const bl=await q(sb.from('blocks').select('blocked').eq('blocker',me));blocks=bl.map(x=>x.blocked)}catch(e){}
   try{const ns=await q(sb.from('notices').select('*').eq('user_id',me).eq('seen',false).order('at'));
-    if(ns.length){setTimeout(()=>{explain(ns.map(x=>'<b>'+esc({warn:'管理人からの注意',result:'お知らせへの対応',ban:'利用の停止',unban:'利用の再開'}[x.kind]||'管理人から')+'</b>'+esc(x.body)).join('<br><br>'));rpc('mark_notices_seen',{p_ids:ns.map(x=>x.id)}).catch(()=>{})},600)}}catch(e){}
+    if(ns.length){setTimeout(()=>{explain(ns.map(x=>'<b>'+esc({nudge:'あなたの番です',warn:'管理人からの注意',result:'お知らせへの対応',ban:'利用の停止',unban:'利用の再開'}[x.kind]||'管理人から')+'</b>'+esc(x.body)).join('<br><br>'));rpc('mark_notices_seen',{p_ids:ns.map(x=>x.id)}).catch(()=>{})},600)}}catch(e){}
   ready=true;
   route();
 })();
