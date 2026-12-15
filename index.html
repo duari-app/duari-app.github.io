@@ -46,7 +46,7 @@ main{max-width:600px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inse
 .rxbig{display:block;width:min(240px,62vw);aspect-ratio:1;object-fit:cover;border-radius:20px;margin:4px auto 12px}
 .ns{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .bell{position:relative}.bell .bd{position:absolute;top:9px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--acc)}
-.pmap{height:340px;margin:0 16px 12px;border-radius:12px;overflow:hidden;background:#e5e5ea;z-index:0;position:relative}
+.pmap{height:clamp(220px,calc(100dvh - 520px),380px);margin:0 0 12px;border-radius:12px;overflow:hidden;background:#e5e5ea;z-index:0;position:relative}
 .pav svg{width:22px;height:22px}.pav svg path{stroke:#fff}.pav svg circle{fill:#fff}
 .pinic span i{position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#1c1c1e;color:#fff;font:700 11px/18px -apple-system,system-ui;text-align:center;font-style:normal;padding:0 4px}
 .clu span{display:grid;place-items:center;border-radius:50%;background:rgba(142,36,48,.92);color:#fff;font-weight:600;font-size:15px;box-shadow:0 0 0 5px rgba(142,36,48,.2),0 2px 6px rgba(0,0,0,.2)}
@@ -92,6 +92,13 @@ textarea{resize:vertical}
 .chips button{flex:none;border:0;border-radius:99px;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);padding:6px 14px;font-size:14px;min-height:34px}
 .chips button.on{background:var(--ink);color:var(--card);box-shadow:none;font-weight:600}
 .search{margin-bottom:4px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 12px}
+.tile2{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--card);border:0;border-radius:14px;padding:14px;min-height:118px;text-align:left;text-decoration:none;color:var(--ink);box-shadow:0 1px 2px rgba(40,30,20,.05),inset 0 0 0 1.5px transparent}
+.tile2 svg{color:var(--acc);margin-bottom:auto}.tile2 b{font-size:16px;font-weight:600;margin-top:10px}.tile2 span{font-size:13px;color:var(--sub)}
+.tile2.on{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.btn.sml{width:auto;min-height:36px;padding:0 16px;font-size:15px;flex:none}
+.card.pa{padding:12px 6px 12px 16px}
+.joinrow{display:flex;gap:8px}.joinrow input{flex:1;background:var(--card)!important}.joinrow .btn{width:auto;padding:0 20px;flex:none}
 .search input{background:var(--card)}
 /* notebook */
 .lt{font-size:13px;color:#3c3c41;margin-top:6px}
@@ -242,7 +249,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797366485"></script>
+<script src="app.js?v=1797366968"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>

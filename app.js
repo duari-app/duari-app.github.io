@@ -253,7 +253,7 @@ async function openShelf(){
    <div id="pa"></div><div id="list">${ready?'<p class="empty">ノートを集めています…</p>':''}</div>`;
   $('#meb').onclick=()=>location.hash='me';
   if(ready&&me&&approved&&PUSH_OK&&Notification.permission==='default'&&!ls.get('pushAsk',0)&&(STANDALONE||!IS_IOS)){
-    $('#pa').innerHTML=`<div class="card"><h3>通知をオンにしませんか？</h3><p>${PUSH_WHAT}</p><button class="btn" id="paY">通知をオンにする</button><button class="btn sub" id="paN">あとで</button></div>`;
+    $('#pa').innerHTML=`<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知をオンにしますか？</h3><p>${PUSH_WHAT}</p></div><button class="btn sml" id="paY">オン</button><button class="nbtn" id="paN" aria-label="あとで" style="color:var(--sub)">${IC.close}</button></div></div>`;
     $('#paY').onclick=e=>guardLite(async()=>{ls.set('pushAsk',1);await pushSave(true);$('#pa').innerHTML='';toast('通知をオンにしました')},e.currentTarget);
     $('#paN').onclick=()=>{ls.set('pushAsk',1);$('#pa').innerHTML='';toast('プロフィールから、いつでもオンにできます')};
   }
@@ -328,9 +328,9 @@ function drawNear(){
   const box=$('#pnear');if(!box||!lmap)return;
   const inView=here&&lmap.getBounds().contains([here.lat,here.lng]);
   const base=inView?here:{lat:lmap.getCenter().lat,lng:lmap.getCenter().lng};
-  const near=[...poiList].sort((a,b)=>distM(base,a)-distM(base,b)).slice(0,8);
-  box.innerHTML=near.length?`<div class="sec">${inView?'近くの駅・名所の日記':'地図の中の駅・名所の日記'}</div><div class="grp">${near.map((x,i)=>`<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:#8e2430">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b></div><p>${here?(distM(here,x)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,x))):'まだ何も書かれていません'}</p></div></button>`).join('')}</div>`:'';
-  box.querySelectorAll('[data-poi]').forEach(b=>b.onclick=()=>{const x=near[+b.dataset.poi];openPoi(x.key,x.name,x.lat,x.lng)});
+  const near=[...lms.map(l=>({...l,lm:1})),...poiList].sort((a,b)=>distM(base,a)-distM(base,b)).slice(0,3);
+  box.innerHTML=near.length?`<div class="sec">${inView?'近く':'地図の中'}</div><div class="grp">${near.map((x,i)=>`<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm?'#4f7a68':'#8e2430'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm?`<span class="md">日記 ${x.n}件</span>`:''}</div><p>${here?(distM(here,x)<=200?'いまここで開けます':'あと約'+distTxt(distM(here,x))):x.lm?'':'まだ何も書かれていません'}</p></div></button>`).join('')}</div>`:'';
+  box.querySelectorAll('[data-poi]').forEach(b=>b.onclick=()=>{const x=near[+b.dataset.poi];if(x.lm)location.hash='lm-'+x.id;else openPoi(x.key,x.name,x.lat,x.lng)});
 }
 async function openPoi(key,name,lat,lng){
   const d=here?distM(here,{lat,lng}):null;
@@ -376,13 +376,9 @@ async function openPlaces(){
       return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#8e2430'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここで開けます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
     app.innerHTML=`<div class="nav">${logo}<span class="sp"></span><a class="nbtn r" href="#about" aria-label="きまり">${IC.help}</a></div>
      <h1 class="big">みんなの日記</h1>
-     <p class="lead" style="margin:0 20px 12px">駅や名所の200m以内で開けます。</p>
+     <div class="joinrow" style="margin-bottom:12px"><input type="text" id="lmQ" maxlength="40" placeholder="駅や名所の名前でさがす" aria-label="さがす場所の名前"><button class="btn sub" id="lmS">さがす</button></div>
      ${favLms.length?`<div class="sec">お気に入り</div><div class="grp">${[...favLms].sort((a,b)=>here?distM(here,a)-distM(here,b):0).map(l=>`<a class="nr" href="#lm-${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here?(distM(here,l)<=200?'いまここで開けます':'いまの場所から 約'+distTxt(distM(here,l))):'押すと開きます'}</p></div></a>`).join('')}</div>`:''}
      <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:#3c3c41"></p><div id="pnear"></div>
-     <div class="sec">みんなの日記</div>
-     <div class="card"><p>名前でさがせます。</p>
-       <input type="text" id="lmQ" maxlength="40" placeholder="場所の名前（例：渋谷駅）" aria-label="さがす場所の名前"><button class="btn" id="lmS">さがす</button></div>
-     ${lms.length?`<div class="grp">${[...lms].sort((a,b)=>here?distM(here,a)-distM(here,b):b.last-a.last).slice(0,30).map(l=>`<a class="nr" href="#lm-${esc(l.id)}"><span class="av pav" style="--c:#3f8f6e">${IC.place}</span><div class="nm"><div><b>${esc(l.name)}</b><span class="md">日記 ${l.n}件</span></div><p>${here?(distM(here,l)<=l.radius_m?'いまここで開けます':'あと約'+distTxt(distM(here,l))):'最終 '+dt(l.last)}</p></div></a>`).join('')}</div>`:''}
 `;
     $('#pNear')&&($('#pNear').onclick=e=>guardLite(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();here={lat:c.latitude,lng:c.longitude};draw()},e.currentTarget));
     const mk=async(remote)=>{if(!approved)throw INVITE_ONLY;const name=$('#pN').value.trim();if(!name)throw '場所の名前を入れてください';
@@ -465,30 +461,31 @@ function openStart(){
    <div class="card"><h3>合言葉をもらった人</h3><p>届いた6文字の合言葉を入れてください。</p>
      <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
      <button class="btn" id="bJoin">参加する</button></div>`;tabs('start');$('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);return}
+  const SIC={'pair': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/></svg>', 'grp': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="2.8"/><circle cx="5.5" cy="10" r="2.3"/><circle cx="18.5" cy="10" r="2.3"/><path d="M7.5 19c.6-3 2.3-4.6 4.5-4.6s3.9 1.6 4.5 4.6M2 18.5c.4-2.2 1.7-3.5 3.5-3.5M22 18.5c-.4-2.2-1.7-3.5-3.5-3.5"/></svg>', 'lm': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/></svg>', 'str': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'};
   app.innerHTML=`<div class="nav"><span class="t">はじめる</span></div>
-   <div class="card"><h3>合言葉をもらった人</h3><p>6文字の合言葉で参加します。</p>
-     <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
-     <button class="btn sub" id="bJoin">参加する</button></div>
-   <div class="card"><h3>2人で</h3><p>恋人や友達と1冊。</p>
-     <div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div>
-     <button class="btn sub" id="bPair">2人のノートをつくる</button></div>
-   <div class="card"><h3>グループで</h3><p>3〜6人で回し書き。参加した順に回ります。</p>
-     <input type="text" id="gn" maxlength="16" placeholder="グループの名前（例：大学の4人）" aria-label="グループの名前">
-     <div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div>
-     <button class="btn sub" id="bGrp">グループのノートをつくる</button></div>
-   <div class="card"><h3>みんなの日記</h3><p>駅や名所の近くで開ける日記です。</p><a class="btn sub" href="#places">開く</a></div>
-   <div class="card"><h3>知らない誰かと</h3><p>ペンネームで文通。</p><a class="btn sub" href="#stranger">誰かとつながる</a></div>`;
+   <div class="tiles">
+    <button class="tile2" data-k="pair">${SIC.pair}<b>2人で</b><span>恋人や友達と</span></button>
+    <button class="tile2" data-k="grp">${SIC.grp}<b>グループで</b><span>3〜6人で回し書き</span></button>
+    <a class="tile2" href="#places">${SIC.lm}<b>みんなの日記</b><span>駅や名所で</span></a>
+    <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
+   </div>
+   <div class="card" id="cfg" hidden></div>
+   <div class="sec">合言葉をもらった人</div>
+   <div class="joinrow"><input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="6文字の合言葉" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin">参加</button></div>`;
   tabs('start');
-  $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
-  $('#bGrp').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'group',p_delivery:'now',p_max:+document.querySelector('input[name=gm]:checked').value,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);
+  const cfg=$('#cfg');
+  document.querySelectorAll('.tile2[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k,on=t.classList.contains('on');document.querySelectorAll('.tile2').forEach(x=>x.classList.remove('on'));if(on){cfg.hidden=true;return}t.classList.add('on');cfg.hidden=false;
+   if(k==='pair'){cfg.innerHTML=`<div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div><button class="btn" id="bPair">2人のノートをつくる</button>`;
+    $('#bPair').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'pair',p_delivery:document.querySelector('input[name=dl]:checked')?.value||'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget)}
+   else{cfg.innerHTML=`<input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前"><div class="seg" role="radiogroup" aria-label="人数">${[3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===4?'checked':''}>${n}人</label>`).join('')}</div><button class="btn" id="bGrp">グループのノートをつくる</button>`;
+    $('#bGrp').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'group',p_delivery:'now',p_max:+document.querySelector('input[name=gm]:checked').value,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget)}});
   $('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);
 }
 function openStranger(){
   view='stranger';stopSubs();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#start" aria-label="もどる">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
+   <div class="card"><p>誰かと2人で1冊。日記は8時間後に届きます。<br>写真は出ません。いやな相手はブロックできます。</p></div>
    <div class="warn">本名・連絡先・住所は書かないでください。</div>
-   <div class="card"><p>写真は出ません。いやな相手はブロックできます。</p></div>
-   <div class="card"><p>誰かと2人で1冊。日記は8時間後に届きます。</p></div>
    <button class="btn" id="bRand">誰かとつながる</button>`;
   tabs('start');
   $('#bRand').onclick=e=>guard(randomMatch,e.currentTarget);
