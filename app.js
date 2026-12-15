@@ -284,7 +284,12 @@ async function searchPlace(name){
   if(!out.length)throw `「${name}」が見つかりませんでした`;
   return out.slice(0,10);
 }
-function choosePlace(name,withHere){return new Promise(async(ok,ng)=>{let list;try{toast('さがしています…');list=await searchPlace(name)}catch(e){return ng(e)}
+function localLm(name){const q=normLm(name).toLowerCase();if(!q)return [];const hit=t=>normLm(t).toLowerCase().includes(q);
+  const a=(lms||[]).filter(l=>hit(l.name)).map(l=>({lat:l.lat,lng:l.lng,name:l.name,lmid:l.id,label:`${l.name}（日記 ${l.n}件）`}));
+  const b=(poiList||[]).filter(x=>hit(x.name)).map(x=>({lat:x.lat,lng:x.lng,name:x.name,key:x.key,label:x.name}));
+  return [...a,...b].sort((x,y)=>(normLm(x.name)===q?0:1)-(normLm(y.name)===q?0:1)||x.name.length-y.name.length).slice(0,8)}
+function choosePlace(name,withHere){return new Promise(async(ok,ng)=>{let list;const loc=withHere==='lm'?localLm(name):[];toast('さがしています…');try{list=await searchPlace(name)}catch(e){if(!loc.length)return ng(e);list=[]}
+  if(loc.length)list=[...loc,...list.filter(c=>!loc.some(o=>normLm(o.name)===normLm(c.name)&&distM(o,c)<1500))].slice(0,10);
   sheet([{hint:withHere==='lm'?'どの場所の日記を見ますか？':'どこに置きますか？'},...list.map(c=>({label:c.label,go:()=>ok(c)})),...(withHere===true?[{label:'いまいる場所にする',go:()=>ok('here')}]:[])]);
   const done=()=>{if(!$('#sheet').classList.contains('on'))ok(null);else setTimeout(done,300)};setTimeout(done,300)})}
 const LEAF='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
@@ -308,6 +313,13 @@ async function loadPois(){
 }
 function pinIcon(kind,n){const col=kind==='lm'?'#4f7a68':kind==='emp'?'#8e2430':'#8e2430';
   return L.divIcon({className:'pinic '+kind,html:`<span style="--c:${col}">${IC.place}${n?`<i>${n}</i>`:''}</span>`,iconSize:[38,38],iconAnchor:[19,36]})}
+let hiM=null;
+function flyToLm(c){
+  if(!lmap){if(c.lmid)location.hash='lm-'+c.lmid;else openPoi(c.key,c.name,c.lat,c.lng);return}
+  if(hiM)lmap.removeLayer(hiM);
+  hiM=L.marker([c.lat,c.lng],{zIndexOffset:1000,icon:L.divIcon({className:'hipin',html:`<span>${IC.place}</span><b>${esc(c.name)}</b>`,iconSize:[44,44],iconAnchor:[22,42]})}).addTo(lmap).on('click',()=>guard(async()=>{if(c.lmid){location.hash='lm-'+c.lmid;return}const id=await rpc('open_landmark',{p_key:c.key,p_name:c.name,p_lat:c.lat,p_lng:c.lng});location.hash='lm-'+id}));
+  lmap.flyTo([c.lat,c.lng],16,{duration:.8});mapHint('印を押すと開きます。');$('#pmap').scrollIntoView({block:'nearest'});
+}
 let poiList=[];
 let poiDrawn=null;
 function drawPois(){
@@ -387,7 +399,7 @@ async function openPlaces(){
       const r=await rpc('create_diary',n===1?{p_mode:'solo',p_delivery:'now',p_max:1,p_tz:myTz||null,p_cc:myCc||null}:n===2?{p_mode:'pair',p_delivery:'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:'now',p_max:n,p_gname:name,p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});
       await rpc('set_place',{p_diary:r.id,p_name:name,p_lat:c.lat,p_lng:c.lng,p_here:!remote});go(r.code)};
     $('#lmQ').value=keepQ;
-    $('#lmS').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#lmQ').value.trim();if(!name)throw '場所の名前を入れてください';const c=await choosePlace(name,'lm');if(!c)return;if(!c.key)throw 'ここには置けません';const id=await rpc('open_landmark',{p_key:c.key,p_name:c.name||name,p_lat:c.lat,p_lng:c.lng});location.hash='lm-'+id},e.currentTarget);const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
+    $('#lmS').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#lmQ').value.trim();if(!name)throw '場所の名前を入れてください';const c=await choosePlace(name,'lm');if(!c)return;if(!c.key&&!c.lmid)throw 'ここには置けません';$('#lmQ').blur();flyToLm({...c,name:c.name||name})},e.currentTarget);const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
     tabs('places');
     drawMap(codes,lms);
   };
