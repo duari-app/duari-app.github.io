@@ -26,8 +26,8 @@ function sparql(s: number, w: number, n: number, e: number) {
 } LIMIT 3000`;
 }
 
-async function cacheGet(k: string) {
-  const r = await fetch(`${SB}/rest/v1/poi_cache?key=eq.${encodeURIComponent(k)}&at=gt.${new Date(Date.now() - 7 * 864e5).toISOString()}&select=data`,
+async function cacheGet(k: string, days = 7) {
+  const r = await fetch(`${SB}/rest/v1/poi_cache?key=eq.${encodeURIComponent(k)}&at=gt.${new Date(Date.now() - days * 864e5).toISOString()}&select=data`,
     { headers: { apikey: KEY, authorization: `Bearer ${KEY}` } });
   if (!r.ok) return null;
   const a = await r.json();
@@ -41,9 +41,52 @@ async function cachePut(k: string, data: unknown) {
   });
 }
 
+// 遠くから見るとき用：1度ごとのます目の中を、0.1度ごとに数えて返す
+async function agg(a: number, o: number) {
+  const k = `wa:${a},${o}`;
+  const hit = await cacheGet(k, 30);
+  if (hit) return json({ cells: hit }, 200, { 'cache-control': 'public, max-age=86400' });
+  const q = `SELECT ?loc WHERE {
+ SERVICE wikibase:box { ?item wdt:P625 ?loc .
+  bd:serviceParam wikibase:cornerSouthWest "Point(${o} ${a})"^^geo:wktLiteral .
+  bd:serviceParam wikibase:cornerNorthEast "Point(${o + 1} ${a + 1})"^^geo:wktLiteral . }
+ ?item wdt:P31 ?cls . VALUES ?cls { ${CLASSES} }
+ FILTER NOT EXISTS { ?item wdt:P576 ?end }
+} LIMIT 50000`;
+  const ctl = new AbortController();
+  const tm = setTimeout(() => ctl.abort(), 55000);
+  try {
+    const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), {
+      headers: { 'user-agent': 'Duari/1.0 (https://duari-app.github.io/)', accept: 'application/sparql-results+json' }, signal: ctl.signal,
+    });
+    clearTimeout(tm);
+    if (!r.ok) return json({ error: 'busy', status: r.status }, 503);
+    const d = await r.json();
+    const m = new Map<string, { lat: number; lng: number; n: number }>();
+    for (const b of d.results.bindings) {
+      const p = /Point\(([-\d.eE]+) ([-\d.eE]+)\)/.exec(b.loc.value);
+      if (!p) continue;
+      const lng = +p[1], lat = +p[2];
+      const key = `${Math.floor(lat * 10)},${Math.floor(lng * 10)}`;
+      const c = m.get(key) || { lat: 0, lng: 0, n: 0 };
+      c.lat += lat; c.lng += lng; c.n++; m.set(key, c);
+    }
+    const cells = [...m.entries()].map(([key, c]) => ({ key, lat: +(c.lat / c.n).toFixed(4), lng: +(c.lng / c.n).toFixed(4), n: c.n }));
+    await cachePut(k, cells);
+    return json({ cells }, 200, { 'cache-control': 'public, max-age=86400' });
+  } catch (err) {
+    return json({ error: 'busy', detail: String(err) }, 503);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const u = new URL(req.url);
+  const ag = (u.searchParams.get('agg') || '').split(',').map(Number);
+  if (u.searchParams.get('agg')) {
+    if (ag.length !== 2 || !ag.every(Number.isInteger) || Math.abs(ag[0]) > 90 || Math.abs(ag[1]) > 180) return json({ error: 'bad agg' }, 400);
+    return agg(ag[0], ag[1]);
+  }
   // 0.1度ごとのます目（例 tile=492,-1232 → 北緯49.2〜49.3、西経123.2〜123.1）
   const t = (u.searchParams.get('tile') || '').split(',').map(Number);
   if (t.length !== 2 || !t.every(Number.isInteger) || Math.abs(t[0]) > 900 || Math.abs(t[1]) > 1800) return json({ error: 'bad tile' }, 400);
