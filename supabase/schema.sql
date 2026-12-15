@@ -1302,8 +1302,12 @@ on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-diaryview', 'ノートの画面を見やすくしました', '「○○さんがぬけました」の表示をなくしました。上の「いまの時刻」は、同じ国の人を1つにまとめて短くしました。写真は日記の本文の後ろに出るようにし、本文の文字を少し小さくしました。', '2026-12-15 20:20+00', true)
 on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values
+ ('2026-12-16-look', '見た目を落ち着いた色にしました', 'ボタンや印の色を、ロゴと同じワイン色にそろえました。背景を紙のような温かい色にし、太字や塗りつぶしのボタンを減らして、地図も色を抑えました。', '2026-12-15 20:30+00', true)
+on conflict (key) do nothing;
+update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';
 update announcements set title = replace(title, 'みんなのメモ', 'みんなの日記'), body = replace(body, 'みんなのメモ', 'みんなの日記') where key <> '2026-12-16-rename' and (title like '%みんなのメモ%' or body like '%みんなのメモ%');
-update announcements set body = replace(body, '灰色の印', 'オレンジの印') where key = '2026-12-15-pois';
+update announcements set body = replace(replace(body, '灰色の印', 'ワイン色の印'), 'オレンジの印', 'ワイン色の印') where key = '2026-12-15-pois';
 
 -- ===== テストモード：オフにしたら、テスト中にやったことを全部消す =====
 create table if not exists public.admin_test(user_id uuid primary key, started_at timestamptz not null default now());
