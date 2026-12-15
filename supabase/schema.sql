@@ -918,7 +918,8 @@ returns double precision language sql immutable as $$
 $$;
 
 -- ノートの場所を決める（いまいる場所を使う）。2人・グループのノートだけ
-create or replace function public.set_place(p_diary uuid, p_name text, p_lat double precision, p_lng double precision) returns void
+drop function if exists public.set_place(uuid, text, double precision, double precision);
+create or replace function public.set_place(p_diary uuid, p_name text, p_lat double precision, p_lng double precision, p_here boolean default true) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); d diaries;
 begin
@@ -929,7 +930,8 @@ begin
   insert into diary_places(diary_id, name, lat, lng, set_by)
   values (p_diary, coalesce(nullif(left(trim(p_name), 30), ''), '決めた場所'), p_lat, p_lng, me)
   on conflict (diary_id) do update set name = excluded.name, lat = excluded.lat, lng = excluded.lng, set_by = me, at = now();
-  -- 決めた人はその場所にいるので、そのまま開ける
+  -- いまいる場所に置いた人は、そのまま開ける（名前でさがして置いたときは開かない）
+  if not coalesce(p_here, true) then return; end if;
   insert into place_presence(diary_id, user_id, until) values (p_diary, me, now() + interval '30 minutes')
   on conflict (diary_id, user_id) do update set until = excluded.until;
 end $$;
