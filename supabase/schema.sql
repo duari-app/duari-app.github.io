@@ -1299,6 +1299,9 @@ insert into announcements(key, title, body, at, pushed) values
  ('2026-12-16-rename', '「みんなのメモ」は「みんなの日記」になりました', '駅や名所、大学に置かれている「みんなのメモ」の名前を「みんなの日記」に変えました。使い方は同じで、その場所の200m以内で読んだり書いたりできます。', '2026-12-15 20:00+00', true),
  ('2026-12-16-fav', 'みんなの日記をお気に入りに入れられるようになりました', 'よく行く場所のみんなの日記は、右上の星を押すとお気に入りに入ります。近くにいなくても入れられます。お気に入りは「場所」タブの一番上に並ぶので、さがさずにすぐ開けます。', '2026-12-15 20:10+00', true)
 on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values
+ ('2026-12-16-diaryview', 'ノートの画面を見やすくしました', '「○○さんがぬけました」の表示をなくしました。上の「いまの時刻」は、同じ国の人を1つにまとめて短くしました。写真は日記の本文の後ろに出るようにし、本文の文字を少し小さくしました。', '2026-12-15 20:20+00', true)
+on conflict (key) do nothing;
 update announcements set title = replace(title, 'みんなのメモ', 'みんなの日記'), body = replace(body, 'みんなのメモ', 'みんなの日記') where key <> '2026-12-16-rename' and (title like '%みんなのメモ%' or body like '%みんなのメモ%');
 update announcements set body = replace(body, '灰色の印', 'オレンジの印') where key = '2026-12-15-pois';
 
