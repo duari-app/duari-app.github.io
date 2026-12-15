@@ -1296,7 +1296,8 @@ insert into announcements(key, title, body, at, pushed) values
  ('2026-12-16-tour', '使い方の案内ができました', 'はじめて開いたときに、「ようこそ」から1画面ずつ使い方を紹介する案内が出るようになりました。右上の「?」の「使い方の案内を見る」から、いつでも見直せます。', '2026-12-15 19:30+00', true),
  ('2026-12-16-wrap', '文章を読みやすくしました', 'アプリの中の文章が、言葉の途中ではなく、文節の切れ目で改行されるようにしました。', '2026-12-15 19:45+00', true),
  ('2026-12-16-motion', '動きをつけました', '画面を移るとき、ページをめくるとき、案内を進めるとき、確認やメニューが出るときに、控えめな動きがつくようにしました。ボタンは押したときに少し沈みます。iPhoneの「視差効果を減らす」をオンにしている人には動きません。', '2026-12-15 19:55+00', true),
- ('2026-12-16-rename', '「みんなのメモ」は「みんなの日記」になりました', '駅や名所、大学に置かれている「みんなのメモ」の名前を「みんなの日記」に変えました。使い方は同じで、その場所の200m以内で読んだり書いたりできます。', '2026-12-15 20:00+00', true)
+ ('2026-12-16-rename', '「みんなのメモ」は「みんなの日記」になりました', '駅や名所、大学に置かれている「みんなのメモ」の名前を「みんなの日記」に変えました。使い方は同じで、その場所の200m以内で読んだり書いたりできます。', '2026-12-15 20:00+00', true),
+ ('2026-12-16-fav', 'みんなの日記をお気に入りに入れられるようになりました', 'よく行く場所のみんなの日記は、右上の星を押すとお気に入りに入ります。近くにいなくても入れられます。お気に入りは「場所」タブの一番上に並ぶので、さがさずにすぐ開けます。', '2026-12-15 20:10+00', true)
 on conflict (key) do nothing;
 update announcements set title = replace(title, 'みんなのメモ', 'みんなの日記'), body = replace(body, 'みんなのメモ', 'みんなの日記') where key <> '2026-12-16-rename' and (title like '%みんなのメモ%' or body like '%みんなのメモ%');
 update announcements set body = replace(body, '灰色の印', 'オレンジの印') where key = '2026-12-15-pois';
@@ -1323,6 +1324,7 @@ begin
   delete from reports where diary_id in (select id from diaries where is_test)
     or reporter in (select id from profiles where is_test) or author in (select id from profiles where is_test);
   delete from notices where user_id in (select id from profiles where is_test);
+  delete from lm_favs where user_id = me and at >= st;
   delete from blocks where blocker in (select id from profiles where is_test) or blocked in (select id from profiles where is_test);
   delete from match_waits where by_user in (select id from profiles where is_test);
   with x as (delete from diaries where is_test returning 1) select count(*) into nd from x;
@@ -1345,6 +1347,28 @@ begin
 end $$;
 
 drop table if exists public.poi_cache;
+
+-- みんなの日記のお気に入り（近くにいなくても入れられる）
+create table if not exists public.lm_favs(
+  user_id uuid not null,
+  landmark_id uuid not null references public.landmarks(id) on delete cascade,
+  at timestamptz not null default now(),
+  primary key(user_id, landmark_id)
+);
+alter table public.lm_favs enable row level security;
+drop policy if exists lm_favs_own on public.lm_favs;
+create policy lm_favs_own on public.lm_favs for select to authenticated using (user_id = auth.uid());
+create or replace function public.toggle_lm_fav(p_lm uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if not exists (select 1 from landmarks where id = p_lm) then raise exception 'この場所は見つかりません'; end if;
+  if exists (select 1 from lm_favs where user_id = me and landmark_id = p_lm) then
+    delete from lm_favs where user_id = me and landmark_id = p_lm; return false;
+  end if;
+  if (select count(*) from lm_favs where user_id = me) >= 100 then raise exception 'お気に入りは100か所までです'; end if;
+  insert into lm_favs(user_id, landmark_id) values (me, p_lm); return true;
+end $$;
 
 -- 地図の駅・名所（日本の主要なものだけ。中身は supabase/pois_jp.sql で入れる）
 create table if not exists public.pois(id text primary key, name text not null, lat double precision not null, lng double precision not null, kind text not null);
