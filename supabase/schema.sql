@@ -1320,6 +1320,9 @@ on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-short-page', 'ノートの画面がスクロールしなくなりました', 'ページには日記の冒頭だけが出て、「続きを読む」を押すと全文が開きます。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。', '2026-12-15 21:20+00', true)
 on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values
+ ('2026-12-16-rxsheet', 'リアクションが大きく見られるようになりました', 'リアクションを押すと下から出てきて、大きな丸で見られます。下の小さな丸で、ほかの人のリアクションに切り替えられます。下に引くと閉じます。写真を押すと画面いっぱいに大きくなります。', '2026-12-15 21:30+00', true)
+on conflict (key) do nothing;
 update announcements set title='ノートの画面がスクロールしなくなりました', body='ページには日記の冒頭だけが出て、「続きを読む」を押すと全文が開きます。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。' where key='2026-12-16-short-page';
 update announcements set body = replace(body, '「場所」タブ', '「みんなの日記」タブ') where key in ('2026-12-16-fav','2026-12-15-pois','2026-12-15-cluster');
 update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';
