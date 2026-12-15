@@ -244,7 +244,15 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 #tour .tskip{border:0;background:none;color:var(--acc);font-size:16px;font-weight:600;min-height:44px;padding:0 4px}
 #tour .tbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:10px 4px}
 #tour .tic{width:120px;height:120px;border-radius:30px;background:var(--card);color:var(--acc);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:8px}
-#tour .tic.hello{border-radius:50%}
+#tour .tic.hello{border-radius:0;background:transparent;box-shadow:none;margin-bottom:0}
+#tour .dmw{display:block;width:auto;margin:-4px 0 6px}
+.dma-b{transform-box:fill-box;transform-origin:top;transform:scaleY(0);animation:aBar .55s .2s cubic-bezier(.6,0,.3,1) forwards}
+.dma-s{animation:aDraw 1.1s .75s cubic-bezier(.5,0,.3,1) forwards,aFade .4s 2.1s forwards}
+.dma-f{opacity:0;animation:aFill .5s 1.7s ease forwards}
+.dmw .wl{opacity:0;transform-box:fill-box;animation:wIn .45s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes aBar{to{transform:scaleY(1)}}@keyframes aDraw{to{stroke-dashoffset:0}}@keyframes aFill{to{opacity:1}}@keyframes aFade{to{opacity:0}}
+@keyframes wIn{from{opacity:0;transform:translateY(280px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.dma-b,.dma-f,.dmw .wl{animation:none!important;opacity:1!important;transform:none!important}.dma-s{display:none}}
 #tour h1{font-size:23px;line-height:1.35;margin:0;font-weight:700}
 #tour p{font-size:16px;line-height:1.75;margin:0;max-width:340px;color:var(--sub);text-align:left;align-self:stretch}
 #tour p b{font-weight:700;color:light-dark(#000,#fff);white-space:nowrap}
@@ -291,7 +299,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797374921"></script>
+<script src="app.js?v=1797377465"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
