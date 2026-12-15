@@ -1281,7 +1281,52 @@ insert into public.announcements(key, title, body, at, pushed) values
  ('2026-12-15-push', 'スマホに通知が届くようになりました', '日記が届いたとき、あなたの番が来たとき、「そっと知らせる」を押されたとき、毎日20時（あなたの番でまだ書いていないとき）に届きます。本棚の「通知をオンにしませんか？」か、右上の自分の名前→「スマホの通知」でオンにしてください。iPhoneはホーム画面に追加したDuariからオンにできます。', '2026-12-15 06:35+00', true),
  ('2026-12-15-places', '「場所」タブができました', '下の「場所」タブで、場所のメモとノートが使えます。「みんなのメモ」は駅や建物の名前でさがすと開く、招待された人なら誰でも書けるメモです。読むのも書くのも、その場所から200m以内で。仲間だけで使う「場所のノート」もつくれます。地図に印が出ます。', '2026-12-15 07:10+00', true),
  ('2026-12-15-react', '自撮りでリアクションできるようになりました', '相手の日記の下のカメラのボタンを押すと、その場で撮った自分の顔でリアクションできます。知らない人とのノートとみんなのメモでは、顔が出ないよう絵文字になります。自分のリアクションを押すと取り消せます。', '2026-12-15 07:30+00', true)
+,
+ ('2026-12-15-testmode', '管理人のテストモードを直しました', '管理人がテストモードをオフにすると、テスト中に作ったノートやテスト相手、テスト中に書いた日記・メモ・リアクションが自動で消えるようになりました。みなさんのノートには影響ありません。', '2026-12-15 07:40+00', true)
 on conflict (key) do nothing;
+
+-- ===== テストモード：オフにしたら、テスト中にやったことを全部消す =====
+create table if not exists public.admin_test(user_id uuid primary key, started_at timestamptz not null default now());
+alter table public.admin_test enable row level security;
+
+create or replace function public.admin_test_start() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  insert into admin_test(user_id, started_at) values (auth.uid(), now())
+  on conflict (user_id) do update set started_at = now();
+end $$;
+
+create or replace function public.admin_test_end() returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); st timestamptz; nd int := 0; np int := 0; nm int := 0; nr int := 0;
+begin
+  perform _need_admin();
+  select started_at into st from admin_test where user_id = me;
+  -- テスト相手・テストノートに関わるもの
+  delete from reports where diary_id in (select id from diaries where is_test)
+    or reporter in (select id from profiles where is_test) or author in (select id from profiles where is_test);
+  delete from notices where user_id in (select id from profiles where is_test);
+  delete from blocks where blocker in (select id from profiles where is_test) or blocked in (select id from profiles where is_test);
+  delete from match_waits where by_user in (select id from profiles where is_test);
+  with x as (delete from diaries where is_test returning 1) select count(*) into nd from x;
+  delete from diary_members where user_id in (select id from profiles where is_test);
+  delete from profiles where is_test;
+  -- テストモード中に管理人がしたこと（本物のノートやみんなのメモへの書き込み・リアクションなど）
+  if st is not null then
+    with x as (delete from pages where author = me and at >= st returning 1) select count(*) into np from x;
+    with x as (delete from landmark_notes where author = me and at >= st returning 1) select count(*) into nm from x;
+    delete from landmarks l where l.created_by = me and l.created_at >= st
+      and not exists(select 1 from landmark_notes n where n.landmark_id = l.id);
+    with x as (delete from page_reactions where user_id = me and at >= st returning 1) select count(*) into nr from x;
+    with y as (delete from lm_reactions where user_id = me and at >= st returning 1) select nr + count(*) into nr from y;
+    delete from nudges where from_user = me and day >= (st at time zone 'UTC')::date - 1;
+    delete from reports where reporter = me and at >= st;
+    delete from blocks where blocker = me and at >= st;
+  end if;
+  delete from admin_test where user_id = me;
+  return json_build_object('diaries', nd, 'pages', np, 'memos', nm, 'reactions', nr);
+end $$;
 
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
