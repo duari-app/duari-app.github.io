@@ -26,7 +26,7 @@ const topicFor=(code,n)=>{let h=0;for(const c of code+n)h=(h*31+c.charCodeAt(0))
 const WX={sun:['晴れ','☀️'],cloud:['くもり','☁️'],rain:['雨','☔️'],snow:['雪','❄️']};
 const COLORS=['#9a4a4f','#a07c45','#4f7a68','#4c6488','#75618c','#a0687a','#4f7f8a','#77736c'];
 const GCOLORS=['#2f2f2f','#6b5a48','#27395c','#8e2430','#3f7d6e','#8a5cb0'];
-const MODE={pair:'2人',group:'グループ',random:'知らない人'};
+const MODE={pair:'2人',group:'グループ',random:'知らない人',solo:'1人'};
 const WHY=['いやがらせや悪口','個人情報を聞かれた・書かれた','性的な内容','その他、気になること'];
 const hue=id=>{let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;return h};
 const left=ms=>{const h=Math.floor(ms/36e5),m=Math.ceil(ms%36e5/6e4);return h?`${h}時間${m}分`:`${m}分`};
@@ -181,7 +181,7 @@ function holderOf(d,last){const m=d.members||[];if(!last||!m.length)return null;
 function state(d,pages){
   const ms=d.members||[];
   if(d.closed)return{k:'closed'};
-  if(ms.length<2)return{k:'wait',canFirst:!pages.length&&d.mode!=='random'};
+  if(ms.length<2&&d.mode!=='solo')return{k:'wait',canFirst:!pages.length&&d.mode!=='random'};
   if(TEST&&d.test){const t=dayOf(d,pages,bymd(d));if(startOf(d,pages)&&t>totalOf(d,pages))return{k:'full'};return{k:'mine',today:t,as:holderOf(d,pages[pages.length-1])||me}}
   const today=dayOf(d,pages,bymd(d));
   if(startOf(d,pages)&&today>totalOf(d,pages))return{k:'full'};
@@ -216,8 +216,8 @@ async function refreshInfo(){
 function rowOf(code){
   const i=info[code];if(!i)return '';const d=i.d,st=i.st,l=i.last;const ms=d.members||[];const others=ms.filter(v=>v!==me);
   const grp=d.mode==='group';
-  const name=grp?(d.gname||'グループ'):others.length?nameOf(others[0],d):(d.mode==='random'?'相手を探しています':'相手を待っています');
-  const icon=grp?gIcon(d):others.length?av(others[0],d):`<span class="av" style="--c:#c7c7cc">？</span>`;
+  const solo=d.mode==='solo';const name=solo?'わたしの日記':grp?(d.gname||'グループ'):others.length?nameOf(others[0],d):(d.mode==='random'?'相手を探しています':'相手を待っています');
+  const icon=solo?av(me,d):grp?gIcon(d):others.length?av(others[0],d):`<span class="av" style="--c:#c7c7cc">？</span>`;
   const msg=i.unread?'ページが届きました':{mine:'あなたの番です',tomorrow:'今日はもう書きました',theirs:`${nameOf(st.holder,d)} さんが書いています`,transit:!l?'':st.mine?`配達中・あと${left(l.deliverAt-Date.now())}で届きます`:`届くまで あと${left(l.deliverAt-Date.now())}`,wait:d.mode==='random'?'つながるのを待っています':`合言葉 ${code}`,full:'書き終えました',closed:'終わった日記'}[st.k];
   const who=grp?others.map(id=>nameOf(id,d)).join('・'):'';
   const done=st.k==='full'||st.k==='closed';
@@ -233,13 +233,13 @@ function drawShelf(){
   if(query){const qq=query.toLowerCase();codes=codes.filter(c=>{const d=info[c].d;return [d.gname,...(d.members||[]).map(id=>nameOf(id,d))].some(s=>String(s||'').toLowerCase().includes(qq))})}
   const t=c=>info[c].last?.at||info[c].d.created||0;
   codes.sort((a,b)=>(pins.includes(b)-pins.includes(a))||(t(b)-t(a)));
-  const gos=codes.filter(c=>info[c].go),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c));
+  const gos=codes.filter(c=>info[c].go),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),sol=codes.filter(c=>info[c].d.mode==='solo'&&!gos.includes(c)&&!done.includes(c)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c)&&!sol.includes(c));
   const all=Object.keys(info).filter(c=>!info[c].d.place).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
   $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><h3>まだノートがありません</h3><p>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
    <div class="card"><h3>合言葉をもらった人</h3><p>6文字の合言葉で参加します。</p><input type="text" id="jc2" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin2">参加する</button></div>`
-   :(all>3?`<div class="chips" role="tablist">${[['all','すべて',all],['pair','2人',cnt('pair')],['group','グループ',cnt('group')],['random','知らない人',cnt('random')]].map(([k,l,n])=>`<button role="tab" data-f="${k}" class="${filter===k?'on':''}" aria-selected="${filter===k}">${l} ${n}</button>`).join('')}</div>`:'')
-   +(grp('あなたの番',gos)+grp('相手の番',rest)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>');
+   :(all>3?`<div class="chips" role="tablist">${[['all','すべて',all],['pair','2人',cnt('pair')],['group','グループ',cnt('group')],['random','知らない人',cnt('random')],...(cnt('solo')?[['solo','1人',cnt('solo')]]:[])].map(([k,l,n])=>`<button role="tab" data-f="${k}" class="${filter===k?'on':''}" aria-selected="${filter===k}">${l} ${n}</button>`).join('')}</div>`:'')
+   +(grp('あなたの番',gos)+grp('相手の番',rest)+grp('今日は書きました',sol)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>');
   $('#list').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;drawShelf()});
   $('#bJoin2')&&($('#bJoin2').onclick=e=>joinByCode($('#jc2').value,e.currentTarget));
   tabs('shelf');
@@ -384,7 +384,7 @@ async function openPlaces(){
     const mk=async(remote)=>{if(!approved)throw INVITE_ONLY;const name=$('#pN').value.trim();if(!name)throw '場所の名前を入れてください';
       const n=+document.querySelector('input[name=pm]:checked').value;let c;
       if(remote){c=await choosePlace(name);if(!c)return}else{toast('いまの場所を確かめています…');const g=await whereAmI();c={lat:g.latitude,lng:g.longitude}}
-      const r=await rpc('create_diary',n===2?{p_mode:'pair',p_delivery:'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:'now',p_max:n,p_gname:name,p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});
+      const r=await rpc('create_diary',n===1?{p_mode:'solo',p_delivery:'now',p_max:1,p_tz:myTz||null,p_cc:myCc||null}:n===2?{p_mode:'pair',p_delivery:'now',p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:'now',p_max:n,p_gname:name,p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});
       await rpc('set_place',{p_diary:r.id,p_name:name,p_lat:c.lat,p_lng:c.lng,p_here:!remote});go(r.code)};
     $('#lmQ').value=keepQ;
     $('#lmS').onclick=e=>guard(async()=>{if(!approved)throw INVITE_ONLY;const name=$('#lmQ').value.trim();if(!name)throw '場所の名前を入れてください';const c=await choosePlace(name,'lm');if(!c)return;if(!c.key)throw 'ここには置けません';const id=await rpc('open_landmark',{p_key:c.key,p_name:c.name||name,p_lat:c.lat,p_lng:c.lng});location.hash='lm-'+id},e.currentTarget);const rm=document.querySelector(`input[name=pm][value="${keepM}"]`);if(rm)rm.checked=true;
@@ -461,9 +461,10 @@ function openStart(){
    <div class="card"><h3>合言葉をもらった人</h3><p>届いた6文字の合言葉を入れてください。</p>
      <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
      <button class="btn" id="bJoin">参加する</button></div>`;tabs('start');$('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);return}
-  const SIC={'pair': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/></svg>', 'grp': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="2.8"/><circle cx="5.5" cy="10" r="2.3"/><circle cx="18.5" cy="10" r="2.3"/><path d="M7.5 19c.6-3 2.3-4.6 4.5-4.6s3.9 1.6 4.5 4.6M2 18.5c.4-2.2 1.7-3.5 3.5-3.5M22 18.5c-.4-2.2-1.7-3.5-3.5-3.5"/></svg>', 'lm': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/></svg>', 'str': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'};
+  const SIC={'solo':'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M9.5 8h5M9.5 11.5h5"/></svg>','pair': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/></svg>', 'grp': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="2.8"/><circle cx="5.5" cy="10" r="2.3"/><circle cx="18.5" cy="10" r="2.3"/><path d="M7.5 19c.6-3 2.3-4.6 4.5-4.6s3.9 1.6 4.5 4.6M2 18.5c.4-2.2 1.7-3.5 3.5-3.5M22 18.5c-.4-2.2-1.7-3.5-3.5-3.5"/></svg>', 'lm': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/></svg>', 'str': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'};
   app.innerHTML=`<div class="nav"><span class="t">はじめる</span></div>
    <div class="stiles">
+    <button class="tile2" data-k="solo">${SIC.solo}<b>1人で</b><span>自分だけの日記</span></button>
     <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜6人で</span></button>
     <a class="tile2" href="#places">${SIC.lm}<b>みんなの日記</b><span>駅や名所で</span></a>
     <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
@@ -474,10 +475,11 @@ function openStart(){
   tabs('start');
   const cfg=$('#cfg');
   document.querySelectorAll('.tile2[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k,on=t.classList.contains('on');document.querySelectorAll('.tile2').forEach(x=>x.classList.remove('on'));if(on){cfg.hidden=true;return}t.classList.add('on');cfg.hidden=false;
-   cfg.innerHTML=`<div class="seg" role="radiogroup" aria-label="人数">${[2,3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===2?'checked':''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div><button class="btn" id="bMk">ノートをつくる</button>`;
-    cfg.querySelectorAll('input[name=gm]').forEach(r=>r.onchange=()=>{$('#gn').hidden=+r.value<3});
+   if(k==='solo'){cfg.innerHTML=`<button class="btn" id="bSolo">わたしの日記をつくる</button>`;$('#bSolo').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'solo',p_delivery:'now',p_max:1,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);return}
+   cfg.innerHTML=`<div class="seg" role="radiogroup" aria-label="人数">${[2,3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===2?'checked':''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div><button class="btn" id="bMk">ノートをつくる</button>`;
+    cfg.querySelectorAll('input[name=gm]').forEach(r=>r.onchange=()=>{$('#gn').hidden=+r.value<3;0});
     $('#bMk').onclick=e=>guard(async()=>{const n=+document.querySelector('input[name=gm]:checked').value,dl=document.querySelector('input[name=dl]:checked')?.value||'now';
-     const r=await rpc('create_diary',n===2?{p_mode:'pair',p_delivery:dl,p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:dl,p_max:n,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget)});
+     const r=await rpc('create_diary',n===1?{p_mode:'solo',p_delivery:'now',p_max:1,p_tz:myTz||null,p_cc:myCc||null}:n===2?{p_mode:'pair',p_delivery:dl,p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:dl,p_max:n,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget)});
   $('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);
 }
 function openStranger(){
@@ -663,7 +665,7 @@ function drawDiary(){
   if(cur.writing||view!=='diary'||!cur.d)return;
   const {d,pages,code}=cur;const ms=d.members||[];const grp=d.mode==='group';const others=ms.filter(v=>v!==me);
   const pid=others[0];
-  const title=grp?(d.gname||'グループ'):pid?nameOf(pid,d):(d.mode==='random'?'知らない誰か':'新しいノート');
+  const title=d.mode==='solo'?'わたしの日記':grp?(d.gname||'グループ'):pid?nameOf(pid,d):(d.mode==='random'?'知らない誰か':'新しいノート');
   const st=cur.admin?{k:'admin'}:state(d,pages);
   const opened=ls.get('opened-'+code,{});const now=Date.now();const last=pages[pages.length-1];
   const vis=pages.filter(p=>p.full&&(cur.admin||p.author===me||(p.deliverAt||0)<=now));
@@ -673,7 +675,7 @@ function drawDiary(){
   const fuE=vis.find(unread);const fu=fuE?sheets.findIndex(sh=>sh.es.includes(fuE)):-1;const stt=startOf(d,pages);const dateOfDay=g=>{if(!stt)return bymd(d);const [y,m,dd]=stt.split('-').map(Number);const t=new Date(Date.UTC(y,m-1,dd+g-1));return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(t.getUTCDate()).padStart(2,'0')};
   if(cur.pi==null||cur.piLen!==vis.length){cur.piLen=vis.length;cur.pi=fu>=0?fu:sheets.length-1}
   const pi=Math.max(0,Math.min(cur.pi,sheets.length-1));const cs=sheets[pi];const cu=cs?cs.es.find(unread):null;
-  const head={mine:'あなたの番',tomorrow:'今日はもう書きました',theirs:`${nameOf(st.holder,d)} さんの番`,transit:st.mine?'配達中':'ノートが向かっています',wait:d.mode==='random'?'つながる相手を探しています':grp?'仲間を待っています':'相手を待っています',full:`${monthOf(d,pages)}月のノートを書き終えました`,closed:'この交換日記は終わりました',admin:'管理人として閲覧中'}[st.k];
+  const head={mine:d.mode==='solo'?'今日の日記':'あなたの番',tomorrow:'今日はもう書きました',theirs:`${nameOf(st.holder,d)} さんの番`,transit:st.mine?'配達中':'ノートが向かっています',wait:d.mode==='random'?'つながる相手を探しています':grp?'仲間を待っています':'相手を待っています',full:`${monthOf(d,pages)}月のノートを書き終えました`,closed:'この交換日記は終わりました',admin:'管理人として閲覧中'}[st.k];
   const sub=fuE?`${nameOf(fuE.author,d)} さんから新しいページが届いています`:{mine:'今日のページに、あなたの日記を書きましょう',tomorrow:'相手が書いたら、明日のページに書けます',theirs:(grp?'ノートは順番に回ります':'返ってくるまで、次のページは書けません')+(d.skipDays>0?`。${d.skipDays===1?'明日いっぱい':d.skipDays+'日'}書かないと、${grp?'次の人':'あなた'}に番が回ります`:''),transit:last?`あと${left(last.deliverAt-now)}で届きます`:'',wait:d.mode==='random'?'つながるまで待ちます。閉じても大丈夫です':grp?`リンクを仲間に送ってください（${ms.length}/${d.max}人）`:'このリンクを相手に送ってください',full:'この1冊は本棚にしまわれました',closed:d.closedBy==='admin'?'管理人によって閉じられました':'',admin:'参加者には、あなたが読んだことは表示されません'}[st.k]||'';
   let dock='';
   if(cu)dock=`<button class="btn" id="dk" data-a="open">ひらいて読む</button>`;
@@ -729,7 +731,7 @@ function tzPicker(){
   sheet([{hint:'どこの国の日付で数えるかを選びます。'},...opts]);
 }
 function moreMenu(st,cp){
-  const {d,code}=cur;const grp=d.mode==='group';const pid=(d.members||[]).find(v=>v!==me);const items=[];
+  const {d,code,pages}=cur;const grp=d.mode==='group';const pid=(d.members||[]).find(v=>v!==me);const items=[];
   if(cp&&cp.author!==me)items.push({label:'このページを管理人に知らせる',go:()=>report(cp.n)});
   if(st.k==='theirs'&&!d.closed)items.push({label:`${nameOf(st.holder,d)} さんにそっと知らせる`,go:()=>guard(async()=>{await rpc('nudge',{p_diary:d.id});toast('知らせました。Duariを開いたときに表示されます')})});
   if(grp)items.push({label:'グループの名前とアイコン',go:groupSettings});
@@ -740,12 +742,13 @@ function moreMenu(st,cp){
   if(d.prev)items.push({label:`${(d.vol||2)-1}冊目を読み返す`,go:()=>location.hash='d-'+d.prev});
   if(d.mode==='random'&&pid&&!d.closed)items.push({label:`${nameOf(pid,d)} さんをブロックする`,red:true,go:()=>blockPartner(pid)});
   if(!d.closed&&st.k!=='full'&&(d.members||[]).length>1)items.push({label:grp?'このノートからぬける':'この交換日記を終わりにする',red:true,go:endDiary});
-  if(!d.closed&&(d.members||[]).length<2)items.push({label:'このノートを消す',red:true,go:endDiary});
+  if(!d.closed&&d.mode==='solo'&&pages.length)items.push({label:'この日記を終わりにする',red:true,go:endDiary});
+  else if(!d.closed&&(d.members||[]).length<2)items.push({label:'このノートを消す',red:true,go:endDiary});
   if(d.closed&&d.closedBy===me&&!grp&&d.closedReason!=='block')items.push({label:'交換日記を再開する',go:()=>guard(async()=>{await rpc('reopen_diary',{p_diary:d.id});cur.reload()})});
   sheet(items);
 }
 async function endDiary(){
-  const {d}=cur;const grp=d.mode==='group';const solo=(d.members||[]).length<2;
+  const {d,pages}=cur;const grp=d.mode==='group';const solo=(d.members||[]).length<2&&!(d.mode==='solo'&&pages.length);
   if(grp&&!solo){if(!await ask('<b>このノートからぬけますか？</b>ノートはほかの仲間で回り続けます。','ぬける',{red:true}))return;
     return guard(async()=>{await rpc('leave_diary',{p_diary:d.id});location.hash='shelf'})}
   if(!await ask(solo?'<b>このノートを消しますか？</b>まだ誰も参加していないので、本棚から消えます。':'<b>この交換日記を終わりにしますか？</b>読み返しはできます。',solo?'消す':'終わりにする',{red:true}))return;
