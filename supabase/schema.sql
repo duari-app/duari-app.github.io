@@ -1318,9 +1318,9 @@ insert into announcements(key,title,body,at,pushed) values
  ('2026-12-16-friends', '「2人」と「グループ」を「友だちと」にまとめました', '「はじめる」の「友だちと」で、2〜6人から人数を選んでつくります。グループでも「ひと晩おいて届く」が選べます。今あるノートはそのままです。', '2026-12-15 21:10+00', true)
 on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values
- ('2026-12-16-short-page', 'ノートの画面がスクロールしなくなりました', '画面は動かず、長い日記のときだけ日記の中がスクロールします。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。', '2026-12-15 21:20+00', true)
+ ('2026-12-16-short-page', 'ノートの画面がスクロールしなくなりました', 'ページには日記の冒頭だけが出て、「続きを読む」を押すと全文が開きます。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。', '2026-12-15 21:20+00', true)
 on conflict (key) do nothing;
-update announcements set title='ノートの画面がスクロールしなくなりました', body='画面は動かず、長い日記のときだけ日記の中がスクロールします。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。' where key='2026-12-16-short-page';
+update announcements set title='ノートの画面がスクロールしなくなりました', body='ページには日記の冒頭だけが出て、「続きを読む」を押すと全文が開きます。写真は小さく出て、押すと大きくなります。日記は今までどおり400字まで書けます。' where key='2026-12-16-short-page';
 update announcements set body = replace(body, '「場所」タブ', '「みんなの日記」タブ') where key in ('2026-12-16-fav','2026-12-15-pois','2026-12-15-cluster');
 update announcements set body = replace(body, 'オレンジ', 'ワイン色') where key = '2026-12-15-cluster';
 update announcements set title = replace(title, 'みんなのメモ', 'みんなの日記'), body = replace(body, 'みんなのメモ', 'みんなの日記') where key <> '2026-12-16-rename' and (title like '%みんなのメモ%' or body like '%みんなのメモ%');

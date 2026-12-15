@@ -628,11 +628,17 @@ function bindRx(root,reload){
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
-  return `<div class="ent"><div class="ph">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}</span><span class="sp"></span><span class="pt">${p.tz&&p.at?`${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))}`:''}${w?' '+w[1]:''}</span></div>
+  return `<div class="ent" data-en="${p.n}"><div class="ph">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}</span><span class="sp"></span><span class="pt">${p.tz&&p.at?`${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))}`:''}${w?' '+w[1]:''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
    ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
    ${p.ai?`<div class="pf"><span>AIと書いた日記</span></div>`:''}</div>`;
+}
+function openFull(e,d){
+  $('#full')?.remove();const o=document.createElement('div');o.id='full';
+  o.innerHTML=`<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button><span class="t">${esc(nameOf(e.author,d))}</span><span class="nbtn"></span></div><div class="fbody">${entryHtml(e,d)}</div>`;
+  document.body.appendChild(o);const close=()=>{o.remove();if(view==='diary'&&cur.d)drawDiary()};
+  $('#fx').onclick=close;bindRx(o,()=>{o.remove();cur.reload()});o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>f.classList.toggle('big'));
 }
 function drawDiary(){
   if(cur.writing||view!=='diary'||!cur.d)return;
@@ -688,6 +694,8 @@ function drawDiary(){
   app.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(+b.dataset.rep));
   bindRx(app,()=>cur.reload());
   app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>f.classList.toggle('big'));
+  const clampN=cs&&cs.es.length>2?2:4;
+  app.querySelectorAll('#vw .ent[data-en] .ptx').forEach(x=>{x.style.setProperty('--cl',clampN);x.classList.add('clamp');if(x.scrollHeight>x.clientHeight+4){x.classList.add('more');x.onclick=()=>{const e=cs.es.find(v=>String(v.n)===x.closest('.ent').dataset.en);if(e)openFull(e,d)}}else x.classList.remove('clamp')});
   $('#more')&&($('#more').onclick=()=>moreMenu(st,cs?cs.es.filter(e=>!unread(e)&&e.author!==me).slice(-1)[0]:null));
   clearTimeout(tick);
   const nt=[...pages.map(p=>p.deliverAt||0),d.place&&!cur.admin?(d.hereUntil||0):0].filter(t=>t>now).sort((a,b)=>a-b)[0];
@@ -858,7 +866,7 @@ let navBack=false;
 document.addEventListener('click',e=>{if(e.target.closest('.nbtn.l'))navBack=true},true);
 function route(){
   const dir=navBack?'back':'fwd';navBack=false;
-  app.classList.remove('in-fwd','in-back','fit');void app.offsetWidth;app.classList.add('in-'+dir);
+  app.classList.remove('in-fwd','in-back','fit');$('#full')?.remove();void app.offsetWidth;app.classList.add('in-'+dir);
   route0();
 }
 function route0(){
