@@ -617,7 +617,8 @@ begin
       holder := _holder(d, last, today);
       if holder is not null and holder <> me then raise exception '今はほかの人の番です'; end if;
     end if;
-    if exists(select 1 from pages pg where pg.diary_id = d.id and pg.author = me and pg.date = today) then
+    -- 友だちとのノート（2人・グループ）は番が来たら何回でも（2026-12-16 ユーザー決定）
+    if d.mode not in ('pair','group') and exists(select 1 from pages pg where pg.diary_id = d.id and pg.author = me and pg.date = today) then
       raise exception '今日はもう書きました'; end if;
   end if;
   if p_photo is not null and p_photo not like 'pages/' || d.id || '/' || me || '/%' then
@@ -1731,9 +1732,44 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
+insert into announcements(key,title,body,at,pushed) values ('2026-12-16-layout','Duariの見た目が新しくなりました','黒い画面になり、下のタブが「今夜・ノート・書く・みんなの日記・プロフィール」に変わりました。今夜では、友だちの今日の日記が封をされて並び、自分も書いた日は22時にいっせいにひらきます。右上の数字は、つづけて書いた日数です。友だちとのノートは、番が来たら1日に何回でも書けるようになりました。',now(),true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-tour','ようこその案内が新しくなりました','印を長押しして封をあけながら進む案内になりました。押しているあいだ震えます。管理人画面から何回でも見られます。','2026-12-16 18:55+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-home','ホームができました','開くと最初に「ホーム」が出ます。あなたの番のノート、届いた交換日記の申しこみ、お気に入りの場所、お知らせをここから開けます。','2026-12-16 01:10+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-ask','みんなの日記から交換日記を申しこめます','みんなの日記で気になった人の名前を押すと、交換日記を申しこめます。相手がOKしたら、知らない人とのノートが始まります。相手に居場所は伝わりません。','2026-12-16 01:00+00',true) on conflict (key) do nothing;
+
+-- 今夜：友だちの今日の日記。自分も今日書いていれば22時（自分の時刻）にひらく
+create or replace function public.tonight(p_tz text default null)
+returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d0 date; op boolean; w boolean;
+begin
+  if me is null then return; end if;
+  begin lt := now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := now() at time zone vtz; end;
+  d0 := lt::date;
+  w := exists(select 1 from pages p where p.author = me and (p.at at time zone vtz)::date = d0)
+    or exists(select 1 from landmark_notes l where l.author = me and (l.at at time zone vtz)::date = d0);
+  op := w and lt::time >= time '22:00';
+  return query
+  select x.author, x.name, x.pav, x.at, case when op then x.body end, case when op then x.photo end, op, w from (
+    select distinct on (p.author) p.author, coalesce(pr.name, 'だれか') as name, pr.photo as pav, p.at, p.body, p.photo
+    from pages p join diaries d on d.id = p.diary_id left join profiles pr on pr.id = p.author
+    where d.mode in ('pair', 'group') and p.author <> me and not p.hidden and p.deliver_at <= now()
+      and (p.at at time zone vtz)::date = d0
+      and exists(select 1 from diary_members m where m.diary_id = d.id and m.user_id = me)
+      and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = p.author) or (b.blocker = p.author and b.blocked = me))
+    order by p.author, p.at desc) x
+  order by x.at desc;
+end $$;
+
+-- 書いた日（つづけた日数とカレンダー用）
+create or replace function public.my_days(p_tz text default null) returns setof date
+language sql stable security definer set search_path=public as $$
+  select distinct d from (
+    select p.date d from public.pages p where p.author=auth.uid() and p.date > current_date-70
+    union select l.day from public.landmark_notes l where l.author=auth.uid() and l.day > current_date-70
+  ) x order by 1 desc
+$$;
 
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
