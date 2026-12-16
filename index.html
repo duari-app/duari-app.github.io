@@ -250,11 +250,12 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 #tour .tskip{border:0;background:none;color:rgba(255,255,255,.6);font-size:15px;font-weight:600;min-height:44px;padding:0 4px}
 #tour .tbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6px}
 #tour .tbody.sl-n{animation:tIn .55s cubic-bezier(.2,1.2,.4,1)}@keyframes tIn{from{opacity:0;transform:translateY(24px) scale(.96)}}
-#tour h1{font-size:clamp(30px,9vw,40px);line-height:1.18;margin:0;font-weight:900;letter-spacing:-.01em}
+#tour h1{font-size:clamp(26px,7.6vw,36px);line-height:1.18;margin:0;font-weight:900;letter-spacing:-.01em}
 #tour p{font-size:15px;line-height:1.6;margin:12px auto 0;max-width:320px;color:rgba(255,255,255,.58);font-weight:600;text-align:center}
 #tour .thint{text-align:center;font-size:13px;font-weight:700;letter-spacing:.12em;color:rgba(255,255,255,.5);animation:hintP 1.8s ease-in-out infinite}
 @keyframes hintP{50%{opacity:.35}}
-#tour .seal{--p:0;position:relative;width:200px;height:200px;margin-bottom:34px;touch-action:none;cursor:pointer;outline:none}
+#tour .seal{--p:0;position:relative;width:180px;height:180px;margin-bottom:30px;touch-action:none;cursor:pointer;outline:none}
+#tour{touch-action:none;cursor:pointer}#tour .cic{color:#f5f3ef;display:grid;place-items:center}#tour .cic svg{width:64px;height:64px}#tour p b{color:#fff;font-weight:800}
 #tour .seal .ring{position:absolute;inset:0;transform:rotate(-90deg);overflow:visible}
 #tour .seal .rbg{fill:none;stroke:rgba(255,255,255,.12);stroke-width:4}
 #tour .seal .rfg{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 calc(var(--p)*10px) rgba(255,120,140,.9))}
@@ -270,6 +271,16 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 @keyframes pop{30%{transform:scale(1.18);box-shadow:0 0 0 30px rgba(255,255,255,0),0 0 120px rgba(255,90,110,1)}100%{transform:scale(1.9);opacity:0}}
 #tour .seal.pop .pb{transition:transform .25s cubic-bezier(.2,1.6,.4,1);transform:translateX(4px)}#tour .seal.pop .pc{transition:transform .25s cubic-bezier(.2,1.6,.4,1);transform:translateX(-4px)}
 #tour .seal.pop .ring{animation:rpop .5s ease-out forwards}@keyframes rpop{to{transform:rotate(-90deg) scale(1.35);opacity:0}}
+#tour .seal.ill{width:auto;height:auto;margin-bottom:26px}
+#tour .illsvg{display:block;width:min(220px,58vw);height:auto;border-radius:26px;box-shadow:0 20px 60px rgba(142,36,48,calc(.25 + var(--p)*.5)),0 0 0 1px rgba(255,255,255,.08);transform:scale(calc(1 - var(--p)*.05)) rotate(calc(var(--p)*-1.5deg))}
+#tour .seal.ill.hold .illsvg{animation:shake .09s linear infinite}#tour .seal.ill.ready .illsvg{animation:shake .06s linear infinite}
+#tour .seal.ill.pop .illsvg{animation:illpop .5s cubic-bezier(.3,1.4,.5,1) forwards}
+@keyframes illpop{30%{transform:scale(1.06) rotate(2deg)}100%{transform:translateY(-40px) scale(.6) rotate(8deg);opacity:0}}
+#tour .hbar{height:4px;border-radius:2px;background:rgba(255,255,255,.14);margin-top:16px;overflow:hidden}
+#tour .hbar i{display:block;height:100%;width:calc(var(--p)*100%);background:#fff;box-shadow:0 0 10px rgba(255,140,160,.9)}
+#tour .seal.ill.ready .hbar i{background:#ffd2d8}
+#tour .fg .fgp{fill:rgba(142,36,48,.28);transform-box:fill-box;transform-origin:center;animation:fgp 1.4s ease-out infinite}
+@keyframes fgp{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.8);opacity:0}}
 #tour .sparks{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 #tour .sparks i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#ffd2d8;opacity:0}
 #tour .seal.pop .sparks i{animation:spark .6s cubic-bezier(.1,.8,.3,1) forwards}
@@ -299,7 +310,7 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797447098"></script>
+<script src="app.js?v=1797447240"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
