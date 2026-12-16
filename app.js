@@ -488,8 +488,8 @@ async function openLandmark(id){
     $('#lmW')&&($('#lmW').onclick=e=>guard(async()=>{const t=$('#lmT').value.trim();if(!t)throw 'なにか書いてから置きましょう';await rpc('write_landmark_note',{p_id:id,p_body:t});toast('日記を書きました');await load()},e.currentTarget));
     app.querySelectorAll('[data-lr]').forEach(b=>b.onclick=async()=>{const ok=await ask('<b>この日記を管理人に知らせますか？</b>理由を選んでください。書いた人には伝わりません。','知らせる',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
       const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:b.dataset.lr,p_reason:w});toast('管理人に知らせました')})});
-    app.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async()=>{const nm=b.dataset.exn;if(!await ask(`<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,'申しこむ'))return;
-      guardLite(async()=>{await rpc('ask_exchange',{p_note:b.dataset.ex});toast('申しこみました')},b)});
+    app.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{const nm=b.dataset.exn;const n=ns.find(x=>x.id===b.dataset.ex);if(!n)return;
+      followSheet(n.author,nm,[{label:`${nm}さんに交換日記を申しこむ`,go:async()=>{if(!await ask(`<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,'申しこむ'))return;guardLite(async()=>{await rpc('ask_exchange',{p_note:b.dataset.ex});toast('申しこみました')})}}])});
     app.querySelectorAll('[data-lb]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>この人をブロックしますか？</b>この人の日記が見えなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:b.dataset.lb});toast('ブロックしました');await load()})});
     app.querySelectorAll('[data-lh]').forEach(b=>b.onclick=()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:b.dataset.lh});await load()}));
   };
@@ -568,7 +568,7 @@ function openToday(){
   const draw=()=>{const v=$('#tdB')?.value||'';app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">今日の出来事</span><span class="nbtn"></span></div>
    <div class="card"><textarea id="tdB" maxlength="200" rows="6" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事" style="width:100%;min-height:150px"></textarea><p style="text-align:right;margin:4px 0 0" id="tdC">0 / 200</p></div>
    ${blob?`<div class="card" style="text-align:center"><img src="${URL.createObjectURL(blob)}" alt="" style="max-width:100%;max-height:200px;border-radius:12px"><button class="linkbtn" id="tdR">写真を外す</button></div>`:`<button class="btn sub" id="tdP" style="margin-bottom:10px">写真をつける</button>`}
-   <button class="btn" id="tdS">封をする</button><p class="empty" style="margin-top:8px">ノートでつながる友だちに見えます。20時にいっせいにひらきます。</p>`;
+   <button class="btn" id="tdS">封をする</button><p class="empty" style="margin-top:8px">おたがいにフォローしている人に見えます。20時にいっせいにひらきます。</p>`;
    const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>$('#tdC').textContent=[...t.value].length+' / 200';
    $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
    $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
@@ -595,7 +595,7 @@ function openMe(){
     app.innerHTML=`${first?'<div class="nav"><span class="nbtn"></span><span class="t"></span><span class="nbtn"></span></div>':`${topNav()}<h1 class="big">プロフィール</h1>`}
 ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||'')}</b><button id="bEdit">名前と写真を変える</button></div></div>
      <div class="bign"><b>${streakN()}</b><small>日目</small></div>${calHtml()}
-     <div class="grp" style="margin-bottom:12px">${PUSH_OK?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>通知</b></div><div class="sub">${pushIsOn()?'オン':'オフ'}</div></div></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>ほかの端末でも使う</b></div></div></button><a class="nr" href="#about"><div class="nm"><div><b>きまり・使い方</b></div></div></a>${isOwner?'<a class="nr" href="#admin"><div class="nm"><div><b>管理人</b></div></div></a>':''}</div>`}
+     <div class="grp" style="margin-bottom:12px">${PUSH_OK?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>通知</b></div><div class="sub">${pushIsOn()?'オン':'オフ'}</div></div></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>ほかの端末でも使う</b></div></div></button><a class="nr" href="#follows"><div class="nm"><div><b>フォロー</b></div></div></a><a class="nr" href="#about"><div class="nm"><div><b>きまり・使い方</b></div></div></a>${isOwner?'<a class="nr" href="#admin"><div class="nm"><div><b>管理人</b></div></div></a>':''}</div>`}
      ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">番が来たら書く、交換日記。</p>
      <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>今日の出来事は、20時にいっせいに開封</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
      <div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
@@ -647,7 +647,7 @@ function openAbout(){
     <li>番が来たら書く<span>友だちとのノートは、番が来たら何回でも。知らない人とは1日1回。</span></li>
     <li>書けない日が続いたら、次の人へ<span>次の日までに書かないと回ります。</span></li>
     <li>届けた日記は書き直せない<span>400字まで。写真は1枚。</span></li>
-    <li>開封は20時<span>「今日の出来事」を1日1回書くと、友だちの今日の出来事が20時（自分の国の時刻）にひらきます。見えるのは「友だちと」のノートの仲間だけ。</span></li>
+    <li>開封は20時<span>「今日の出来事」を1日1回書くと、友だちの今日の出来事が20時（自分の国の時刻）にひらきます。見えるのは、おたがいにフォローしている人だけ。「制限」した人には見えません。</span></li>
     <li>つづけた日数<span>右上の数字。書いた日が続くと増えます。</span></li>
     <li>1冊は1か月</li>
     <li>管理人がいます<span>安全のため、ノートを読めます。</span></li>
@@ -822,6 +822,26 @@ function tzPicker(){
   add(myTz,myCc,'この端末');
   sheet([{hint:'どこの国の日付で数えるかを選びます。'},...opts]);
 }
+async function followSheet(uid,name,extra=[]){
+  let f;try{f=await rpc('follow_state',{p_user:uid})}catch(e){toast(e);return}
+  const st=f.i_follow&&f.follows_me?'おたがいにフォローしています':f.i_follow?'フォロー中（相手がフォローすると今日の出来事が見えます）':f.follows_me?`${name}さんがあなたをフォローしています`:'';
+  const items=[];if(st)items.push({hint:st});
+  items.push({label:f.i_follow?'フォローをやめる':(f.follows_me?'フォローを返す':`${name}さんをフォローする`),red:f.i_follow,go:()=>guardLite(async()=>{await rpc('follow_user',{p_user:uid,p_on:!f.i_follow});toast(f.i_follow?'フォローをやめました':'フォローしました')})});
+  if(f.follows_me)items.push({label:f.restricted?'制限をやめる':'制限する（今日の出来事を見せない）',go:()=>guardLite(async()=>{await rpc('restrict_user',{p_user:uid,p_on:!f.restricted});toast(f.restricted?'制限をやめました':'制限しました。この人にはあなたの今日の出来事が見えません')})});
+  sheet([...items,...extra]);
+}
+async function openFollows(){
+  view='follows';stopSubs();
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">フォロー</span><span class="nbtn"></span></div><div id="fl"><p class="empty">読みこんでいます…</p></div>`;tabs('me');
+  let L=[];try{L=await rpc('my_follows')||[];if(!Object.keys(info).length)await refreshInfo()}catch(e){}
+  await sign(L.map(x=>x.photo));const box=$('#fl');if(!box||view!=='follows')return;
+  let lab=x=>x.i_follow&&x.follows_me?(x.restricted?'おたがい・制限中':'おたがい'):x.i_follow?'フォロー中':'フォローされています';
+  const have=new Set(L.map(x=>x.id));const mates=[...new Set(Object.values(info).flatMap(i=>(i&&i.d&&!i.d.closed?(i.d.members||[]):[])).filter(v=>v!==me&&!have.has(v)))];
+  L=[...L,...mates.map(v=>({id:v,name:nameOf(v),photo:prof[v]?.photo||null,mate:true}))];
+  const lab0=lab;lab=x=>x.mate?'ノートの仲間':lab0(x);
+  box.innerHTML=L.length?`<p class="empty" style="margin:0 0 10px">おたがいにフォローしている人に、今日の出来事が見えます。</p><div class="grp">${L.map(x=>`<button class="nr" data-fu="${esc(x.id)}" data-fn="${esc(x.name)}" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit">${x.photo&&src(x.photo)?`<img class="av" src="${esc(src(x.photo))}" alt="">`:`<span class="av" style="--c:${COLORS[hue(x.id)%COLORS.length]}">${esc(x.name.slice(0,1))}</span>`}<div class="nm"><div><b>${esc(x.name)}</b></div><div class="sub">${lab(x)}</div></div></button>`).join('')}</div>`:'<p class="empty">まだ誰もいません。みんなの日記の名前や、ノートの「…」からフォローできます。</p>';
+  box.querySelectorAll('[data-fu]').forEach(b=>b.onclick=()=>followSheet(b.dataset.fu,b.dataset.fn));
+}
 function moreMenu(st,cp){
   const {d,code,pages}=cur;const grp=d.mode==='group';const pid=(d.members||[]).find(v=>v!==me);const items=[];
   if(cp&&cp.author!==me)items.push({label:'このページを管理人に知らせる',go:()=>report(cp.n)});
@@ -832,6 +852,7 @@ function moreMenu(st,cp){
   const pins=ls.get('pins',[]);const pinned=pins.includes(code);
   items.push({label:pinned?'一番上への固定をやめる':'一番上に固定する',go:()=>{ls.set('pins',pinned?pins.filter(x=>x!==code):[...pins,code]);toast(pinned?'固定をやめました':'本棚の上に固定しました')}});
   if(d.prev)items.push({label:`${(d.vol||2)-1}冊目を読み返す`,go:()=>location.hash='d-'+d.prev});
+  (d.members||[]).filter(v=>v!==me).forEach(v=>items.push({label:`${nameOf(v,d)} さんのフォロー`,go:()=>followSheet(v,nameOf(v,d))}));
   if(d.mode==='random'&&pid&&!d.closed)items.push({label:`${nameOf(pid,d)} さんをブロックする`,red:true,go:()=>blockPartner(pid)});
   if(!d.closed&&st.k!=='full'&&(d.members||[]).length>1)items.push({label:grp?'このノートからぬける':'この交換日記を終わりにする',red:true,go:endDiary});
   if(!d.closed&&d.mode==='solo'&&pages.length)items.push({label:'この日記を終わりにする',red:true,go:endDiary});
@@ -1094,6 +1115,7 @@ function route0(){
   if(h==='start')return openStart();
   if(h==='write'&&ready&&me)return openWrite();
   if(h==='today'&&ready&&me)return openToday();
+  if(h==='follows'&&ready&&me)return openFollows();
   if(h==='stranger')return openStranger();
   if(h==='me'&&ready&&me)return openMe();
   if(h==='about')return openAbout();

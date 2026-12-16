@@ -1732,6 +1732,7 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
+insert into announcements(key,title,body,at,pushed) values ('2026-12-16-follow','フォローと制限','「今日の出来事」が見えるのは、おたがいにフォローしている人だけになりました。プロフィールの「フォロー」、ノートの「…」、みんなの日記の名前から押せます。見せたくない人には「制限」をかけられます。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-today','開封に「今日の出来事」を書けるようになりました','「開封」タブで、1日1回「今日の出来事」を書けます。書くと封をされ、「友だちと」のノートの仲間全員に並びます。自分も書いた日は、20時（それぞれの国の時刻）に友だちの今日の出来事がいっせいにひらきます。ノートの日記はこれまでどおりノートの中だけです。あわせて「1人で」の日記はなくなりました。','2026-12-16 20:35+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-guide2','案内ときまりを新しくしました','ようこその案内、きまり、使い方ガイドを新しい画面に合わせました。開封は20時（それぞれの国の時刻）になりました。','2026-12-16 20:25+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-layout','Duariの見た目が新しくなりました','黒い画面になり、下のタブが「開封・ノート・書く・みんなの日記・プロフィール」に変わりました。「開封」タブでは、友だちの今日の日記が封をされて並び、自分も書いた日は20時（それぞれの国の時刻）にいっせいにひらきます。右上の数字は、つづけて書いた日数です。友だちとのノートは、番が来たら1日に何回でも書けるようになりました。',now(),true) on conflict (key) do nothing;
@@ -1780,6 +1781,71 @@ begin
   insert into daily_posts(author, day, body, photo) values (me, d0, b, p_photo);
 end $$;
 
+-- フォロー（相互フォローの人にだけ「今日の出来事」が見える）と制限（2026-12-16 ユーザー決定）
+create table if not exists public.follows(
+  follower uuid not null, followee uuid not null, at timestamptz not null default now(),
+  primary key(follower, followee), check (follower <> followee));
+alter table public.follows enable row level security;
+create table if not exists public.restricts(
+  owner uuid not null, target uuid not null, at timestamptz not null default now(),
+  primary key(owner, target));
+alter table public.restricts enable row level security;
+
+create or replace function public.can_see_today(p_author uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p_author = auth.uid() or (
+    exists(select 1 from follows where follower = auth.uid() and followee = p_author)
+    and exists(select 1 from follows where follower = p_author and followee = auth.uid())
+    and not exists(select 1 from restricts where owner = p_author and target = auth.uid())
+    and not exists(select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = p_author) or (b.blocker = p_author and b.blocked = auth.uid())))
+$$;
+create or replace function public.can_see_today_txt(p text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+begin return public.can_see_today(p::uuid); exception when others then return false; end $$;
+
+create or replace function public.follow_user(p_user uuid, p_on boolean default true) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if p_user is null or p_user = me then raise exception '自分はフォローできません'; end if;
+  if not p_on then delete from follows where follower = me and followee = p_user; return; end if;
+  if not is_approved() then raise exception 'ノートに参加してからフォローできます'; end if;
+  if not exists(select 1 from profiles where id = p_user) then raise exception 'この人は見つかりませんでした'; end if;
+  if exists(select 1 from blocks b where (b.blocker = me and b.blocked = p_user) or (b.blocker = p_user and b.blocked = me)) then
+    raise exception 'この人はフォローできません'; end if;
+  if (select count(*) from follows where follower = me and at > now() - interval '1 day') >= 30 then
+    raise exception '今日はたくさんフォローしました。また明日どうぞ'; end if;
+  insert into follows(follower, followee) values (me, p_user) on conflict do nothing;
+end $$;
+
+create or replace function public.restrict_user(p_user uuid, p_on boolean default true) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if p_on then insert into restricts(owner, target) values (me, p_user) on conflict do nothing;
+  else delete from restricts where owner = me and target = p_user; end if;
+end $$;
+
+create or replace function public.my_follows()
+returns table(id uuid, name text, photo text, i_follow boolean, follows_me boolean, restricted boolean)
+language sql stable security definer set search_path = public as $$
+  with ids as (select followee u from follows where follower = auth.uid() union select follower from follows where followee = auth.uid())
+  select ids.u, coalesce(pr.name, 'だれか'), pr.photo,
+    exists(select 1 from follows where follower = auth.uid() and followee = ids.u),
+    exists(select 1 from follows where follower = ids.u and followee = auth.uid()),
+    exists(select 1 from restricts where owner = auth.uid() and target = ids.u)
+  from ids left join profiles pr on pr.id = ids.u
+  where not exists(select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = ids.u) or (b.blocker = ids.u and b.blocked = auth.uid()))
+  order by 4 desc, 5 desc, 2
+$$;
+
+create or replace function public.follow_state(p_user uuid) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('i_follow', exists(select 1 from follows where follower = auth.uid() and followee = p_user),
+    'follows_me', exists(select 1 from follows where follower = p_user and followee = auth.uid()),
+    'restricted', exists(select 1 from restricts where owner = auth.uid() and target = p_user))
+$$;
+
 drop function if exists public.tonight(text);
 create or replace function public.tonight(p_tz text default null)
 returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean)
@@ -1796,7 +1862,7 @@ begin
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me
   from daily_posts x left join profiles pr on pr.id = x.author
-  where x.day = d0 and not x.hidden and is_friend(x.author)
+  where x.day = d0 and not x.hidden and can_see_today(x.author)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.at desc;
 end $$;
@@ -1847,7 +1913,7 @@ create policy duari_photos_select on storage.objects for select to authenticated
     or ((storage.foldername(name))[1] = 'avatars' and public.can_see_photo_txt((storage.foldername(name))[2]))
     or ((storage.foldername(name))[1] = 'pages' and public.is_member_txt((storage.foldername(name))[2])
         and public.place_ok_txt((storage.foldername(name))[2]))
-    or ((storage.foldername(name))[1] = 'daily' and public.is_friend_txt((storage.foldername(name))[2]))));
+    or ((storage.foldername(name))[1] = 'daily' and public.can_see_today_txt((storage.foldername(name))[2]))));
 
 -- ---------- すぐ画面に反映させる（Realtime） ----------
 do $$
