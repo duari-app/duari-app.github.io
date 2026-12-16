@@ -243,46 +243,37 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 .rules li span{display:block;color:var(--sub);font-size:13px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
-#tour{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 20px calc(env(safe-area-inset-bottom) + 16px);overflow:auto}
+#tour{position:fixed;inset:0;z-index:9999;color:#fff;background:radial-gradient(120% 80% at 50% 32%,#2a0e13,#080808 70%);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 20px calc(env(safe-area-inset-bottom) + 22px);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;animation:fadeIn .3s ease}
+#tour.out{animation:tOut .38s ease forwards}@keyframes tOut{to{opacity:0;transform:scale(1.06)}}
 #tour .tbar{display:flex;align-items:center;justify-content:space-between;min-height:44px}
-#tour .tnum{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
-#tour .tskip{border:0;background:none;color:var(--acc);font-size:16px;font-weight:600;min-height:44px;padding:0 4px}
-#tour .tbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:10px 4px}
-#tour .tic{width:120px;height:120px;border-radius:30px;background:var(--card);color:var(--acc);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:8px}
-#tour .tic.hello{border-radius:0;background:transparent;box-shadow:none;margin-bottom:0}
-#tour .dmw{display:block;height:auto;max-width:70vw;margin:0 0 18px}
-.dma-b{transform-box:fill-box;transform-origin:top;transform:scaleY(0);animation:aBar .55s .2s cubic-bezier(.6,0,.3,1) forwards}
-.dma-s{animation:aDraw 1.1s .75s cubic-bezier(.5,0,.3,1) forwards,aFade .4s 2.1s forwards}
-.dma-f{opacity:0;animation:aFill .5s 1.7s ease forwards}
-.dmw .wl{opacity:0;transform-box:fill-box;animation:wIn .45s cubic-bezier(.2,.8,.2,1) forwards}
-.dmw .wd{opacity:0;animation-name:wDot,wOut;animation-duration:.5s,.6s;animation-fill-mode:forwards,forwards;animation-timing-function:ease,ease}
-.dmw .wk{opacity:0;animation:wInk .9s ease forwards}
-@keyframes wDot{to{opacity:1}}@keyframes wOut{from{opacity:1}to{opacity:0}}@keyframes wInk{from{opacity:0}to{opacity:1}}
-@keyframes aBar{to{transform:scaleY(1)}}@keyframes aDraw{to{stroke-dashoffset:0}}@keyframes aFill{to{opacity:1}}@keyframes aFade{to{opacity:0}}
-@keyframes wIn{from{opacity:0;transform:translateY(280px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.dmw .wd{display:none}.dma-b,.dma-f,.dmw .wl,.dmw .wk{animation:none!important;opacity:1!important;transform:none!important}.dma-s{display:none}}
-#tour h1{font-size:23px;line-height:1.35;margin:0;font-weight:700}
-#tour p{font-size:16px;line-height:1.75;margin:0 auto;max-width:320px;color:var(--sub);text-align:center;text-wrap:balance}
-#tour p b{font-weight:700;color:light-dark(#000,#fff);white-space:nowrap}
-#tour .tdots{display:flex;justify-content:center;gap:7px;margin:12px 0 16px}
-#tour .tdots i{width:7px;height:7px;border-radius:50%;background:light-dark(#d1d1d6,#48484a)}
-#tour .tdots i.on{background:var(--acc)}
-#tour .tbtns{display:flex;gap:10px}
-#tour .tbtns .btn.sub{flex:0 0 34%}
-
-p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
-
-/* 動き（控えめ。「視差効果を減らす」設定の人には動かさない） */
-@media (prefers-reduced-motion:no-preference){
- #app.in-fwd{animation:inF .26s cubic-bezier(.2,.8,.2,1)}
- #app.in-back{animation:inB .26s cubic-bezier(.2,.8,.2,1)}
- @keyframes inF{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
- @keyframes inB{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
- .sl-n{animation:slN .28s cubic-bezier(.2,.8,.2,1)}
- .sl-p{animation:slP .28s cubic-bezier(.2,.8,.2,1)}
- @keyframes slN{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
- @keyframes slP{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
- #tour{animation:fadeIn .3s ease}
+#tour .tnum{font-size:13px;color:rgba(255,255,255,.45);font-variant-numeric:tabular-nums;font-weight:600}
+#tour .tskip{border:0;background:none;color:rgba(255,255,255,.6);font-size:15px;font-weight:600;min-height:44px;padding:0 4px}
+#tour .tbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 6px}
+#tour .tbody.sl-n{animation:tIn .55s cubic-bezier(.2,1.2,.4,1)}@keyframes tIn{from{opacity:0;transform:translateY(24px) scale(.96)}}
+#tour h1{font-size:clamp(30px,9vw,40px);line-height:1.18;margin:0;font-weight:900;letter-spacing:-.01em}
+#tour p{font-size:15px;line-height:1.6;margin:12px auto 0;max-width:320px;color:rgba(255,255,255,.58);font-weight:600;text-align:center}
+#tour .thint{text-align:center;font-size:13px;font-weight:700;letter-spacing:.12em;color:rgba(255,255,255,.5);animation:hintP 1.8s ease-in-out infinite}
+@keyframes hintP{50%{opacity:.35}}
+#tour .seal{--p:0;position:relative;width:200px;height:200px;margin-bottom:34px;touch-action:none;cursor:pointer;outline:none}
+#tour .seal .ring{position:absolute;inset:0;transform:rotate(-90deg);overflow:visible}
+#tour .seal .rbg{fill:none;stroke:rgba(255,255,255,.12);stroke-width:4}
+#tour .seal .rfg{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 calc(var(--p)*10px) rgba(255,120,140,.9))}
+#tour .seal .core{position:absolute;inset:26px;border-radius:50%;background:#8e2430;display:grid;place-items:center;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 20px 60px rgba(142,36,48,calc(.35 + var(--p)*.5));transform:scale(calc(1 - var(--p)*.1));animation:breath 2.4s ease-in-out infinite}
+@keyframes breath{50%{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 20px 80px rgba(142,36,48,.75)}}
+#tour .seal .core svg{overflow:visible}
+#tour .seal .pb rect{fill:#0b0b0c}#tour .seal .pc path{fill:#f5f3ef}
+#tour .seal .pb{transform:translateX(calc(var(--p)*-7px))}#tour .seal .pc{transform:translateX(calc(var(--p)*7px))}
+#tour .seal.hold .core{animation:shake .09s linear infinite}
+@keyframes shake{25%{translate:calc(var(--p)*2.5px) calc(var(--p)*-1.5px)}50%{translate:calc(var(--p)*-2px) calc(var(--p)*2px)}75%{translate:calc(var(--p)*1.5px) calc(var(--p)*1px)}}
+#tour .seal.pop .core{animation:pop .5s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes pop{30%{transform:scale(1.18);box-shadow:0 0 0 30px rgba(255,255,255,0),0 0 120px rgba(255,90,110,1)}100%{transform:scale(1.9);opacity:0}}
+#tour .seal.pop .pb{transition:transform .25s cubic-bezier(.2,1.6,.4,1);transform:translateX(4px)}#tour .seal.pop .pc{transition:transform .25s cubic-bezier(.2,1.6,.4,1);transform:translateX(-4px)}
+#tour .seal.pop .ring{animation:rpop .5s ease-out forwards}@keyframes rpop{to{transform:rotate(-90deg) scale(1.35);opacity:0}}
+#tour .sparks{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#tour .sparks i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#ffd2d8;opacity:0}
+#tour .seal.pop .sparks i{animation:spark .6s cubic-bezier(.1,.8,.3,1) forwards}
+@keyframes spark{0%{opacity:1;transform:rotate(var(--a)) translateX(40px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scale(.3)}}
+@media (prefers-reduced-motion:reduce){#tour .seal.hold .core,#tour .seal .core{animation:none}#tour .tbody.sl-n{animation:none}}
  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
  .dlg.on{animation:fadeIn .18s ease}
  .dlg.on .box{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
@@ -307,7 +298,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797445608"></script>
+<script src="app.js?v=1797446711"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>

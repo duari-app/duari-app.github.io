@@ -1075,40 +1075,51 @@ const TOUR_IC={
 };
 function tourPages(){
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
-  const p=[
-   ['hello','ようこそ、Duariへ','相手が書くまで、次は開けない交換日記。'],
-   ...(STANDALONE?[]:[['home','まず、ホーム画面に追加しましょう',ios?'Safariの下にある<b>共有ボタン</b>（四角から矢印が出ているマーク）を押して、<b>「ホーム画面に追加」</b>を選びます。':'ブラウザの<b>メニュー</b>（右上の︙）から<b>「ホーム画面に追加」</b>を選びます。']]),
-   ['pen','ペンネームを決めます','本名でなくて大丈夫です。'],
-   ['shelf','「本棚」にノートが並びます','あなたの番のノートが上に来ます。'],
-   ['start','ノートをはじめる','友だちか知らない人を選び、リンクを送ります。'],
-   ['write','書くときのきまり','1日1回、順番に。届けたら書き直せません。'],
-   ['react','写真とリアクション','写真を1枚そえられます（何回でも撮り直せます）。届いた日記には自撮りで反応できます。'],
-   ['place','「みんなの日記」タブ','駅や名所の200m以内で開ける日記です。'],
-   ['bell','通知をオンにすると便利です','右上の自分のアイコンからオンにできます。'],
-   ['safe','困ったときは','「…」から知らせる・ブロックできます。']
+  return [
+   ['まだ、読めない。','押しつづけて、封をあける。'],
+   ...(STANDALONE?[]:[['まず、ホーム画面へ。',ios?'共有ボタン →「ホーム画面に追加」':'メニュー →「ホーム画面に追加」']]),
+   ['相手が書くまで、<br>封のまま。','1日1ページ。順番に。'],
+   ['書いたら、<br>消せない。','写真は何回でも撮り直せる。'],
+   ['知らない誰かとも。','駅や名所には、みんなの日記。'],
+   ['困ったら「…」から。','知らせる・ブロックできる。'],
+   ['__END__','ふたりで、1冊。']
   ];
-  return p;
 }
+// iPhoneでも震えるように（iOSは navigator.vibrate が無いので、スイッチの切りかえの手ごたえを使う）
+let hapEl=null;
+function hap(n=1){if(navigator.vibrate){navigator.vibrate(n>1?[18,40,30]:10);return}
+  try{if(!hapEl){hapEl=document.createElement('label');hapEl.style.cssText='position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';hapEl.innerHTML='<input type="checkbox" switch>';document.body.appendChild(hapEl)}
+    for(let k=0;k<n;k++)setTimeout(()=>hapEl.click(),k*45)}catch(e){}}
 let tourDone=null;
 function showTour(){
   if(document.getElementById('tour'))return tourDone;
   const pages=tourPages();let i=0,fin;tourDone=new Promise(r=>fin=r);
   const el=document.createElement('div');el.id='tour';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el);
-  const close=()=>{ls.set('tourSeen',1);el.remove();fin()};
-  const draw=()=>{const [ic,t,b]=pages[i],last=i===pages.length-1;
-    const prevI=el._i;el._i=i;
+  const close=()=>{ls.set('tourSeen',1);el.classList.add('out');setTimeout(()=>{el.remove();fin()},380)};
+  const R=78,C=2*Math.PI*R;
+  const draw=()=>{const [t,b]=pages[i],last=i===pages.length-1,end=t==='__END__';
     el.innerHTML=`<div class="tbar"><span class="tnum">${i+1} / ${pages.length}</span>${last?'':'<button class="tskip" id="tSkip">スキップ</button>'}</div>
-     <div class="tbody">${ic==='hello'?TOUR_WORD:`<div class="tic">${TOUR_IC[ic]}</div>`}<h1>${t}</h1><p>${b}</p></div>
-     <div class="tdots">${pages.map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</div>
-     <div class="tbtns">${i?'<button class="btn sub" id="tBack">もどる</button>':''}<button class="btn" id="tNext">${last?'はじめる':'次へ'}</button></div>`;
-    if(prevI!=null&&prevI!==i)el.querySelector('.tbody').classList.add(i>prevI?'sl-n':'sl-p');
-    {const st=el.querySelector('.dma-s');if(st){const L=st.getTotalLength();st.style.strokeDasharray=L;st.style.strokeDashoffset=L}}
-    el.querySelector('#tNext').onclick=()=>{if(last)close();else{i++;draw()}};
-    el.querySelector('#tBack')&&(el.querySelector('#tBack').onclick=()=>{i--;draw()});
+     <div class="tbody sl-n">
+      <div class="seal" role="button" tabindex="0" aria-label="${last?'はじめる':'次へ'}">
+       <svg class="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" class="rbg"/><circle cx="100" cy="100" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
+       <div class="core"><svg viewBox="20 18 64 64" width="74" height="74"><g class="pb"><rect x="27" y="22" width="13" height="56" rx="2.5"/></g><g class="pc"><path d="M46 22h6a28 28 0 0 1 0 56h-6V65h6a15 15 0 0 0 0-30h-6z"/></g></svg></div>
+       <div class="sparks">${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${70+(k%3)*22}px"></i>`).join('')}</div>
+      </div>
+      <h1>${end?'Duari':t}</h1><p>${b}</p></div>
+     <div class="thint">${last?'押しつづけて、はじめる':'長押し'}</div>`;
+    const seal=el.querySelector('.seal'),rg=el.querySelector('.rfg');let t0=0,raf=0,lastTick=0,done=false;
+    const DUR=900;
+    const tick=now=>{const p=Math.min(1,(now-t0)/DUR);rg.style.strokeDashoffset=C*(1-p);seal.style.setProperty('--p',p);
+      const gap=150-110*p;if(now-lastTick>gap){lastTick=now;hap(1)}
+      if(p>=1){done=true;seal.classList.remove('hold');seal.classList.add('pop');hap(3);setTimeout(()=>{if(last)close();else{i++;draw()}},520);return}
+      raf=requestAnimationFrame(tick)};
+    const down=e=>{if(done)return;e.preventDefault();seal.classList.add('hold');t0=performance.now();lastTick=0;hap(1);raf=requestAnimationFrame(tick)};
+    const up=()=>{if(done)return;cancelAnimationFrame(raf);seal.classList.remove('hold');seal.style.setProperty('--p',0);rg.style.transition='stroke-dashoffset .3s';rg.style.strokeDashoffset=C;setTimeout(()=>rg.style.transition='',300)};
+    seal.addEventListener('pointerdown',down);seal.addEventListener('pointerup',up);seal.addEventListener('pointercancel',up);seal.addEventListener('pointerleave',up);
+    seal.addEventListener('contextmenu',e=>e.preventDefault());
+    seal.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(last)close();else{i++;draw()}}});
     el.querySelector('#tSkip')&&(el.querySelector('#tSkip').onclick=close);
   };
-  let sx=null;el.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
-  el.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(dx<-60&&i<pages.length-1){i++;draw()}else if(dx>60&&i>0){i--;draw()}},{passive:true});
   draw();return tourDone;
 }
 if(!ls.get('tourSeen',0))showTour();
