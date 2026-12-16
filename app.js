@@ -606,7 +606,7 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
      <div class="sec">ほかの端末でも使う</div>
      <div class="card">${anon?`<p>メールとパスワードを決めると、ほかの端末や機種変更でも続けられます。</p>
        <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
-       <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（英字と数字で10文字以上）" aria-label="パスワード">
+       <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（大文字・小文字・数字・記号で10文字以上）" aria-label="パスワード">
        <button class="btn sub" id="bEm">アカウントをつくる</button>`:`<p>アカウント：<b>${esc(mail)}</b><br>ほかの端末では「ログイン」から。</p>`}
        ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'アカウントがある人は、ログイン':'別のアカウントでログインする'}</button></div>
      ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`:''}`;
@@ -638,11 +638,11 @@ async function askCode(em){
 }
 function pwWeak(pw){
   if(pw.length<10)return 'パスワードは10文字以上にしてください';
-  if(!/[A-Za-z]/.test(pw)||!/\d/.test(pw))return 'パスワードは英字と数字をまぜてください';
+  if(!/[a-z]/.test(pw)||!/[A-Z]/.test(pw)||!/\d/.test(pw)||!/[^A-Za-z0-9]/.test(pw))return 'パスワードは英小文字・英大文字・数字・記号（!や#など）をすべて入れてください';
   return '';
 }
 async function newPassword(){
-  for(;;){const ok=await ask('<b>新しいパスワード</b>英字と数字をまぜて10文字以上。','決める',{opts:'<input type="password" autocomplete="new-password" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード" style="width:100%;box-sizing:border-box">'});
+  for(;;){const ok=await ask('<b>新しいパスワード</b>英小文字・英大文字・数字・記号をまぜて10文字以上。','決める',{opts:'<input type="password" autocomplete="new-password" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード" style="width:100%;box-sizing:border-box">'});
     if(!ok)return false;const pw=$('#npw')?.value||'';
     {const w=pwWeak(pw,window._pwEm||'');if(w){toast(w);continue}}
     const {error}=await sb.auth.updateUser({password:pw});if(error){console.error(error);toast('決められませんでした。もう一度どうぞ');continue}
