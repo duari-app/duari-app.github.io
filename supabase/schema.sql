@@ -1655,6 +1655,14 @@ begin
     from (select * from pois where name ilike '%' || p_q || '%' order by char_length(name) limit 30) s), '[]'::jsonb);
 end $$;
 
+-- 管理人マーク用：だれが管理人か（idだけ）
+create or replace function public.admin_ids() returns uuid[]
+language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(user_id), '{}') from admins
+$$;
+insert into announcements(key, title, body, at, pushed) values ('2026-12-16-admark', '管理人マークがつきました', '管理人の名前の横に、小さな盾のマークが出るようになりました。写真は、つけたあとでも何回でも撮り直せます。', '2026-12-16 00:35+00', true)
+on conflict (key) do nothing;
+
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
