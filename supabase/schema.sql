@@ -1394,6 +1394,7 @@ begin
   delete from reports where diary_id in (select id from diaries where is_test)
     or reporter in (select id from profiles where is_test) or author in (select id from profiles where is_test);
   delete from notices where user_id in (select id from profiles where is_test);
+  delete from exchange_asks where from_user in (select id from profiles where is_test) or to_user in (select id from profiles where is_test);
   delete from lm_favs where user_id = me and at >= st;
   delete from blocks where blocker in (select id from profiles where is_test) or blocked in (select id from profiles where is_test);
   delete from match_waits where by_user in (select id from profiles where is_test);
@@ -1662,6 +1663,75 @@ language sql stable security definer set search_path = public as $$
 $$;
 insert into announcements(key, title, body, at, pushed) values ('2026-12-16-admark', '管理人マークがつきました', '管理人の名前の横に、小さな盾のマークが出るようになりました。写真は、つけたあとでも何回でも撮り直せます。', '2026-12-16 00:35+00', true)
 on conflict (key) do nothing;
+
+-- ===== みんなの日記から交換日記を申しこむ（相手がOKしたら知らない人モードのノート）=====
+create table if not exists public.exchange_asks(
+  id uuid primary key default gen_random_uuid(),
+  from_user uuid not null,
+  to_user uuid not null,
+  note_id uuid references public.landmark_notes(id) on delete set null,
+  status text not null default 'wait' check (status in ('wait','ok','no')),
+  diary_id uuid references public.diaries(id) on delete set null,
+  at timestamptz not null default now(),
+  answered_at timestamptz
+);
+create index if not exists exchange_asks_to on public.exchange_asks(to_user, status);
+create index if not exists exchange_asks_from on public.exchange_asks(from_user, at desc);
+alter table public.exchange_asks enable row level security;
+
+create or replace function public.ask_exchange(p_note uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nick text := _need_profile(); n landmark_notes;
+begin
+  perform _need_approved();
+  select * into n from landmark_notes where id = p_note and not hidden;
+  if not found then raise exception 'この日記は見つかりませんでした'; end if;
+  if n.author = me then raise exception '自分には申しこめません'; end if;
+  if is_banned(n.author) then raise exception 'この人には申しこめません'; end if;
+  if exists(select 1 from blocks where (blocker = me and blocked = n.author) or (blocker = n.author and blocked = me)) then
+    raise exception 'この人には申しこめません'; end if;
+  if exists(select 1 from diary_members a join diary_members b on b.diary_id = a.diary_id join diaries d on d.id = a.diary_id
+            where a.user_id = me and b.user_id = n.author and not d.closed) then
+    raise exception 'この人とはもう交換日記をしています'; end if;
+  if exists(select 1 from exchange_asks where from_user = me and to_user = n.author and (status = 'wait' or (status = 'no' and at > now() - interval '30 days'))) then
+    raise exception 'この人にはもう申しこんでいます'; end if;
+  if (select count(*) from exchange_asks where from_user = me and at > now() - interval '1 day') >= 3 then
+    raise exception '申しこめるのは1日3回までです'; end if;
+  insert into exchange_asks(from_user, to_user, note_id) values (me, n.author, n.id);
+  return json_build_object('ok', true);
+end $$;
+
+-- 自分に届いた申しこみ（相手のペンネームと、申しこまれた自分の日記の冒頭だけ。相手の居場所は出さない）
+create or replace function public.my_asks()
+returns table(id uuid, from_name text, my_note text, at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select a.id, coalesce(p.name, 'だれか'), left(coalesce(n.body, ''), 40), a.at
+  from exchange_asks a left join profiles p on p.id = a.from_user left join landmark_notes n on n.id = a.note_id
+  where a.to_user = auth.uid() and a.status = 'wait'
+    and not exists(select 1 from blocks b where b.blocker = auth.uid() and b.blocked = a.from_user)
+  order by a.at
+$$;
+
+create or replace function public.answer_ask(p_id uuid, p_ok boolean, p_tz text default null, p_cc text default null) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nick text := _need_profile(); a exchange_asks; fp profiles; d diaries;
+begin
+  select * into a from exchange_asks where id = p_id and to_user = me and status = 'wait' for update;
+  if not found then raise exception 'この申しこみはもうありません'; end if;
+  if not coalesce(p_ok, false) then
+    update exchange_asks set status = 'no', answered_at = now() where id = a.id;
+    return json_build_object('ok', false);
+  end if;
+  perform _need_approved();
+  if is_banned(a.from_user) then raise exception 'この人とは始められません'; end if;
+  select * into fp from profiles where id = a.from_user;
+  d := _new_diary('random', a.from_user, coalesce(fp.name, 'だれか'), 2, 'slow', coalesce(fp.tz, p_tz), coalesce(fp.cc, p_cc), null, null, false);
+  insert into diary_members(diary_id, user_id, nick, pos) values (d.id, me, nick, 1);
+  update exchange_asks set status = 'ok', answered_at = now(), diary_id = d.id where id = a.id;
+  return json_build_object('id', d.id, 'code', d.code);
+end $$;
+
+insert into announcements(key,title,body,at,pushed) values ('2026-12-16-ask','みんなの日記から交換日記を申しこめます','みんなの日記で気になった人の名前を押すと、交換日記を申しこめます。相手がOKしたら、知らない人とのノートが始まります。相手に居場所は伝わりません。','2026-12-16 01:00+00',true) on conflict (key) do nothing;
 
 -- 関数を呼べるのはログインした人だけ
 revoke execute on all functions in schema public from public, anon;
