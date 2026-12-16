@@ -621,18 +621,46 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
       const back=ls.get('after','');ls.set('after','');if(first||back)location.hash=back||'shelf';else{editing=false;draw()}},e.currentTarget);
     $('#bEm')&&($('#bEm').onclick=e=>guardLite(async()=>{const em=$('#em').value.trim();if(!/^\S+@\S+\.\S+$/.test(em))throw 'メールアドレスを確かめてください';
       const pw=$('#pw').value;if(pw.length<8||!/[A-Za-z]/.test(pw)||!/\d/.test(pw))throw 'パスワードは英字と数字をまぜて8文字以上にしてください';
-      const {error}=await sb.auth.updateUser({email:em,password:pw});if(error){console.error(error);throw /already|registered|exists/i.test(error.message)?'そのメールはもう使われています。「ログイン」をどうぞ':/weak|password/i.test(error.message)?'パスワードは英字と数字をまぜて8文字以上にしてください':'つくれませんでした。少し待ってもう一度どうぞ'}
+      const {error}=await sb.auth.updateUser({email:em});if(error){console.error(error);throw /already|registered|exists/i.test(error.message)?'そのメールはもう使われています。「ログイン」をどうぞ':/rate|seconds/i.test(error.message)?'少し待ってからもう一度どうぞ':'メールを送れませんでした。少し待ってもう一度どうぞ'}
+      const code=await askCode(em);if(!code)return;
+      const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:'email_change'});if(e2){console.error(e2);throw '数字がちがうか、時間が切れました。もう一度どうぞ'}
+      const {error:e3}=await sb.auth.updateUser({password:pw});if(e3){console.error(e3);throw 'パスワードを決められませんでした。もう一度どうぞ'}
       {const r=await sb.auth.getUser();if(r.data?.user)user=r.data.user}toast('アカウントをつくりました');editing=false;openMe()},e.currentTarget));
     $('#bLogin').onclick=emailLogin;
     $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の合言葉</b>','管理人になる',{opts:'<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="管理人の合言葉" aria-label="管理人の合言葉">'}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;toast('管理人になりました');location.hash='admin'},e.currentTarget));
   };
   draw();tabs(first?'':'me');if(!first&&!myDays)loadDays().then(()=>{if(view==='me'&&!$('#pn'))draw()});
 }
+const EM_RE=/^\S+@\S+\.\S+$/;
+async function askCode(em){
+  const ok=await ask(`<b>メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。迷惑メールにも入っていないか見てください。`,'たしかめる',{opts:'<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="6けたの数字" aria-label="数字" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:.2em">'});
+  if(!ok)return null;return ($('#otp')?.value||'').replace(/\D/g,'')||null;
+}
+async function newPassword(){
+  for(;;){const ok=await ask('<b>新しいパスワード</b>英字と数字をまぜて8文字以上。','決める',{opts:'<input type="password" autocomplete="new-password" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード" style="width:100%;box-sizing:border-box">'});
+    if(!ok)return false;const pw=$('#npw')?.value||'';
+    if(pw.length<8||!/[A-Za-z]/.test(pw)||!/\d/.test(pw)){toast('英字と数字をまぜて8文字以上にしてください');continue}
+    const {error}=await sb.auth.updateUser({password:pw});if(error){console.error(error);toast('決められませんでした。もう一度どうぞ');continue}
+    return true}
+}
 async function emailLogin(){
-  const ok=await ask('<b>ログイン</b>この端末の今の記録は、ログインした先のアカウントに切りかわります。','ログイン',{opts:'<div style="display:flex;flex-direction:column;gap:8px;width:100%;text-align:left"><input type="text" inputmode="email" autocomplete="username" id="lem" placeholder="メールアドレス" aria-label="メールアドレス" style="width:100%;box-sizing:border-box"><input type="password" autocomplete="current-password" id="lpw" placeholder="パスワード" aria-label="パスワード" style="width:100%;box-sizing:border-box"></div>'});
-  if(!ok)return;const em=($('#lem')?.value||'').trim(),pw=$('#lpw')?.value||'';if(!/^\S+@\S+\.\S+$/.test(em)||!pw){toast('メールとパスワードを入れてください');return}
+  window._lm='';
+  const ok=await ask('<b>ログイン</b>この端末の今の記録は、ログインした先のアカウントに切りかわります。','ログイン',{opts:'<div style="display:flex;flex-direction:column;gap:8px;width:100%;text-align:left"><input type="text" inputmode="email" autocomplete="username" id="lem" placeholder="メールアドレス" aria-label="メールアドレス" style="width:100%;box-sizing:border-box"><input type="password" autocomplete="current-password" id="lpw" placeholder="パスワード" aria-label="パスワード" style="width:100%;box-sizing:border-box"><div style="display:flex;justify-content:space-between"><button type="button" class="linkbtn" onclick="window._lm=\'code\';window._lem=document.getElementById(\'lem\').value;document.getElementById(\'dlgNo\').click()">メールのコードで</button><button type="button" class="linkbtn" onclick="window._lm=\'reset\';window._lem=document.getElementById(\'lem\').value;document.getElementById(\'dlgNo\').click()">パスワードを忘れた</button></div></div>'});
+  const mode=window._lm;let em=(ok?($('#lem')?.value||''):(window._lem||'')).trim();
+  if(!ok&&!mode)return;
+  if(mode){
+    if(!EM_RE.test(em)){const o2=await ask(mode==='reset'?'<b>パスワードを忘れた</b>登録したメールに、6けたの数字を送ります。':'<b>メールのコードでログイン</b>登録したメールに、6けたの数字を送ります。','送る',{opts:'<input type="text" inputmode="email" autocomplete="email" id="lem2" placeholder="メールアドレス" aria-label="メールアドレス" style="width:100%;box-sizing:border-box">'});if(!o2)return;em=($('#lem2')?.value||'').trim();if(!EM_RE.test(em)){toast('メールアドレスを確かめてください');return}}
+    const {error}=mode==='reset'?await sb.auth.resetPasswordForEmail(em):await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false}});
+    if(error){console.error(error);toast(/not found|signups not allowed/i.test(error.message)?'そのメールは登録されていません':/rate|seconds/i.test(error.message)?'少し待ってからもう一度どうぞ':'送れませんでした。少し待ってもう一度どうぞ');return}
+    const code=await askCode(em);if(!code)return;
+    const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:mode==='reset'?'recovery':'email'});
+    if(e2){console.error(e2);toast('数字がちがうか、時間が切れました');return}
+    if(mode==='reset'&&!await newPassword())return;
+    location.hash='home';location.reload();return;
+  }
+  const pw=$('#lpw')?.value||'';if(!EM_RE.test(em)||!pw){toast('メールとパスワードを入れてください');return}
   const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
-  if(error){console.error(error);toast(/invalid/i.test(error.message)?'メールかパスワードがちがいます':'ログインできませんでした。少し待ってもう一度どうぞ');return}
+  if(error){console.error(error);toast(/invalid/i.test(error.message)?'メールかパスワードがちがいます':/confirm/i.test(error.message)?'メールの確認が終わっていません':'ログインできませんでした。少し待ってもう一度どうぞ');return}
   location.hash='home';location.reload();
 }
 
