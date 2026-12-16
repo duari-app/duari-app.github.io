@@ -606,7 +606,7 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
      <div class="sec">ほかの端末でも使う</div>
      <div class="card">${anon?`<p>メールとパスワードを決めると、ほかの端末や機種変更でも続けられます。</p>
        <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
-       <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（8文字以上）" aria-label="パスワード">
+       <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（英字と数字で8文字以上）" aria-label="パスワード">
        <button class="btn sub" id="bEm">アカウントをつくる</button>`:`<p>アカウント：<b>${esc(mail)}</b><br>ほかの端末では「ログイン」から。</p>`}
        ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'アカウントがある人は、ログイン':'別のアカウントでログインする'}</button></div>
      ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`:''}`;
@@ -620,8 +620,8 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
       await rpc('save_profile',{p_name:name,p_photo:photo||null,p_tz:myTz||null,p_cc:myCc||null});prof[me]={name,photo,tz:myTz,cc:myCc};toast('保存しました');
       const back=ls.get('after','');ls.set('after','');if(first||back)location.hash=back||'shelf';else{editing=false;draw()}},e.currentTarget);
     $('#bEm')&&($('#bEm').onclick=e=>guardLite(async()=>{const em=$('#em').value.trim();if(!/^\S+@\S+\.\S+$/.test(em))throw 'メールアドレスを確かめてください';
-      const pw=$('#pw').value;if(pw.length<8)throw 'パスワードは8文字以上にしてください';
-      const {error}=await sb.auth.updateUser({email:em,password:pw});if(error){console.error(error);throw /already|registered|exists/i.test(error.message)?'そのメールはもう使われています。「ログイン」をどうぞ':/weak|password/i.test(error.message)?'パスワードをもう少し長くしてください':'つくれませんでした。少し待ってもう一度どうぞ'}
+      const pw=$('#pw').value;if(pw.length<8||!/[A-Za-z]/.test(pw)||!/\d/.test(pw))throw 'パスワードは英字と数字をまぜて8文字以上にしてください';
+      const {error}=await sb.auth.updateUser({email:em,password:pw});if(error){console.error(error);throw /already|registered|exists/i.test(error.message)?'そのメールはもう使われています。「ログイン」をどうぞ':/weak|password/i.test(error.message)?'パスワードは英字と数字をまぜて8文字以上にしてください':'つくれませんでした。少し待ってもう一度どうぞ'}
       {const r=await sb.auth.getUser();if(r.data?.user)user=r.data.user}toast('アカウントをつくりました');editing=false;openMe()},e.currentTarget));
     $('#bLogin').onclick=emailLogin;
     $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の合言葉</b>','管理人になる',{opts:'<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="管理人の合言葉" aria-label="管理人の合言葉">'}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;toast('管理人になりました');location.hash='admin'},e.currentTarget));
