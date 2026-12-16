@@ -120,8 +120,9 @@ function sheet(items){
   $('#sheetBox').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{close();items[+b.dataset.i].go()});
 }
 function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
+const TN='開封';
 function tabs(on){
-  const t=[['home','今夜',IC.moon],['shelf','ノート',IC.note],['write','',''],['places','みんなの日記',IC.pin],['me','プロフィール',IC.user]];
+  const t=[['home',TN,IC.moon],['shelf','ノート',IC.note],['write','',''],['places','みんなの日記',IC.pin],['me','プロフィール',IC.user]];
   const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
   $('#tabbar').innerHTML=t.map(([k,l,ic])=>k==='write'?`<a href="#write" class="wbtn" aria-label="書く"><span>${IC.dmark}</span></a>`:`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places')?'<span class="bd"></span>':''}</a>`).join('');
   $('#tabbar').hidden=!on;
@@ -264,7 +265,7 @@ async function loadAsks(){if(!approved||!me)return [];try{const a=await rpc('my_
 async function openHome(){
   view='home';stopSubs();
   app.innerHTML=`${topNav()}
-   <h1 class="big">今夜</h1>
+   <h1 class="big">${TN}</h1>
    ${!ready?`<div class="warn">${failMsg?esc(failMsg):'読み込んでいます…'}</div>`:''}
    <div id="pa"></div><div id="hm"></div>`;
   if(ready&&me&&approved&&PUSH_OK&&Notification.permission==='default'&&!ls.get('pushAsk',0)&&(STANDALONE||!IS_IOS)){
@@ -276,12 +277,12 @@ async function openHome(){
   if(!ready||!me)return;
   let tn=[];
   const draw=()=>{if(view!=='home')return;const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
-    const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(22,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
-    $('#hm').innerHTML=`<div class="cdn"><div class="k">今夜の開封まで</div><div class="t" id="cdT">${cd()}</div><div class="d">${(tn.length?tn[0].wrote:myDays&&myDays.has(ymdOf(Date.now())))?'今日はもう書きました':'今日書くと、22:00にひらきます'}</div></div>
+    const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
+    $('#hm').innerHTML=`<div class="cdn"><div class="k">開封まで</div><div class="t" id="cdT">${cd()}</div><div class="d">${(tn.length?tn[0].wrote:myDays&&myDays.has(ymdOf(Date.now())))?'今日はもう書きました':'今日書くと、20:00にひらきます'}</div></div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">交換日記の申しこみが${asksN}件あります</a>`:''}
       <div class="sec">今日のみんな${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
       ${tn.length?`<div class="tng${tn[0].opened?' op':''}">${tn.slice(0,4).map(x=>`<div class="tnc">${x.opened&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened?'':`<span class="wax">${IC.dmark}</span>`}<div class="who"><b>${esc(x.name)}</b><small>${when(Date.parse(x.at))}に書いた</small>${x.opened?`<p>${esc(x.body||'')}</p>`:''}</div></div>`).join('')}</div>
-      <p class="tnn">${tn[0].opened?'今夜の封がひらきました':tn[0].wrote?'22:00に、いっせいにひらきます':'あなたも今日書くと、22:00に読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
+      <p class="tnn">${tn[0].opened?'今夜の封がひらきました':tn[0].wrote?'20:00に、いっせいにひらきます':'あなたも今日書くと、20:00に読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}e.textContent=cd()},1000);
     tabs('home')};
@@ -582,8 +583,8 @@ function openMe(){
 ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||'')}</b><button id="bEdit">名前と写真を変える</button></div></div>
      <div class="bign"><b>${streakN()}</b><small>日目</small></div>${calHtml()}
      <div class="grp" style="margin-bottom:12px">${PUSH_OK?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>通知</b></div><div class="sub">${pushIsOn()?'オン':'オフ'}</div></div></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>ほかの端末でも使う</b></div></div></button><a class="nr" href="#about"><div class="nm"><div><b>きまり・使い方</b></div></div></a>${isOwner?'<a class="nr" href="#admin"><div class="nm"><div><b>管理人</b></div></div></a>':''}</div>`}
-     ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">1日1ページ。相手が書くまで、次は開けない交換日記。</p>
-     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>1ページは1日、みんなの日記が並ぶ</li><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
+     ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">番が来たら書く、交換日記。</p>
+     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>友だちの今日の日記は、20時にひらく</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
      <div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
       <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけです。</p></div>
@@ -630,13 +631,12 @@ function openAbout(){
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">きまり</span><span class="nbtn"></span></div>
    <button class="btn sub" id="bTour" style="margin:4px 16px 14px;width:calc(100% - 32px)">使い方の案内を見る</button>
    <div class="grp"><ul class="rules">
-    <li>1ページは1日。みんなの日記が並びます<span>400字まで。友だちとのノートは、番が来たらいつでも。</span></li>
-    <li>相手が書くまで、次は書けない</li>
-    <li>書かなかった日は空いたまま</li>
+    <li>番が来たら書く<span>友だちとのノートは、番が来たら何回でも。1人の日記と知らない人は1日1回。</span></li>
     <li>書けない日が続いたら、次の人へ<span>次の日までに書かないと回ります。</span></li>
-    <li>届けた日記は書き直せない</li>
+    <li>届けた日記は書き直せない<span>400字まで。写真は1枚。</span></li>
+    <li>開封は20時<span>友だちの今日の日記が封をされて並びます。自分も書いた日だけ、20時（自分の国の時刻）に読めます。</span></li>
+    <li>つづけた日数<span>右上の数字。書いた日が続くと増えます。</span></li>
     <li>1冊は1か月</li>
-    <li>届くまでの時間を選べる<span>すぐか、8時間後。</span></li>
     <li>管理人がいます<span>安全のため、ノートを読めます（1人の日記は読めません）。</span></li>
    </ul></div>
    <div style="padding:16px 16px 24px"><a class="btn sub" href="guide.html" style="display:block;text-align:center;text-decoration:none">使い方ガイドを見る</a></div>`;
@@ -664,7 +664,7 @@ async function loadDiary(code){
 }
 function openDiary(code){
   view='diary';stopSubs();cur={code,d:null,pages:[],writing:false,pi:null};
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="本棚へ">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty">ノートを開いています…</p>`;
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="ノートへ">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty">ノートを開いています…</p>`;
   tabs('');
   const load=async(first)=>{
     let r;try{r=await loadDiary(code)}catch(e){if(first)app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf">${IC.back}</a></div><p class="empty">${esc(NOCONN)}</p>`;return}
@@ -817,7 +817,7 @@ function moreMenu(st,cp){
   if(d.place&&!d.closed)items.push({label:`場所を変える（いま ${d.place.name}）`,go:setPlace});
   items.push({label:`日付の基準を変える（いま ${flag(baseCc(d))} ${tzName(baseTz(d))}）`,go:tzPicker});
   const pins=ls.get('pins',[]);const pinned=pins.includes(code);
-  items.push({label:pinned?'本棚の上への固定をやめる':'本棚の一番上に固定する',go:()=>{ls.set('pins',pinned?pins.filter(x=>x!==code):[...pins,code]);toast(pinned?'固定をやめました':'本棚の上に固定しました')}});
+  items.push({label:pinned?'一番上への固定をやめる':'一番上に固定する',go:()=>{ls.set('pins',pinned?pins.filter(x=>x!==code):[...pins,code]);toast(pinned?'固定をやめました':'本棚の上に固定しました')}});
   if(d.prev)items.push({label:`${(d.vol||2)-1}冊目を読み返す`,go:()=>location.hash='d-'+d.prev});
   if(d.mode==='random'&&pid&&!d.closed)items.push({label:`${nameOf(pid,d)} さんをブロックする`,red:true,go:()=>blockPartner(pid)});
   if(!d.closed&&st.k!=='full'&&(d.members||[]).length>1)items.push({label:grp?'このノートからぬける':'この交換日記を終わりにする',red:true,go:endDiary});
@@ -830,7 +830,7 @@ async function endDiary(){
   const {d,pages}=cur;const grp=d.mode==='group';const solo=(d.members||[]).length<2&&!(d.mode==='solo'&&pages.length);
   if(grp&&!solo){if(!await ask('<b>このノートからぬけますか？</b>ノートはほかの仲間で回り続けます。','ぬける',{red:true}))return;
     return guard(async()=>{await rpc('leave_diary',{p_diary:d.id});location.hash='shelf'})}
-  if(!await ask(solo?'<b>このノートを消しますか？</b>まだ誰も参加していないので、本棚から消えます。':'<b>この交換日記を終わりにしますか？</b>読み返しはできます。',solo?'消す':'終わりにする',{red:true}))return;
+  if(!await ask(solo?'<b>このノートを消しますか？</b>まだ誰も参加していないので、ノートの一覧から消えます。':'<b>この交換日記を終わりにしますか？</b>読み返しはできます。',solo?'消す':'終わりにする',{red:true}))return;
   guard(async()=>{const r=await rpc('close_diary',{p_diary:d.id});if(r==='deleted')location.hash='shelf';else cur.reload()});
 }
 async function blockPartner(pid){
@@ -1111,8 +1111,9 @@ function tourPages(){
   return [
    ['','まだ、読めない。','画面を長押しして、封をあけよう。'],
    ...(STANDALONE?[]:[['home','まず、ホーム画面へ',ios?'Safariの共有ボタン →<br>「ホーム画面に追加」':'メニュー →「ホーム画面に追加」']]),
-   ['start','ノートをつくる','下の「はじめる」→「友だちと」。<br>できたリンクを友だちに送る。'],
-   ['write','「あなたの番」から書く','1日1ページ、順番に。<br>届けたら書き直せない。'],
+   ['tonight','20時に、いっせいに開封','友だちの今日の日記が封をされて並ぶ。<br>自分も書いた日だけ読める。'],
+   ['start','ノートをつくる','「ノート」の＋ →「友だちと」。<br>できたリンクを友だちに送る。'],
+   ['write','まん中の印から書く','番が来たら、いつでも書ける。<br>届けたら書き直せない。'],
    ['shelf','届いたら、ひらく','「ひらいて読む」を押す。<br>写真には自撮りで反応できる。'],
    ['place','みんなの日記','地図の印を押す。<br>200m以内に行くと書ける。'],
    ['safe','困ったら右上の「…」','知らない人はブロックできる。'],
@@ -1130,11 +1131,12 @@ const ROW=(y,name,sub,hot)=>`<rect x="14" y="${y}" width="192" height="40" rx="1
 const SHOT=(k,x,y)=>`<div class="shot"><img src="tour/${k}.webp" alt="" draggable="false"><span class="fgd" style="left:${x}%;top:${y}%"></span></div>`;
 const ILL={
  home:ILL_BG(`<rect x="14" y="20" width="192" height="120" rx="12" fill="#fff"/><text x="110" y="86" font-size="13" text-anchor="middle" fill="#8a857d">duari-app.github.io</text><rect x="1" y="160" width="218" height="99" rx="0" fill="#fff"/><path d="M1 160h218" stroke="#e5e1da"/><rect x="24" y="176" width="172" height="34" rx="9" fill="#f2efe9"/><text x="70" y="198" font-size="11" fill="#1c1c1e">ホーム画面に追加</text><rect x="44" y="185" width="16" height="16" rx="4" fill="none" stroke="#1c1c1e" stroke-width="1.6"/><path d="M52 189v8M48 193h8" stroke="#1c1c1e" stroke-width="1.6"/><g transform="translate(101 222)" fill="none" stroke="#2f6fd6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v13h12V8"/><path d="M9 1v13M5 5l4-4 4 4"/></g>${FG(178,201)}`),
- start:SHOT('start',88.5,22.0),
- write:SHOT('write',89.7,32.9),
- shelf:SHOT('shelf',84.6,88.9),
- place:SHOT('place',48.2,52.8),
- safe:SHOT('safe',87.2,78.3),
+ tonight:SHOT('tonight',26.4,56.1),
+ start:SHOT('start',90.8,11.1),
+ write:SHOT('write',50,96.3),
+ shelf:SHOT('shelf',50,88.9),
+ place:SHOT('place',48.5,50.7),
+ safe:SHOT('safe',50,78.2),
 };
 let tourDone=null;
 function showTour(){
