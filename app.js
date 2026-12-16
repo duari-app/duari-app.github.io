@@ -122,6 +122,8 @@ function tabs(on){
 }
 
 /* ---------- people ---------- */
+let ADMINS=new Set();
+const admB=id=>ADMINS.has(id)?'<svg class="admb" viewBox="0 0 24 24" role="img" aria-label="管理人"><title>管理人</title><path d="m12 2 8.5 3.4v6.3c0 5.1-3.6 9.2-8.5 10.6-4.9-1.4-8.5-5.5-8.5-10.6V5.4z" fill="var(--wine)"/><path d="m8.2 12.2 2.6 2.6 5-5.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>':'';
 function nameOf(id,d){return prof[id]?.name||d?.nick?.[id]||(id===me?'あなた':'だれか')}
 function av(id,d,size=''){
   const n=nameOf(id,d);const p=prof[id]?.photo;const hidePhoto=d?.mode==='random'&&id!==me;
@@ -430,7 +432,7 @@ async function openLandmark(id){
      ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>この場所の近くで開けます</h3><p>${l.radius_m}m以内で開けます。${here?`<br><b>いまの場所から 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</b>`:''}</p><button class="btn" id="lmIn">いまの場所で開く</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
      ${until<=Date.now()?`<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所で開く</button></div>`:`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="この場所に、ひとこと日記を書く（200字まで・1日1回）" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先は書かないでください。</p></div>`}
      <div class="sec">この場所の日記 ${ns.length?ns.length+'件':''}</div>
-     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}${n.author===me?'（あなた）':''}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}${n.hidden?'・非表示':''}</span></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}${n.author!==me?`<div class="row"><button data-lr="${esc(n.id)}">管理人に知らせる</button>${isOwner?`<button data-lh="${esc(n.id)}">${n.hidden?'表示にもどす':'非表示にする'}</button>`:`<button data-lb="${esc(n.author)}" style="color:#d70015">この人をブロック</button>`}</div>`:''}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
+     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}${n.hidden?'・非表示':''}</span></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}${n.author!==me?`<div class="row"><button data-lr="${esc(n.id)}">管理人に知らせる</button>${isOwner?`<button data-lh="${esc(n.id)}">${n.hidden?'表示にもどす':'非表示にする'}</button>`:`<button data-lb="${esc(n.author)}" style="color:#d70015">この人をブロック</button>`}</div>`:''}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
     bindRx(app,load);
      $('#bFav').onclick=e=>guardLite(async()=>{if(!approved)throw INVITE_ONLY;const on=await rpc('toggle_lm_fav',{p_lm:id});const b=$('#bFav');if(!b)return;if(on){favSet.add(id);favLms.unshift({id,name:l.name,lat:l.lat,lng:l.lng})}else{favSet.delete(id);favLms=favLms.filter(x=>x.id!==id)}b.classList.toggle('on',on);b.innerHTML=on?IC.starOn:IC.star;b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに入れる');toast(on?'お気に入りに入れました':'お気に入りから外しました')},e.currentTarget);
     $('#lmIn')&&($('#lmIn').onclick=e=>guard(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();const r=await rpc('enter_landmark',{p_id:id,p_lat:c.latitude,p_lng:c.longitude});
@@ -657,7 +659,7 @@ function bindRx(root,reload){
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
-  return `<div class="ent" data-en="${p.n}"><div class="ph">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}</span><span class="sp"></span><span class="pt">${p.tz&&p.at?`${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))}`:''}${w?' '+w[1]:''}</span></div>
+  return `<div class="ent" data-en="${p.n}"><div class="ph">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="sp"></span><span class="pt">${p.tz&&p.at?`${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))}`:''}${w?' '+w[1]:''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
    ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
@@ -795,8 +797,8 @@ function startWriting(){
   const ta=$('#ta');ta.value=ls.get(key,'');
   cur.ph=cur.ph&&cur.ph.code===code?cur.ph:{code,back:null};
   const drawPh=()=>{const x=$('#phx');if(!x)return;const ph=cur.ph;
-    if(ph.back){x.innerHTML=duo({back:ph.back},b=>URL.createObjectURL(b))+'<div class="phrow"><p>この写真も一緒に届きます。</p><button type="button" class="btn sub" id="ph0" style="width:auto;padding:0 16px">写真をやめる</button></div>'}
-    else x.innerHTML=`<button type="button" class="btn sub" id="ph1">${IC.cam} 今の写真をつける</button><p class="empty" style="padding:6px 2px 0;text-align:left;font-size:13px">カメラで1枚撮ります。撮り直しはできません。</p>`;
+    if(ph.back){x.innerHTML=duo({back:ph.back},b=>URL.createObjectURL(b))+'<div class="phrow"><p>この写真も一緒に届きます。</p><button type="button" class="btn sub" id="ph1" style="width:auto;padding:0 14px">撮り直す</button><button type="button" class="btn sub" id="ph0" style="width:auto;padding:0 14px">やめる</button></div>'}
+    else x.innerHTML=`<button type="button" class="btn sub" id="ph1">${IC.cam} 今の写真をつける</button><p class="empty" style="padding:6px 2px 0;text-align:left;font-size:13px">1枚つけられます。何回でも撮り直せます。</p>`;
     $('#ph1')&&($('#ph1').onclick=async()=>{try{const f=await shoot('environment');if(!f)return;cur.ph.back=await shrink(f);drawPh()}catch(e){toast(String(e))}});
     $('#ph0')&&($('#ph0').onclick=()=>{cur.ph={code,back:null};drawPh()});};
   drawPh();
@@ -1046,7 +1048,7 @@ function tourPages(){
    ['shelf','「本棚」にノートが並びます','あなたの番のノートが上に来ます。'],
    ['start','ノートをはじめる','友だちか知らない人を選び、リンクを送ります。'],
    ['write','書くときのきまり','1日1回、順番に。届けたら書き直せません。'],
-   ['react','写真とリアクション','写真は1枚。届いた日記には自撮りで反応できます。'],
+   ['react','写真とリアクション','写真を1枚そえられます（何回でも撮り直せます）。届いた日記には自撮りで反応できます。'],
    ['place','「みんなの日記」タブ','駅や名所の200m以内で開ける日記です。'],
    ['bell','通知をオンにすると便利です','右上の自分のアイコンからオンにできます。'],
    ['safe','困ったときは','「…」から知らせる・ブロックできます。']
@@ -1089,7 +1091,7 @@ if(!ls.get('tourSeen',0))showTour();
   if(/access_token=|error_description=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
   try{
     const [stt,bn]=await Promise.all([rpc('my_status'),sb.from('bans').select('*').eq('user_id',me).maybeSingle()]);
-    isOwner=!!stt.admin;noAdminYet=!stt.has_admin;approved=!!stt.approved;
+    isOwner=!!stt.admin;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(e){}noAdminYet=!stt.has_admin;approved=!!stt.approved;
     if(bn.data){amBanned=!bn.data.until||Date.parse(bn.data.until)>Date.now();banUntil=bn.data.until?Date.parse(bn.data.until):null}
   }catch(e){console.warn(e)}
   if(!isOwner){try{const mt=await sb.from('app_settings').select('value').eq('key','maintenance').maybeSingle();const v=mt.data?.value;if(v&&v.on){document.body.insertAdjacentHTML('beforeend',`<div id="maint"><b>ただいまメンテナンス中です</b><p>${esc(v.msg||'しばらくしてから開いてください。')}</p></div>`)}}catch(e){}}
