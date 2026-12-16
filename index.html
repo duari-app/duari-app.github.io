@@ -272,6 +272,13 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 #tour .seal.pop .pb{transition:transform .25s cubic-bezier(.2,1.6,.4,1);transform:translateX(4px)}#tour .seal.pop .pc{transition:transform .25s cubic-bezier(.2,1.6,.4,1);transform:translateX(-4px)}
 #tour .seal.pop .ring{animation:rpop .5s ease-out forwards}@keyframes rpop{to{transform:rotate(-90deg) scale(1.35);opacity:0}}
 #tour .seal.ill{width:auto;height:auto;margin-bottom:26px}
+#tour .shot{position:relative;width:min(210px,50vw);aspect-ratio:440/857;border-radius:26px;overflow:hidden;box-shadow:0 20px 60px rgba(142,36,48,calc(.25 + var(--p)*.5)),0 0 0 5px #1c1c1e,0 0 0 6px rgba(255,255,255,.18);transform:scale(calc(1 - var(--p)*.05)) rotate(calc(var(--p)*-1.5deg))}
+#tour .shot img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+#tour .fgd{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#8e2430;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#tour .fgd::after{content:'';position:absolute;inset:-12px;border-radius:50%;border:3px solid #8e2430;animation:fgd 1.4s ease-out infinite}
+@keyframes fgd{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.5);opacity:0}}
+#tour .seal.ill.hold .shot{animation:shake .09s linear infinite}#tour .seal.ill.ready .shot{animation:shake .06s linear infinite}
+#tour .seal.ill.pop .shot{animation:illpop .5s cubic-bezier(.3,1.4,.5,1) forwards}
 #tour .illsvg{display:block;width:min(220px,58vw);height:auto;border-radius:26px;box-shadow:0 20px 60px rgba(142,36,48,calc(.25 + var(--p)*.5)),0 0 0 1px rgba(255,255,255,.08);transform:scale(calc(1 - var(--p)*.05)) rotate(calc(var(--p)*-1.5deg))}
 #tour .seal.ill.hold .illsvg{animation:shake .09s linear infinite}#tour .seal.ill.ready .illsvg{animation:shake .06s linear infinite}
 #tour .seal.ill.pop .illsvg{animation:illpop .5s cubic-bezier(.3,1.4,.5,1) forwards}
@@ -310,7 +317,7 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797447240"></script>
+<script src="app.js?v=1797447680"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
