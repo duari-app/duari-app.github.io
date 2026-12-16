@@ -636,19 +636,9 @@ async function askCode(em){
   const ok=await ask(`<b>メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。迷惑メールにも入っていないか見てください。`,'たしかめる',{opts:'<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="6けたの数字" aria-label="数字" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:.2em">'});
   if(!ok)return null;return ($('#otp')?.value||'').replace(/\D/g,'')||null;
 }
-const PW_COMMON=['password','passw0rd','qwerty','qwertyuiop','asdfgh','asdfghjkl','zxcvbn','iloveyou','letmein','welcome','admin','login','abc123','monkey','dragon','sunshine','princess','football','baseball','master','shadow','superman','batman','pokemon','starwars','trustno1','hello','freedom','whatever','michael','charlie','jordan','duari','diary','nikki','koukan','sakura','tokyo','nihon','japan','aiueo','pass','test','user','love','daisuki','arigatou','ohayou','konnichiwa','hogehoge','hoge','fuga','piyo'];
-function pwWeak(pw,em){
+function pwWeak(pw){
   if(pw.length<10)return 'パスワードは10文字以上にしてください';
   if(!/[A-Za-z]/.test(pw)||!/\d/.test(pw))return 'パスワードは英字と数字をまぜてください';
-  const lo=pw.toLowerCase(),core=lo.replace(/[^a-z]/g,'');
-  if(new Set(lo).size<5)return '同じ文字が多すぎます。ほかのパスワードにしてください';
-  if(/(.)\1\1\1/.test(lo))return '同じ文字が4つ続いています。ほかのパスワードにしてください';
-  const seq=s=>{for(let i=0;i+3<s.length;i++){const a=s.charCodeAt(i);let up=1,dn=1;for(let k=1;k<4;k++){if(s.charCodeAt(i+k)!==a+k)up=0;if(s.charCodeAt(i+k)!==a-k)dn=0}if(up||dn)return 1}return 0};
-  if(seq(lo))return '「1234」「abcd」のような並びが入っています。ほかのパスワードにしてください';
-  if(['qwer','wert','erty','asdf','sdfg','zxcv','1qaz','zaq1'].some(k=>lo.includes(k)))return 'キーボードの並びが入っています。ほかのパスワードにしてください';
-  if(PW_COMMON.some(w=>w.length>=4&&(core===w||core.includes(w)&&core.length-w.length<4)))return 'よく使われるパスワードです。ほかのものにしてください';
-  const loc=(em||'').split('@')[0].toLowerCase().replace(/[^a-z0-9]/g,'');if(loc.length>=4&&lo.replace(/[^a-z0-9]/g,'').includes(loc))return 'メールアドレスと同じ文字が入っています。ほかのパスワードにしてください';
-  const nm=(myProf().name||'').toLowerCase();if(nm.length>=3&&lo.includes(nm))return 'ペンネームが入っています。ほかのパスワードにしてください';
   return '';
 }
 async function newPassword(){
