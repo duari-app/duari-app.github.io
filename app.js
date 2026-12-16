@@ -604,10 +604,11 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
      <button class="btn" id="save">${first?'はじめる':'保存する'}</button>
      ${first?'':`<div class="sec">スマホの通知</div><div class="card"><p>${pushIsOn()?'<b>オンになっています。</b>':''}${PUSH_WHAT}${!PUSH_OK&&IS_IOS&&!STANDALONE?'<br>ホーム画面のDuariから設定できます。':''}</p><button class="btn sub" id="bPush">${pushIsOn()?'通知をオフにする':'通知をオンにする'}</button></div>`}
      <div class="sec">ほかの端末でも使う</div>
-     <div class="card">${anon?`<p>メールを登録すると、機種変更しても続けられます。</p>
+     <div class="card">${anon?`<p>メールとパスワードを決めると、ほかの端末や機種変更でも続けられます。</p>
        <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
-       <button class="btn sub" id="bEm">メールを登録する</button>`:`<p>登録したメール：<b>${esc(mail)}</b><br>ほかの端末では「メールでログイン」から。</p>`}
-       ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'前に使っていた人は、メールでログイン':'別のメールでログインする'}</button></div>
+       <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（8文字以上）" aria-label="パスワード">
+       <button class="btn sub" id="bEm">アカウントをつくる</button>`:`<p>アカウント：<b>${esc(mail)}</b><br>ほかの端末では「ログイン」から。</p>`}
+       ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'アカウントがある人は、ログイン':'別のアカウントでログインする'}</button></div>
      ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`:''}`;
     if(!editing){$('#bEdit').onclick=$('#bEdit2').onclick=()=>{editing=true;draw()};$('#bPush2')&&($('#bPush2').onclick=e=>guardLite(async()=>{if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}draw()},e.currentTarget));return}
     const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
@@ -619,23 +620,20 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
       await rpc('save_profile',{p_name:name,p_photo:photo||null,p_tz:myTz||null,p_cc:myCc||null});prof[me]={name,photo,tz:myTz,cc:myCc};toast('保存しました');
       const back=ls.get('after','');ls.set('after','');if(first||back)location.hash=back||'shelf';else{editing=false;draw()}},e.currentTarget);
     $('#bEm')&&($('#bEm').onclick=e=>guardLite(async()=>{const em=$('#em').value.trim();if(!/^\S+@\S+\.\S+$/.test(em))throw 'メールアドレスを確かめてください';
-      const {error}=await sb.auth.updateUser({email:em},{emailRedirectTo:APP_URL});if(error){console.error(error);throw /already/i.test(error.message)?'そのメールはもう使われています。「メールでログイン」をどうぞ':'送れませんでした。少し待ってもう一度どうぞ'}
-      explain('<b>確認のメールを送りました</b>届いたメールのリンクを開くと、登録が終わります。')},e.currentTarget));
+      const pw=$('#pw').value;if(pw.length<8)throw 'パスワードは8文字以上にしてください';
+      const {error}=await sb.auth.updateUser({email:em,password:pw});if(error){console.error(error);throw /already|registered|exists/i.test(error.message)?'そのメールはもう使われています。「ログイン」をどうぞ':/weak|password/i.test(error.message)?'パスワードをもう少し長くしてください':'つくれませんでした。少し待ってもう一度どうぞ'}
+      {const r=await sb.auth.getUser();if(r.data?.user)user=r.data.user}toast('アカウントをつくりました');editing=false;openMe()},e.currentTarget));
     $('#bLogin').onclick=emailLogin;
     $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の合言葉</b>','管理人になる',{opts:'<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="管理人の合言葉" aria-label="管理人の合言葉">'}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;toast('管理人になりました');location.hash='admin'},e.currentTarget));
   };
   draw();tabs(first?'':'me');if(!first&&!myDays)loadDays().then(()=>{if(view==='me'&&!$('#pn'))draw()});
 }
 async function emailLogin(){
-  const ok=await ask('<b>メールでログイン</b>登録したメールに、ログイン用のメールを送ります。','送る',{opts:'<input type="text" inputmode="email" autocomplete="email" id="lem" placeholder="メールアドレス" aria-label="メールアドレス">'});
-  if(!ok)return;const em=($('#lem')?.value||'').trim();if(!/^\S+@\S+\.\S+$/.test(em)){toast('メールアドレスを確かめてください');return}
-  const {error}=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false,emailRedirectTo:APP_URL}});
-  if(error){console.error(error);toast(/not found|signups not allowed/i.test(error.message)?'そのメールは登録されていません':'送れませんでした。少し待ってもう一度どうぞ');return}
-  const ok2=await ask('<b>メールを送りました</b>メールの数字を入れてください。','ログイン',{opts:'<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="メールに書かれた数字" aria-label="数字">'});
-  if(!ok2)return;const code=($('#otp')?.value||'').replace(/\D/g,'');if(!code)return;
-  const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:'email'});
-  if(e2){console.error(e2);toast('数字がちがうか、時間が切れました');return}
-  location.hash='shelf';location.reload();
+  const ok=await ask('<b>ログイン</b>この端末の今の記録は、ログインした先のアカウントに切りかわります。','ログイン',{opts:'<div style="display:flex;flex-direction:column;gap:8px;width:100%;text-align:left"><input type="text" inputmode="email" autocomplete="username" id="lem" placeholder="メールアドレス" aria-label="メールアドレス" style="width:100%;box-sizing:border-box"><input type="password" autocomplete="current-password" id="lpw" placeholder="パスワード" aria-label="パスワード" style="width:100%;box-sizing:border-box"></div>'});
+  if(!ok)return;const em=($('#lem')?.value||'').trim(),pw=$('#lpw')?.value||'';if(!/^\S+@\S+\.\S+$/.test(em)||!pw){toast('メールとパスワードを入れてください');return}
+  const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
+  if(error){console.error(error);toast(/invalid/i.test(error.message)?'メールかパスワードがちがいます':'ログインできませんでした。少し待ってもう一度どうぞ');return}
+  location.hash='home';location.reload();
 }
 
 /* ---------- about ---------- */
