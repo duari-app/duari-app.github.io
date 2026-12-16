@@ -276,13 +276,13 @@ async function openHome(){
   tabs('home');
   if(!ready||!me)return;
   let tn=[];
-  const draw=()=>{if(view!=='home')return;const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
+  const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
-    $('#hm').innerHTML=`<div class="cdn"><div class="k">開封まで</div><div class="t" id="cdT">${cd()}</div><div class="d">${(tn.length?tn[0].wrote:myDays&&myDays.has(ymdOf(Date.now())))?'今日はもう書きました':'今日書くと、20:00にひらきます'}</div></div>
+    $('#hm').innerHTML=`<div class="cdn"><div class="k">開封まで</div><div class="t" id="cdT">${cd()}</div><div class="d">${tw?'封をしました。20:00にみんなでひらきます':'今日の出来事を書くと、20:00に読めます'}</div>${tw?'':'<a class="btn" href="#today" style="margin-top:12px;text-decoration:none">今日の出来事を書く</a>'}</div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">交換日記の申しこみが${asksN}件あります</a>`:''}
       <div class="sec">今日のみんな${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
-      ${tn.length?`<div class="tng${tn[0].opened?' op':''}">${tn.slice(0,4).map(x=>`<div class="tnc">${x.opened&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened?'':`<span class="wax">${IC.dmark}</span>`}<div class="who"><b>${esc(x.name)}</b><small>${when(Date.parse(x.at))}に書いた</small>${x.opened?`<p>${esc(x.body||'')}</p>`:''}</div></div>`).join('')}</div>
-      <p class="tnn">${tn[0].opened?'今夜の封がひらきました':tn[0].wrote?'20:00に、いっせいにひらきます':'あなたも今日書くと、20:00に読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
+      ${tn.length?`<div class="tng${tn[0].opened?' op':''}">${tn.slice(0,4).map(x=>`<div class="tnc${x.mine?' me':''}">${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax">${IC.dmark}</span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}</div></div>`).join('')}</div>
+      ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}<p class="tnn">${tn[0].opened?'今日の封がひらきました':tw?'20:00に、いっせいにひらきます':'友だちの今日は、あなたも書くと読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}e.textContent=cd()},1000);
     tabs('home')};
@@ -530,7 +530,6 @@ function openStart(){
   const SIC={'solo':'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M9.5 8h5M9.5 11.5h5"/></svg>','pair': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/></svg>', 'grp': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="2.8"/><circle cx="5.5" cy="10" r="2.3"/><circle cx="18.5" cy="10" r="2.3"/><path d="M7.5 19c.6-3 2.3-4.6 4.5-4.6s3.9 1.6 4.5 4.6M2 18.5c.4-2.2 1.7-3.5 3.5-3.5M22 18.5c-.4-2.2-1.7-3.5-3.5-3.5"/></svg>', 'lm': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/></svg>', 'str': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'};
   app.innerHTML=`<div class="nav"><span class="t">はじめる</span></div>
    <div class="stiles">
-    <button class="tile2" data-k="solo">${SIC.solo}<b>1人で</b><span>自分だけの日記</span></button>
     <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜6人で</span></button>
     <a class="tile2" href="#places">${SIC.lm}<b>みんなの日記</b><span>駅や名所で</span></a>
     <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
@@ -564,6 +563,20 @@ function shrink(file,max=1080){return new Promise((ok,ng)=>{const u=URL.createOb
 function shoot(face){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture',face);i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
 const duo=(ph,s=src,ns=false)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img class="bk${ns?' ns':''}" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front&&s(ph.front)?`<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">`:''}</figure>`:'';
 function pickFile(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
+function openToday(){
+  view='today';stopSubs();let photo=null,blob=null;
+  const draw=()=>{const v=$('#tdB')?.value||'';app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">今日の出来事</span><span class="nbtn"></span></div>
+   <div class="card"><textarea id="tdB" maxlength="200" rows="6" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事" style="width:100%;min-height:150px"></textarea><p style="text-align:right;margin:4px 0 0" id="tdC">0 / 200</p></div>
+   ${blob?`<div class="card" style="text-align:center"><img src="${URL.createObjectURL(blob)}" alt="" style="max-width:100%;max-height:200px;border-radius:12px"><button class="linkbtn" id="tdR">写真を外す</button></div>`:`<button class="btn sub" id="tdP" style="margin-bottom:10px">写真をつける</button>`}
+   <button class="btn" id="tdS">封をする</button><p class="empty" style="margin-top:8px">ノートでつながる友だちに見えます。20時にいっせいにひらきます。</p>`;
+   const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>$('#tdC').textContent=[...t.value].length+' / 200';
+   $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
+   $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
+   $('#tdS').onclick=e=>guardLite(async()=>{const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
+     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});await loadDays();toast('封をしました。'+streakN()+'日目');location.hash='home'},e.currentTarget);
+  };
+  draw();tabs('');
+}
 async function openWrite(){
   view='write';stopSubs();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">どこに書く？</span><span class="nbtn"></span></div><div id="wl"><p class="empty">読みこんでいます…</p></div>`;tabs('');
@@ -584,7 +597,7 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
      <div class="bign"><b>${streakN()}</b><small>日目</small></div>${calHtml()}
      <div class="grp" style="margin-bottom:12px">${PUSH_OK?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>通知</b></div><div class="sub">${pushIsOn()?'オン':'オフ'}</div></div></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>ほかの端末でも使う</b></div></div></button><a class="nr" href="#about"><div class="nm"><div><b>きまり・使い方</b></div></div></a>${isOwner?'<a class="nr" href="#admin"><div class="nm"><div><b>管理人</b></div></div></a>':''}</div>`}
      ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">番が来たら書く、交換日記。</p>
-     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>友だちの今日の日記は、20時にひらく</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
+     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>今日の出来事は、20時にいっせいに開封</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
      <div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
       <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけです。</p></div>
@@ -631,13 +644,13 @@ function openAbout(){
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">きまり</span><span class="nbtn"></span></div>
    <button class="btn sub" id="bTour" style="margin:4px 16px 14px;width:calc(100% - 32px)">使い方の案内を見る</button>
    <div class="grp"><ul class="rules">
-    <li>番が来たら書く<span>友だちとのノートは、番が来たら何回でも。1人の日記と知らない人は1日1回。</span></li>
+    <li>番が来たら書く<span>友だちとのノートは、番が来たら何回でも。知らない人とは1日1回。</span></li>
     <li>書けない日が続いたら、次の人へ<span>次の日までに書かないと回ります。</span></li>
     <li>届けた日記は書き直せない<span>400字まで。写真は1枚。</span></li>
-    <li>開封は20時<span>友だちの今日の日記が封をされて並びます。自分も書いた日だけ、20時（自分の国の時刻）に読めます。</span></li>
+    <li>開封は20時<span>「今日の出来事」を1日1回書くと、友だちの今日の出来事が20時（自分の国の時刻）にひらきます。見えるのは「友だちと」のノートの仲間だけ。</span></li>
     <li>つづけた日数<span>右上の数字。書いた日が続くと増えます。</span></li>
     <li>1冊は1か月</li>
-    <li>管理人がいます<span>安全のため、ノートを読めます（1人の日記は読めません）。</span></li>
+    <li>管理人がいます<span>安全のため、ノートを読めます。</span></li>
    </ul></div>
    <div style="padding:16px 16px 24px"><a class="btn sub" href="guide.html" style="display:block;text-align:center;text-decoration:none">使い方ガイドを見る</a></div>`;
   tabs('');$('#bTour').onclick=()=>showTour();
@@ -1080,6 +1093,7 @@ function route0(){
   if(h==='asks'&&ready&&me)return openAsks();
   if(h==='start')return openStart();
   if(h==='write'&&ready&&me)return openWrite();
+  if(h==='today'&&ready&&me)return openToday();
   if(h==='stranger')return openStranger();
   if(h==='me'&&ready&&me)return openMe();
   if(h==='about')return openAbout();
@@ -1111,7 +1125,7 @@ function tourPages(){
   return [
    ['','まだ、読めない。','画面を長押しして、封をあけよう。'],
    ...(STANDALONE?[]:[['home','まず、ホーム画面へ',ios?'Safariの共有ボタン →<br>「ホーム画面に追加」':'メニュー →「ホーム画面に追加」']]),
-   ['tonight','20時に、いっせいに開封','友だちの今日の日記が封をされて並ぶ。<br>自分も書いた日だけ読める。'],
+   ['tonight','20時に、いっせいに開封','「今日の出来事」を書いて封をする。<br>20時に友だちの今日がひらく。'],
    ['start','ノートをつくる','「ノート」の＋ →「友だちと」。<br>できたリンクを友だちに送る。'],
    ['write','まん中の印から書く','番が来たら、いつでも書ける。<br>届けたら書き直せない。'],
    ['shelf','届いたら、ひらく','「ひらいて読む」を押す。<br>写真には自撮りで反応できる。'],

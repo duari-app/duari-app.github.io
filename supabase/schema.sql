@@ -426,7 +426,7 @@ returns json language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); nick text := _need_profile(); d diaries;
 begin
   perform _need_approved();
-  if p_mode not in ('pair', 'group', 'solo') then raise exception 'モードが正しくありません'; end if;
+  if p_mode not in ('pair', 'group') then raise exception 'モードが正しくありません'; end if;  -- 1人の日記は2026-12-16に廃止（ユーザー決定）
   d := _new_diary(p_mode, me, nick, case when p_mode = 'pair' then 2 when p_mode = 'solo' then 1 else p_max end, case when p_mode = 'solo' then 'now' else p_delivery end, p_tz, p_cc, p_gname, p_gcolor, false);
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
@@ -1732,15 +1732,57 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
+insert into announcements(key,title,body,at,pushed) values ('2026-12-16-today','開封に「今日の出来事」を書けるようになりました','「開封」タブで、1日1回「今日の出来事」を書けます。書くと封をされ、「友だちと」のノートの仲間全員に並びます。自分も書いた日は、20時（それぞれの国の時刻）に友だちの今日の出来事がいっせいにひらきます。ノートの日記はこれまでどおりノートの中だけです。あわせて「1人で」の日記はなくなりました。','2026-12-16 20:35+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-guide2','案内ときまりを新しくしました','ようこその案内、きまり、使い方ガイドを新しい画面に合わせました。開封は20時（それぞれの国の時刻）になりました。','2026-12-16 20:25+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-layout','Duariの見た目が新しくなりました','黒い画面になり、下のタブが「開封・ノート・書く・みんなの日記・プロフィール」に変わりました。「開封」タブでは、友だちの今日の日記が封をされて並び、自分も書いた日は20時（それぞれの国の時刻）にいっせいにひらきます。右上の数字は、つづけて書いた日数です。友だちとのノートは、番が来たら1日に何回でも書けるようになりました。',now(),true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-tour','ようこその案内が新しくなりました','印を長押しして封をあけながら進む案内になりました。押しているあいだ震えます。管理人画面から何回でも見られます。','2026-12-16 18:55+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-home','ホームができました','開くと最初に「ホーム」が出ます。あなたの番のノート、届いた交換日記の申しこみ、お気に入りの場所、お知らせをここから開けます。','2026-12-16 01:10+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-ask','みんなの日記から交換日記を申しこめます','みんなの日記で気になった人の名前を押すと、交換日記を申しこめます。相手がOKしたら、知らない人とのノートが始まります。相手に居場所は伝わりません。','2026-12-16 01:00+00',true) on conflict (key) do nothing;
 
--- 開封タブ：友だちの今日の日記。自分も今日書いていれば20時（自分の時刻）にひらく
+-- 開封タブ：今日の出来事（1日1回）。ノートでつながる友だち全員に見え、自分も書いた日だけ20時（自分の国の時刻）にひらく
+create table if not exists public.daily_posts(
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null,
+  day date not null,
+  body text not null check (char_length(body) between 1 and 200),
+  photo text,
+  at timestamptz not null default now(),
+  hidden boolean not null default false,
+  unique(author, day)
+);
+alter table public.daily_posts enable row level security;
+
+create or replace function public.is_friend(p_other uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p_other = auth.uid() or exists(
+    select 1 from diary_members a join diary_members b on b.diary_id = a.diary_id
+    join diaries d on d.id = a.diary_id
+    where a.user_id = auth.uid() and b.user_id = p_other and d.mode in ('pair', 'group') and not d.is_test)
+$$;
+create or replace function public.is_friend_txt(p text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+begin return public.is_friend(p::uuid); exception when others then return false; end $$;
+
+create or replace function public._local_day(p_tz text) returns date
+language plpgsql stable set search_path = public as $$
+begin return (now() at time zone coalesce(nullif(p_tz, ''), 'Asia/Tokyo'))::date;
+exception when others then return (now() at time zone 'Asia/Tokyo')::date; end $$;
+
+create or replace function public.post_today(p_body text, p_photo text default null, p_tz text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); b text := left(trim(coalesce(p_body, '')), 200); d0 date := _local_day(p_tz);
+begin
+  perform _need_profile();
+  if not is_approved() then raise exception 'ノートに参加してから書けます'; end if;
+  if b = '' then raise exception 'なにか書いてから封をしましょう'; end if;
+  if p_photo is not null and p_photo not like 'daily/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
+  if exists(select 1 from daily_posts where author = me and day = d0) then raise exception '今日の出来事は、もう書きました'; end if;
+  insert into daily_posts(author, day, body, photo) values (me, d0, b, p_photo);
+end $$;
+
+drop function if exists public.tonight(text);
 create or replace function public.tonight(p_tz text default null)
-returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean)
+returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean)
 language plpgsql stable security definer set search_path = public as $$
 #variable_conflict use_column
 declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d0 date; op boolean; w boolean;
@@ -1748,19 +1790,15 @@ begin
   if me is null then return; end if;
   begin lt := now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := now() at time zone vtz; end;
   d0 := lt::date;
-  w := exists(select 1 from pages p where p.author = me and (p.at at time zone vtz)::date = d0)
-    or exists(select 1 from landmark_notes l where l.author = me and (l.at at time zone vtz)::date = d0);
+  w := exists(select 1 from daily_posts x where x.author = me and x.day = d0);
   op := w and lt::time >= time '20:00';
   return query
-  select x.author, x.name, x.pav, x.at, case when op then x.body end, case when op then x.photo end, op, w from (
-    select distinct on (p.author) p.author, coalesce(pr.name, 'だれか') as name, pr.photo as pav, p.at, p.body, p.photo
-    from pages p join diaries d on d.id = p.diary_id left join profiles pr on pr.id = p.author
-    where d.mode in ('pair', 'group') and p.author <> me and not p.hidden and p.deliver_at <= now()
-      and (p.at at time zone vtz)::date = d0
-      and exists(select 1 from diary_members m where m.diary_id = d.id and m.user_id = me)
-      and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = p.author) or (b.blocker = p.author and b.blocked = me))
-    order by p.author, p.at desc) x
-  order by x.at desc;
+  select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
+    case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me
+  from daily_posts x left join profiles pr on pr.id = x.author
+  where x.day = d0 and not x.hidden and is_friend(x.author)
+    and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
+  order by (x.author = me) desc, x.at desc;
 end $$;
 
 -- 書いた日（つづけた日数とカレンダー用）
@@ -1769,6 +1807,7 @@ language sql stable security definer set search_path=public as $$
   select distinct d from (
     select p.date d from public.pages p where p.author=auth.uid() and p.date > current_date-70
     union select l.day from public.landmark_notes l where l.author=auth.uid() and l.day > current_date-70
+    union select x.day from public.daily_posts x where x.author=auth.uid() and x.day > current_date-70
   ) x order by 1 desc
 $$;
 
@@ -1798,7 +1837,8 @@ create policy duari_photos_insert on storage.objects for insert to authenticated
   bucket_id = 'photos' and (
     ((storage.foldername(name))[1] = 'avatars' and (storage.foldername(name))[2] = auth.uid()::text and public.is_approved())
     or ((storage.foldername(name))[1] = 'pages' and (storage.foldername(name))[3] = auth.uid()::text
-        and public.is_member_txt((storage.foldername(name))[2]))));
+        and public.is_member_txt((storage.foldername(name))[2]))
+    or ((storage.foldername(name))[1] = 'daily' and (storage.foldername(name))[2] = auth.uid()::text and public.is_approved())));
 
 drop policy if exists duari_photos_select on storage.objects;
 create policy duari_photos_select on storage.objects for select to authenticated using (
@@ -1806,7 +1846,8 @@ create policy duari_photos_select on storage.objects for select to authenticated
     (public.is_admin() and ((storage.foldername(name))[1] <> 'pages' or public.admin_can_txt((storage.foldername(name))[2])))
     or ((storage.foldername(name))[1] = 'avatars' and public.can_see_photo_txt((storage.foldername(name))[2]))
     or ((storage.foldername(name))[1] = 'pages' and public.is_member_txt((storage.foldername(name))[2])
-        and public.place_ok_txt((storage.foldername(name))[2]))));
+        and public.place_ok_txt((storage.foldername(name))[2]))
+    or ((storage.foldername(name))[1] = 'daily' and public.is_friend_txt((storage.foldername(name))[2]))));
 
 -- ---------- すぐ画面に反映させる（Realtime） ----------
 do $$
