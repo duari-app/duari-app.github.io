@@ -1079,31 +1079,29 @@ function tourPages(){
    ['','まだ、読めない。','画面を長押しして、封をあけよう。'],
    ...(STANDALONE?[]:[['home','まず、ホーム画面へ',ios?'Safariの共有ボタン →<br>「ホーム画面に追加」':'メニュー →「ホーム画面に追加」']]),
    ['start','ノートをつくる','下の「はじめる」→「友だちと」。<br>できたリンクを友だちに送る。'],
-   ['write','1日1ページ、順番に','「本棚」で<b>あなたの番</b>のノートを押して書く。<br>届けたら書き直せない。'],
-   ['shelf','相手の番は、待つだけ','届いたら「ひらいて読む」。<br>写真には自撮りで反応できる。'],
-   ['place','みんなの日記','駅や名所の印を押す。<br>200m以内に行くと書ける。'],
-   ['safe','困ったら','日記の「…」から、知らせる・ブロック。'],
+   ['write','「あなたの番」から書く','1日1ページ、順番に。<br>届けたら書き直せない。'],
+   ['shelf','届いたら、ひらく','「ひらいて読む」を押す。<br>写真には自撮りで反応できる。'],
+   ['place','みんなの日記','地図の印を押す。<br>200m以内に行くと書ける。'],
+   ['safe','困ったら右上の「…」','知らない人はブロックできる。'],
    ['__END__','Duari','ふたりで、1冊。']
   ];
 }
-// iPhoneでも震えるように（iOSは navigator.vibrate が無いので、スイッチの切りかえの手ごたえを使う）
-let hapEl=null;
-function hap(n=1){if(navigator.vibrate){navigator.vibrate(n>1?[18,40,30]:10);return}
-  try{if(!hapEl){hapEl=document.createElement('label');hapEl.style.cssText='position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';hapEl.innerHTML='<input type="checkbox" switch>';document.body.appendChild(hapEl)}
-    hapEl.click()}catch(e){}}
+// 震え（Androidのみ。iPhoneのブラウザは震わせられない）
+function hap(n=1){if(navigator.vibrate)navigator.vibrate(n>1?[18,40,30]:10)}
 
 // 案内のイラスト（実際の画面を小さく描き、押す所に指の印）
 const FG=(x,y)=>`<g class="fg" transform="translate(${x} ${y})"><circle class="fgp" r="16"/><circle r="8" fill="#8e2430" stroke="#fff" stroke-width="2.5"/></g>`;
 const ILL_BG=(inner)=>`<svg class="illsvg" viewBox="0 0 220 260" width="220" height="260" aria-hidden="true"><rect x="1" y="1" width="218" height="258" rx="26" fill="#f5f3ef"/><g font-family="-apple-system,'Hiragino Sans',sans-serif" font-weight="700">${inner}</g></svg>`;
 const TAB=(on)=>{const L=['ホーム','本棚','みんなの日記','はじめる'];return `<rect x="1" y="214" width="218" height="45" rx="0" fill="#fff"/><path d="M1 214h218" stroke="#e5e1da"/>${L.map((l,k)=>`<rect x="${18+k*52}" y="222" width="16" height="16" rx="4" fill="${k===on?'#8e2430':'#b9b4ac'}"/><text x="${26+k*52}" y="251" font-size="8.5" text-anchor="middle" fill="${k===on?'#8e2430':'#8a857d'}">${l}</text>`).join('')}`};
 const ROW=(y,name,sub,hot)=>`<rect x="14" y="${y}" width="192" height="40" rx="10" fill="#fff"/><circle cx="34" cy="${y+20}" r="11" fill="${hot?'#8e2430':'#c9c3ba'}"/><text x="52" y="${y+17}" font-size="11" fill="#1c1c1e">${name}</text><text x="52" y="${y+31}" font-size="9" fill="${hot?'#8e2430':'#8a857d'}">${sub}</text>`;
+const SHOT=(k,x,y)=>`<div class="shot"><img src="tour/${k}.webp" alt="" draggable="false"><span class="fgd" style="left:${x}%;top:${y}%"></span></div>`;
 const ILL={
  home:ILL_BG(`<rect x="14" y="20" width="192" height="120" rx="12" fill="#fff"/><text x="110" y="86" font-size="13" text-anchor="middle" fill="#8a857d">duari-app.github.io</text><rect x="1" y="160" width="218" height="99" rx="0" fill="#fff"/><path d="M1 160h218" stroke="#e5e1da"/><rect x="24" y="176" width="172" height="34" rx="9" fill="#f2efe9"/><text x="70" y="198" font-size="11" fill="#1c1c1e">ホーム画面に追加</text><rect x="44" y="185" width="16" height="16" rx="4" fill="none" stroke="#1c1c1e" stroke-width="1.6"/><path d="M52 189v8M48 193h8" stroke="#1c1c1e" stroke-width="1.6"/><g transform="translate(101 222)" fill="none" stroke="#2f6fd6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v13h12V8"/><path d="M9 1v13M5 5l4-4 4 4"/></g>${FG(178,201)}`),
- start:ILL_BG(`<text x="18" y="38" font-size="18" fill="#1c1c1e">はじめる</text><rect x="14" y="54" width="92" height="56" rx="12" fill="#fff"/><text x="60" y="88" font-size="12" text-anchor="middle" fill="#1c1c1e">1人で</text><rect x="114" y="54" width="92" height="56" rx="12" fill="#fff" stroke="#8e2430" stroke-width="2"/><text x="160" y="88" font-size="12" text-anchor="middle" fill="#8e2430">友だちと</text><rect x="14" y="118" width="92" height="56" rx="12" fill="#fff"/><text x="60" y="151" font-size="11" text-anchor="middle" fill="#1c1c1e">みんなの日記</text><rect x="114" y="118" width="92" height="56" rx="12" fill="#fff"/><text x="160" y="151" font-size="11" text-anchor="middle" fill="#1c1c1e">知らない人</text>${TAB(3)}${FG(192,100)}`),
- write:ILL_BG(`<text x="18" y="38" font-size="18" fill="#1c1c1e">本棚</text><text x="18" y="62" font-size="9" fill="#8a857d">あなたの番</text>${ROW(68,'りの','あなたの番です',1)}<text x="18" y="132" font-size="9" fill="#8a857d">相手の番</text>${ROW(138,'ひま','ひま さんが書いています',0)}${TAB(1)}${FG(150,90)}`),
- shelf:ILL_BG(`<rect x="14" y="20" width="192" height="150" rx="14" fill="#fff"/><circle cx="36" cy="42" r="10" fill="#c9c3ba"/><text x="52" y="46" font-size="11" fill="#1c1c1e">りの</text><g transform="translate(110 92)"><rect x="-42" y="-28" width="84" height="56" rx="6" fill="#efe9df" stroke="#d8d0c3"/><path d="M-42 -28l42 32 42-32" fill="none" stroke="#d8d0c3" stroke-width="1.5"/><circle cy="4" r="11" fill="#8e2430"/><rect x="-4.5" y="-3" width="3" height="14" rx="1" fill="#0b0b0c"/><path d="M0.5-3h1.5a7 7 0 0 1 0 14h-1.5v-3.2h1.5a3.8 3.8 0 0 0 0-7.6h-1.5z" fill="#f5f3ef"/></g><rect x="50" y="134" width="120" height="26" rx="13" fill="#8e2430"/><text x="110" y="151" font-size="11" text-anchor="middle" fill="#fff">ひらいて読む</text><circle cx="40" cy="194" r="13" fill="#d9c7b8" stroke="#fff" stroke-width="2"/><circle cx="62" cy="194" r="13" fill="#c8b2a3" stroke="#fff" stroke-width="2"/><text x="84" y="198" font-size="9" fill="#8a857d">自撮りで反応</text>${FG(166,156)}`),
- place:ILL_BG(`<rect x="1" y="1" width="218" height="212" rx="26" fill="#e9e6e0"/><path d="M1 80h218M1 150h218M70 1v212M150 1v212" stroke="#fff" stroke-width="7"/><path d="M1 30 219 190" stroke="#fff" stroke-width="4"/><circle cx="110" cy="112" r="46" fill="rgba(142,36,48,.10)" stroke="rgba(142,36,48,.5)" stroke-dasharray="4 4"/><g transform="translate(110 112)"><path d="M0 0c-10-12-14-18-14-24a14 14 0 0 1 28 0c0 6-4 12-14 24z" fill="#8e2430"/><circle cy="-24" r="5" fill="#fff"/></g><rect x="80" y="122" width="60" height="18" rx="9" fill="#fff"/><text x="110" y="135" font-size="9" text-anchor="middle" fill="#1c1c1e">東京駅</text><text x="160" y="170" font-size="9" fill="#8e2430">200m</text><circle cx="40" cy="50" r="5" fill="#b9b4ac"/><circle cx="180" cy="40" r="5" fill="#b9b4ac"/><circle cx="185" cy="190" r="5" fill="#b9b4ac"/>${TAB(2)}${FG(124,98)}`),
- safe:ILL_BG(`<rect x="14" y="20" width="192" height="104" rx="14" fill="#fff"/><circle cx="36" cy="42" r="10" fill="#c9c3ba"/><text x="52" y="46" font-size="11" fill="#1c1c1e">だれか</text><text x="186" y="46" font-size="14" text-anchor="middle" fill="#1c1c1e">…</text><path d="M28 70h150M28 86h150M28 102h100" stroke="#e5e1da" stroke-width="7" stroke-linecap="round"/><rect x="74" y="132" width="132" height="86" rx="14" fill="#fff" stroke="#e5e1da"/><text x="90" y="160" font-size="11" fill="#1c1c1e">管理人に知らせる</text><path d="M74 175h132" stroke="#e5e1da"/><text x="90" y="200" font-size="11" fill="#d70015">ブロックする</text>${FG(186,40)}`)
+ start:SHOT('start',88.5,22.0),
+ write:SHOT('write',89.7,32.9),
+ shelf:SHOT('shelf',84.6,88.9),
+ place:SHOT('place',48.2,52.8),
+ safe:SHOT('safe',87.2,78.3),
 };
 let tourDone=null;
 function showTour(){
@@ -1126,7 +1124,7 @@ function showTour(){
     const DUR=900;
     const tick=now=>{const p=Math.min(1,(now-t0)/DUR);if(rg)rg.style.strokeDashoffset=C*(1-p);seal.style.setProperty('--p',p);
       const gap=150-110*p;if(navigator.vibrate&&now-lastTick>gap){lastTick=now;navigator.vibrate(8)}
-      if(p>=1){ready=true;seal.classList.add('ready');hint.textContent='はなして、あける';return}
+      if(p>=1){pop();return}
       raf=requestAnimationFrame(tick)};
     const pop=()=>{done=true;hap(3);seal.classList.remove('hold','ready');seal.classList.add('pop');setTimeout(()=>{if(last)close();else{i++;draw()}},520)};
     const down=e=>{if(done)return;e.preventDefault();seal.classList.add('hold');t0=performance.now();lastTick=0;ready=false;raf=requestAnimationFrame(tick)};
