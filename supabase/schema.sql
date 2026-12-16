@@ -1731,6 +1731,7 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
+insert into announcements(key,title,body,at,pushed) values ('2026-12-16-home','ホームができました','開くと最初に「ホーム」が出ます。あなたの番のノート、届いた交換日記の申しこみ、お気に入りの場所、お知らせをここから開けます。','2026-12-16 01:10+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-ask','みんなの日記から交換日記を申しこめます','みんなの日記で気になった人の名前を押すと、交換日記を申しこめます。相手がOKしたら、知らない人とのノートが始まります。相手に居場所は伝わりません。','2026-12-16 01:00+00',true) on conflict (key) do nothing;
 
 -- 関数を呼べるのはログインした人だけ
