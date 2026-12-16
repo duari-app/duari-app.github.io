@@ -1089,7 +1089,7 @@ function tourPages(){
 let hapEl=null;
 function hap(n=1){if(navigator.vibrate){navigator.vibrate(n>1?[18,40,30]:10);return}
   try{if(!hapEl){hapEl=document.createElement('label');hapEl.style.cssText='position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';hapEl.innerHTML='<input type="checkbox" switch>';document.body.appendChild(hapEl)}
-    for(let k=0;k<n;k++)setTimeout(()=>hapEl.click(),k*45)}catch(e){}}
+    hapEl.click()}catch(e){}}
 let tourDone=null;
 function showTour(){
   if(document.getElementById('tour'))return tourDone;
@@ -1107,14 +1107,15 @@ function showTour(){
       </div>
       <h1>${end?'Duari':t}</h1><p>${b}</p></div>
      <div class="thint">${last?'押しつづけて、はじめる':'長押し'}</div>`;
-    const seal=el.querySelector('.seal'),rg=el.querySelector('.rfg');let t0=0,raf=0,lastTick=0,done=false;
+    const seal=el.querySelector('.seal'),rg=el.querySelector('.rfg'),hint=el.querySelector('.thint');let t0=0,raf=0,lastTick=0,done=false,ready=false;
     const DUR=900;
     const tick=now=>{const p=Math.min(1,(now-t0)/DUR);rg.style.strokeDashoffset=C*(1-p);seal.style.setProperty('--p',p);
-      const gap=150-110*p;if(now-lastTick>gap){lastTick=now;hap(1)}
-      if(p>=1){done=true;seal.classList.remove('hold');seal.classList.add('pop');hap(3);setTimeout(()=>{if(last)close();else{i++;draw()}},520);return}
+      const gap=150-110*p;if(navigator.vibrate&&now-lastTick>gap){lastTick=now;navigator.vibrate(8)}
+      if(p>=1){ready=true;seal.classList.add('ready');hint.textContent='はなして、あける';return}
       raf=requestAnimationFrame(tick)};
-    const down=e=>{if(done)return;e.preventDefault();seal.classList.add('hold');t0=performance.now();lastTick=0;hap(1);raf=requestAnimationFrame(tick)};
-    const up=()=>{if(done)return;cancelAnimationFrame(raf);seal.classList.remove('hold');seal.style.setProperty('--p',0);rg.style.transition='stroke-dashoffset .3s';rg.style.strokeDashoffset=C;setTimeout(()=>rg.style.transition='',300)};
+    const pop=()=>{done=true;hap(3);seal.classList.remove('hold','ready');seal.classList.add('pop');setTimeout(()=>{if(last)close();else{i++;draw()}},520)};
+    const down=e=>{if(done)return;e.preventDefault();seal.classList.add('hold');t0=performance.now();lastTick=0;ready=false;raf=requestAnimationFrame(tick)};
+    const up=e=>{if(done)return;cancelAnimationFrame(raf);if(ready&&e&&e.type==='pointerup'){pop();return}ready=false;seal.classList.remove('ready');hint.textContent=last?'押しつづけて、はじめる':'長押し';seal.classList.remove('hold');seal.style.setProperty('--p',0);rg.style.transition='stroke-dashoffset .3s';rg.style.strokeDashoffset=C;setTimeout(()=>rg.style.transition='',300)};
     seal.addEventListener('pointerdown',down);seal.addEventListener('pointerup',up);seal.addEventListener('pointercancel',up);seal.addEventListener('pointerleave',up);
     seal.addEventListener('contextmenu',e=>e.preventDefault());
     seal.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(last)close();else{i++;draw()}}});
