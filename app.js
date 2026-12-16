@@ -265,7 +265,7 @@ async function openHome(){
   const draw=()=>{if(view!=='home')return;const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const tile=(href,ic,b,sp,hot)=>`<a class="tile2${hot?' hot':''}" href="${href}">${ic}<b>${b}</b><span>${sp}</span></a>`;
     $('#hm').innerHTML=`<div class="tiles">${tile('#shelf',IC.shelf,'あなたの番',gos.length?gos.length+'冊':'なし',gos.length)}${tile('#asks',IC.pen||IC.plus,'申しこみ',asksN?asksN+'件':'なし',asksN)}${tile('#places',IC.place,'お気に入り',favSet.size?favSet.size+'か所':'なし',0)}${tile('#news',IC.bell,'お知らせ','見る',0)}</div>
-      <div class="sec">あなたの番</div>${gos.length?`<div class="grp">${gos.slice(0,3).map(rowOf).join('')}</div>${gos.length>3?'<a class="more" href="#shelf">すべて見る</a>':''}`:'<p class="empty">いまはありません</p>'}`;
+      <div class="sec">あなたの番</div>${gos.length?`<div class="grp">${gos.slice(0,3).map(rowOf).join('')}</div>${gos.length>3?'<a class="hmore" href="#shelf">すべて見る</a>':''}`:'<p class="empty">いまはありません</p>'}`;
     tabs('home')};
   draw();
   try{await Promise.all([refreshInfo(),loadAsks(),favSet.size?null:loadFavs()])}catch(e){}
