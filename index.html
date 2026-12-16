@@ -174,10 +174,10 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 .wx button[aria-pressed=true]{opacity:1;background:var(--fill)}
 .ta{border:0;background:transparent;padding:0;border-radius:0;font-size:17px;line-height:30px;background-image:repeating-linear-gradient(transparent 0 29px,var(--line) 29px 30px);min-height:300px;width:100%;margin-top:8px;outline:none}
 /* tab bar */
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:.5px solid var(--line);display:flex;justify-content:center;gap:40px;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
-.tabbar a{display:flex;flex-direction:column;align-items:center;gap:1px;color:#6e6e73;text-decoration:none;font-size:11px;font-weight:600;min-width:64px;padding:2px 0;position:relative}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:.5px solid var(--line);display:flex;justify-content:center;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabbar a{display:flex;flex-direction:column;align-items:center;gap:1px;color:#6e6e73;text-decoration:none;font-size:11px;font-weight:600;flex:1 1 0;min-width:0;max-width:104px;white-space:nowrap;padding:2px 0;position:relative}
 .tabbar a.on{color:var(--acc)}
-.tabbar a .bd{position:absolute;top:-2px;right:12px;width:9px;height:9px;border-radius:50%;background:var(--acc)}
+.tabbar a .bd{position:absolute;top:-2px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;background:var(--acc)}
 /* sheet & dialogs */
 .dim{position:fixed;inset:0;background:#0006;z-index:20;display:none;align-items:flex-end;justify-content:center;padding:10px}
 .dim.on{display:flex}
@@ -307,7 +307,7 @@ p,li,h1,h2,h3,.lead,.empty{text-wrap:pretty;line-break:strict}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797382285"></script>
+<script src="app.js?v=1797382861"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
