@@ -606,7 +606,7 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
      <div class="sec">ほかの端末でも使う</div>
      <div class="card">${anon?`<p>メールとパスワードを決めると、ほかの端末や機種変更でも続けられます。</p>
        <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
-       <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（英字と数字で8文字以上）" aria-label="パスワード">
+       <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（英字と数字で10文字以上）" aria-label="パスワード">
        <button class="btn sub" id="bEm">アカウントをつくる</button>`:`<p>アカウント：<b>${esc(mail)}</b><br>ほかの端末では「ログイン」から。</p>`}
        ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'アカウントがある人は、ログイン':'別のアカウントでログインする'}</button></div>
      ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`:''}`;
@@ -620,7 +620,7 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
       await rpc('save_profile',{p_name:name,p_photo:photo||null,p_tz:myTz||null,p_cc:myCc||null});prof[me]={name,photo,tz:myTz,cc:myCc};toast('保存しました');
       const back=ls.get('after','');ls.set('after','');if(first||back)location.hash=back||'shelf';else{editing=false;draw()}},e.currentTarget);
     $('#bEm')&&($('#bEm').onclick=e=>guardLite(async()=>{const em=$('#em').value.trim();if(!/^\S+@\S+\.\S+$/.test(em))throw 'メールアドレスを確かめてください';
-      const pw=$('#pw').value;if(pw.length<8||!/[A-Za-z]/.test(pw)||!/\d/.test(pw))throw 'パスワードは英字と数字をまぜて8文字以上にしてください';
+      const pw=$('#pw').value;{const w=pwWeak(pw,em);if(w)throw w}
       const {error}=await sb.auth.updateUser({email:em});if(error){console.error(error);throw /already|registered|exists/i.test(error.message)?'そのメールはもう使われています。「ログイン」をどうぞ':/rate|seconds/i.test(error.message)?'少し待ってからもう一度どうぞ':'メールを送れませんでした。少し待ってもう一度どうぞ'}
       const code=await askCode(em);if(!code)return;
       const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:'email_change'});if(e2){console.error(e2);throw '数字がちがうか、時間が切れました。もう一度どうぞ'}
@@ -636,10 +636,25 @@ async function askCode(em){
   const ok=await ask(`<b>メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。迷惑メールにも入っていないか見てください。`,'たしかめる',{opts:'<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="6けたの数字" aria-label="数字" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:.2em">'});
   if(!ok)return null;return ($('#otp')?.value||'').replace(/\D/g,'')||null;
 }
+const PW_COMMON=['password','passw0rd','qwerty','qwertyuiop','asdfgh','asdfghjkl','zxcvbn','iloveyou','letmein','welcome','admin','login','abc123','monkey','dragon','sunshine','princess','football','baseball','master','shadow','superman','batman','pokemon','starwars','trustno1','hello','freedom','whatever','michael','charlie','jordan','duari','diary','nikki','koukan','sakura','tokyo','nihon','japan','aiueo','pass','test','user','love','daisuki','arigatou','ohayou','konnichiwa','hogehoge','hoge','fuga','piyo'];
+function pwWeak(pw,em){
+  if(pw.length<10)return 'パスワードは10文字以上にしてください';
+  if(!/[A-Za-z]/.test(pw)||!/\d/.test(pw))return 'パスワードは英字と数字をまぜてください';
+  const lo=pw.toLowerCase(),core=lo.replace(/[^a-z]/g,'');
+  if(new Set(lo).size<5)return '同じ文字が多すぎます。ほかのパスワードにしてください';
+  if(/(.)\1\1\1/.test(lo))return '同じ文字が4つ続いています。ほかのパスワードにしてください';
+  const seq=s=>{for(let i=0;i+3<s.length;i++){const a=s.charCodeAt(i);let up=1,dn=1;for(let k=1;k<4;k++){if(s.charCodeAt(i+k)!==a+k)up=0;if(s.charCodeAt(i+k)!==a-k)dn=0}if(up||dn)return 1}return 0};
+  if(seq(lo))return '「1234」「abcd」のような並びが入っています。ほかのパスワードにしてください';
+  if(['qwer','wert','erty','asdf','sdfg','zxcv','1qaz','zaq1'].some(k=>lo.includes(k)))return 'キーボードの並びが入っています。ほかのパスワードにしてください';
+  if(PW_COMMON.some(w=>w.length>=4&&(core===w||core.includes(w)&&core.length-w.length<4)))return 'よく使われるパスワードです。ほかのものにしてください';
+  const loc=(em||'').split('@')[0].toLowerCase().replace(/[^a-z0-9]/g,'');if(loc.length>=4&&lo.replace(/[^a-z0-9]/g,'').includes(loc))return 'メールアドレスと同じ文字が入っています。ほかのパスワードにしてください';
+  const nm=(myProf().name||'').toLowerCase();if(nm.length>=3&&lo.includes(nm))return 'ペンネームが入っています。ほかのパスワードにしてください';
+  return '';
+}
 async function newPassword(){
-  for(;;){const ok=await ask('<b>新しいパスワード</b>英字と数字をまぜて8文字以上。','決める',{opts:'<input type="password" autocomplete="new-password" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード" style="width:100%;box-sizing:border-box">'});
+  for(;;){const ok=await ask('<b>新しいパスワード</b>英字と数字をまぜて10文字以上。','決める',{opts:'<input type="password" autocomplete="new-password" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード" style="width:100%;box-sizing:border-box">'});
     if(!ok)return false;const pw=$('#npw')?.value||'';
-    if(pw.length<8||!/[A-Za-z]/.test(pw)||!/\d/.test(pw)){toast('英字と数字をまぜて8文字以上にしてください');continue}
+    {const w=pwWeak(pw,window._pwEm||'');if(w){toast(w);continue}}
     const {error}=await sb.auth.updateUser({password:pw});if(error){console.error(error);toast('決められませんでした。もう一度どうぞ');continue}
     return true}
 }
@@ -655,7 +670,7 @@ async function emailLogin(){
     const code=await askCode(em);if(!code)return;
     const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:mode==='reset'?'recovery':'email'});
     if(e2){console.error(e2);toast('数字がちがうか、時間が切れました');return}
-    if(mode==='reset'&&!await newPassword())return;
+    window._pwEm=em;if(mode==='reset'&&!await newPassword())return;
     location.hash='home';location.reload();return;
   }
   const pw=$('#lpw')?.value||'';if(!EM_RE.test(em)||!pw){toast('メールとパスワードを入れてください');return}
