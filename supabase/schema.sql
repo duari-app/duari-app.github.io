@@ -1732,6 +1732,7 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
+insert into announcements(key,title,body,at,pushed) values ('2026-12-16-account','メールのアカウント','「プロフィール」→「ほかの端末でも使う」で、メールとパスワードのアカウントにできます。今までの記録はそのまま。Safariとホーム画面、機種変更でも同じDuariが使えます。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-follow','フォローと制限','「今日の出来事」が見えるのは、おたがいにフォローしている人だけになりました。プロフィールの「フォロー」、ノートの「…」、みんなの日記の名前から押せます。見せたくない人には「制限」をかけられます。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-today','開封に「今日の出来事」を書けるようになりました','「開封」タブで、1日1回「今日の出来事」を書けます。書くと封をされ、「友だちと」のノートの仲間全員に並びます。自分も書いた日は、20時（それぞれの国の時刻）に友だちの今日の出来事がいっせいにひらきます。ノートの日記はこれまでどおりノートの中だけです。あわせて「1人で」の日記はなくなりました。','2026-12-16 20:35+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-guide2','案内ときまりを新しくしました','ようこその案内、きまり、使い方ガイドを新しい画面に合わせました。開封は20時（それぞれの国の時刻）になりました。','2026-12-16 20:25+00',true) on conflict (key) do nothing;
