@@ -133,7 +133,7 @@ let myDays=null;
 async function loadDays(){if(!me)return;try{const r=await rpc('my_days',{p_tz:myTz||null})||[];myDays=new Set(r.map(x=>typeof x==='string'?x:x.my_days))}catch(e){}}
 function ymdOf(d){const t=new Date(d);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
 function streakN(){if(!myDays)return 0;let d=new Date(),n=0;if(!myDays.has(ymdOf(d)))d.setDate(d.getDate()-1);while(myDays.has(ymdOf(d))){n++;d.setDate(d.getDate()-1)}return n}
-function topNav(){const bd=asksN||unseenNews().length;return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd?'<span class="bd"></span>':''}</a><a class="stk" href="#me" aria-label="つづけた日数"><b id="stkN">${streakN()}</b><small>日目</small></a></div>`}
+function topNav(){const bd=asksN||unseenNews().length;return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd?'<span class="bd"></span>':''}</a><a class="stk" href="#me" aria-label="つづけた日数"><small>連続</small><b id="stkN">${streakN()}</b><small>日目</small></a></div>`}
 function refreshTop(){const e=$('#stkN');if(e)e.textContent=streakN()}
 
 /* ---------- people ---------- */
@@ -576,7 +576,7 @@ function openToday(){
    $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
    $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
    $('#tdS').onclick=e=>guardLite(async()=>{const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
-     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});await loadDays();toast('封をしました。'+streakN()+'日目');location.hash='home'},e.currentTarget);
+     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});await loadDays();toast('封をしました。連続'+streakN()+'日目');location.hash='home'},e.currentTarget);
   };
   draw();tabs('');
 }
@@ -589,7 +589,9 @@ async function openWrite(){
   const box=$('#wl');if(!box||view!=='write')return;
   box.innerHTML=gos.length?`<div class="grp">${gos.map(rowOf).join('')}</div>`:`<p class="empty">いま、あなたの番のノートはありません</p><a class="btn" href="#start" style="text-align:center;text-decoration:none">ノートをつくる</a><a class="btn sub" href="#places" style="text-align:center;text-decoration:none;margin-top:8px">みんなの日記に書く</a>`;
 }
-function calHtml(){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),f=new Date(y,m,1).getDay(),L=new Date(y,m+1,0).getDate();let c='';for(let i=0;i<f;i++)c+='<i class="n"></i>';for(let d=1;d<=L;d++){const k=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');c+=`<i class="${myDays&&myDays.has(k)?'y':''}${d===n.getDate()?' t':''}"></i>`}return `<div class="calm"><h3>${m+1}月</h3><div class="g">${c}</div></div>`}
+function calHtml(){const W='日月火水木金土',n=new Date();let c='',k7=0;for(let o=6;o>=0;o--){const d=new Date(n);d.setDate(n.getDate()-o);const k=ymdOf(d),y=myDays&&myDays.has(k);if(y)k7++;c+=`<span class="wd${y?' y':''}${o===0?' t':''}"><small>${W[d.getDay()]}</small><i></i></span>`}
+  const ym=ymdOf(n).slice(0,7);const km=myDays?[...myDays].filter(x=>String(x).startsWith(ym)).length:0;
+  return `<div class="wk"><div class="wn"><b>${streakN()}</b><small>日目</small></div><div class="ws">${c}</div></div><p class="wkm">今月は${km}日書きました</p>`}
 function openMe(){
   view='me';stopSubs();
   const first=!myProf().name;let photo=myProf().photo||null;let editing=first;
@@ -597,8 +599,7 @@ function openMe(){
   const draw=()=>{
     app.innerHTML=`${first?'<div class="nav"><span class="nbtn"></span><span class="t"></span><span class="nbtn"></span></div>':`${topNav()}<h1 class="big">プロフィール</h1>`}
 ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||'')}</b><button id="bEdit">名前と写真を変える</button></div></div>
-     <div class="bign"><b>${streakN()}</b><small>日目</small></div>${calHtml()}
-     <div class="grp" style="margin-bottom:12px">${PUSH_OK?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>通知</b></div><div class="sub">${pushIsOn()?'オン':'オフ'}</div></div></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><div class="nm"><div><b>ほかの端末でも使う</b></div></div></button><a class="nr" href="#follows"><div class="nm"><div><b>フォロー</b></div></div></a><a class="nr" href="#about"><div class="nm"><div><b>きまり・使い方</b></div></div></a>${isOwner?'<a class="nr" href="#admin"><div class="nm"><div><b>管理人</b></div></div></a>':''}</div>`}
+     <div class="grp mel">${PUSH_OK?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg></span><div class="nm"><b>通知</b><span class="sub">${pushIsOn()?'オン':'オフ（押すとオン）'}</span></div><span class="chev">›</span></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><div class="nm"><b>アカウント</b><span class="sub">${mail?esc(mail):'ほかの端末でも同じ日記を使う'}</span></div><span class="chev">›</span></button><a class="nr" href="#follows"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg></span><div class="nm"><b>フォロー</b><span class="sub">今日の出来事を見せあう相手</span></div><span class="chev">›</span></a><a class="nr" href="#about"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/></svg></span><div class="nm"><b>きまり・使い方</b><span class="sub">こまったときに</span></div><span class="chev">›</span></a>${isOwner?'<a class="nr" href="#admin"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/></svg></span><div class="nm"><b>管理人</b><span class="sub">管理人だけに見えています</span></div><span class="chev">›</span></a>':''}</div>`}
      ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">番が来たら書く、交換日記。</p>
      <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>今日の出来事は、20時にいっせいに開封</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
      <div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
