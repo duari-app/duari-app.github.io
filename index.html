@@ -521,22 +521,36 @@ h1.big{font-size:32px}
 .fx.fxsend.on .fxp{animation:fxIn .45s cubic-bezier(.2,.8,.2,1) forwards,pgGo .75s 1.05s cubic-bezier(.5,0,.75,0) forwards;transform-origin:left center}
 @keyframes pgGo{0%{opacity:1;transform:none}40%{transform:rotateY(-35deg) translateX(10px)}100%{opacity:0;transform:rotateY(-80deg) translate(160px,-120px) scale(.5)}}
 .fx.fxsend.on .fxt{animation:fxIn .4s 1.35s forwards;transform:translateY(8px)}
-/* 本をひらく */
-.fx.fxbook{display:block;background:rgba(0,0,0,0)}.fx.fxbook.dim{background:rgba(0,0,0,.86)}
-.fx.fxbook .bk{position:absolute;transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1);perspective:1400px}
-.fx.fxbook .bkc{position:absolute;inset:0;width:100%;height:100%;transform-origin:6% 50%;transition:transform .65s cubic-bezier(.4,0,.2,1),opacity .2s .45s;backface-visibility:hidden;filter:drop-shadow(0 20px 30px rgba(0,0,0,.6))}
-.fx.fxbook.open .bkc{transform:rotateY(-165deg);opacity:0}
-.fx.fxbook .bkp{position:absolute;inset:3% 6% 4% 4%;border-radius:3px 8px 8px 3px;background:linear-gradient(90deg,#d9d0c0 0,#f4efe6 6%,#f7f2ea 100%);box-shadow:0 20px 50px rgba(0,0,0,.6);overflow:hidden;transition:inset .35s}
-.fx.fxbook.read .bkp{inset:0}
-.fx.fxbook .bkin{position:absolute;inset:0;overflow:auto;padding:22px 22px 30px 30px;color:#2b2522;opacity:0;transition:opacity .3s .1s;-webkit-overflow-scrolling:touch}
-.fx.fxbook.read .bkin{opacity:1}
-.fx.fxbook .bkh{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid rgba(60,40,30,.2);padding-bottom:10px;margin-bottom:4px}
-.fx.fxbook .bkh b{font-size:20px;font-weight:800}.fx.fxbook .bkh span{font-size:12px;color:#7a6d62}
-.fx.fxbook .mp{padding:14px 0;border-bottom:1px solid rgba(60,40,30,.12);font-size:15px;line-height:1.8}
-.fx.fxbook .mp img{width:100%;border-radius:8px;margin-bottom:6px}
-.fx.fxbook .mp p{margin:0}.fx.fxbook .memd{font-size:12px;color:#8a7d70!important;margin-bottom:2px!important}
+/* 本をひらく：1日1ページでめくる */
+.fx.fxbook{display:block;background:rgba(0,0,0,0);touch-action:none}.fx.fxbook.dim{background:rgba(0,0,0,.88)}
+.fx.fxbook .fly{position:absolute;transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),opacity .2s;filter:drop-shadow(0 20px 30px rgba(0,0,0,.6))}
+.fx.fxbook.flat .fly{opacity:0}
+.fx.fxbook .rd{position:absolute;perspective:1600px;opacity:0;transition:opacity .2s}
+.fx.fxbook.flat .rd{opacity:1}
+.fx.fxbook .lf{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.45,.05,.25,1),opacity .15s}
+.fx.fxbook .lf.nt{transition:none}
+.fx.fxbook .lf.turned{transform:rotateY(-178deg)}
+.fx.fxbook .lf.gone{opacity:0}
+.fx.fxbook .fr,.fx.fxbook .bk2{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:2px 8px 8px 2px;overflow:hidden}
+.fx.fxbook .bk2{transform:rotateY(180deg);background:#1a1a1b;border-radius:8px 2px 2px 8px}
+.fx.fxbook .bk2.pb{background:linear-gradient(270deg,#d8cfbf,#efe9df 10%,#f2ece2)}
+.fx.fxbook .cv .fr img{width:100%;height:100%;display:block}
+.fx.fxbook .cv .fr{box-shadow:0 24px 50px rgba(0,0,0,.6)}
+.fx.fxbook .pgx{background:linear-gradient(90deg,#d6cdbd 0,#efe9df 5%,#f6f1e8 14%,#f6f1e8);color:#2b2522;padding:26px 22px 30px 30px;box-shadow:0 24px 50px rgba(0,0,0,.55),inset -1px 0 0 rgba(0,0,0,.06)}
+.fx.fxbook .pgx::before{content:"";position:absolute;inset:86px 22px 40px 30px;background:repeating-linear-gradient(transparent 0 29px,rgba(120,100,70,.16) 29px 30px);pointer-events:none}
+.fx.fxbook .ph{font-size:24px;font-weight:800;letter-spacing:-.02em;padding-bottom:14px;border-bottom:1.5px solid #6b1726;margin-bottom:12px}
+.fx.fxbook .ph small{font-size:13px;font-weight:600;color:#8a7d70;margin-left:2px}
+.fx.fxbook .pgx p{position:relative;margin:0;font-size:15px;line-height:30px;white-space:pre-wrap;word-break:break-word}
+.fx.fxbook .pgx .pi{width:100%;max-height:42%;object-fit:cover;border-radius:6px;margin-bottom:8px;display:block}
+.fx.fxbook .pn{position:absolute;right:18px;bottom:12px;font-size:11px;color:#8a7d70}
+.fx.fxbook .end .pgx p.fin{margin-top:40px;text-align:center;color:#7a6d62;line-height:1.9}
+.fx.fxbook .lf::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(90deg,rgba(0,0,0,.35),transparent 60%);opacity:0;transition:opacity .35s}
+.fx.fxbook .lf.turned::after{opacity:1}
+.fx.fxbook .rdi{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;opacity:0;transition:opacity .3s .3s}
+.fx.fxbook.flat .rdi{opacity:1}
+.fx.fxbook .rdi b{font-size:15px;font-weight:700}.fx.fxbook .rdi span{font-size:11px;color:var(--sub)}
 .fx.fxbook .bkx{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s}
-.fx.fxbook.read .bkx{opacity:1}
+.fx.fxbook.flat .bkx{opacity:1}
 @media (prefers-reduced-motion: reduce){.fx *{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -548,7 +562,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797541272"></script>
+<script src="app.js?v=1797541519"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
