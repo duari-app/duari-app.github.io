@@ -1734,6 +1734,7 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
+insert into announcements(key,title,body,at,pushed) values ('2026-12-17-letter','今日の出来事が手紙になりました','便せんに書いて封をすると、手紙が三つ折りになって封筒に入り、スタンプで封ろうが押されます。','2026-12-17 21:40+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-anim','封をする・届ける・本をひらく','今日の出来事に封をするとき、ノートに日記を届けたとき、思い出の本をひらくときに、動きがつきました。思い出の本は黒い表紙になりました。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-profile','プロフィールが新しくなりました','写真と名前の下に、連続の日数・友だち・ノートの数が並びます。下の「思い出」は、今日の出来事が月ごとに1冊の日記帳になっていきます。通知やアカウントは、右上の歯車の「設定」から。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-lastnight','開封した日記は、次の20時まで読めます','20時にひらいた「今日の出来事」は、これまで夜12時で消えていましたが、次の日の20時まで読めるようになりました。ホームの「昨夜ひらいた分」から読めます。',now(),false) on conflict (key) do nothing;
@@ -1772,10 +1773,22 @@ create or replace function public.is_friend_txt(p text) returns boolean
 language plpgsql stable security definer set search_path = public as $$
 begin return public.is_friend(p::uuid); exception when others then return false; end $$;
 
+-- テストモードの「日付を進める」をサーバーの判定にも反映（2026-12-17）
+alter table public.admin_test add column if not exists off int not null default 0;
+create or replace function public._now() returns timestamptz
+language sql stable security definer set search_path = public as $$
+  select now() + make_interval(days => coalesce((select t.off from admin_test t where t.user_id = auth.uid()), 0))
+$$;
+create or replace function public.admin_test_off(p_off int) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  update admin_test set off = greatest(0, least(coalesce(p_off, 0), 365)) where user_id = auth.uid();
+end $$;
 create or replace function public._local_day(p_tz text) returns date
 language plpgsql stable set search_path = public as $$
-begin return (now() at time zone coalesce(nullif(p_tz, ''), 'Asia/Tokyo'))::date;
-exception when others then return (now() at time zone 'Asia/Tokyo')::date; end $$;
+begin return (_now() at time zone coalesce(nullif(p_tz, ''), 'Asia/Tokyo'))::date;
+exception when others then return (_now() at time zone 'Asia/Tokyo')::date; end $$;
 
 create or replace function public.post_today(p_body text, p_photo text default null, p_tz text default null) returns void
 language plpgsql security definer set search_path = public as $$
@@ -1862,7 +1875,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d0 date; op boolean; w boolean;
 begin
   if me is null then return; end if;
-  begin lt := now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := now() at time zone vtz; end;
+  begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d0 := lt::date;
   w := exists(select 1 from daily_posts x where x.author = me and x.day = d0);
   op := w and lt::time >= time '20:00';
@@ -1883,7 +1896,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d1 date; w boolean;
 begin
   if me is null then return; end if;
-  begin lt := now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := now() at time zone vtz; end;
+  begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   if lt::time >= time '20:00' then return; end if;
   d1 := lt::date - 1;
   w := exists(select 1 from daily_posts x where x.author = me and x.day = d1);
@@ -1925,7 +1938,7 @@ declare me uuid := _me(); f uuid; i int; n int := 0; d0 date; nm text; lm uuid; 
 begin
   perform _need_admin();
   if not exists(select 1 from admin_test where user_id = me) then raise exception 'テストモードをオンにしてください'; end if;
-  d0 := (now() at time zone coalesce(nullif(p_tz,''), (select tz from profiles where id = me), 'Asia/Tokyo'))::date;
+  d0 := (_now() at time zone coalesce(nullif(p_tz,''), (select tz from profiles where id = me), 'Asia/Tokyo'))::date;
   p_n := greatest(1, least(coalesce(p_n,1), 60));
   if p_what = 'friends' then
     for i in 1..p_n loop f := _fake(floor(random()*5)::int);
