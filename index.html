@@ -357,18 +357,28 @@ h1.big{font-size:32px}
 .logo .lgt{font-weight:800;font-size:20px;letter-spacing:-.03em;color:var(--ink)}
 .tabbar a.wbtn span{background:#141213;box-shadow:0 0 0 5px var(--bg),0 0 0 6px rgba(255,255,255,.08),0 8px 26px rgba(196,40,63,.35)}
 .wbtn span .mk{width:44px;height:44px;display:block}
-#tour .seal .core{inset:18px;background:none;box-shadow:none;border-radius:0;animation:rkf 3.2s ease-in-out infinite}
+#tour .seal:not(.ill) .ring,#tour .seal:not(.ill) .sparks{display:none}
+#tour .seal .core{inset:18px;background:none;box-shadow:none;border-radius:0;overflow:visible;transform:none;animation:rkf 3.2s ease-in-out infinite}
 @keyframes rkf{50%{transform:translateY(-6px)}}
-#tour .seal .core img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
-#tour .seal .core .rk{transform:scale(calc(1 + var(--p)*.06)) scaleY(calc(1 - var(--p)*.6));opacity:calc(1 - (var(--p) - .45)*4);filter:drop-shadow(0 14px 30px rgba(196,40,63,.35))}
-#tour .seal .core .wx{opacity:calc((var(--p) - .3)*3.5);transform:scale(calc(1.3 - var(--p)*.3));filter:drop-shadow(0 10px 24px rgba(0,0,0,.6))}
+#tour .seal.hold .core,#tour .seal.ready .core,#tour .seal.pop .core{animation:none;transform:none}
+#tour .seal .core img{position:absolute;pointer-events:none;-webkit-user-drag:none}
+#tour .seal .core .rk,#tour .seal .core .wx{inset:0;width:100%;height:100%;object-fit:contain}
+#tour .seal{--q:clamp(0,calc(var(--p)/.72),1);--s:clamp(0,calc((var(--p) - .72)/.28),1)}
+#tour .seal .core .rk{transform-origin:50% 60%;transform:scale(calc(1 + var(--s)*.08),calc(1 - var(--s)*.45));filter:drop-shadow(0 14px 30px rgba(196,40,63,.3))}
+#tour .seal .core .wx{opacity:0;inset:-14px;width:calc(100% + 28px);height:calc(100% + 28px);filter:drop-shadow(0 12px 22px rgba(0,0,0,.7))}
+#tour .seal .core .stp{left:50%;width:150px;margin-left:-75px;bottom:calc(50% - 34px);transform-origin:50% 100%;opacity:clamp(0,calc(var(--p)*10),1);
+ transform:translateY(calc((1 - var(--q))*-170px - var(--s)*-6px)) scale(calc(1.06 - var(--q)*.06));filter:drop-shadow(0 calc(30px - var(--q)*22px) calc(26px - var(--q)*16px) rgba(0,0,0,.75))}
 #tour .seal .core .wx.l{clip-path:polygon(0 0,52% 0,46% 38%,54% 60%,47% 100%,0 100%)}
 #tour .seal .core .wx.r{clip-path:polygon(52% 0,100% 0,100% 100%,47% 100%,54% 60%,46% 38%)}
-#tour .seal.pop .core{animation:none}
-#tour .seal.pop .core .rk{opacity:0}
-#tour .seal.pop .core .wx{opacity:1;transition:transform .5s cubic-bezier(.2,.8,.3,1),opacity .5s ease-in .1s}
-#tour .seal.pop .core .wx.l{transform:translate(-26px,8px) rotate(-16deg);opacity:0}
-#tour .seal.pop .core .wx.r{transform:translate(26px,8px) rotate(16deg);opacity:0}
+#tour .seal.pop .core .rk{opacity:0;transition:opacity .08s}
+#tour .seal.pop .core .stp{animation:stUp .5s .16s cubic-bezier(.5,0,.2,1) both}
+@keyframes stUp{from{transform:translateY(6px);opacity:1}65%{opacity:1}to{transform:translateY(-210px) scale(1.06);opacity:0}}
+#tour .seal.pop .core .wx{animation:wxIn .42s cubic-bezier(.2,1.5,.4,1) both}
+#tour .seal.pop .core .wx.l{animation:wxIn .42s cubic-bezier(.2,1.5,.4,1) both,crL .5s .78s cubic-bezier(.3,0,.6,1) forwards}
+#tour .seal.pop .core .wx.r{animation:wxIn .42s cubic-bezier(.2,1.5,.4,1) both,crR .5s .78s cubic-bezier(.3,0,.6,1) forwards}
+@keyframes wxIn{from{opacity:1;transform:scale(.55,.4)}to{opacity:1;transform:none}}
+@keyframes crL{from{opacity:1;transform:none}to{opacity:0;transform:translate(-34px,14px) rotate(-18deg)}}
+@keyframes crR{from{opacity:1;transform:none}to{opacity:0;transform:translate(34px,14px) rotate(18deg)}}
 .dmk2{display:block;animation:rkf 3.2s ease-in-out infinite;filter:drop-shadow(0 10px 22px rgba(196,40,63,.3))}
 @media (prefers-reduced-motion:reduce){.dmk2,#tour .seal .core{animation:none!important}}
 </style>
@@ -381,7 +391,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797499568"></script>
+<script src="app.js?v=1797499973"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>

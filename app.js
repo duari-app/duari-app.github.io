@@ -1217,18 +1217,18 @@ function showTour(){
      <div class="tbody sl-n">
       ${ILL[ic]?`<div class="seal ill" role="button" tabindex="0" aria-label="次へ">${ILL[ic]}<div class="hbar"><i></i></div><div class="sparks">${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${110+(k%3)*24}px"></i>`).join('')}</div></div>`:`<div class="seal" role="button" tabindex="0" aria-label="${last?'はじめる':'次へ'}">
        <svg class="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" class="rbg"/><circle cx="100" cy="100" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
-       <div class="core"><img class="rk" src="mark.png" alt=""><img class="wx l" src="wax.webp" alt=""><img class="wx r" src="wax.webp" alt=""></div>
+       <div class="core"><img class="rk" src="mark.png" alt=""><img class="wx l" src="wax.webp" alt=""><img class="wx r" src="wax.webp" alt=""><img class="stp" src="stamp.webp" alt=""></div>
        <div class="sparks">${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${70+(k%3)*22}px"></i>`).join('')}</div>
       </div>`}
       <h1>${t}</h1><p>${b}</p></div>
      <div class="thint">${last?'どこでも長押しで、はじめる':'どこでも長押しで、次へ'}</div>`;
     const seal=el.querySelector('.seal'),rg=el.querySelector('.rfg'),hint=el.querySelector('.thint');let t0=0,raf=0,lastTick=0,done=false,ready=false;
-    const DUR=900;
+    const DUR=1100;
     const tick=now=>{const p=Math.min(1,(now-t0)/DUR);if(rg)rg.style.strokeDashoffset=C*(1-p);seal.style.setProperty('--p',p);
       const gap=150-110*p;if(navigator.vibrate&&now-lastTick>gap){lastTick=now;navigator.vibrate(8)}
       if(p>=1){pop();return}
       raf=requestAnimationFrame(tick)};
-    const pop=()=>{done=true;hap(3);seal.classList.remove('hold','ready');seal.classList.add('pop');setTimeout(()=>{if(last)close();else{i++;draw()}},520)};
+    const pop=()=>{done=true;hap(3);seal.classList.remove('hold','ready');seal.classList.add('pop');setTimeout(()=>{if(last)close();else{i++;draw()}},seal.classList.contains('ill')?520:1320)};
     const down=e=>{if(done)return;e.preventDefault();seal.classList.add('hold');t0=performance.now();lastTick=0;ready=false;raf=requestAnimationFrame(tick)};
     const up=e=>{if(done)return;cancelAnimationFrame(raf);if(ready&&e&&e.type==='pointerup'){pop();return}ready=false;seal.classList.remove('ready');hint.textContent=last?'どこでも長押しで、はじめる':'どこでも長押しで、次へ';seal.classList.remove('hold');seal.style.setProperty('--p',0);if(rg){rg.style.transition='stroke-dashoffset .3s';rg.style.strokeDashoffset=C;setTimeout(()=>rg.style.transition='',300)}};
     el.onpointerdown=e=>{if(e.target.closest('.tskip'))return;down(e)};el.onpointerup=up;el.onpointercancel=up;
