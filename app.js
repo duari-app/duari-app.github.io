@@ -985,7 +985,8 @@ async function openBook(btn,items,label,md){
   const wd='日月火水木金土';const dl=x=>{const [yy,mm,dd]=String(x.day).split('-');const t=new Date(+yy,+mm-1,+dd);return `${+mm}月${+dd}日<small>（${wd[t.getDay()]}）</small>`};
   const leaves=[`<div class="lf cv" style="z-index:${n+2}"><div class="fr"><img src="bookf-${m}.webp" alt=""></div><div class="bk2"></div></div>`]
     .concat(L.map((x,k)=>`<div class="lf" style="z-index:${n+1-k}"><div class="fr pgx"><div class="ph">${dl(x)}</div>${x.photo&&src(x.photo)?`<img class="pi" src="${esc(src(x.photo))}" alt="">`:''}<p>${esc(x.body)}</p><span class="pn">${k+1}</span></div><div class="bk2 pb"></div></div>`)).join('');
-  const d=fxLayer(`<img class="fly" src="${esc(img.getAttribute('src'))}" alt="" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px">
+  const T0=`translate(${r.left-X0}px,${r.top-Y}px) scale(${r.width/W},${r.height/H})`;
+  const d=fxLayer(`<div class="fly" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px;transform:${T0}"><img class="fa" src="${esc(img.getAttribute('src'))}" alt=""><img class="fb" src="bookf-${m}.webp" alt=""></div>
     <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}ページ書きました。</p></div></div>${leaves}</div>
     <div class="rdi" style="top:${Y+H+18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx" aria-label="閉じる">${IC.close}</button>`,'fxbook');
   img.style.visibility='hidden';const fly=d.querySelector('.fly'),rd=d.querySelector('.rd'),lf=[...rd.querySelectorAll('.lf:not(.end)')];
@@ -994,11 +995,11 @@ async function openBook(btn,items,label,md){
   const back=k=>{const e=lf[k];e.style.zIndex=400+k;e.classList.remove('turned');e._t=setTimeout(()=>{e.style.zIndex=n+2-k},720)};
   const next=()=>{if(at>n)return;turn(at);at++;lab();try{hap(1)}catch(e){}};
   const prev=()=>{if(at<=0)return;at--;back(at);lab();try{hap(1)}catch(e){}};
-  await wait(20);d.classList.add('dim');Object.assign(fly.style,{left:X0+'px',top:Y+'px',width:W+'px',height:H+'px'});
-  await wait(RM?0:470);d.classList.add('flat');await wait(RM?0:200);rd.classList.add('slide');rd.style.left=X+'px';lab();next();
+  const ap=$('#app');ap&&ap.classList.add('recede');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));d.classList.add('dim','go');fly.style.transform='none';
+  await wait(RM?0:560);d.classList.add('flat');rd.classList.add('slide');rd.style.left=X+'px';lab();next();
   let sx=null;rd.onpointerdown=e=>{sx=e.clientX};rd.onpointerup=e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(dx<-30)next();else if(dx>30)prev();else (e.clientX-X>W*.25?next:prev)()};
   const close=async()=>{lf.forEach((e,k)=>{e.classList.add('nt');e.classList.remove('turned');e.style.zIndex=n+2-k});rd.classList.remove('slide');rd.style.left=X0+'px';at=0;
-    d.classList.remove('flat');await wait(RM?0:200);const r2=img.getBoundingClientRect();Object.assign(fly.style,{left:r2.left+'px',top:r2.top+'px',width:r2.width+'px',height:r2.height+'px'});d.classList.remove('dim');await wait(RM?0:460);img.style.visibility='';d.remove()};
+    await wait(RM?0:60);d.classList.remove('flat');await wait(RM?0:120);const r2=img.getBoundingClientRect();d.classList.remove('go');fly.style.transform=`translate(${r2.left-X0}px,${r2.top-Y}px) scale(${r2.width/W},${r2.height/H})`;d.classList.remove('dim');ap&&ap.classList.remove('recede');await wait(RM?0:560);img.style.visibility='';d.remove()};
   d.querySelector('.bkx').onclick=close;d.onclick=e=>{if(e.target===d)close()};
 }
 /* ---------- report ---------- */
