@@ -523,9 +523,16 @@ h1.big{font-size:32px}
 .fx.fxsend.on .fxt{animation:fxIn .4s 1.35s forwards;transform:translateY(8px)}
 /* 本をひらく：1日1ページでめくる */
 .fx.fxbook{display:block;background:rgba(0,0,0,0);touch-action:none}.fx.fxbook.dim{background:rgba(0,0,0,.88)}
-.fx.fxbook .fly{position:absolute;transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),opacity .2s;filter:drop-shadow(0 20px 30px rgba(0,0,0,.6))}
+.fx.fxbook{transition:background .55s ease}
+.fx.fxbook .fly{position:absolute;transform-origin:0 0;will-change:transform;transition:transform .56s cubic-bezier(.22,.8,.24,1),opacity .15s}
+.fx.fxbook .fly img{position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .5s ease}
+.fx.fxbook .fly .fa{filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}
+.fx.fxbook .fly .fb{opacity:0;box-shadow:0 24px 50px rgba(0,0,0,.6);border-radius:2px 8px 8px 2px}
+.fx.fxbook.go .fly .fa{opacity:0}.fx.fxbook.go .fly .fb{opacity:1}
+#app{transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .55s,filter .55s}
+#app.recede{transform:scale(.94);opacity:.35;filter:blur(2px)}
 .fx.fxbook.flat .fly{opacity:0}
-.fx.fxbook .rd{position:absolute;perspective:1600px;opacity:0;transition:opacity .2s}
+.fx.fxbook .rd{position:absolute;perspective:1600px;opacity:0;transition:opacity .08s}
 .fx.fxbook.flat .rd{opacity:1}
 .fx.fxbook .lf{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.45,.05,.25,1),opacity .15s}
 .fx.fxbook .lf.nt{transition:none}
@@ -563,7 +570,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797541775"></script>
+<script src="app.js?v=1797541918"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
