@@ -1732,6 +1732,7 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
+insert into announcements(key,title,body,at,pushed) values ('2026-12-17-lastnight','開封した日記は、次の20時まで読めます','20時にひらいた「今日の出来事」は、これまで夜12時で消えていましたが、次の日の20時まで読めるようになりました。開封タブの「昨夜ひらいた分」から読めます。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-icon','アイコンが新しくなりました','ねじれた二色の輪が、Duariの新しい印です。ようこそ案内では、輪を長押しすると封ろうになって、割れてひらきます。ホーム画面のアイコンは、一度消して追加し直すと切りかわります。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-mailcode','メールの確認コード','アカウントをつくるとき、メールに届く6けたの数字で確認するようになりました。パスワードを忘れても、ログイン画面の「パスワードを忘れた」から決め直せます。迷惑メールに入っていないかも見てください。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-account','メールのアカウント','「プロフィール」→「ほかの端末でも使う」で、メールとパスワードのアカウントにできます。今までの記録はそのまま。Safariとホーム画面、機種変更でも同じDuariが使えます。',now(),false) on conflict (key) do nothing;
@@ -1869,6 +1870,29 @@ begin
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.at desc;
 end $$;
+
+-- 昨夜ひらいた分：次の20時まで読める（2026-12-17 ユーザー決定）
+create or replace function public.last_night(p_tz text default null)
+returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d1 date; w boolean;
+begin
+  if me is null then return; end if;
+  begin lt := now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := now() at time zone vtz; end;
+  if lt::time >= time '20:00' then return; end if;
+  d1 := lt::date - 1;
+  w := exists(select 1 from daily_posts x where x.author = me and x.day = d1);
+  return query
+  select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
+    case when w then x.body end, case when w then x.photo end, w, w, x.author = me
+  from daily_posts x left join profiles pr on pr.id = x.author
+  where x.day = d1 and not x.hidden and can_see_today(x.author)
+    and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
+  order by (x.author = me) desc, x.at desc;
+end $$;
+grant execute on function public.last_night(text) to authenticated;
+revoke execute on function public.last_night(text) from anon, public;
 
 -- 書いた日（つづけた日数とカレンダー用）
 create or replace function public.my_days(p_tz text default null) returns setof date
