@@ -980,24 +980,24 @@ window.DuariFx={sealFx:t=>sealFx(t),sendFx:t=>sendFx(t)};
 async function openBook(btn,items,label,md){
   const img=btn.querySelector('img'),r=img.getBoundingClientRect(),m=+btn.dataset.k.split('-')[1];
   const L=[...items].sort((a,b)=>String(a.day)<String(b.day)?-1:1);const n=L.length;
-  let W=Math.min(innerWidth-56,360),H=W/.744;if(H>innerHeight-210){H=innerHeight-210;W=H*.744}
-  const X=(innerWidth-W)/2,Y=Math.max(70,(innerHeight-H)/2-24);
+  let W=Math.min(innerWidth*.76,380),H=W/.744;if(H>innerHeight-210){H=innerHeight-210;W=H*.744}
+  const X0=(innerWidth-W)/2,X=Math.min(innerWidth-W-14,X0+W*.42),Y=Math.max(70,(innerHeight-H)/2-24);
   const wd='日月火水木金土';const dl=x=>{const [yy,mm,dd]=String(x.day).split('-');const t=new Date(+yy,+mm-1,+dd);return `${+mm}月${+dd}日<small>（${wd[t.getDay()]}）</small>`};
   const leaves=[`<div class="lf cv" style="z-index:${n+2}"><div class="fr"><img src="bookf-${m}.webp" alt=""></div><div class="bk2"></div></div>`]
     .concat(L.map((x,k)=>`<div class="lf" style="z-index:${n+1-k}"><div class="fr pgx"><div class="ph">${dl(x)}</div>${x.photo&&src(x.photo)?`<img class="pi" src="${esc(src(x.photo))}" alt="">`:''}<p>${esc(x.body)}</p><span class="pn">${k+1}</span></div><div class="bk2 pb"></div></div>`)).join('');
   const d=fxLayer(`<img class="fly" src="${esc(img.getAttribute('src'))}" alt="" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px">
-    <div class="rd" style="left:${X}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}ページ書きました。</p></div></div>${leaves}</div>
+    <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}ページ書きました。</p></div></div>${leaves}</div>
     <div class="rdi" style="top:${Y+H+18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx" aria-label="閉じる">${IC.close}</button>`,'fxbook');
   img.style.visibility='hidden';const fly=d.querySelector('.fly'),rd=d.querySelector('.rd'),lf=[...rd.querySelectorAll('.lf:not(.end)')];
   let at=0;const lab=()=>{const e=d.querySelector('#rdN');if(e)e.innerHTML=at===0?esc(label):at>n?'おしまい':`${at} / ${n}`};
-  const turn=k=>{const e=lf[k];e.classList.remove('gone');e.classList.add('turned');setTimeout(()=>{if(e.classList.contains('turned'))e.classList.add('gone')},720)};
-  const back=k=>{const e=lf[k];e.classList.remove('gone');requestAnimationFrame(()=>e.classList.remove('turned'))};
+  const turn=k=>{const e=lf[k];clearTimeout(e._t);e.style.zIndex=200+k;e.style.setProperty('--o',k);e.classList.add('turned')};
+  const back=k=>{const e=lf[k];e.style.zIndex=400+k;e.classList.remove('turned');e._t=setTimeout(()=>{e.style.zIndex=n+2-k},720)};
   const next=()=>{if(at>n)return;turn(at);at++;lab();try{hap(1)}catch(e){}};
   const prev=()=>{if(at<=0)return;at--;back(at);lab();try{hap(1)}catch(e){}};
-  await wait(20);d.classList.add('dim');Object.assign(fly.style,{left:X+'px',top:Y+'px',width:W+'px',height:H+'px'});
-  await wait(RM?0:470);d.classList.add('flat');await wait(RM?0:220);lab();next();
-  let sx=null;rd.onpointerdown=e=>{sx=e.clientX};rd.onpointerup=e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(dx<-30)next();else if(dx>30)prev();else (e.clientX-X>W*.4?next:prev)()};
-  const close=async()=>{lf.forEach(e=>{e.classList.add('nt');e.classList.remove('turned','gone')});at=0;
+  await wait(20);d.classList.add('dim');Object.assign(fly.style,{left:X0+'px',top:Y+'px',width:W+'px',height:H+'px'});
+  await wait(RM?0:470);d.classList.add('flat');await wait(RM?0:200);rd.classList.add('slide');rd.style.left=X+'px';lab();next();
+  let sx=null;rd.onpointerdown=e=>{sx=e.clientX};rd.onpointerup=e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(dx<-30)next();else if(dx>30)prev();else (e.clientX-X>W*.25?next:prev)()};
+  const close=async()=>{lf.forEach((e,k)=>{e.classList.add('nt');e.classList.remove('turned');e.style.zIndex=n+2-k});rd.classList.remove('slide');rd.style.left=X0+'px';at=0;
     d.classList.remove('flat');await wait(RM?0:200);const r2=img.getBoundingClientRect();Object.assign(fly.style,{left:r2.left+'px',top:r2.top+'px',width:r2.width+'px',height:r2.height+'px'});d.classList.remove('dim');await wait(RM?0:460);img.style.visibility='';d.remove()};
   d.querySelector('.bkx').onclick=close;d.onclick=e=>{if(e.target===d)close()};
 }
