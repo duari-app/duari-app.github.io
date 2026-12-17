@@ -32,6 +32,7 @@ const hue=id=>{let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;re
 const left=ms=>{const h=Math.floor(ms/36e5),m=Math.ceil(ms%36e5/6e4);return h?`${h}時間${m}分`:`${m}分`};
 const when=t=>{if(!t)return '';const d=new Date(t),n=new Date();if(ymd(d)===ymd(n))return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');const y=new Date(n);y.setDate(n.getDate()-1);if(ymd(d)===ymd(y))return '昨日';return `${d.getMonth()+1}/${d.getDate()}`};
 const IC={
+ home:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3.5 10.6 12 3.5l8.5 7.1V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z" fill="currentColor"/></svg>',
  moon:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>',
  note:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" fill="currentColor"/><path d="M5 17a3 3 0 0 1 3-3h11" stroke="var(--bg)" stroke-width="1.6" fill="none"/></svg>',
  pin:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>',
@@ -120,9 +121,9 @@ function sheet(items){
   $('#sheetBox').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{close();items[+b.dataset.i].go()});
 }
 function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
-const TN='開封';
+const TN='ホーム';
 function tabs(on){
-  const t=[['home',TN,IC.moon],['shelf','ノート',IC.note],['write','',''],['places','みんなの日記',IC.pin],['me','プロフィール',IC.user]];
+  const t=[['home',TN,IC.home],['shelf','ノート',IC.note],['write','',''],['places','みんなの日記',IC.pin],['me','プロフィール',IC.user]];
   const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
   $('#tabbar').innerHTML=t.map(([k,l,ic])=>k==='write'?`<a href="#write" class="wbtn" aria-label="書く"><span>${IC.dmark}</span></a>`:`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places')?'<span class="bd"></span>':''}</a>`).join('');
   $('#tabbar').hidden=!on;
@@ -276,7 +277,7 @@ async function openHome(){
   tabs('home');
   if(!ready||!me)return;
   let tn=[],ln=[];
-  const tcard=x=>`<div class="tnc${x.mine?' me':''}">${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax">${IC.dmark}</span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}</div></div>`;
+  const tcard=x=>`<div class="tnc${x.mine?' me':''}">${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax"><img src="wax-a.webp" alt=""></span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}</div></div>`;
   const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     $('#hm').innerHTML=`<div class="cdn"><div class="k">開封まで</div><div class="t" id="cdT">${cd()}</div><div class="d">${tw?'封をしました。20:00にみんなでひらきます':'今日の出来事を書くと、20:00に読めます'}</div>${tw?'':'<a class="btn" href="#today" style="margin-top:12px;text-decoration:none">今日の出来事を書く</a>'}</div>

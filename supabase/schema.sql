@@ -1732,7 +1732,7 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
-insert into announcements(key,title,body,at,pushed) values ('2026-12-17-lastnight','開封した日記は、次の20時まで読めます','20時にひらいた「今日の出来事」は、これまで夜12時で消えていましたが、次の日の20時まで読めるようになりました。開封タブの「昨夜ひらいた分」から読めます。',now(),false) on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values ('2026-12-17-lastnight','開封した日記は、次の20時まで読めます','20時にひらいた「今日の出来事」は、これまで夜12時で消えていましたが、次の日の20時まで読めるようになりました。ホームの「昨夜ひらいた分」から読めます。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-icon','アイコンが新しくなりました','ねじれた二色の輪が、Duariの新しい印です。ようこそ案内では、輪を長押しすると封ろうになって、割れてひらきます。ホーム画面のアイコンは、一度消して追加し直すと切りかわります。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-mailcode','メールの確認コード','アカウントをつくるとき、メールに届く6けたの数字で確認するようになりました。パスワードを忘れても、ログイン画面の「パスワードを忘れた」から決め直せます。迷惑メールに入っていないかも見てください。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-account','メールのアカウント','「プロフィール」→「ほかの端末でも使う」で、メールとパスワードのアカウントにできます。今までの記録はそのまま。Safariとホーム画面、機種変更でも同じDuariが使えます。',now(),false) on conflict (key) do nothing;
