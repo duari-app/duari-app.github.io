@@ -275,19 +275,21 @@ async function openHome(){
   }
   tabs('home');
   if(!ready||!me)return;
-  let tn=[];
+  let tn=[],ln=[];
+  const tcard=x=>`<div class="tnc${x.mine?' me':''}">${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax">${IC.dmark}</span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}</div></div>`;
   const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     $('#hm').innerHTML=`<div class="cdn"><div class="k">開封まで</div><div class="t" id="cdT">${cd()}</div><div class="d">${tw?'封をしました。20:00にみんなでひらきます':'今日の出来事を書くと、20:00に読めます'}</div>${tw?'':'<a class="btn" href="#today" style="margin-top:12px;text-decoration:none">今日の出来事を書く</a>'}</div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">交換日記の申しこみが${asksN}件あります</a>`:''}
+      ${ln.length?`<div class="sec">昨夜ひらいた分<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
       <div class="sec">今日のみんな${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
-      ${tn.length?`<div class="tng${tn[0].opened?' op':''}">${tn.slice(0,4).map(x=>`<div class="tnc${x.mine?' me':''}">${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax">${IC.dmark}</span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}</div></div>`).join('')}</div>
+      ${tn.length?`<div class="tng${tn[0].opened?' op':''}">${tn.slice(0,4).map(tcard).join('')}</div>
       ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}<p class="tnn">${tn[0].opened?'今日の封がひらきました':tw?'20:00に、いっせいにひらきます':'友だちの今日は、あなたも書くと読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}e.textContent=cd()},1000);
     tabs('home')};
   draw();
-  try{await Promise.all([refreshInfo(),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
+  try{await Promise.all([refreshInfo(),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{}),rpc('last_night',{p_tz:myTz||null}).then(async r=>{ln=r||[];await sign(ln.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
   draw();refreshTop();const bl=document.querySelector('.nav .bell');if(bl&&asksN&&!bl.querySelector('.bd'))bl.insertAdjacentHTML('beforeend','<span class="bd"></span>');
   unsub.push(live([['diary_members','user_id=eq.'+me],['pages'],['diaries']],async()=>{if(view!=='home')return;try{await refreshInfo();draw()}catch(e){}}));
 }
