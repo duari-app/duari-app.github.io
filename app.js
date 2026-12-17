@@ -985,6 +985,7 @@ function testCard(){
    <button class="btn sub" id="tPair">2人のテストノートを作る</button>
    <button class="btn sub" id="tGrp">3人のテストノートを作る</button>
    <button class="btn sub" id="tWait">知らない人の待ちを作る（テスト相手）</button>
+   <div class="sec" style="margin:8px 0 0">なんでも作る</div><div class="tdos"><button class="tdo" data-td="friends" data-n="3"><b>テスト友だちを3人作る</b><span>おたがいフォロー</span></button><button class="tdo" data-td="follower" data-n="1"><b>フォローされる</b><span>片方だけのフォロー</span></button><button class="tdo" data-td="today" data-n="1"><b>友だちが今日の出来事を書く</b><span>ホームの封</span></button><button class="tdo" data-td="yesterday" data-n="1"><b>友だちが昨日の出来事を書く</b><span>昨夜ひらいた分</span></button><button class="tdo" data-td="mine_today" data-n="1"><b>自分の今日の出来事を書く</b><span>開封のテスト</span></button><button class="tdo" data-td="mine" data-n="14"><b>自分の出来事を過去14日分</b><span>連続日数・思い出の本</span></button><button class="tdo" data-td="ask" data-n="1"><b>交換日記の申しこみが届く</b><span>ベルとホーム</span></button><button class="tdo" data-td="react" data-n="3"><b>リアクションが届く</b><span>自分の日記に</span></button><button class="tdo" data-td="lmnotes" data-n="3"><b>みんなの日記に3件置く</b><span>最後に書いた場所</span></button></div>
    <div class="sec" style="margin:8px 0 0">日付（あなたの画面だけ）：${TOFF?TOFF+'日後':'今日'}</div>
    <div class="row" style="gap:8px"><button class="btn sub" id="tP1" style="flex:1">1日進める</button><button class="btn sub" id="tP7" style="flex:1">7日進める</button><button class="btn sub" id="tP0" style="flex:1" ${TOFF?'':'disabled'}>もとに戻す</button></div>
    <button class="btn sub red" id="tClr" style="color:#d70015">テスト用のデータを全部消す</button>`:''}</div>`;
@@ -998,6 +999,7 @@ function bindTest(act){
   $('#tPair')&&($('#tPair').onclick=()=>act(async()=>{const r=await rpc('admin_make_test',{p_n:2,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},'2人のテストノートを作りました'));
   $('#tGrp')&&($('#tGrp').onclick=()=>act(async()=>{const r=await rpc('admin_make_test',{p_n:3,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},'3人のテストノートを作りました'));
   $('#tWait')&&($('#tWait').onclick=()=>act(()=>rpc('admin_make_wait'),'テスト相手が待っています'));
+  document.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>act(async()=>{const m=await rpc('admin_test_do',{p_what:x.dataset.td,p_n:+x.dataset.n,p_tz:myTz||null});toast(m);await loadDays().catch(()=>{})},''));
   $('#tP1')&&($('#tP1').onclick=()=>setOff(TOFF+1));$('#tP7')&&($('#tP7').onclick=()=>setOff(TOFF+7));$('#tP0')&&($('#tP0').onclick=()=>setOff(0));
   $('#tClr')&&($('#tClr').onclick=async()=>{if(await ask('<b>テスト用のデータを全部消しますか？</b>テストノートとテスト相手が消えます。本物のノートは消えません。','消す',{red:true}))act(async()=>{const n=await rpc('admin_clear_test');toast(n+'冊のテストノートとテスト相手を消しました')},'消しました')});
 }

@@ -928,6 +928,7 @@ language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   perform _need_admin();
+  perform _clear_test_extra();
   delete from match_waits where by_user in (select id from profiles where is_test);
   with x as (delete from diaries where is_test returning 1) select count(*) into n from x;
   delete from diary_members where user_id in (select id from profiles where is_test);
@@ -1390,6 +1391,7 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); st timestamptz; nd int := 0; np int := 0; nm int := 0; nr int := 0;
 begin
   perform _need_admin();
+  perform _clear_test_extra();
   select started_at into st from admin_test where user_id = me;
   -- テスト相手・テストノートに関わるもの
   delete from reports where diary_id in (select id from diaries where is_test)
@@ -1900,6 +1902,79 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.my_posts() from public, anon;
 grant execute on function public.my_posts() to authenticated;
+
+-- ---------- 管理人のテスト：なんでも作れる ----------
+alter table public.daily_posts add column if not exists is_test boolean not null default false;
+create or replace function public._clear_test_extra() returns void
+language sql security definer set search_path = public as $$
+  delete from daily_posts where is_test or author in (select id from profiles where is_test);
+  delete from follows where follower in (select id from profiles where is_test) or followee in (select id from profiles where is_test);
+  delete from restricts where owner in (select id from profiles where is_test) or target in (select id from profiles where is_test);
+  delete from landmark_notes where author in (select id from profiles where is_test);
+  delete from lm_reactions where user_id in (select id from profiles where is_test);
+  delete from page_reactions where user_id in (select id from profiles where is_test);
+$$;
+revoke all on function public._clear_test_extra() from public, anon, authenticated;
+
+create or replace function public.admin_test_do(p_what text, p_n int default 1, p_tz text default null) returns text
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); f uuid; i int; n int := 0; d0 date; nm text; lm uuid; pg bigint; nt uuid;
+  bodies text[] := array['駅前のパン屋で新作のクロワッサン。','雨。図書館で課題をやっつけた。','友だちと夜まで公園でしゃべってた','バイト帰りの夕焼けがきれいだった','部活の試合、ぎりぎりで勝った！','昼寝しすぎて夜ねむれない','新しい曲をずっとリピートしてる','カレーを作ったら作りすぎた','電車で寝過ごして2駅もどった','久しぶりに地元の友だちに会えた'];
+  kinds text[] := array['heart','good','laugh','wow','sad'];
+begin
+  perform _need_admin();
+  if not exists(select 1 from admin_test where user_id = me) then raise exception 'テストモードをオンにしてください'; end if;
+  d0 := (now() at time zone coalesce(nullif(p_tz,''), (select tz from profiles where id = me), 'Asia/Tokyo'))::date;
+  p_n := greatest(1, least(coalesce(p_n,1), 60));
+  if p_what = 'friends' then
+    for i in 1..p_n loop f := _fake(floor(random()*5)::int);
+      insert into follows(follower, followee) values (me, f), (f, me) on conflict do nothing; n := n + 1; end loop;
+    return n || '人のテスト友だち（おたがいフォロー）を作りました';
+  elsif p_what = 'follower' then
+    for i in 1..p_n loop f := _fake(floor(random()*5)::int);
+      insert into follows(follower, followee) values (f, me) on conflict do nothing; n := n + 1; end loop;
+    return n || '人のテスト相手があなたをフォローしました';
+  elsif p_what in ('today','yesterday') then
+    for f in select p.id from profiles p where p.is_test and exists(select 1 from follows a where a.follower = me and a.followee = p.id)
+        and exists(select 1 from follows b where b.follower = p.id and b.followee = me) loop
+      insert into daily_posts(author, day, body, is_test) values (f, case when p_what = 'today' then d0 else d0 - 1 end, bodies[1 + floor(random()*10)::int], true)
+        on conflict (author, day) do nothing;
+      n := n + 1; end loop;
+    if n = 0 then raise exception '先に「テスト友だちを作る」を押してください'; end if;
+    return n || '人のテスト友だちが' || case when p_what = 'today' then '今日' else '昨日' end || 'の出来事を書きました';
+  elsif p_what = 'mine' then
+    for i in 1..p_n loop
+      insert into daily_posts(author, day, body, is_test) values (me, d0 - i, bodies[1 + floor(random()*10)::int], true) on conflict (author, day) do nothing;
+      get diagnostics n = row_count; end loop;
+    return 'あなたの今日の出来事を、昨日から' || p_n || '日分作りました（連続日数と思い出の本に出ます）';
+  elsif p_what = 'mine_today' then
+    insert into daily_posts(author, day, body, is_test) values (me, d0, bodies[1 + floor(random()*10)::int], true) on conflict (author, day) do nothing;
+    return 'あなたの今日の出来事を書きました';
+  elsif p_what = 'ask' then
+    for i in 1..p_n loop f := _fake(floor(random()*5)::int);
+      insert into exchange_asks(from_user, to_user) values (f, me); n := n + 1; end loop;
+    return n || '件の交換日記の申しこみが届きました';
+  elsif p_what = 'react' then
+    for pg in select p.id from pages p where p.author = me order by p.at desc limit p_n loop
+      f := _fake(floor(random()*5)::int);
+      insert into page_reactions(page_id, user_id, kind) values (pg, f, kinds[1 + floor(random()*5)::int]) on conflict do nothing; n := n + 1; end loop;
+    for nt in select x.id from landmark_notes x where x.author = me order by x.at desc limit p_n loop
+      f := _fake(floor(random()*5)::int);
+      insert into lm_reactions(note_id, user_id, kind) values (nt, f, kinds[1 + floor(random()*5)::int]) on conflict do nothing; n := n + 1; end loop;
+    if n = 0 then raise exception '先にノートかみんなの日記に書いてください'; end if;
+    return n || '件のリアクションが届きました';
+  elsif p_what = 'lmnotes' then
+    select x.landmark_id into lm from landmark_notes x where x.author = me order by x.at desc limit 1;
+    if lm is null then select l.id into lm from landmarks l order by l.created_at desc limit 1; end if;
+    if lm is null then raise exception '先にみんなの日記をどこかに書いてください'; end if;
+    for i in 1..p_n loop f := _fake(floor(random()*5)::int); select name into nm from profiles where id = f;
+      insert into landmark_notes(landmark_id, author, author_name, body, day) values (lm, f, nm, bodies[1 + floor(random()*10)::int], d0); n := n + 1; end loop;
+    return n || '件のみんなの日記を、' || (select name from landmarks where id = lm) || 'に置きました';
+  end if;
+  raise exception 'わからない操作です';
+end $$;
+revoke all on function public.admin_test_do(text, int, text) from public, anon;
+grant execute on function public.admin_test_do(text, int, text) to authenticated;
 
 revoke execute on function public.last_night(text) from anon, public;
 
