@@ -589,16 +589,28 @@ async function openWrite(){
   const box=$('#wl');if(!box||view!=='write')return;
   box.innerHTML=gos.length?`<div class="grp">${gos.map(rowOf).join('')}</div>`:`<p class="empty">いま、あなたの番のノートはありません</p><a class="btn" href="#start" style="text-align:center;text-decoration:none">ノートをつくる</a><a class="btn sub" href="#places" style="text-align:center;text-decoration:none;margin-top:8px">みんなの日記に書く</a>`;
 }
+function heroHtml(){const p=myProf().photo,u=p&&src(p),n=myProf().name||'';const nb=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length;
+  return `<div class="phero">${u?`<img src="${esc(u)}" alt="">`:`<span class="ph0" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(n.slice(0,1))}</span>`}<div class="phg"></div>
+  <a class="pic l" href="#follows" aria-label="フォロー"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M3 20c.9-3.6 3.6-5.5 7-5.5 1.6 0 3 .4 4.2 1.2"/><path d="M19 14v6M16 17h6"/></svg></a><a class="pic r" href="#settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+  <button class="ped" id="bEdit" aria-label="名前と写真を変える"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg></button>
+  <div class="phx"><span class="pst"><b>${streakN()}</b>日連続</span><b class="pnm">${esc(n)}</b></div></div>
+  <div class="pct"><a href="#follows"><b id="mutN">–</b> 友だち</a><span class="dt">・</span><a href="#shelf"><b id="nbN">${nb}</b> ノート</a></div>`}
+async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.map(x=>x.photo).filter(Boolean))}catch(e){}
+  const box=$('#mems');if(!box||view!=='me')return;
+  if(!L.length){box.innerHTML='<p class="empty">今日の出来事を書くと、ここにたまっていきます。</p>';return}
+  const md=d=>{const [y,m,dd]=String(d).split('-');return `${+m}/${+dd}`};
+  box.innerHTML=L.map((x,i)=>`<button class="mem" data-i="${i}">${x.photo&&src(x.photo)?`<img src="${esc(src(x.photo))}" alt="">`:`<span class="mt">${esc(x.body.slice(0,40))}</span>`}<span class="md">${md(x.day)}</span></button>`).join('');
+  box.querySelectorAll('.mem').forEach(b=>b.onclick=()=>{const x=L[+b.dataset.i];ask(`<div class="memv">${x.photo&&src(x.photo)?`<img src="${esc(src(x.photo))}" alt="">`:''}<p class="memd">${md(x.day)}</p><p>${esc(x.body)}</p></div>`,'閉じる',{single:true})});}
 function calHtml(){const W='日月火水木金土',n=new Date();let c='',k7=0;for(let o=6;o>=0;o--){const d=new Date(n);d.setDate(n.getDate()-o);const k=ymdOf(d),y=myDays&&myDays.has(k);if(y)k7++;c+=`<span class="wd${y?' y':''}${o===0?' t':''}"><small>${W[d.getDay()]}</small><i></i></span>`}
   const ym=ymdOf(n).slice(0,7);const km=myDays?[...myDays].filter(x=>String(x).startsWith(ym)).length:0;
   return `<div class="wk"><div class="wn"><b>${streakN()}</b><small>日目</small></div><div class="ws">${c}</div></div><p class="wkm">今月は${km}日書きました</p>`}
-function openMe(){
-  view='me';stopSubs();
+function openMe(st){
+  view='me';stopSubs();const setg=st==='settings';
   const first=!myProf().name;let photo=myProf().photo||null;let editing=first;
   const anon=!!user?.is_anonymous;const mail=user?.email||user?.new_email||'';
   const draw=()=>{
-    app.innerHTML=`${first?'<div class="nav"><span class="nbtn"></span><span class="t"></span><span class="nbtn"></span></div>':`${topNav()}<h1 class="big">プロフィール</h1>`}
-${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||'')}</b><button id="bEdit">名前と写真を変える</button></div></div>
+    app.innerHTML=`${first?'<div class="nav"><span class="nbtn"></span><span class="t"></span><span class="nbtn"></span></div>':editing?`${topNav()}<h1 class="big">プロフィール</h1>`:setg?`<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">設定</span><span class="nbtn"></span></div>`:''}
+${editing?'':!setg?`${heroHtml()}<div class="sec">思い出</div><div id="mems" class="mems"><p class="empty">読みこんでいます…</p></div>`:`
      <div class="grp mel">${PUSH_OK?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg></span><div class="nm"><b>通知</b><span class="sub">${pushIsOn()?'オン':'オフ（押すとオン）'}</span></div><span class="chev">›</span></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><div class="nm"><b>アカウント</b><span class="sub">${mail?esc(mail):'ほかの端末でも同じ日記を使う'}</span></div><span class="chev">›</span></button><a class="nr" href="#follows"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg></span><div class="nm"><b>フォロー</b><span class="sub">今日の出来事を見せあう相手</span></div><span class="chev">›</span></a><a class="nr" href="#about"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/></svg></span><div class="nm"><b>きまり・使い方</b><span class="sub">こまったときに</span></div><span class="chev">›</span></a>${isOwner?'<a class="nr" href="#admin"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/></svg></span><div class="nm"><b>管理人</b><span class="sub">管理人だけに見えています</span></div><span class="chev">›</span></a>':''}</div>`}
      ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">番が来たら書く、交換日記。</p>
      <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>今日の出来事は、20時にいっせいに開封</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
@@ -614,8 +626,8 @@ ${editing?'':`<div class="pmini">${av(me,null,'l')}<div><b>${esc(myProf().name||
        <button class="btn sub" id="bEm">アカウントをつくる</button>`:`<p>アカウント：<b>${esc(mail)}</b><br>ほかの端末では「ログイン」から。</p>`}
        ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'アカウントがある人は、ログイン':'別のアカウントでログインする'}</button></div>
      ${noAdminYet&&!first?`<div class="sec">管理人</div><div class="card"><p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`:''}`;
-    if(!editing){$('#bEdit').onclick=$('#bEdit2').onclick=()=>{editing=true;draw()};$('#bPush2')&&($('#bPush2').onclick=e=>guardLite(async()=>{if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}draw()},e.currentTarget));return}
-    const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
+    if(!editing){rpc('my_follows').then(L=>{const e=$('#mutN');if(e)e.textContent=(L||[]).filter(x=>x.i_follow&&x.follows_me).length}).catch(()=>{});for(const k of ['#bEdit','#bEdit2'])$(k)&&($(k).onclick=()=>{editing=true;draw()});if(!setg){loadMems();(Object.keys(info).length?Promise.resolve():refreshInfo()).then(()=>{const e=$('#nbN');if(e)e.textContent=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length}).catch(()=>{})}$('#bPush2')&&($('#bPush2').onclick=e=>guardLite(async()=>{if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}draw()},e.currentTarget));return}
+    const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f,720);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
     $('#pick').onclick=pk;$('#pick2').onclick=pk;
     $('#bPush')&&($('#bPush').onclick=e=>guardLite(async()=>{if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}const n=$('#pn').value;draw();$('#pn').value=n},e.currentTarget));
     $('#pn').oninput=()=>{const v=document.querySelector('.prof span.av.xl');if(v)v.textContent=[...$('#pn').value.trim()][0]||'？'};
@@ -1153,6 +1165,7 @@ function route0(){
   if(h==='follows'&&ready&&me)return openFollows();
   if(h==='stranger')return openStranger();
   if(h==='me'&&ready&&me)return openMe();
+  if(h==='settings'&&ready&&me)return openMe('settings');
   if(h==='about')return openAbout();
   if(/^admin(-[a-z]+)?$/.test(h)&&isOwner)return openAdmin(h.slice(6));
   openHome();

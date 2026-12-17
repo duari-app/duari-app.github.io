@@ -421,6 +421,33 @@ h1.big{font-size:32px}
 /* 2026-12-17 右上は「連続○日目」 */
 .nav .stk{flex-direction:row;align-items:baseline;gap:2px}
 .nav .stk small{margin-top:0;font-size:10px}
+
+/* 2026-12-17 プロフィール上部：写真を大きく */
+.phero{position:relative;margin:0 -16px 14px;height:min(118vw,460px);border-radius:0 0 28px 28px;overflow:hidden;background:#151515}
+.phero>img,.phero .ph0{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phero .ph0{display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:#fff;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--c) 85%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 40%,#000))}
+.phero .phg{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 55%,rgba(0,0,0,.78) 100%)}
+.phero .phx{position:absolute;left:20px;right:20px;bottom:20px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.phero .pst{display:inline-flex;align-items:baseline;gap:3px;padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:12px;font-weight:700;color:#fff}
+.phero .pst b{font-size:18px;font-weight:800;letter-spacing:-.03em}
+.phero .pnm{font-size:36px;font-weight:800;letter-spacing:-.03em;line-height:1.05;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.4)}
+.phero .ped{position:absolute;right:16px;bottom:20px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;display:flex;align-items:center;justify-content:center}
+.pct{display:flex;align-items:baseline;gap:8px;margin:0 4px 16px;font-size:15px;color:var(--sub)}
+.pct b{color:var(--ink);font-weight:700}
+.pct a{color:inherit;text-decoration:none}
+.pct .dt{opacity:.6}
+
+.phero{padding-top:env(safe-area-inset-top)}
+.phero .pic{position:absolute;top:calc(env(safe-area-inset-top) + 14px);width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;display:flex;align-items:center;justify-content:center;z-index:2}
+.phero .pic.l{left:16px}.phero .pic.r{right:16px}
+.mems{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 20px}
+.mems .empty{grid-column:1/-1}
+.mem{position:relative;aspect-ratio:3/4;border:0;border-radius:14px;overflow:hidden;background:#1a1a1c;padding:0;color:var(--ink);text-align:left}
+.mem img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mem .mt{position:absolute;inset:10px 10px 28px;font-size:12px;line-height:1.5;overflow:hidden;color:var(--ink)}
+.mem .md{position:absolute;left:8px;bottom:7px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.memv img{width:100%;border-radius:12px;margin-bottom:8px}
+.memv .memd{font-size:12px;color:var(--sub);margin:0 0 4px}
 </style>
 </head>
 <body>
@@ -431,7 +458,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797537856"></script>
+<script src="app.js?v=1797538149"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
