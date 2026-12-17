@@ -601,7 +601,7 @@ async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.
   const M={};L.forEach(x=>{const k=String(x.day).slice(0,7);(M[k]=M[k]||[]).push(x)});
   const ks=Object.keys(M).sort().reverse();
   box.className='books';
-  box.innerHTML=ks.map(k=>{const [y,m]=k.split('-');const a=M[k];const ph=a.find(x=>x.photo&&src(x.photo));return `<button class="book" data-k="${k}"><span class="pg"></span><span class="pg"></span><span class="cv">${ph?`<img src="${esc(src(ph.photo))}" alt="">`:''}<span class="mo">${+m}<small>月</small></span><span class="yr">${y}</span><span class="np">${a.length}ページ</span></span></button>`}).join('');
+  box.innerHTML=ks.map(k=>{const [y,m]=k.split('-');const a=M[k];return `<button class="book" data-k="${k}"><img src="book-${+m}.webp" alt="${+m}月"><span class="bkc">${y}年${+m}月・${a.length}ページ</span></button>`}).join('');
   box.querySelectorAll('.book').forEach(b=>b.onclick=()=>{const a=M[b.dataset.k];ask(`<div class="memv">${a.map(x=>`<div class="mp">${x.photo&&src(x.photo)?`<img src="${esc(src(x.photo))}" alt="">`:''}<p class="memd">${md(x.day)}</p><p>${esc(x.body)}</p></div>`).join('')}</div>`,'閉じる',{single:true})});}
 function calHtml(){const W='日月火水木金土',n=new Date();let c='',k7=0;for(let o=6;o>=0;o--){const d=new Date(n);d.setDate(n.getDate()-o);const k=ymdOf(d),y=myDays&&myDays.has(k);if(y)k7++;c+=`<span class="wd${y?' y':''}${o===0?' t':''}"><small>${W[d.getDay()]}</small><i></i></span>`}
   const ym=ymdOf(n).slice(0,7);const km=myDays?[...myDays].filter(x=>String(x).startsWith(ym)).length:0;
