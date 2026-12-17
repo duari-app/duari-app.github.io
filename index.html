@@ -369,17 +369,17 @@ h1.big{font-size:32px}
 #tour .seal .core .wx{opacity:0;inset:-16px;width:calc(100% + 32px);height:calc(100% + 32px);filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
 #tour .seal.hit .core .wx{opacity:1;animation:wxSq .32s cubic-bezier(.2,1.7,.4,1) both;transform:scale(calc(1 + var(--q)*.06))}
 @keyframes wxSq{from{transform:scale(.62)}}
-#tour .seal .core .stp{position:absolute;inset:-147px;width:auto;height:auto;background:url(stamp-seq.webp) 0 0/1400% 100% no-repeat;opacity:0;pointer-events:none}
-#tour .seal.hold .core .stp{opacity:1;animation:stDrop .3s steps(13,jump-none) both}
-@keyframes stDrop{from{background-position:0 0}to{background-position:100% 0}}
-#tour .seal.hit .core .stp{opacity:1;background-position:100% 0;transform:scale(calc(1 - var(--q)*.09));filter:drop-shadow(0 calc(4px - var(--q)*3px) calc(6px - var(--q)*4px) rgba(0,0,0,.9))}
+#tour .seal .core .stp{position:absolute;left:-209px;top:-194px;width:357px;height:357px;overflow:hidden;opacity:0;pointer-events:none;transform-origin:281px 266px}
+#tour .seal .core .stp img{position:absolute;left:0;top:0;width:400%;height:400%;max-width:none;right:auto;bottom:auto;transform:translate(calc(var(--fx,0)*-25%),calc(var(--fy,0)*-25%))}
+#tour .seal.hold .core .stp{opacity:1}
+#tour .seal.hit .core .stp{opacity:1;transform:scale(calc(1 - var(--q)*.09));filter:drop-shadow(0 calc(4px - var(--q)*3px) calc(6px - var(--q)*4px) rgba(0,0,0,.9))}
 #tour .seal.hit{animation:thud .26s cubic-bezier(.3,0,.3,1)}
 @keyframes thud{0%{transform:translateY(0)}20%{transform:translateY(5px) scale(.985)}45%{transform:translate(-2px,-2px)}70%{transform:translate(1px,1px)}100%{transform:none}}
 #tour .seal.hit .core .stp{animation:prs .5s ease-in-out infinite}
-#tour .seal.pop .core .stp{background-position:100% 0}
+
 @keyframes prs{50%{translate:0 .6px}}
-#tour .seal.pop .core .stp{animation:stUp .42s cubic-bezier(.4,0,.6,1) .08s both}
-@keyframes stUp{from{opacity:1;transform:scale(.91)}25%{transform:scale(.88)}60%{opacity:1}to{opacity:0;transform:scale(3.2)}}
+#tour .seal.pop .core .stp{animation:stUp .5s linear both}
+@keyframes stUp{from{opacity:1;transform:scale(.91)}20%{transform:scale(.88)}35%{transform:none}75%{opacity:1}to{opacity:0;transform:none}}
 #tour .seal.pop .core .wx{opacity:1;transform:scale(1.06);animation:none}
 #tour .seal.pop .core .wx{animation:wxOut .45s .9s ease-in forwards}
 @keyframes wxOut{from{opacity:1;transform:scale(1.06)}to{opacity:0;transform:scale(1.14)}}
@@ -412,7 +412,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797535334"></script>
+<script src="app.js?v=1797535807"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
