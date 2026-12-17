@@ -1217,7 +1217,7 @@ function showTour(){
      <div class="tbody sl-n">
       ${ILL[ic]?`<div class="seal ill" role="button" tabindex="0" aria-label="次へ">${ILL[ic]}<div class="hbar"><i></i></div><div class="sparks">${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${110+(k%3)*24}px"></i>`).join('')}</div></div>`:`<div class="seal" role="button" tabindex="0" aria-label="${last?'はじめる':'次へ'}">
        <svg class="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" class="rbg"/><circle cx="100" cy="100" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
-       <div class="core"><img class="rk" src="mark.png" alt=""><img class="wx l" src="wax.webp" alt=""><img class="wx r" src="wax.webp" alt=""><img class="stp" src="stamp.webp" alt=""><div class="stm">${Array.from({length:9},(_,k)=>`<i style="--a:${k*40+12}deg;--dl:${(k%3)*.35+k*.05}s"></i>`).join('')}</div></div>
+       <div class="core"><img class="rk" src="mark.png" alt=""><img class="wx" src="wax-top.webp" alt=""><img class="stp" src="stamp-top.webp" alt=""><div class="stm">${Array.from({length:9},(_,k)=>`<i style="--a:${k*40+12}deg;--dl:${(k%3)*.35+k*.05}s"></i>`).join('')}</div></div>
        <div class="sparks">${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${70+(k%3)*22}px"></i>`).join('')}</div>
       </div>`}
       <h1>${t}</h1><p>${b}</p></div>

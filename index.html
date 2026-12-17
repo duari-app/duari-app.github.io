@@ -380,10 +380,8 @@ h1.big{font-size:32px}
 #tour .seal.pop .core .stp{animation:stUp .42s cubic-bezier(.4,0,.6,1) .08s both}
 @keyframes stUp{from{opacity:1;transform:scale(.91)}25%{transform:scale(.88)}60%{opacity:1}to{opacity:0;transform:scale(3.2)}}
 #tour .seal.pop .core .wx{opacity:1;transform:scale(1.06);animation:none}
-#tour .seal.pop .core .wx.l{animation:crL .5s .95s cubic-bezier(.3,0,.6,1) forwards}
-#tour .seal.pop .core .wx.r{animation:crR .5s .95s cubic-bezier(.3,0,.6,1) forwards}
-#tour .seal .core .wx.l{clip-path:polygon(0 0,52% 0,46% 38%,54% 60%,47% 100%,0 100%)}
-#tour .seal .core .wx.r{clip-path:polygon(52% 0,100% 0,100% 100%,47% 100%,54% 60%,46% 38%)}
+#tour .seal.pop .core .wx{animation:wxOut .45s .9s ease-in forwards}
+@keyframes wxOut{from{opacity:1;transform:scale(1.06)}to{opacity:0;transform:scale(1.14)}}
 @keyframes crL{from{opacity:1;transform:scale(1.06)}to{opacity:0;transform:translate(-36px,14px) rotate(-18deg) scale(1.06)}}
 @keyframes crR{from{opacity:1;transform:scale(1.06)}to{opacity:0;transform:translate(36px,14px) rotate(18deg) scale(1.06)}}
 #tour .seal .stm{position:absolute;inset:0;pointer-events:none}
@@ -403,7 +401,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797534690"></script>
+<script src="app.js?v=1797534922"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
