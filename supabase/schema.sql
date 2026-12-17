@@ -1732,7 +1732,7 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
-insert into announcements(key,title,body,at,pushed) values ('2026-12-17-profile','プロフィールが新しくなりました','自分の写真が大きく出て、名前と連続の日数が重なります。下の「思い出」に、これまでの今日の出来事がたまっていきます。通知やアカウントは、右上の歯車の「設定」から。',now(),false) on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values ('2026-12-17-profile','プロフィールが新しくなりました','写真と名前の下に、連続の日数・友だち・ノートの数が並びます。下の「思い出」は、今日の出来事が月ごとに1冊の日記帳になっていきます。通知やアカウントは、右上の歯車の「設定」から。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-lastnight','開封した日記は、次の20時まで読めます','20時にひらいた「今日の出来事」は、これまで夜12時で消えていましたが、次の日の20時まで読めるようになりました。ホームの「昨夜ひらいた分」から読めます。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-icon','アイコンが新しくなりました','ねじれた二色の輪が、Duariの新しい印です。ようこそ案内では、輪を長押しすると封ろうになって、割れてひらきます。ホーム画面のアイコンは、一度消して追加し直すと切りかわります。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-mailcode','メールの確認コード','アカウントをつくるとき、メールに届く6けたの数字で確認するようになりました。パスワードを忘れても、ログイン画面の「パスワードを忘れた」から決め直せます。迷惑メールに入っていないかも見てください。',now(),false) on conflict (key) do nothing;

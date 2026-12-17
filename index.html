@@ -448,6 +448,38 @@ h1.big{font-size:32px}
 .mem .md{position:absolute;left:8px;bottom:7px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .memv img{width:100%;border-radius:12px;margin-bottom:8px}
 .memv .memd{font-size:12px;color:var(--sub);margin:0 0 4px}
+
+/* 見本：封ろうのプロフィール */
+.shero{position:relative;margin:0 -16px 10px;padding:calc(env(safe-area-inset-top) + 64px) 20px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;background:radial-gradient(120% 70% at 50% 30%,#2a0c12 0,#120507 45%,#000 80%)}
+.shero .pic{position:absolute;top:calc(env(safe-area-inset-top) + 14px);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);color:#fff;display:flex;align-items:center;justify-content:center}
+.shero .pic.l{left:16px}.shero .pic.r{right:16px}
+.seal{position:relative;width:200px;height:200px;filter:drop-shadow(0 18px 30px rgba(0,0,0,.6))}
+.seal .sw{width:100%;height:100%}
+.seal .sp,.seal .si{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;object-fit:cover;box-shadow:inset 0 3px 8px rgba(0,0,0,.6),0 0 0 4px #5a1420,0 0 0 5px rgba(255,255,255,.12)}
+.seal .si{display:flex;align-items:center;justify-content:center;background:#6b1726;color:#e8c9cf;font-size:40px;font-weight:800;text-shadow:0 -1px 0 rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.2)}
+.shero .snm{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-top:14px;color:#fff}
+.shero .sed{border:0;background:none;color:var(--sub);font-size:13px;padding:4px 8px}
+.shero .sct{display:flex;gap:0;margin-top:14px;border:1px solid rgba(255,255,255,.12);border-radius:16px;overflow:hidden}
+.shero .sct>*{display:flex;flex-direction:column;align-items:center;padding:10px 18px;font-size:11px;color:var(--sub);text-decoration:none;min-width:84px}
+.shero .sct>*+*{border-left:1px solid rgba(255,255,255,.12)}
+.shero .sct b{font-size:22px;font-weight:800;color:#fff;letter-spacing:-.03em;line-height:1.1}
+.books{display:flex;gap:16px;overflow-x:auto;padding:6px 4px 22px;scroll-snap-type:x mandatory}
+.books .empty{flex:1}
+.book{position:relative;flex:0 0 120px;height:164px;border:0;background:none;padding:0;scroll-snap-align:start}
+.book .pg{position:absolute;top:4px;bottom:4px;left:6px;right:-6px;border-radius:3px 10px 10px 3px;background:#e9e4dc}
+.book .pg+.pg{left:3px;right:-3px;top:2px;bottom:2px;background:#f4f0ea}
+.book .cv{position:absolute;inset:0;border-radius:3px 10px 10px 3px;background:linear-gradient(90deg,#3d0a14 0,#5a1420 9%,#7a1b2c 10%,#6b1726 100%);overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;padding:14px 12px 12px 20px;color:#f1dfe2;box-shadow:inset -1px 0 0 rgba(255,255,255,.1)}
+.book .cv img{position:absolute;inset:0 0 0 12px;width:calc(100% - 12px);height:100%;object-fit:cover;opacity:.35;mix-blend-mode:luminosity}
+.book .mo{position:relative;font-size:40px;font-weight:800;line-height:1;letter-spacing:-.04em}
+.book .mo small{font-size:14px;margin-left:2px}
+.book .yr{position:relative;font-size:11px;opacity:.7;margin-top:4px}
+.book .np{position:relative;margin-top:auto;font-size:11px;font-weight:700;opacity:.85}
+.memv .mp{padding:10px 0;border-bottom:1px solid var(--line)}
+.memv{max-height:60vh;overflow:auto;text-align:left}
+
+.shero{padding-top:calc(env(safe-area-inset-top) + 40px);background:none}
+.pav{width:120px;height:120px;border-radius:50%;padding:4px;background:conic-gradient(from 200deg,#c4283f,#f3e9ea,#6b1726,#c4283f)}
+.pav img,.pav span{display:flex;width:100%;height:100%;border-radius:50%;object-fit:cover;border:4px solid #000;align-items:center;justify-content:center;font-size:48px;font-weight:800;color:#fff;background:var(--c,#333)}
 </style>
 </head>
 <body>
@@ -458,7 +490,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797538149"></script>
+<script src="app.js?v=1797539620"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
