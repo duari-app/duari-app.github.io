@@ -366,10 +366,13 @@ async function loadPois(){
 }
 function pinIcon(kind,n){const col=kind==='lm'?'#4f7a68':kind==='emp'?'#8e2430':'#8e2430';
   return L.divIcon({className:'pinic '+kind,html:`<span style="--c:${col}">${IC.place}${n?`<i>${n}</i>`:''}</span>`,iconSize:[38,38],iconAnchor:[19,36]})}
-let hiM=null;
+let hiM=null,hidUnder=[];
 function flyToLm(c){
   if(!lmap){if(c.lmid)location.hash='lm-'+c.lmid;else openPoi(c.key,c.name,c.lat,c.lng);return}
   if(hiM)lmap.removeLayer(hiM);
+  hidUnder.forEach(m=>m.setOpacity(1));hidUnder=[];
+  const near=(m)=>{const p=m.getLatLng?.();return p&&Math.abs(p.lat-c.lat)<2e-4&&Math.abs(p.lng-c.lng)<2e-4};
+  try{clus&&clus.eachLayer(m=>{if(near(m)){m.setOpacity(0);hidUnder.push(m)}});lmap.eachLayer(m=>{if(m instanceof L.Marker&&m!==hiM&&near(m)&&!hidUnder.includes(m)){m.setOpacity(0);hidUnder.push(m)}})}catch(e){}
   hiM=L.marker([c.lat,c.lng],{zIndexOffset:1000,icon:L.divIcon({className:'hipin',html:`<span>${IC.place}</span><b>${esc(c.name)}</b>`,iconSize:[44,44],iconAnchor:[22,42]})}).addTo(lmap).on('click',()=>guard(async()=>{if(c.lmid){location.hash='lm-'+c.lmid;return}const id=await rpc('open_landmark',{p_key:c.key,p_name:c.name,p_lat:c.lat,p_lng:c.lng});location.hash='lm-'+id}));
   lmap.flyTo([c.lat,c.lng],16,{duration:.8});mapHint('印を押すと開きます。');$('#pmap').scrollIntoView({block:'nearest'});
 }
@@ -569,7 +572,7 @@ function pickFile(){return new Promise(ok=>{const i=document.createElement('inpu
 function openToday(){
   view='today';stopSubs();let photo=null,blob=null;
   const draw=()=>{const v=$('#tdB')?.value||'';app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">今日の出来事</span><span class="nbtn"></span></div>
-   <div class="card"><textarea id="tdB" maxlength="200" rows="6" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事" style="width:100%;min-height:150px"></textarea><p style="text-align:right;margin:4px 0 0" id="tdC">0 / 200</p></div>
+   <div class="card letter"><textarea id="tdB" maxlength="200" rows="6" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事" style="width:100%;min-height:150px"></textarea><p style="text-align:right;margin:4px 0 0" id="tdC">0 / 200</p></div>
    ${blob?`<div class="card" style="text-align:center"><img src="${URL.createObjectURL(blob)}" alt="" style="max-width:100%;max-height:200px;border-radius:12px"><button class="linkbtn" id="tdR">写真を外す</button></div>`:`<button class="btn sub" id="tdP" style="margin-bottom:10px">写真をつける</button>`}
    <button class="btn" id="tdS">封をする</button><p class="empty" style="margin-top:8px">おたがいにフォローしている人に見えます。20時にいっせいにひらきます。</p>`;
    const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>$('#tdC').textContent=[...t.value].length+' / 200';
@@ -591,7 +594,7 @@ async function openWrite(){
 }
 function heroHtml(){const p=myProf().photo,u=p&&src(p),n=myProf().name||'';const nb=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length;
   return `<div class="shero"><a class="pic l" href="#follows" aria-label="フォロー"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M3 20c.9-3.6 3.6-5.5 7-5.5 1.6 0 3 .4 4.2 1.2"/><path d="M19 14v6M16 17h6"/></svg></a><a class="pic r" href="#settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></a>
-  <div class="pav">${u?`<img src="${esc(u)}" alt="">`:`<span style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(n.slice(0,1))}</span>`}</div>
+  <div class="mav">${u?`<img src="${esc(u)}" alt="">`:`<span style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(n.slice(0,1))}</span>`}</div>
   <b class="snm">${esc(n)}</b><button class="sed" id="bEdit">名前と写真を変える</button>
   <div class="sct"><span><b>${streakN()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><a href="#shelf"><b id="nbN">${nb}</b>ノート</a></div></div>`}
 async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.map(x=>x.photo).filter(Boolean))}catch(e){}
@@ -971,8 +974,18 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
 async function sealFx(text){if(RM)return;
-  const d=fxLayer(`<div class="fxc"><div class="fxp"><p>${esc(text.slice(0,90))}</p></div><img class="fxw" src="wax-a.webp" alt=""><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div><p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal');
-  await wait(30);d.classList.add('on');try{hap&&hap(2)}catch(e){}await wait(900);try{hap&&hap(3)}catch(e){}await wait(1300);d.classList.add('out');await wait(520);d.remove()}
+  const LW=Math.min(innerWidth*.7,260),LH=Math.round(LW*1.32),h=LH/3,t=esc(text.slice(0,200));
+  const tx=o=>`<div class="tx" style="top:${-o}px;height:${LH}px"><span class="dt">${new Date().getMonth()+1}月${new Date().getDate()}日</span><p>${t}</p></div>`;
+  const d=fxLayer(`<div class="stg" style="--w:${LW}px;--h:${LH}px;--ph:${h}px">
+   <div class="ev"><div class="eb"></div><div class="lt"><div class="pn p2"><div class="fa">${tx(h)}</div></div><div class="pn p3"><div class="fa">${tx(2*h)}</div><i class="bf"></i></div><div class="pn p1"><div class="fa">${tx(0)}</div><i class="bf"></i></div></div><div class="ef"></div><div class="fl"><i></i></div>
+    <div class="wxb"><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div></div>
+   <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal');
+  const sp=d.querySelector('.stp2'),f=k=>{sp.style.setProperty('--fx',k%6);sp.style.setProperty('--fy',(k/6)|0)};f(0);
+  const play=(a,b,ms)=>new Promise(r=>{const t0=performance.now();const st=()=>{const u=Math.min(1,(performance.now()-t0)/ms);f(Math.round(a+(b-a)*u));u<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)});
+  await wait(30);d.classList.add('on');await wait(600);d.classList.add('f3');await wait(480);d.classList.add('f1');await wait(520);
+  d.classList.add('env');await wait(560);d.classList.add('ins');await wait(450);d.classList.add('cls');await wait(560);
+  d.classList.add('stmp');await play(0,29,420);d.classList.add('hit');try{hap(2)}catch(e){}await wait(420);
+  await play(29,0,380);d.classList.add('done');await wait(1300);d.classList.add('out');await wait(520);d.remove()}
 async function sendFx(text){if(RM)return;
   const d=fxLayer(`<div class="fxc"><div class="fxp"><p>${esc(text.slice(0,120))}</p><i class="ink"></i></div></div><p class="fxt"><b>届けました</b><span>次の人の番です</span></p>`,'fxsend');
   await wait(30);d.classList.add('on');await wait(2350);d.classList.add('out');await wait(480);d.remove()}
@@ -1028,7 +1041,7 @@ function testCard(){
    <button class="btn sub red" id="tClr" style="color:#d70015">テスト用のデータを全部消す</button>`:''}</div>`;
 }
 function bindTest(act){
-  const setOff=n=>{ls.set('testoff',n);location.hash='admin-test';location.reload()};
+  const setOff=async n=>{try{await rpc('admin_test_off',{p_off:n})}catch(e){};ls.set('testoff',n);location.hash='admin-test';location.reload()};
   $('#tOn')&&($('#tOn').onclick=async()=>{
     if(!TEST){try{await rpc('admin_test_start')}catch(e){toast(typeof e==='string'?e:NETERR);return}ls.set('testmode',true);location.hash='admin-test';location.reload();return}
     if(!await ask('<b>テストモードをオフにしますか？</b>テスト中のデータを全部消します。本物のノートは残ります。','オフにして消す',{red:true}))return;
@@ -1315,7 +1328,7 @@ if(!ls.get('tourSeen',0))showTour();
     if(bn.data){amBanned=!bn.data.until||Date.parse(bn.data.until)>Date.now();banUntil=bn.data.until?Date.parse(bn.data.until):null}
   }catch(e){console.warn(e)}
   if(!isOwner){try{const mt=await sb.from('app_settings').select('value').eq('key','maintenance').maybeSingle();const v=mt.data?.value;if(v&&v.on){document.body.insertAdjacentHTML('beforeend',`<div id="maint"><b>ただいまメンテナンス中です</b><p>${esc(v.msg||'しばらくしてから開いてください。')}</p></div>`)}}catch(e){}}
-  if(isOwner&&ls.get('testmode',false)){TEST=true;TOFF=+ls.get('testoff',0)||0;if(TOFF)Date.now=()=>_realNow()+TOFF*864e5;document.body.insertAdjacentHTML('afterbegin',`<div class="testbar">テストモード中${TOFF?`・${TOFF}日後の世界`:''}</div>`)}
+  if(isOwner&&ls.get('testmode',false)){TEST=true;TOFF=+ls.get('testoff',0)||0;try{await rpc('admin_test_off',{p_off:TOFF})}catch(e){}if(TOFF)Date.now=()=>_realNow()+TOFF*864e5;document.body.insertAdjacentHTML('afterbegin',`<div class="testbar">テストモード中${TOFF?`・${TOFF}日後の世界`:''}</div>`)}
   await loadProfiles([me],true);
   if(myProf().name&&(myProf().tz!==(myTz||null)||myProf().cc!==(myCc||null))){rpc('touch_profile',{p_tz:myTz||null,p_cc:myCc||null}).then(()=>{prof[me]={...prof[me],tz:myTz,cc:myCc}}).catch(()=>{})}
   if(pushIsOn())pushSave(false).catch(e=>console.warn(e));

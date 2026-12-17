@@ -474,8 +474,8 @@ h1.big{font-size:32px}
 .memv{max-height:60vh;overflow:auto;text-align:left}
 
 .shero{padding-top:calc(env(safe-area-inset-top) + 40px);background:none}
-.pav{width:116px;height:116px;border-radius:50%}
-.pav img,.pav span{display:flex;width:100%;height:100%;border-radius:50%;object-fit:cover;align-items:center;justify-content:center;font-size:48px;font-weight:800;color:#fff;background:var(--c,#333)}
+.mav{width:116px;height:116px;border-radius:50%}
+.mav img,.mav span{display:flex;width:100%;height:100%;border-radius:50%;object-fit:cover;align-items:center;justify-content:center;font-size:48px;font-weight:800;color:#fff;background:var(--c,#333)}
 
 /* 思い出の本（3D） */
 .books{gap:6px;padding:4px 0 22px;margin:0 -16px;padding-left:16px;padding-right:16px}
@@ -500,20 +500,50 @@ h1.big{font-size:32px}
 .fx .fxt{display:flex;flex-direction:column;align-items:center;gap:4px;opacity:0;color:#fff;margin:0}
 .fx .fxt b{font-size:20px;font-weight:800}.fx .fxt span{font-size:13px;color:var(--sub)}
 @keyframes fxIn{to{opacity:1;transform:none}}
-/* 封 */
-.fx.fxseal .fxw{position:absolute;left:50%;bottom:-38px;width:110px;margin-left:-55px;opacity:0;transform:translateY(-140px) scale(2.1) rotate(-14deg);filter:drop-shadow(0 30px 30px rgba(0,0,0,.6))}
-.fx.fxseal.on .fxw{animation:wxDrop .42s .55s cubic-bezier(.6,0,.9,.4) forwards,wxSet .5s .97s ease-out forwards}
-@keyframes wxDrop{to{opacity:1;transform:translateY(0) scale(.92) rotate(0);filter:drop-shadow(0 4px 6px rgba(0,0,0,.6))}}
-@keyframes wxSet{0%{transform:scale(.92)}45%{transform:scale(1.06)}100%{transform:scale(1);opacity:1;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}}
-.fx.fxseal.on .fxc{animation:thud .35s .97s}
+/* 封：手紙を三つ折り→封筒→封ろう */
+.fx.fxseal{gap:34px}
+.fx.fxseal .stg{position:relative;width:calc(var(--w) + 30px);height:var(--h);perspective:1100px}
+.fx.fxseal .ev{perspective:1100px;position:absolute;left:0;right:0;top:calc(50% - var(--ph)/2 - 16px);height:calc(var(--ph) + 32px)}
+.fx.fxseal .eb,.fx.fxseal .ef,.fx.fxseal .fl{position:absolute;left:0;right:0;opacity:0;transition:opacity .35s,transform .55s cubic-bezier(.2,.8,.2,1)}
+.fx.fxseal .eb{inset:0;background:#3d0c15;border-radius:6px;transform:translateY(140px)}
+.fx.fxseal .ef{inset:0;z-index:5;background:linear-gradient(#6b1726,#5a1420);border-radius:6px;clip-path:polygon(0 0,50% 58%,100% 0,100% 100%,0 100%);transform:translateY(140px);box-shadow:0 20px 40px rgba(0,0,0,.5)}
+.fx.fxseal .fl{top:0;height:62%;z-index:6;transform-origin:top center;transform:translateY(140px) rotateX(178deg)}
+.fx.fxseal .fl i{position:absolute;inset:0;background:linear-gradient(#7a1b2c,#61162a);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.fx.fxseal.env .eb,.fx.fxseal.env .ef{opacity:1;transform:none}
+.fx.fxseal.env .fl{opacity:1;transform:rotateX(178deg)}
+.fx.fxseal.cls .fl{transform:rotateX(0);transition:transform .5s cubic-bezier(.5,0,.3,1)}
+.fx.fxseal .lt{perspective:900px;position:absolute;left:15px;width:var(--w);top:calc(16px - var(--ph));height:var(--h);transform-style:preserve-3d;opacity:0;transform:translateY(30px) scale(.96);transition:opacity .4s,transform .5s cubic-bezier(.2,.8,.2,1);z-index:3}
+.fx.fxseal.on .lt{opacity:1;transform:none}
+.fx.fxseal.ins .lt{transform:translateY(12px);transition:transform .45s cubic-bezier(.5,0,.4,1)}
+.fx.fxseal .pn{position:absolute;left:0;right:0;height:var(--ph);transform-style:preserve-3d;transition:transform .48s cubic-bezier(.45,.05,.3,1)}
+.fx.fxseal .fa{position:absolute;inset:0;overflow:hidden;background:#f6f1e8;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:inherit}
+.fx.fxseal .p1{top:0;transform-origin:bottom center;border-radius:4px 4px 0 0;z-index:3}
+.fx.fxseal .p2{top:var(--ph);z-index:1}
+.fx.fxseal .p2 .fa{box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.fx.fxseal .p3{top:calc(var(--ph)*2);transform-origin:top center;border-radius:0 0 4px 4px;z-index:2}
+.fx.fxseal.f3 .p3{transform:rotateX(180deg) translateZ(-1px)}
+.fx.fxseal.f1 .p1{transform:rotateX(-180deg) translateZ(-2px)}
+.fx.fxseal .pn .bf{position:absolute;inset:0;background:linear-gradient(#e9e2d5,#f0eadf);transform:rotateX(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:inherit}
+.fx.fxseal .tx{position:absolute;left:0;right:0;padding:20px 20px;color:#2b2522;font-size:13px;line-height:24px;background:repeating-linear-gradient(transparent 0 23px,rgba(120,100,70,.15) 23px 24px) 0 44px/100% 100% no-repeat,#f6f1e8}
+.fx.fxseal .tx .dt{display:block;font-weight:800;font-size:14px;margin-bottom:6px}
+.fx.fxseal .tx p{margin:0;white-space:pre-wrap;word-break:break-word}
+.fx.fxseal.f1 .pn{box-shadow:none}
+.fx.fxseal .wxb{position:absolute;left:50%;top:62%;width:84px;height:84px;margin:-42px 0 0 -42px;z-index:9}
+.fx.fxseal .wx2{position:absolute;inset:0;width:100%;height:100%;opacity:0;transform:scale(.6)}
+.fx.fxseal.hit .wx2{animation:wxSet2 .5s ease-out forwards}
+@keyframes wxSet2{0%{opacity:1;transform:scale(.8)}45%{transform:scale(1.07)}100%{opacity:1;transform:scale(1)}}
+.fx.fxseal .stp2{position:absolute;left:-122px;top:-113px;width:208px;height:208px;overflow:hidden;opacity:0;transition:opacity .12s}
+.fx.fxseal .stp2 img{position:absolute;left:0;top:0;width:600%;height:500%;max-width:none;transform:translate(calc(var(--fx,0)*-16.6667%),calc(var(--fy,0)*-20%))}
+.fx.fxseal.stmp .stp2{opacity:1}.fx.fxseal.done .stp2{opacity:0;transition:opacity .25s}
+.fx.fxseal.hit .stg{animation:thud .35s}
 @keyframes thud{0%,100%{transform:none}25%{transform:translateY(5px) scale(.985)}60%{transform:translateY(-2px)}}
-.fx.fxseal .fxs{position:absolute;left:50%;bottom:20px;width:26px;height:60px;margin-left:-13px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.35),transparent);opacity:0;filter:blur(6px)}
+.fx.fxseal .fxs{position:absolute;left:50%;top:10px;width:26px;height:60px;margin-left:-13px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.35),transparent);opacity:0;filter:blur(6px)}
 .fx.fxseal .fxs:nth-of-type(2){margin-left:-36px}.fx.fxseal .fxs:nth-of-type(3){margin-left:12px}
-.fx.fxseal.on .fxs{animation:stm 1.3s 1.05s ease-out forwards}.fx.fxseal.on .fxs:nth-of-type(2){animation-delay:1.15s}.fx.fxseal.on .fxs:nth-of-type(3){animation-delay:1.25s}
+.fx.fxseal.hit .fxs{animation:stm 1.3s .1s ease-out forwards}.fx.fxseal.hit .fxs:nth-of-type(2){animation-delay:.2s}.fx.fxseal.hit .fxs:nth-of-type(3){animation-delay:.3s}
 @keyframes stm{0%{opacity:0;transform:translateY(0) scaleX(.6)}30%{opacity:.9}100%{opacity:0;transform:translateY(-90px) scaleX(1.4)}}
-.fx.fxseal .fxt{margin-top:30px}
-.fx.fxseal.on .fxt{animation:fxIn .4s 1.25s forwards;transform:translateY(8px)}
-.fx.fxseal.out .fxc{transform:translateY(-60px) scale(.7);transition:transform .45s}
+.fx.fxseal .fxt{transform:translateY(8px)}
+.fx.fxseal.done .fxt{animation:fxIn .4s .2s forwards}
+.fx.fxseal.out .stg{transform:translateY(-40px) scale(.8);transition:transform .45s}
 /* 届ける */
 .fx.fxsend .ink{position:absolute;left:22px;right:22px;bottom:26px;height:2px;background:#6b1726;transform:scaleX(0);transform-origin:left}
 .fx.fxsend.on .ink{animation:ink .45s .5s ease-out forwards}
@@ -560,6 +590,12 @@ h1.big{font-size:32px}
 .fx.fxbook .bkx{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s}
 .fx.fxbook.flat .bkx{opacity:1}
 @media (prefers-reduced-motion: reduce){.fx *{animation:none!important;transition:none!important}}
+
+/* 今日の出来事：便せん（2026-12-17） */
+.card.letter{background:#f6f1e8;color:#2a2124;border-radius:6px;padding:18px 18px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.card.letter textarea{background:repeating-linear-gradient(transparent 0 31px,rgba(142,36,48,.22) 31px 32px);border:0;color:#2a2124;font-size:17px;line-height:32px;padding:0;min-height:192px!important;outline:none;box-shadow:none;resize:none}
+.card.letter textarea::placeholder{color:#9a8f86}
+.card.letter #tdC{color:#7a6e66}
 </style>
 </head>
 <body>
@@ -570,7 +606,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797541918"></script>
+<script src="app.js?v=1797543199"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
