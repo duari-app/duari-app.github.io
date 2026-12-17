@@ -576,7 +576,7 @@ function openToday(){
    $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
    $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
    $('#tdS').onclick=e=>guardLite(async()=>{const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
-     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});await loadDays();toast('封をしました。連続'+streakN()+'日目');location.hash='home'},e.currentTarget);
+     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});await loadDays();await sealFx(b);toast('連続'+streakN()+'日目');location.hash='home'},e.currentTarget);
   };
   draw();tabs('');
 }
@@ -601,8 +601,8 @@ async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.
   const M={};L.forEach(x=>{const k=String(x.day).slice(0,7);(M[k]=M[k]||[]).push(x)});
   const ks=Object.keys(M).sort().reverse();
   box.className='books';
-  box.innerHTML=ks.map(k=>{const [y,m]=k.split('-');const a=M[k];return `<button class="book" data-k="${k}"><img src="book-${+m}.webp" alt="${+m}月"><span class="bkc">${y}年${+m}月・${a.length}ページ</span></button>`}).join('');
-  box.querySelectorAll('.book').forEach(b=>b.onclick=()=>{const a=M[b.dataset.k];ask(`<div class="memv">${a.map(x=>`<div class="mp">${x.photo&&src(x.photo)?`<img src="${esc(src(x.photo))}" alt="">`:''}<p class="memd">${md(x.day)}</p><p>${esc(x.body)}</p></div>`).join('')}</div>`,'閉じる',{single:true})});}
+  box.innerHTML=ks.map(k=>{const [y,m]=k.split('-');const a=M[k];return `<button class="book" data-k="${k}"><img src="bookb-${+m}.webp" alt="${+m}月"><span class="bkc">${y}年${+m}月・${a.length}ページ</span></button>`}).join('');
+  box.querySelectorAll('.book').forEach(b=>b.onclick=()=>{const k=b.dataset.k,[y,m]=k.split('-');openBook(b,M[k],`${y}年${+m}月`,md)});}
 function calHtml(){const W='日月火水木金土',n=new Date();let c='',k7=0;for(let o=6;o>=0;o--){const d=new Date(n);d.setDate(n.getDate()-o);const k=ymdOf(d),y=myDays&&myDays.has(k);if(y)k7++;c+=`<span class="wd${y?' y':''}${o===0?' t':''}"><small>${W[d.getDay()]}</small><i></i></span>`}
   const ym=ymdOf(n).slice(0,7);const km=myDays?[...myDays].filter(x=>String(x).startsWith(ym)).length:0;
   return `<div class="wk"><div class="wn"><b>${streakN()}</b><small>日目</small></div><div class="ws">${c}</div></div><p class="wkm">今月は${km}日書きました</p>`}
@@ -959,12 +959,39 @@ function startWriting(){
       let photo=null;if(cur.ph&&cur.ph.back){toast('写真を送っています…');photo=await upload(`pages/${cur.d.id}/${me}`,cur.ph.back)}
       const T=TEST&&cur.d.test;
       await rpc('write_page',{p_diary:cur.d.id,p_body:text.slice(0,LIMIT),p_weather:wx||null,p_topic:$('#ut')?.checked?topicFor(code,today):null,p_photo:photo,p_tz:myTz||null,p_cc:myCc||null,p_as:T?($('#asw')?.value||null):null,p_offset:TEST?TOFF:0});
-      ls.set(key,'');cur.ph=null;cur.writing=false;cur.pi=null;toast('届けました');await cur.reload();
+      ls.set(key,'');cur.ph=null;cur.writing=false;cur.pi=null;await sendFx(text);await cur.reload();
     },e?.currentTarget);
   };
   $('#sd').onclick=send;$('#ws').onclick=send;
 }
 
+
+/* ---------- 演出 ---------- */
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
+async function sealFx(text){if(RM)return;
+  const d=fxLayer(`<div class="fxc"><div class="fxp"><p>${esc(text.slice(0,90))}</p></div><img class="fxw" src="wax-a.webp" alt=""><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div><p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal');
+  await wait(30);d.classList.add('on');try{hap&&hap(2)}catch(e){}await wait(900);try{hap&&hap(3)}catch(e){}await wait(1300);d.classList.add('out');await wait(520);d.remove()}
+async function sendFx(text){if(RM)return;
+  const d=fxLayer(`<div class="fxc"><div class="fxp"><p>${esc(text.slice(0,120))}</p><i class="ink"></i></div></div><p class="fxt"><b>届けました</b><span>次の人の番です</span></p>`,'fxsend');
+  await wait(30);d.classList.add('on');await wait(2350);d.classList.add('out');await wait(480);d.remove()}
+window.DuariFx={sealFx:t=>sealFx(t),sendFx:t=>sendFx(t)};
+async function openBook(btn,items,label,md){
+  const img=btn.querySelector('img'),r=img.getBoundingClientRect();
+  const W=Math.min(innerWidth*.8,340),H=W*img.naturalHeight/img.naturalWidth;
+  const d=fxLayer(`<div class="bk" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"><div class="bkp"><div class="bkin"><div class="bkh"><b>${esc(label)}</b><span>${items.length}ページ</span></div>${items.map(x=>`<div class="mp">${x.photo&&src(x.photo)?`<img src="${esc(src(x.photo))}" alt="">`:''}<p class="memd">${md(x.day)}</p><p>${esc(x.body)}</p></div>`).join('')}</div></div><img class="bkc" src="${esc(img.getAttribute('src'))}" alt=""></div><button class="bkx" aria-label="閉じる">${IC.close||'×'}</button>`,'fxbook');
+  const bk=d.querySelector('.bk');img.style.visibility='hidden';
+  const tx=(innerWidth-W)/2,ty=Math.max(60,(innerHeight-H)/2-20);
+  await wait(20);d.classList.add('dim');
+  Object.assign(bk.style,{left:tx+'px',top:ty+'px',width:W+'px',height:H+'px'});
+  await wait(RM?0:480);d.classList.add('open');await wait(RM?0:700);
+  const RW=Math.min(innerWidth-24,560),RH=innerHeight-120;
+  Object.assign(bk.style,{left:(innerWidth-RW)/2+'px',top:'60px',width:RW+'px',height:RH+'px'});d.classList.add('read');
+  const close=async()=>{d.classList.remove('read');Object.assign(bk.style,{left:tx+'px',top:ty+'px',width:W+'px',height:H+'px'});await wait(RM?0:330);d.classList.remove('open');await wait(RM?0:620);
+    const r2=img.getBoundingClientRect();Object.assign(bk.style,{left:r2.left+'px',top:r2.top+'px',width:r2.width+'px',height:r2.height+'px'});d.classList.remove('dim');await wait(RM?0:450);img.style.visibility='';d.remove()};
+  d.querySelector('.bkx').onclick=close;d.onclick=e=>{if(e.target===d)close()};
+}
 /* ---------- report ---------- */
 async function report(n){
   let reason='';
