@@ -1217,13 +1217,13 @@ function showTour(){
      <div class="tbody sl-n">
       ${ILL[ic]?`<div class="seal ill" role="button" tabindex="0" aria-label="次へ">${ILL[ic]}<div class="hbar"><i></i></div><div class="sparks">${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${110+(k%3)*24}px"></i>`).join('')}</div></div>`:`<div class="seal" role="button" tabindex="0" aria-label="${last?'はじめる':'次へ'}">
        <svg class="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" class="rbg"/><circle cx="100" cy="100" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
-       <div class="core"><img class="rk" src="mark.png" alt=""><img class="wx" src="wax-top.webp" alt=""><img class="stp" src="stamp-top.webp" alt=""><div class="stm">${Array.from({length:9},(_,k)=>`<i style="--a:${k*40+12}deg;--dl:${(k%3)*.35+k*.05}s"></i>`).join('')}</div></div>
+       <div class="core"><img class="rk" src="mark.png" alt=""><img class="wx" src="wax-m.webp" alt=""><div class="stp"></div><div class="wnd"><b></b>${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14+(k%2)*9}deg;--l:${22+(k%3)*12}px"></i>`).join('')}</div><div class="stm">${Array.from({length:9},(_,k)=>`<i style="--a:${k*40+12}deg;--dl:${(k%3)*.35+k*.05}s"></i>`).join('')}</div></div>
        <div class="sparks">${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${70+(k%3)*22}px"></i>`).join('')}</div>
       </div>`}
       <h1>${t}</h1><p>${b}</p></div>
      <div class="thint">${last?'どこでも長押しで、はじめる':'どこでも長押しで、次へ'}</div>`;
     const seal=el.querySelector('.seal'),rg=el.querySelector('.rfg'),hint=el.querySelector('.thint');let t0=0,raf=0,lastTick=0,done=false,ready=false;
-    const DROP=ILL[ic]?0:240,DUR=ILL[ic]?1100:1150;let hit=false;
+    const DROP=ILL[ic]?0:300,DUR=ILL[ic]?1100:1150;let hit=false;
     const tick=now=>{if(DROP&&!hit&&now-t0>=DROP){hit=true;hap(2);seal.classList.add('hit')}const p=Math.max(0,Math.min(1,(now-t0-DROP)/DUR));if(rg)rg.style.strokeDashoffset=C*(1-p);seal.style.setProperty('--p',p);
       const gap=150-110*p;if(navigator.vibrate&&(hit||!DROP)&&now-lastTick>gap){lastTick=now;navigator.vibrate(8)}
       if(p>=1){pop();return}
