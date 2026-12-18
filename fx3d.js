@@ -18,24 +18,23 @@ function wrapLines(ctx, text, maxW) {
 }
 
 function paperTexture(W, H, text, dateLabel) {
+  // 画面の便せん（.tdcard）と同じ寸法で描く：余白20・日付14px・本文16px/行30px
   const S = 1024 / W, c = document.createElement('canvas');
   c.width = 1024; c.height = Math.round(H * S);
-  const g = c.getContext('2d');
-  g.fillStyle = '#f6f1e8'; g.fillRect(0, 0, c.width, c.height);
-  // 紙のむら
-  for (let i = 0; i < 2600; i++) {
-    g.fillStyle = `rgba(${120 + Math.random() * 40},${100 + Math.random() * 30},70,${Math.random() * .035})`;
-    g.fillRect(Math.random() * c.width, Math.random() * c.height, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  const g = c.getContext('2d'); g.scale(S, S);
+  g.fillStyle = '#f6f1e8'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = `rgba(${120 + Math.random() * 40},${100 + Math.random() * 30},70,${Math.random() * .03})`;
+    g.fillRect(Math.random() * W, Math.random() * H, .4 + Math.random(), .4 + Math.random());
   }
-  const pad = 80, lh = 86, top = 210;
-  g.strokeStyle = 'rgba(142,36,48,.20)'; g.lineWidth = 2;
-  for (let y = top + lh; y < c.height - 60; y += lh) { g.beginPath(); g.moveTo(pad, y); g.lineTo(c.width - pad, y); g.stroke(); }
-  g.fillStyle = '#2a2124';
-  g.font = '800 48px "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
-  g.fillText(dateLabel, pad, 150);
-  g.font = '500 46px "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
-  const lines = wrapLines(g, text, c.width - pad * 2).slice(0, Math.floor((c.height - top - 80) / lh));
-  lines.forEach((l, i) => g.fillText(l, pad, top + lh * (i + 1) - 20));
+  const pad = 20, top = 50, lh = 30, fam = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
+  g.strokeStyle = 'rgba(142,36,48,.22)'; g.lineWidth = 1;
+  for (let y = top + lh - .5; y < H - 30; y += lh) { g.beginPath(); g.moveTo(pad, y); g.lineTo(W - pad, y); g.stroke(); }
+  g.fillStyle = '#2a2124'; g.font = `800 14px ${fam}`; g.textBaseline = 'alphabetic';
+  g.fillText(dateLabel, pad, 20 + 15);
+  g.font = `400 16px ${fam}`;
+  const lines = wrapLines(g, text, W - pad * 2).slice(0, Math.floor((H - top - 30) / lh));
+  lines.forEach((l, i) => g.fillText(l, pad, top + lh * i + 20));
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
@@ -66,8 +65,8 @@ function envTexture(w, h, kind) {
 }
 
 // stage: 描く要素、w,h: そのCSSサイズ、LW: 便せんの幅(px)
-export function makeLetterScene(stage, { w, h, LW, text, dateLabel }) {
-  const LH = Math.round(LW * 1.32), third = LH / 3;
+export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx = 0, cy = 0, inplace = false }) {
+  const LH = LH0 || Math.round(LW * 1.32), third = LH / 3;
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h);
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
@@ -77,7 +76,7 @@ export function makeLetterScene(stage, { w, h, LW, text, dateLabel }) {
   const fov = 30, dist = (h / 2) / Math.tan(fov * Math.PI / 360);
   const cam = new T.PerspectiveCamera(fov, w / h, 20, dist * 3);
   const camAt = ph => { cam.position.set(0, -dist * Math.sin(ph), dist * Math.cos(ph)); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); };
-  const TILT = 0.5; camAt(TILT);
+  const TILT = 0.5; camAt(inplace ? 0 : TILT);
   sc.add(new T.HemisphereLight(0xfff6ea, 0x8a7a72, 1.5));
   const key = new T.DirectionalLight(0xffffff, 1.9); key.position.set(-dist * .25, dist * .35, dist); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6; key.shadow.bias = -0.0015; key.shadow.normalBias = 1.5;
@@ -91,9 +90,10 @@ export function makeLetterScene(stage, { w, h, LW, text, dateLabel }) {
   const geo = new T.PlaneGeometry(LW, LH, NX, NY);
   const base = geo.attributes.position.array.slice();
   const front = new T.Mesh(geo, new T.MeshStandardMaterial({ map: paperTexture(LW, LH, text, dateLabel), roughness: .92, side: T.FrontSide }));
+  front.material.toneMapped = false; front.material.color.setRGB(1.16, 1.19, 1.24); // 画面の便せんと同じ明るさに
   const back = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xece4d6, roughness: .95, side: T.BackSide }));
   front.castShadow = back.castShadow = true; front.receiveShadow = back.receiveShadow = true;
-  const letter = new T.Group(); letter.add(front, back); letter.position.z = 1; sc.add(letter);
+  const letter = new T.Group(); letter.add(front, back); letter.position.set(cx, -cy, 1); sc.add(letter);
   const y1 = -third / 2, y2 = third / 2, rA = 3, rB = 6.5;
   const curl = (s, a, rr) => { // 折り目からの距離 s を、角度 a・半径 rr で曲げたときの (前に進む量, 高さ)
     const L = rr * a;
@@ -116,7 +116,7 @@ export function makeLetterScene(stage, { w, h, LW, text, dateLabel }) {
 
   // ---- 封筒 ----
   const EW = LW * 1.1, EH = third * 1.2, FL = EH * .66, D = EH / 2 + third / 2 + 4;
-  const env = new T.Group(); sc.add(env);
+  const env = new T.Group(); env.position.x = cx; sc.add(env);
   const mk = (geom, mat, z) => { const m = new T.Mesh(geom, mat); m.position.z = z; m.castShadow = true; m.receiveShadow = true; return m; };
   const rr = (w2, h2, rad) => { const s = new T.Shape(), x = -w2 / 2, y = -h2 / 2;
     s.moveTo(x + rad, y); s.lineTo(x + w2 - rad, y); s.quadraticCurveTo(x + w2, y, x + w2, y + rad); s.lineTo(x + w2, y + h2 - rad);
@@ -135,9 +135,10 @@ export function makeLetterScene(stage, { w, h, LW, text, dateLabel }) {
   const flap = mk(gFlap, flapM, -10); hinge.add(flap);
   env.position.y = -h; env.visible = false;
 
-  const stateAt = t => {
-    // t: ミリ秒
-    const ap = easeOut(seg(t, 0, 380));
+  const stateAt = t0 => {
+    // t: ミリ秒（その場から始めるときは最初の待ちを省く）
+    const t = inplace ? t0 + 200 : t0;
+    const ap = inplace ? 1 : easeOut(seg(t, 0, 380));
     letter.scale.setScalar(.94 + .06 * ap); r.domElement.style.opacity = ap;
     const f1 = ease(seg(t, 380, 1120)), f2 = ease(seg(t, 1040, 1800));
     const lift = Math.sin(Math.PI * seg(t, 380, 1120)) + Math.sin(Math.PI * seg(t, 1040, 1800));
@@ -145,22 +146,22 @@ export function makeLetterScene(stage, { w, h, LW, text, dateLabel }) {
     letter.position.z = 1 + 6 * Math.sin(Math.PI * seg(t, 380, 1800));
     const e1 = easeOut(seg(t, 1760, 2320)), e2 = ease(seg(t, 2380, 3000));
     env.visible = t > 1760;
-    env.position.y = -h * .9 + (h * .9 - D) * e1 + D * e2;
+    env.position.y = -cy - h * .9 + (h * .9 - D) * e1 + D * e2;
     const c = ease(seg(t, 3000, 3560));
     hinge.rotation.x = Math.PI * c;
     // 封筒が上がるとき、手紙がわずかに押されて沈む
-    letter.position.y = -4 * Math.sin(Math.PI * seg(t, 2380, 3000));
-    camAt(TILT * (1 - ease(seg(t, 2900, 3600))));
+    letter.position.y = -cy - 4 * Math.sin(Math.PI * seg(t, 2380, 3000));
+    camAt(TILT * (inplace ? Math.min(ease(seg(t, 300, 1200)), 1 - ease(seg(t, 2900, 3600))) : 1 - ease(seg(t, 2900, 3600))));
     r.render(sc, cam);
   };
-  const END = 3600;
+  const END = inplace ? 3400 : 3600;
   const run = () => new Promise(res => {
     const t0 = performance.now();
     const tick = () => { const t = performance.now() - t0; stateAt(Math.min(t, END)); t < END ? requestAnimationFrame(tick) : res(); };
     requestAnimationFrame(tick);
   });
   // 封ろうを置く位置（ステージ中心からのpx、下が正）
-  const tip = { x: 0, y: -(EH / 2 - FL + 12) };
+  const tip = { x: cx, y: cy - (EH / 2 - FL + 12) };
   const dispose = () => { r.dispose(); r.domElement.remove(); };
   stateAt(0);
   return { run, tip, stateAt, END, dispose };
