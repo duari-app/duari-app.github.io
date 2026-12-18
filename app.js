@@ -980,17 +980,26 @@ function startWriting(){
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
-let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797623032').catch(e=>{fx3d=null;throw e}));
+let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797623328').catch(e=>{fx3d=null;throw e}));
 async function sealFx(text,o={}){if(RM)return;
   try{const M=await Promise.race([loadFx3d(),wait(2500).then(()=>{throw 'slow'})]);return await sealFx3d(M,text,o)}catch(e){console.warn('fx3d',e)}
   if(o.card)o.card.style.visibility='hidden';
   return sealFxCss(text)}
+// 画面の便せんの書体と改行位置を、そのまま3Dの紙に写す
+function letterFonts(card){if(!card)return null;const ta=card.querySelector('textarea'),dt=card.querySelector('.tdd');if(!ta)return null;
+  const f=e=>{const c=getComputedStyle(e);return {font:`${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`,ls:c.letterSpacing==='normal'?'0px':c.letterSpacing}};
+  const c=getComputedStyle(ta),m=document.createElement('div');
+  Object.assign(m.style,{position:'fixed',left:'-9999px',top:'0',width:ta.clientWidth+'px',font:c.font,letterSpacing:c.letterSpacing,lineHeight:c.lineHeight,whiteSpace:'pre-wrap',wordBreak:c.wordBreak,overflowWrap:c.overflowWrap,lineBreak:c.lineBreak,fontFeatureSettings:c.fontFeatureSettings,textAlign:'left',padding:'0',border:'0'});
+  const chs=[...ta.value];m.innerHTML=chs.map(ch=>ch==='\n'?'<br>':`<span>${esc(ch)}</span>`).join('');document.body.appendChild(m);
+  const lines=[];let cur='',top=null;let k=0;
+  for(const ch of chs){if(ch==='\n'){lines.push(cur);cur='';top=null;continue}const sp=m.querySelectorAll('span')[k++];const t=sp.offsetTop;if(top!==null&&t>top+2){lines.push(cur);cur=''}top=t;cur+=ch}
+  lines.push(cur);m.remove();return {date:dt?f(dt):null,body:f(ta),lines}}
 async function sealFx3d(M,text,o={}){
   const W=innerWidth,H=innerHeight,n=new Date(),rc=o.card&&o.card.getBoundingClientRect();const LW=rc?rc.width:Math.min(W*.68,280);
   const d=fxLayer(`<div class="stg3"></div><div class="wxb3"><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div>
    <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal fx3'+(rc?' inpl':''));
   const stg=d.querySelector('.stg3');let S;
-  try{S=M.makeLetterScene(stg,{w:W,h:H,LW,LH:rc?rc.height:0,cx:rc?rc.left+rc.width/2-W/2:0,cy:rc?rc.top+rc.height/2-H/2:0,inplace:!!rc,text:text.slice(0,200),dateLabel:o.date||`${n.getMonth()+1}月${n.getDate()}日`})}catch(e){d.remove();throw e}
+  try{S=M.makeLetterScene(stg,{w:W,h:H,LW,LH:rc?rc.height:0,cx:rc?rc.left+rc.width/2-W/2:0,cy:rc?rc.top+rc.height/2-H/2:0,inplace:!!rc,fonts:rc?letterFonts(o.card):null,text:text.slice(0,200),dateLabel:o.date||`${n.getMonth()+1}月${n.getDate()}日`})}catch(e){d.remove();throw e}
   const wb=d.querySelector('.wxb3');wb.style.left=(W/2+S.tip.x)+'px';wb.style.top=(H/2+S.tip.y)+'px';
   const sp=d.querySelector('.stp2'),f=k=>{sp.style.setProperty('--fx',k%6);sp.style.setProperty('--fy',(k/6)|0)};f(0);
   const play=(a,b,ms)=>new Promise(r=>{const t0=performance.now();const st=()=>{const u=Math.min(1,(performance.now()-t0)/ms);f(Math.round(a+(b-a)*u));u<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)});
