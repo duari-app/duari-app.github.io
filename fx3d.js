@@ -17,7 +17,7 @@ function wrapLines(ctx, text, maxW) {
   return out;
 }
 
-function paperTexture(W, H, text, dateLabel) {
+function paperTexture(W, H, text, dateLabel, F) {
   // 画面の便せん（.tdcard）と同じ寸法で描く：余白20・日付14px・本文16px/行30px
   const S = 1024 / W, c = document.createElement('canvas');
   c.width = 1024; c.height = Math.round(H * S);
@@ -30,11 +30,14 @@ function paperTexture(W, H, text, dateLabel) {
   const pad = 20, top = 50, lh = 30, fam = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
   g.strokeStyle = 'rgba(142,36,48,.22)'; g.lineWidth = 1;
   for (let y = top + lh - .5; y < H - 30; y += lh) { g.beginPath(); g.moveTo(pad, y); g.lineTo(W - pad, y); g.stroke(); }
-  g.fillStyle = '#2a2124'; g.font = `800 14px ${fam}`; g.textBaseline = 'alphabetic';
+  const ls = v => { try { g.letterSpacing = v || '0px'; } catch (_) {} };
+  g.fillStyle = '#100b0d'; g.textBaseline = 'alphabetic';
+  g.font = F && F.date ? F.date.font : `800 14px ${fam}`; ls(F && F.date && F.date.ls);
   g.fillText(dateLabel, pad, 20 + 15);
-  g.font = `400 16px ${fam}`;
-  const lines = wrapLines(g, text, W - pad * 2).slice(0, Math.floor((H - top - 30) / lh));
-  lines.forEach((l, i) => g.fillText(l, pad, top + lh * i + 20));
+  g.font = F && F.body ? F.body.font : `400 16px ${fam}`; ls(F && F.body && F.body.ls);
+  const lines = (F && F.lines ? F.lines : wrapLines(g, text, W - pad * 2)).slice(0, Math.floor((H - top - 30) / lh));
+  g.fillStyle = '#100b0d'; g.strokeStyle = 'rgba(16,11,13,.55)'; g.lineWidth = .3;
+  lines.forEach((l, i) => { g.fillText(l, pad, top + lh * i + 20); g.strokeText(l, pad, top + lh * i + 20); });
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
@@ -65,7 +68,7 @@ function envTexture(w, h, kind) {
 }
 
 // stage: 描く要素、w,h: そのCSSサイズ、LW: 便せんの幅(px)
-export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx = 0, cy = 0, inplace = false }) {
+export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx = 0, cy = 0, inplace = false, fonts = null }) {
   const LH = LH0 || Math.round(LW * 1.32), third = LH / 3;
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h);
@@ -89,7 +92,7 @@ export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx 
   const NX = 12, NY = 520;
   const geo = new T.PlaneGeometry(LW, LH, NX, NY);
   const base = geo.attributes.position.array.slice();
-  const front = new T.Mesh(geo, new T.MeshStandardMaterial({ map: paperTexture(LW, LH, text, dateLabel), roughness: .92, side: T.FrontSide }));
+  const front = new T.Mesh(geo, new T.MeshStandardMaterial({ map: paperTexture(LW, LH, text, dateLabel, fonts), roughness: .92, side: T.FrontSide }));
   front.material.toneMapped = false; front.material.color.setRGB(1.16, 1.19, 1.24); // 画面の便せんと同じ明るさに
   const back = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xece4d6, roughness: .95, side: T.BackSide }));
   front.castShadow = back.castShadow = true; front.receiveShadow = back.receiveShadow = true;
