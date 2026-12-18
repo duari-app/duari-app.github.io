@@ -57,6 +57,7 @@ const IC={
  starOn:'<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>',
  chev:'<svg viewBox="0 0 8 14" width="8" height="14"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
+const SPLASH_T0=performance.now();function hideSplash(){const e=document.getElementById('splash');if(!e||e._h)return;e._h=1;setTimeout(()=>{e.classList.add('out');setTimeout(()=>e.remove(),700)},Math.max(0,1400-(performance.now()-SPLASH_T0)))}setTimeout(hideSplash,7000);
 const logo=`<a class="logo" href="#home" aria-label="Duari ホームへ"><img class="lgm" src="mark.png" alt=""><span class="lgt">Duari</span></a>`;
 
 const CFG=window.DUARI_CONFIG||{};
@@ -1335,7 +1336,7 @@ if(!ls.get('tourSeen',0))showTour();
     let {data:{session}}=await sb.auth.getSession();
     if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
     user=session.user;me=user.id;
-  }catch(e){console.error(e);failMsg=NOCONN+'（ログインできませんでした）';route();return}
+  }catch(e){console.error(e);failMsg=NOCONN+'（ログインできませんでした）';route();hideSplash();return}
   sb.auth.onAuthStateChange((ev,s)=>{if(s?.user){user=s.user;if(s.user.id!==me)location.reload()}});
   if(/access_token=|error_description=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
   try{
@@ -1352,7 +1353,7 @@ if(!ls.get('tourSeen',0))showTour();
   try{const ns=await q(sb.from('notices').select('*').eq('user_id',me).eq('seen',false).order('at'));
     if(ns.length){setTimeout(async()=>{rpc('mark_notices_seen',{p_ids:ns.map(x=>x.id)}).catch(()=>{});await explain(ns.map(x=>'<b>'+esc({nudge:'あなたの番です',warn:'管理人からの注意',result:'お知らせへの対応',ban:'利用の停止',unban:'利用の再開'}[x.kind]||'管理人から')+'</b>'+esc(x.body)).join('<br><br>'));showNews()},600)}else setTimeout(showNews,600)}catch(e){setTimeout(showNews,600)}
   ready=true;
-  route();
+  route();hideSplash();
 })();
 }
 
