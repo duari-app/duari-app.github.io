@@ -569,7 +569,7 @@ function shrink(file,max=1080){return new Promise((ok,ng)=>{const u=URL.createOb
 function shoot(face){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture',face);i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
 const duo=(ph,s=src,ns=false)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img class="bk${ns?' ns':''}" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front&&s(ph.front)?`<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">`:''}</figure>`:'';
 function pickFile(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
-function openToday(){
+function openToday(){loadFx3d().catch(()=>{});
   view='today';stopSubs();let photo=null,blob=null;
   const draw=()=>{const v=$('#tdB')?.value||'';app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">今日の出来事</span><span class="nbtn"></span></div>
    <div class="card letter"><textarea id="tdB" maxlength="200" rows="6" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事" style="width:100%;min-height:150px"></textarea><p style="text-align:right;margin:4px 0 0" id="tdC">0 / 200</p></div>
@@ -973,7 +973,23 @@ function startWriting(){
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
+let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797580616').catch(e=>{fx3d=null;throw e}));
 async function sealFx(text){if(RM)return;
+  try{const M=await Promise.race([loadFx3d(),wait(2500).then(()=>{throw 'slow'})]);return await sealFx3d(M,text)}catch(e){console.warn('fx3d',e)}
+  return sealFxCss(text)}
+async function sealFx3d(M,text){
+  const W=innerWidth,H=innerHeight,LW=Math.min(W*.68,280);const n=new Date();
+  const d=fxLayer(`<div class="stg3"></div><div class="wxb3"><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div>
+   <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal fx3');
+  const stg=d.querySelector('.stg3');let S;
+  try{S=M.makeLetterScene(stg,{w:W,h:H,LW,text:text.slice(0,200),dateLabel:`${n.getMonth()+1}月${n.getDate()}日`})}catch(e){d.remove();throw e}
+  const wb=d.querySelector('.wxb3');wb.style.left=(W/2+S.tip.x)+'px';wb.style.top=(H/2+S.tip.y)+'px';
+  const sp=d.querySelector('.stp2'),f=k=>{sp.style.setProperty('--fx',k%6);sp.style.setProperty('--fy',(k/6)|0)};f(0);
+  const play=(a,b,ms)=>new Promise(r=>{const t0=performance.now();const st=()=>{const u=Math.min(1,(performance.now()-t0)/ms);f(Math.round(a+(b-a)*u));u<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)});
+  d.classList.add('on');await S.run();await wait(120);
+  d.classList.add('stmp');await play(0,29,420);d.classList.add('hit');try{hap(2)}catch(e){}await wait(420);
+  await play(29,0,380);d.classList.add('done');await wait(1300);d.classList.add('out');await wait(520);S.dispose();d.remove()}
+async function sealFxCss(text){
   const LW=Math.min(innerWidth*.7,260),LH=Math.round(LW*1.32),h=LH/3,t=esc(text.slice(0,200));
   const tx=o=>`<div class="tx" style="top:${-o}px;height:${LH}px"><span class="dt">${new Date().getMonth()+1}月${new Date().getDate()}日</span><p>${t}</p></div>`;
   const d=fxLayer(`<div class="stg" style="--w:${LW}px;--h:${LH}px;--ph:${h}px">
