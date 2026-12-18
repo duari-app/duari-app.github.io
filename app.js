@@ -124,9 +124,9 @@ function sheet(items){
 function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
 const TN='ホーム';
 function tabs(on){
-  const t=[['home',TN,IC.home],['shelf','ノート',IC.note],['write','',''],['places','みんなの日記',IC.pin],['me','プロフィール',IC.user]];
+  const t=[['home',TN,IC.home],['shelf','ノート',IC.note],['write','書く','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z" fill="currentColor"/><path d="M13.6 5.9l4.5 4.5" stroke="var(--bg)" stroke-width="1.6"/></svg>'],['places','みんなの日記','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>'],['me','プロフィール',IC.user]];
   const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
-  $('#tabbar').innerHTML=t.map(([k,l,ic])=>k==='write'?`<a href="#write" class="wbtn" aria-label="書く"><span>${IC.dmark}</span></a>`:`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places')?'<span class="bd"></span>':''}</a>`).join('');
+  $('#tabbar').innerHTML=t.map(([k,l,ic])=>`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places')?'<span class="bd"></span>':''}</a>`).join('');
   $('#tabbar').hidden=!on;
 }
 /* 上の帯：ロゴ・ベル・日数 */
