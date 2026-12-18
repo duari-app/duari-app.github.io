@@ -1734,7 +1734,7 @@ begin
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
-insert into announcements(key,title,body,at,pushed) values ('2026-12-18-tidy','プロフィールと設定を整理しました','フォローは「友だち」の数字から。名前と写真は「名前と写真を変える」、メールとパスワードは設定の「アカウント」、通知は設定の「通知」に分けました。','2026-12-18 07:50+00',false) on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values ('2026-12-18-tidy','プロフィールと設定を整理しました','フォローは「友だち」の数字から。ペンネーム・写真・メールとパスワードは設定の「アカウント」、通知は設定の「通知」にまとめました。','2026-12-18 07:50+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-letter','今日の出来事が手紙になりました','便せんに書いて封をすると、手紙が三つ折りになって封筒に入り、スタンプで封ろうが押されます。','2026-12-17 21:40+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-anim','封をする・届ける・本をひらく','今日の出来事に封をするとき、ノートに日記を届けたとき、思い出の本をひらくときに、動きがつきました。思い出の本は黒い表紙になりました。',now(),false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-profile','プロフィールが新しくなりました','写真と名前の下に、連続の日数・友だち・ノートの数が並びます。下の「思い出」は、今日の出来事が月ごとに1冊の日記帳になっていきます。通知やアカウントは、右上の歯車の「設定」から。',now(),false) on conflict (key) do nothing;
