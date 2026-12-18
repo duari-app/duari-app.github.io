@@ -606,9 +606,21 @@ h1.big{font-size:32px}
 .fx.fx3 .fxt{position:fixed;left:0;right:0;bottom:22%;text-align:center}
 .fx.fx3.hit .stg3,.fx.fx3.hit .wxb3{animation:thud .35s}
 .fx.fx3.out .stg3,.fx.fx3.out .wxb3{transform:translateY(-40px) scale(.9);opacity:0;transition:transform .45s,opacity .45s}
+
+/* 起動画面（2026-12-18） */
+#splash{position:fixed;inset:0;z-index:1000;background:#0b0b0c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .6s ease,transform .6s ease}
+#splash img{width:132px;height:132px;object-fit:contain;animation:spIn .9s cubic-bezier(.2,.8,.2,1) both,spBr 2.6s 1s ease-in-out infinite}
+#splash b{font-size:30px;font-weight:900;letter-spacing:.02em;color:#fff;margin-top:6px;animation:spUp .7s .25s both}
+#splash span{font-size:14px;color:rgba(255,255,255,.62);letter-spacing:.12em;animation:spUp .7s .45s both}
+#splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
+@keyframes spIn{from{opacity:0;transform:scale(.82) rotate(-8deg)}to{opacity:1;transform:none}}
+@keyframes spUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes spBr{50%{transform:scale(1.035)}}
+@media (prefers-reduced-motion:reduce){#splash *{animation:none!important}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><img src="mark.png" alt=""><b>Duari</b><span>書くまで、ひらかない。</span></div>
 <main id="app"><p class="empty">読み込んでいます…</p></main>
 <nav class="tabbar" id="tabbar" aria-label="メニュー"></nav>
 <div class="dim" id="sheet"><div class="sheet" id="sheetBox"></div></div>
@@ -616,7 +628,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797580616"></script>
+<script src="app.js?v=1797619339"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
