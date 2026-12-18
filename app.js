@@ -572,15 +572,21 @@ const duo=(ph,s=src,ns=false)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img
 function pickFile(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
 function openToday(){loadFx3d().catch(()=>{});
   view='today';stopSubs();let photo=null,blob=null;
-  const draw=()=>{const v=$('#tdB')?.value||'';app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">今日の出来事</span><span class="nbtn"></span></div>
-   <div class="card letter"><textarea id="tdB" maxlength="200" rows="6" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事" style="width:100%;min-height:150px"></textarea><p style="text-align:right;margin:4px 0 0" id="tdC">0 / 200</p></div>
-   ${blob?`<div class="card" style="text-align:center"><img src="${URL.createObjectURL(blob)}" alt="" style="max-width:100%;max-height:200px;border-radius:12px"><button class="linkbtn" id="tdR">写真を外す</button></div>`:`<button class="btn sub" id="tdP" style="margin-bottom:10px">写真をつける</button>`}
-   <button class="btn" id="tdS">封をする</button><p class="empty" style="margin-top:8px">おたがいにフォローしている人に見えます。20時にいっせいにひらきます。</p>`;
+  const n0=new Date(),dl=`${n0.getMonth()+1}月${n0.getDate()}日`;
+  const draw=()=>{const v=$('#tdB')?.value||'';
+   const LW=Math.round(Math.min(innerWidth-48,(innerHeight-290)/1.32,340)),LH=Math.round(LW*1.32);
+   app.innerHTML=`<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">今日の出来事</span><span class="nbtn"></span></div>
+   <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="200" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
+   <div class="tdf">${blob?`<div class="tdph"><img src="${URL.createObjectURL(blob)}" alt=""><button class="linkbtn" id="tdR">写真を外す</button></div>`:''}
+   <div class="tdbs">${blob?'':`<button class="btn sub" id="tdP">写真をつける</button>`}<button class="btn" id="tdS">封をする</button></div>
+   <p class="tdnote">おたがいにフォローしている人に見えます。20時にいっせいにひらきます。</p></div></div>`;
    const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>$('#tdC').textContent=[...t.value].length+' / 200';
    $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
    $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
    $('#tdS').onclick=e=>guardLite(async()=>{const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
-     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});await loadDays();await sealFx(b);toast('連続'+streakN()+'日目');location.hash='home'},e.currentTarget);
+     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});
+     const kb=document.activeElement===$('#tdB');$('#tdB').blur();$('.tdw').classList.add('sealing');await wait(kb?450:320);
+     await loadDays();await sealFx(b,{card:$('#tdCard'),date:dl});toast('連続'+streakN()+'日目');location.hash='home'},e.currentTarget);
   };
   draw();tabs('');
 }
@@ -974,20 +980,21 @@ function startWriting(){
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
-let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797580616').catch(e=>{fx3d=null;throw e}));
-async function sealFx(text){if(RM)return;
-  try{const M=await Promise.race([loadFx3d(),wait(2500).then(()=>{throw 'slow'})]);return await sealFx3d(M,text)}catch(e){console.warn('fx3d',e)}
+let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797623032').catch(e=>{fx3d=null;throw e}));
+async function sealFx(text,o={}){if(RM)return;
+  try{const M=await Promise.race([loadFx3d(),wait(2500).then(()=>{throw 'slow'})]);return await sealFx3d(M,text,o)}catch(e){console.warn('fx3d',e)}
+  if(o.card)o.card.style.visibility='hidden';
   return sealFxCss(text)}
-async function sealFx3d(M,text){
-  const W=innerWidth,H=innerHeight,LW=Math.min(W*.68,280);const n=new Date();
+async function sealFx3d(M,text,o={}){
+  const W=innerWidth,H=innerHeight,n=new Date(),rc=o.card&&o.card.getBoundingClientRect();const LW=rc?rc.width:Math.min(W*.68,280);
   const d=fxLayer(`<div class="stg3"></div><div class="wxb3"><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div>
-   <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal fx3');
+   <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal fx3'+(rc?' inpl':''));
   const stg=d.querySelector('.stg3');let S;
-  try{S=M.makeLetterScene(stg,{w:W,h:H,LW,text:text.slice(0,200),dateLabel:`${n.getMonth()+1}月${n.getDate()}日`})}catch(e){d.remove();throw e}
+  try{S=M.makeLetterScene(stg,{w:W,h:H,LW,LH:rc?rc.height:0,cx:rc?rc.left+rc.width/2-W/2:0,cy:rc?rc.top+rc.height/2-H/2:0,inplace:!!rc,text:text.slice(0,200),dateLabel:o.date||`${n.getMonth()+1}月${n.getDate()}日`})}catch(e){d.remove();throw e}
   const wb=d.querySelector('.wxb3');wb.style.left=(W/2+S.tip.x)+'px';wb.style.top=(H/2+S.tip.y)+'px';
   const sp=d.querySelector('.stp2'),f=k=>{sp.style.setProperty('--fx',k%6);sp.style.setProperty('--fy',(k/6)|0)};f(0);
   const play=(a,b,ms)=>new Promise(r=>{const t0=performance.now();const st=()=>{const u=Math.min(1,(performance.now()-t0)/ms);f(Math.round(a+(b-a)*u));u<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)});
-  d.classList.add('on');await S.run();await wait(120);
+  d.classList.add('on');if(rc)requestAnimationFrame(()=>{o.card.style.visibility='hidden'});await S.run();await wait(120);
   d.classList.add('stmp');await play(0,29,420);d.classList.add('hit');try{hap(2)}catch(e){}await wait(420);
   await play(29,0,380);d.classList.add('done');await wait(1300);d.classList.add('out');await wait(520);S.dispose();d.remove()}
 async function sealFxCss(text){
@@ -1006,7 +1013,7 @@ async function sealFxCss(text){
 async function sendFx(text){if(RM)return;
   const d=fxLayer(`<div class="fxc"><div class="fxp"><p>${esc(text.slice(0,120))}</p><i class="ink"></i></div></div><p class="fxt"><b>届けました</b><span>次の人の番です</span></p>`,'fxsend');
   await wait(30);d.classList.add('on');await wait(2350);d.classList.add('out');await wait(480);d.remove()}
-window.DuariFx={sealFx:t=>sealFx(t),sendFx:t=>sendFx(t)};
+window.DuariFx={sealFx:(t,o)=>sealFx(t,o),sendFx:t=>sendFx(t)};
 async function openBook(btn,items,label,md){
   const img=btn.querySelector('img'),r=img.getBoundingClientRect(),m=+btn.dataset.k.split('-')[1];
   const L=[...items].sort((a,b)=>String(a.day)<String(b.day)?-1:1);const n=L.length;
