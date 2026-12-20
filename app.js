@@ -857,6 +857,17 @@ function entryHtml(p,d){
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
    ${p.ai?`<div class="pf"><span>AIと書いた日記</span></div>`:''}</div>`;
 }
+// 紙のノート（2026-12-20）：罫線を端末の文字の下端に合わせ、紙の中の日記の高さを罫線の間隔（28px）の倍数にそろえる
+let RB=null;
+function snapPaper(root){
+  root.querySelectorAll('.paper').forEach(pp=>{
+    const g=parseFloat(getComputedStyle(pp).getPropertyValue('--g'))||28;
+    if(RB==null){const t=document.createElement('div');t.className='ptx';t.style.cssText='position:absolute;visibility:hidden;left:0;top:0;white-space:nowrap';t.innerHTML='日記あ<span style="display:inline-block;width:0;height:0"></span>';pp.appendChild(t);const b=t.lastChild.offsetTop;t.remove();if(b>0)RB=Math.max(16,Math.min(g-2,Math.round(b+3)))}
+    if(RB!=null)pp.style.setProperty('--rb',RB+'px');
+    const es=[...pp.children].filter(x=>x.classList.contains('ent'));
+    es.forEach((x,i)=>{x.style.marginBottom='';const h=x.offsetHeight;const add=(g-h%g)%g;const base=i===es.length-1?0:g;if(add)x.style.marginBottom=(base+add)+'px'});
+  });
+}
 function viewPhoto(f){
   const im=f.querySelector('img.bk');if(!im)return;$('#pview')?.remove();
   const v=document.createElement('div');v.id='pview';v.innerHTML=`<img class="${im.classList.contains('ns')?'ns':''}" src="${esc(im.src)}" alt="写真" draggable="false"><button class="nbtn" id="pvx" aria-label="とじる">${IC.close}</button>`;
@@ -864,9 +875,9 @@ function viewPhoto(f){
 }
 function openFull(e,d){
   $('#full')?.remove();const o=document.createElement('div');o.id='full';
-  o.innerHTML=`<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button><span class="t">${esc(nameOf(e.author,d))}</span><span class="nbtn"></span></div><div class="fbody">${entryHtml(e,d)}</div>`;
+  o.innerHTML=`<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button><span class="t">${esc(nameOf(e.author,d))}</span><span class="nbtn"></span></div><div class="fbody paper">${entryHtml(e,d)}</div>`;
   document.body.appendChild(o);const close=()=>{o.remove();if(view==='diary'&&cur.d)drawDiary()};
-  $('#fx').onclick=close;bindRx(o,()=>{o.remove();cur.reload()});o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
+  $('#fx').onclick=close;bindRx(o,()=>{o.remove();cur.reload()});snapPaper(o);o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
 }
 function drawDiary(){
   if(cur.writing||view!=='diary'||!cur.d)return;
@@ -893,13 +904,15 @@ function drawDiary(){
   const dots=Array.from({length:totalOf(d,pages)},(_,i)=>{const si=i;const sh=sheets[si];if(!sh)return '<i class="b"></i>';const whoW=new Set(sh.es.map(e=>e.author));return `<i class="${whoW.size>=Math.min(P,(d.members||[]).length)?'me':''}${sh.es.some(unread)?' new':''}${si===pi?' on':''}" data-go="${si}"></i>`}).join('');
   const isToday=cs&&cs.g===(st.today||0);
   const missing=cs?(d.members||[]).filter(id=>!cs.es.some(e=>e.author===id)):[];
-  const blank=cs?missing.map(id=>`<div class="ent blank">${av(id,d,'s')} ${id===me?(isToday?'あなたはまだ書いていません':'あなたはこの日は書きませんでした'):(isToday?esc(nameOf(id,d))+' さんはまだ書いていません':esc(nameOf(id,d))+' さんはこの日は書きませんでした')}</div>`).join(''):'';
+  const isHold=id=>(isToday&&(st.k==='mine'?id===me:st.k==='theirs'&&id===st.holder));
+  const blank=cs?missing.map(id=>isHold(id)?`<div class="ent blank go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg>${id===me?'あなたの番です':esc(nameOf(id,d))+' さんの番です'}</div>`:`<div class="ent blank">${av(id,d,'s')} ${id===me?(isToday?'あなたはまだ書いていません':'あなたはこの日は書きませんでした'):(isToday?esc(nameOf(id,d))+' さんはまだ書いていません':esc(nameOf(id,d))+' さんはこの日は書きませんでした')}</div>`).join(''):'';
   const tp=cs?cs.es.find(e=>e.topic):null;
   const locked=!isHere(d);
   const placeLine=d.place?`<div class="lt">場所：${esc(d.place.name)}${cur.admin?'':locked?`（${d.place.radius}m以内で開けます）`:`の近くにいます（${new Date(d.hereUntil).getHours()}:${String(new Date(d.hereUntil).getMinutes()).padStart(2,'0')}まで）`}</div>`:'';
-  const page=locked?'':cs?`<article class="page">${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
+  const ymd=cs?dateOfDay(cs.g).split('-').map(Number):null;const wd=ymd?['SUN','MON','TUE','WED','THU','FRI','SAT'][new Date(Date.UTC(ymd[0],ymd[1]-1,ymd[2])).getUTCDay()]:'';
+  const page=locked?'':cs?`<article class="page paper hd"><i class="holes" aria-hidden="true"></i><div class="pgd"><b>${ymd[1]}.${String(ymd[2]).padStart(2,'0')}</b><span>${wd}</span><em>${cs.g} / ${totalOf(d,pages)}</em></div>${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t">${esc(title)}</span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
-   <div class="turn"><div class="row" style="flex-wrap:nowrap">${grp?gIcon(d,'s'):pid?av(pid,d,'s'):''}<b>${esc(head)}</b></div>${fuE?`<p>${esc(sub)}</p>`:''}${placeLine}${(ms=>{const zs=[];ms.forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?`<div class="lt">${grp?'みんな':'相手'}のいま　${zs.map(x=>`${esc(flag(x.cc))} ${esc(tzTime(Date.now(),x.z))}`).join('　')}</div>`:''})((d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz))}</div>
+   <div class="turn"><div class="row" style="flex-wrap:nowrap">${(d.members||[]).length>1&&d.mode!=='solo'?`<span class="tavs">${(d.members||[]).map(id=>`<span class="${(st.k==='mine'&&id===me)||(st.k==='theirs'&&id===st.holder)?'on':''}">${av(id,d,'s')}</span>`).join('')}</span>`:grp?gIcon(d,'s'):pid?av(pid,d,'s'):''}<b>${esc(head)}</b></div>${fuE?`<p>${esc(sub)}</p>`:''}${placeLine}${(ms=>{const zs=[];ms.forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?`<div class="lt">${grp?'みんな':'相手'}のいま　${zs.map(x=>`${esc(flag(x.cc))} ${esc(tzTime(Date.now(),x.z))}`).join('　')}</div>`:''})((d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz))}</div>
    ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><button class="btn sub" id="cp">リンクをコピー</button><p>リンクを開くだけで参加できます。</p></div>`:''}
    ${d.mode==='random'&&!cur.admin&&pages.length<3?'<div class="warn">本名や連絡先は書かないでください。</div>':''}
    ${locked?`<div class="env"><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b>「${esc(d.place.name)}」に置いてある日記です</b><p>${d.place.radius}m以内に来ると、読んだり書いたりできます。</p><button class="btn" id="bHere" style="max-width:280px">いまの場所で開く</button></div>`
@@ -924,6 +937,7 @@ function drawDiary(){
   app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>viewPhoto(f));
   const clampN=cs&&cs.es.length>2?2:4;
   app.querySelectorAll('#vw .ent[data-en] .ptx').forEach(x=>{x.style.setProperty('--cl',clampN);x.classList.add('clamp');if(x.scrollHeight>x.clientHeight+4){x.classList.add('more');x.onclick=()=>{const e=cs.es.find(v=>String(v.n)===x.closest('.ent').dataset.en);if(e)openFull(e,d)}}else x.classList.remove('clamp')});
+  snapPaper(app);
   $('#more')&&($('#more').onclick=()=>moreMenu(st,cs?cs.es.filter(e=>!unread(e)&&e.author!==me).slice(-1)[0]:null));
   clearTimeout(tick);
   const nt=[...pages.map(p=>p.deliverAt||0),d.place&&!cur.admin?(d.hereUntil||0):0].filter(t=>t>now).sort((a,b)=>a-b)[0];
