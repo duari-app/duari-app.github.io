@@ -851,7 +851,7 @@ function bindRx(root,reload){
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
-  return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph"><span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="pt">${p.tz&&p.at?esc(tzTime(p.at,p.tz)):''}</span></div>
+  return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph"><span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="pt">${p.at?(()=>{const bt=baseTz(d);const other=p.date&&ymdIn(bt,p.at)!==p.date;return esc(tzTime(p.at,bt,other))})():''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
    ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
@@ -911,7 +911,7 @@ function drawDiary(){
   const placeLine=d.place?`<div class="lt">場所：${esc(d.place.name)}${cur.admin?'':locked?`（${d.place.radius}m以内で開けます）`:`の近くにいます（${new Date(d.hereUntil).getHours()}:${String(new Date(d.hereUntil).getMinutes()).padStart(2,'0')}まで）`}</div>`:'';
   const ymd=cs?dateOfDay(cs.g).split('-').map(Number):null;const wd=ymd?['SUN','MON','TUE','WED','THU','FRI','SAT'][new Date(Date.UTC(ymd[0],ymd[1]-1,ymd[2])).getUTCDay()]:'';
   const page=locked?'':cs?`<article class="page paper">${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t">${esc(title)}<small>${esc([cs&&ymd?`${ymd[1]}/${ymd[2]}（${'日月火水木金土'[new Date(Date.UTC(ymd[0],ymd[1]-1,ymd[2])).getUTCDay()]}）`:'',head,...(()=>{const zs=[];(d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz).forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?[zs.map(x=>`${flag(x.cc)} ${tzTime(Date.now(),x.z)}`).join(' ')]:[]})()].filter(Boolean).join('・'))}</small></span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t">${esc(title)}<small>${esc([cs&&ymd?`${flag(baseCc(d))} ${ymd[1]}/${ymd[2]}（${'日月火水木金土'[new Date(Date.UTC(ymd[0],ymd[1]-1,ymd[2])).getUTCDay()]}）`:'',head,...(()=>{const zs=[];(d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz).forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?[zs.map(x=>`${flag(x.cc)} ${tzTime(Date.now(),x.z)}`).join(' ')]:[]})()].filter(Boolean).join('・'))}</small></span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
    ${placeLine?`<div class="turn">${placeLine}</div>`:''}
    ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><button class="btn sub" id="cp">リンクをコピー</button><p>リンクを開くだけで参加できます。</p></div>`:''}
    ${d.mode==='random'&&!cur.admin&&pages.length<3?'<div class="warn">本名や連絡先は書かないでください。</div>':''}
