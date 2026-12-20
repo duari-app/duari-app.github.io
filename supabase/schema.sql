@@ -1071,13 +1071,13 @@ begin
   -- 毎日20時（その人の国の時刻）：自分の番でまだ書いていない人へ
   for r in select distinct s.user_id, coalesce(p.tz, 'Asia/Tokyo') as tz from push_subs s left join profiles p on p.id = s.user_id loop
     begin lt := now() at time zone r.tz; exception when others then lt := now() at time zone 'Asia/Tokyo'; end;
-    -- 19時：今日の出来事をまだ書いていない人へ（友だちがいる人だけ）（2026-12-20）
+    -- 19時：デイリーレターをまだ書いていない人へ（友だちがいる人だけ）（2026-12-20）
     if extract(hour from lt) = 19
        and not exists(select 1 from push_daily_k k where k.user_id = r.user_id and k.day = lt::date and k.kind = 'remind')
        and not exists(select 1 from daily_posts x where x.author = r.user_id and x.day = lt::date)
        and exists(select 1 from follows a join follows b on b.follower = a.followee and b.followee = a.follower where a.follower = r.user_id) then
       insert into push_daily_k values (r.user_id, lt::date, 'remind') on conflict do nothing;
-      insert into _msg values (r.user_id, 'Duari', 'あと1時間で開封です。今日の出来事を書いて、封をしましょう', app || '#home', 'remind');
+      insert into _msg values (r.user_id, 'Duari', 'あと1時間で開封です。デイリーレターを書いて、封をしましょう', app || '#home', 'remind');
     end if;
     if extract(hour from lt) <> 20 then continue; end if;
     -- 20時：書いた人へ「ひらきました」（2026-12-20）
@@ -1091,7 +1091,7 @@ begin
           and not exists(select 1 from restricts rs where rs.owner = x.author and rs.target = r.user_id)
           and not exists(select 1 from blocks bl where (bl.blocker = r.user_id and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = r.user_id));
       insert into _msg values (r.user_id, 'Duari',
-        case when n_open > 0 then '開封の時間です。友だち' || n_open || '人の今日の出来事がひらきました' else '開封の時間です。今日の出来事がひらきました' end,
+        case when n_open > 0 then '開封の時間です。友だち' || n_open || '人のデイリーレターがひらきました' else '開封の時間です。デイリーレターがひらきました' end,
         app || '#home', 'open');
     end if;
     if exists(select 1 from push_daily pd where pd.user_id = r.user_id and pd.day = lt::date) then continue; end if;
@@ -1777,7 +1777,7 @@ insert into announcements(key,title,body,at,pushed) values ('2026-12-16-tour','�
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-home','ホームができました','開くと最初に「ホーム」が出ます。あなたの番のノート、届いた交換日記の申しこみ、お気に入りの場所、お知らせをここから開けます。','2026-12-16 01:10+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-16-ask','みんなの日記から交換日記を申しこめます','みんなの日記で気になった人の名前を押すと、交換日記を申しこめます。相手がOKしたら、知らない人とのノートが始まります。相手に居場所は伝わりません。','2026-12-16 01:00+00',true) on conflict (key) do nothing;
 
--- 開封タブ：今日の出来事（1日1回）。ノートでつながる友だち全員に見え、自分も書いた日だけ20時（自分の国の時刻）にひらく
+-- 開封タブ：デイリーレター（1日1回）。ノートでつながる友だち全員に見え、自分も書いた日だけ20時（自分の国の時刻）にひらく
 create table if not exists public.daily_posts(
   id uuid primary key default gen_random_uuid(),
   author uuid not null,
@@ -1826,11 +1826,11 @@ begin
   if not is_approved() then raise exception 'ノートに参加してから書けます'; end if;
   if b = '' then raise exception 'なにか書いてから封をしましょう'; end if;
   if p_photo is not null and p_photo not like 'daily/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
-  if exists(select 1 from daily_posts where author = me and day = d0) then raise exception '今日の出来事は、もう書きました'; end if;
+  if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
   insert into daily_posts(author, day, body, photo) values (me, d0, b, p_photo);
 end $$;
 
--- フォロー（相互フォローの人にだけ「今日の出来事」が見える）と制限（2026-12-16 ユーザー決定）
+-- フォロー（相互フォローの人にだけ「デイリーレター」が見える）と制限（2026-12-16 ユーザー決定）
 create table if not exists public.follows(
   follower uuid not null, followee uuid not null, at timestamptz not null default now(),
   primary key(follower, followee), check (follower <> followee));
@@ -1937,7 +1937,7 @@ begin
   order by (x.author = me) desc, x.at desc;
 end $$;
 grant execute on function public.last_night(text) to authenticated;
--- 思い出：自分の今日の出来事（プロフィール）
+-- 思い出：自分のデイリーレター（プロフィール）
 create or replace function public.my_posts() returns table(day date, body text, photo text)
 language sql stable security definer set search_path = public as $$
   select x.day, x.body, x.photo from daily_posts x where x.author = auth.uid() order by x.day desc limit 90
@@ -1988,10 +1988,10 @@ begin
     for i in 1..p_n loop
       insert into daily_posts(author, day, body, is_test) values (me, d0 - i, bodies[1 + floor(random()*10)::int], true) on conflict (author, day) do nothing;
       get diagnostics n = row_count; end loop;
-    return 'あなたの今日の出来事を、昨日から' || p_n || '日分作りました（連続日数と思い出の本に出ます）';
+    return 'あなたのデイリーレターを、昨日から' || p_n || '日分作りました（連続日数と思い出の本に出ます）';
   elsif p_what = 'mine_today' then
     insert into daily_posts(author, day, body, is_test) values (me, d0, bodies[1 + floor(random()*10)::int], true) on conflict (author, day) do nothing;
-    return 'あなたの今日の出来事を書きました';
+    return 'あなたのデイリーレターを書きました';
   elsif p_what = 'ask' then
     for i in 1..p_n loop f := _fake(floor(random()*5)::int);
       insert into exchange_asks(from_user, to_user) values (f, me); n := n + 1; end loop;

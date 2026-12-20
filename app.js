@@ -282,7 +282,7 @@ async function openHome(){
   const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     const late=new Date().getHours()>=20;
-    $('#hm').innerHTML=`<div class="cdn"><div class="k">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}<div class="d">${late&&tw?'今日の封はひらきました':late?'書いて封をすると、すぐに読めます':tw?'封をしました。20:00にみんなでひらきます':'今日の出来事を書くと、20:00に読めます'}</div>${tw?'':'<a class="btn" href="#today" style="margin-top:12px;text-decoration:none">今日の出来事を書く</a>'}<div class="cdx">今日の出来事＝友だち全員への、1日1通の手紙</div></div>
+    $('#hm').innerHTML=`<div class="cdn"><div class="k">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}<div class="d">${late&&tw?'今日の封はひらきました':late?'書いて封をすると、すぐに読めます':tw?'封をしました。20:00にみんなでひらきます':'デイリーレターを書くと、20:00に読めます'}</div>${tw?'':'<a class="btn" href="#today" style="margin-top:12px;text-decoration:none">デイリーレターを書く</a>'}<div class="cdx">デイリーレター＝友だち全員への、1日1通の手紙</div></div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">交換日記の申しこみが${asksN}件あります</a>`:''}
       ${ln.length?`<div class="sec">昨夜ひらいた分<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
       <div class="sec">今日のみんな${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
@@ -589,8 +589,8 @@ function openToday(){loadFx3d().catch(()=>{});
   const n0=new Date(),dl=`${n0.getMonth()+1}月${n0.getDate()}日`;
   const draw=()=>{const v=$('#tdB')?.value||'';
    const LW=Math.round(Math.min(innerWidth-48,(innerHeight-290)/1.32,340)),LH=Math.round(LW*1.32);
-   app.innerHTML=`<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">今日の出来事</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="200" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
+   app.innerHTML=`<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
+   <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="200" placeholder="今日あったことを、ひとこと。" aria-label="デイリーレター"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
    <div class="tdf">${blob?`<div class="tdph"><img src="${URL.createObjectURL(blob)}" alt=""><button class="linkbtn" id="tdR">写真を外す</button></div>`:''}
    <div class="tdbs">${blob?'':`<button class="btn sub" id="tdP">写真をつける</button>`}<button class="btn" id="tdS">封をする</button></div>
    <p class="tdnote">フォローしあっている友だち全員への手紙です。${new Date().getHours()>=20?'今日はもう20時をすぎたので、封をするとすぐにひらきます。':'20時に、いっせいにひらきます。'}</p></div></div>`;
@@ -620,7 +620,7 @@ function heroHtml(){const p=myProf().photo,u=p&&src(p),n=myProf().name||'';const
   <div class="sct"><span><b>${streakN()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`}
 async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.map(x=>x.photo).filter(Boolean))}catch(e){}
   const box=$('#mems');if(!box||view!=='me')return;
-  if(!L.length){box.innerHTML='<p class="empty">今日の出来事を書くと、月ごとに1冊の日記帳になっていきます。</p>';return}
+  if(!L.length){box.innerHTML='<p class="empty">デイリーレターを書くと、月ごとに1冊の日記帳になっていきます。</p>';return}
   const md=d=>{const [y,m,dd]=String(d).split('-');return `${+m}月${+dd}日`};
   const M={};L.forEach(x=>{const k=String(x.day).slice(0,7);(M[k]=M[k]||[]).push(x)});
   const ks=Object.keys(M).sort().reverse();
@@ -639,7 +639,7 @@ function openMe(st){
 ${editing?'':!setg?`${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty">読みこんでいます…</p></div>`:`
      <div class="grp mel">${1?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg></span><div class="nm"><b>通知</b><span class="sub">${!PUSH_OK?(IS_IOS&&!STANDALONE?'ホーム画面のDuariから設定できます':'この端末では使えません'):pushIsOn()?'オン':'オフ（押すとオン）'}</span></div><span class="chev">›</span></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><div class="nm"><b>アカウント</b><span class="sub">ペンネーム・写真${mail?'・'+esc(mail):'・メール'}</span></div><span class="chev">›</span></button><a class="nr" href="#about"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/></svg></span><div class="nm"><b>きまり・使い方</b><span class="sub">こまったときに</span></div><span class="chev">›</span></a>${isOwner?'<a class="nr" href="#admin"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/></svg></span><div class="nm"><b>管理人</b><span class="sub">管理人だけに見えています</span></div><span class="chev">›</span></a>':''}</div>`}
      ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">番が来たら書く、交換日記。</p>
-     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>今日の出来事は、20時にいっせいに開封</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
+     <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>デイリーレターは、20時にいっせいに開封</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
      ${1?`<div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
       <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけです。</p></div>
@@ -720,7 +720,7 @@ function openAbout(){
     <li>番が来たら書く<span>友だちとのノートは、番が来たら何回でも。知らない人とは1日1回。</span></li>
     <li>書けない日が続いたら、次の人へ<span>次の日までに書かないと回ります。</span></li>
     <li>届けた日記は書き直せない<span>400字まで。写真は1枚。</span></li>
-    <li>開封は20時<span>「今日の出来事」を1日1回書くと、友だちの今日の出来事が20時（自分の国の時刻）にひらきます。見えるのは、おたがいにフォローしている人だけ。「制限」した人には見えません。</span></li>
+    <li>開封は20時<span>「デイリーレター」を1日1回書くと、友だちのデイリーレターが20時（自分の国の時刻）にひらきます。見えるのは、おたがいにフォローしている人だけ。「制限」した人には見えません。</span></li>
     <li>つづけた日数<span>右上の数字。書いた日が続くと増えます。</span></li>
     <li>1冊は1か月</li>
     <li>管理人がいます<span>安全のため、ノートを読めます。</span></li>
@@ -777,7 +777,7 @@ async function askFollow(d){
   ls.set(key,1);
   const todo=st.filter(([u,f])=>!f.i_follow);if(!todo.length)return;
   const fo=list=>guardLite(async()=>{for(const [u] of list)await rpc('follow_user',{p_user:u,p_on:true});toast('フォローしました')});
-  sheet([{hint:'ノートの友だちもフォローしますか？おたがいにフォローすると、毎晩20時に今日の出来事がとどきます。'},
+  sheet([{hint:'ノートの友だちもフォローしますか？おたがいにフォローすると、毎晩20時にデイリーレターがとどきます。'},
     ...(todo.length>1?[{label:'全員フォローする',go:()=>fo(todo)}]:[]),
     ...todo.map(x=>({label:(x[1].follows_me?'フォローを返す：':'')+nameOf(x[0],d)+'さんをフォローする',go:()=>fo([x])}))]);
 }
@@ -912,10 +912,10 @@ function tzPicker(){
 }
 async function followSheet(uid,name,extra=[]){
   let f;try{f=await rpc('follow_state',{p_user:uid})}catch(e){toast(e);return}
-  const st=f.i_follow&&f.follows_me?'おたがいにフォローしています':f.i_follow?'フォロー中（相手がフォローすると今日の出来事が見えます）':f.follows_me?`${name}さんがあなたをフォローしています`:'';
+  const st=f.i_follow&&f.follows_me?'おたがいにフォローしています':f.i_follow?'フォロー中（相手がフォローするとデイリーレターが見えます）':f.follows_me?`${name}さんがあなたをフォローしています`:'';
   const items=[];if(st)items.push({hint:st});
   items.push({label:f.i_follow?'フォローをやめる':(f.follows_me?'フォローを返す':`${name}さんをフォローする`),red:f.i_follow,go:()=>guardLite(async()=>{await rpc('follow_user',{p_user:uid,p_on:!f.i_follow});toast(f.i_follow?'フォローをやめました':'フォローしました')})});
-  if(f.follows_me)items.push({label:f.restricted?'制限をやめる':'制限する（今日の出来事を見せない）',go:()=>guardLite(async()=>{await rpc('restrict_user',{p_user:uid,p_on:!f.restricted});toast(f.restricted?'制限をやめました':'制限しました。この人にはあなたの今日の出来事が見えません')})});
+  if(f.follows_me)items.push({label:f.restricted?'制限をやめる':'制限する（デイリーレターを見せない）',go:()=>guardLite(async()=>{await rpc('restrict_user',{p_user:uid,p_on:!f.restricted});toast(f.restricted?'制限をやめました':'制限しました。この人にはあなたのデイリーレターが見えません')})});
   sheet([...items,...extra]);
 }
 async function openFollows(){
@@ -927,7 +927,7 @@ async function openFollows(){
   const have=new Set(L.map(x=>x.id));const mates=[...new Set(Object.values(info).flatMap(i=>(i&&i.d&&!i.d.closed?(i.d.members||[]):[])).filter(v=>v!==me&&!have.has(v)))];
   L=[...L,...mates.map(v=>({id:v,name:nameOf(v),photo:prof[v]?.photo||null,mate:true}))];
   const lab0=lab;lab=x=>x.mate?'ノートの仲間':lab0(x);
-  box.innerHTML=L.length?`<p class="empty" style="margin:0 0 10px">おたがいにフォローしている人に、今日の出来事が見えます。</p><div class="grp">${L.map(x=>`<button class="nr" data-fu="${esc(x.id)}" data-fn="${esc(x.name)}" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit">${x.photo&&src(x.photo)?`<img class="av" src="${esc(src(x.photo))}" alt="">`:`<span class="av" style="--c:${COLORS[hue(x.id)%COLORS.length]}">${esc(x.name.slice(0,1))}</span>`}<div class="nm"><div><b>${esc(x.name)}</b></div><div class="sub">${lab(x)}</div></div></button>`).join('')}</div>`:'<p class="empty">まだ誰もいません。みんなの日記の名前や、ノートの「…」からフォローできます。</p>';
+  box.innerHTML=L.length?`<p class="empty" style="margin:0 0 10px">おたがいにフォローしている人に、デイリーレターが見えます。</p><div class="grp">${L.map(x=>`<button class="nr" data-fu="${esc(x.id)}" data-fn="${esc(x.name)}" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit">${x.photo&&src(x.photo)?`<img class="av" src="${esc(src(x.photo))}" alt="">`:`<span class="av" style="--c:${COLORS[hue(x.id)%COLORS.length]}">${esc(x.name.slice(0,1))}</span>`}<div class="nm"><div><b>${esc(x.name)}</b></div><div class="sub">${lab(x)}</div></div></button>`).join('')}</div>`:'<p class="empty">まだ誰もいません。みんなの日記の名前や、ノートの「…」からフォローできます。</p>';
   box.querySelectorAll('[data-fu]').forEach(b=>b.onclick=()=>followSheet(b.dataset.fu,b.dataset.fn));
 }
 function moreMenu(st,cp){
@@ -1097,7 +1097,7 @@ function testCard(){
    <button class="btn sub" id="tPair">2人のテストノートを作る</button>
    <button class="btn sub" id="tGrp">3人のテストノートを作る</button>
    <button class="btn sub" id="tWait">知らない人の待ちを作る（テスト相手）</button>
-   <div class="sec" style="margin:8px 0 0">なんでも作る</div><div class="tdos"><button class="tdo" data-td="friends" data-n="3"><b>テスト友だちを3人作る</b><span>おたがいフォロー</span></button><button class="tdo" data-td="follower" data-n="1"><b>フォローされる</b><span>片方だけのフォロー</span></button><button class="tdo" data-td="today" data-n="1"><b>友だちが今日の出来事を書く</b><span>ホームの封</span></button><button class="tdo" data-td="yesterday" data-n="1"><b>友だちが昨日の出来事を書く</b><span>昨夜ひらいた分</span></button><button class="tdo" data-td="mine_today" data-n="1"><b>自分の今日の出来事を書く</b><span>開封のテスト</span></button><button class="tdo" data-td="mine" data-n="14"><b>自分の出来事を過去14日分</b><span>連続日数・思い出の本</span></button><button class="tdo" data-td="ask" data-n="1"><b>交換日記の申しこみが届く</b><span>ベルとホーム</span></button><button class="tdo" data-td="react" data-n="3"><b>リアクションが届く</b><span>自分の日記に</span></button><button class="tdo" data-td="lmnotes" data-n="3"><b>みんなの日記に3件置く</b><span>最後に書いた場所</span></button></div>
+   <div class="sec" style="margin:8px 0 0">なんでも作る</div><div class="tdos"><button class="tdo" data-td="friends" data-n="3"><b>テスト友だちを3人作る</b><span>おたがいフォロー</span></button><button class="tdo" data-td="follower" data-n="1"><b>フォローされる</b><span>片方だけのフォロー</span></button><button class="tdo" data-td="today" data-n="1"><b>友だちがデイリーレターを書く</b><span>ホームの封</span></button><button class="tdo" data-td="yesterday" data-n="1"><b>友だちが昨日の出来事を書く</b><span>昨夜ひらいた分</span></button><button class="tdo" data-td="mine_today" data-n="1"><b>自分のデイリーレターを書く</b><span>開封のテスト</span></button><button class="tdo" data-td="mine" data-n="14"><b>自分の出来事を過去14日分</b><span>連続日数・思い出の本</span></button><button class="tdo" data-td="ask" data-n="1"><b>交換日記の申しこみが届く</b><span>ベルとホーム</span></button><button class="tdo" data-td="react" data-n="3"><b>リアクションが届く</b><span>自分の日記に</span></button><button class="tdo" data-td="lmnotes" data-n="3"><b>みんなの日記に3件置く</b><span>最後に書いた場所</span></button></div>
    <div class="sec" style="margin:8px 0 0">日付（あなたの画面だけ）：${TOFF?TOFF+'日後':'今日'}</div>
    <div class="row" style="gap:8px"><button class="btn sub" id="tP1" style="flex:1">1日進める</button><button class="btn sub" id="tP7" style="flex:1">7日進める</button><button class="btn sub" id="tP0" style="flex:1" ${TOFF?'':'disabled'}>もとに戻す</button></div>
    <button class="btn sub red" id="tClr" style="color:#d70015">テスト用のデータを全部消す</button>`:''}</div>`;
@@ -1310,7 +1310,7 @@ const TOUR_IC={
 function showHowto(){
   if(document.getElementById('howto'))return;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
-  const rows=[...(STANDALONE?[]:[[IC.add,'まず、ホーム画面へ',ios?'Safariの共有ボタン →「ホーム画面に追加」。':'メニュー →「ホーム画面に追加」。']]),[IC.env,'今日の出来事','友だち全員への、1日1通の手紙。封をして、20時にいっせいにひらく。'],
+  const rows=[...(STANDALONE?[]:[[IC.add,'まず、ホーム画面へ',ios?'Safariの共有ボタン →「ホーム画面に追加」。':'メニュー →「ホーム画面に追加」。']]),[IC.env,'デイリーレター','友だち全員への、1日1通の手紙。封をして、20時にいっせいにひらく。'],
     [IC.note,'ノート','「ノート」の＋でつくって、リンクを友だちに。番が来たら書く。'],
     [IC.place,'みんなの日記','地図の場所に200m以内まで行くと、書いて読める。']];
   const el=document.createElement('div');el.id='howto';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','使い方');
