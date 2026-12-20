@@ -7,15 +7,10 @@ html,body{margin:0;background:#0b0b0c;overflow:hidden;font-family:-apple-system,
 #hint.on{opacity:1}#hint svg{width:64px;height:64px;transform:rotate(-90deg)}#hint .rb{fill:rgba(0,0,0,.25);stroke:rgba(255,255,255,.35);stroke-width:3}#hint .rf{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round}#hint .dot{fill:#fff;animation:pu 1.4s ease-in-out infinite;transform-origin:32px 32px}@keyframes pu{50%{transform:scale(.7);opacity:.6}}
 canvas{position:fixed;inset:0}
 .cap{position:fixed;left:0;right:0;top:13%;text-align:center;color:#fff;font-weight:700;font-size:23px;line-height:1.5;letter-spacing:.04em;opacity:0}
-.gd{position:fixed;left:24px;right:24px;top:50%;transform:translateY(-50%) scale(.96);z-index:6;color:#fff;text-align:center;background:rgba(12,12,18,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:24px;padding:28px 22px 26px;opacity:0;transition:opacity .45s,transform .45s;pointer-events:none}
-.gd.on{opacity:1;transform:translateY(-50%) scale(1)}.gd .n{font-size:12px;letter-spacing:.2em;opacity:.55}.gd b{display:block;font-size:22px;margin:8px 0 10px;letter-spacing:.04em}.gd p{margin:0;font-size:15px;line-height:1.7;opacity:.9}
 .cap small{display:block;font-size:14px;font-weight:400;opacity:.9;margin-top:6px;text-shadow:0 1px 8px rgba(20,20,40,.45)}
 #fin{transition:opacity .4s;position:fixed;left:0;right:0;top:9%;text-align:center;color:#fff;opacity:0;display:flex;flex-direction:column;align-items:center;gap:10px}
 #fin img{width:132px;height:132px;object-fit:contain}#fin b{display:block;font-size:30px;font-weight:900;letter-spacing:.02em;margin-top:6px}#fin span{display:block;font-size:14px;color:rgba(255,255,255,.75);letter-spacing:.12em}#fin span.l{color:#fff;font-size:17px;letter-spacing:.06em;margin-top:8px}
 </style></head><body><canvas id="c"></canvas><div id="ld"><img src="mark.png" alt=""></div><button id="snd" aria-label="音">♪</button><button id="skip">スキップ</button><div id="hint"><svg viewBox="0 0 64 64"><circle class="rb" cx="32" cy="32" r="26"/><circle class="rf" id="rf" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"/><circle class="dot" cx="32" cy="32" r="7"/></svg><span id="ht">長押しで、次へ</span></div>
-<div class="gd" id="g0"><div class="n">1 / 3</div><b>今日の出来事</b><p>友だち全員への、1日1通の手紙。<br>封をして、20時にいっせいにひらく。</p></div>
-<div class="gd" id="g1"><div class="n">2 / 3</div><b>ノート</b><p>「ノート」の＋でつくって、<br>リンクを友だちに送る。<br>番が回ってきたら、書く。</p></div>
-<div class="gd" id="g2"><div class="n">3 / 3</div><b>みんなの日記</b><p>地図の場所に、200m以内まで行くと<br>書いて、読める。</p></div>
 <div class="cap" id="k0">今日も、歩いていく。<small>見たこと、思ったことを連れて。</small></div>
 <div class="cap" id="k1">すれちがう街の人と、<br>交換日記。<small>知らない誰かの一日に、ふれる。</small></div>
 <div class="cap" id="k2">学校の前で、<br>友だちと。<small>話しきれなかったことは、ノートで。</small></div>
@@ -499,9 +494,9 @@ window.render=function(t){
  g.setTransform(DPR,0,0,DPR,0,0);
  post(t);
  caps.forEach(([id,a,b])=>{document.getElementById(id).style.opacity=ss(a,a+.5,t)*(1-ss(b-.4,b,t))});
- document.getElementById('fin').style.opacity=gi>0?0:ss(32.3,33.1,t)};
+ document.getElementById('fin').style.opacity=ss(32.3,33.1,t)};
 
-const STOPP=[[0,'長押しで、はじめる'],[7.6,'長押しで、次へ'],[13.2,'長押しで、次へ'],[20.0,'長押しで、次へ'],[23.15,'長押しで、封をする'],[28.45,'長押しで、ひらく'],[33.6,'長押しで、次へ']];
+const STOPP=[[0,'長押しで、はじめる'],[7.6,'長押しで、次へ'],[13.2,'長押しで、次へ'],[20.0,'長押しで、次へ'],[23.15,'長押しで、封をする'],[28.45,'長押しで、ひらく'],[33.6,'長押しで、はじめる']];
 let T=0,pi=0,paused=false,holding=false,h0=0,last=0,doneF=false;const HOLD=650,RC=163.4;const hint=document.getElementById('hint'),ht=document.getElementById('ht'),rf=document.getElementById('rf');
 
 // ---- sound (original, generated) ----
@@ -535,12 +530,12 @@ addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 addEventListener('pointerdown',e=>{if(touchMode||e.pointerType==='touch')return;down(e)},{passive:false});
 addEventListener('pointerup',e=>{if(touchMode||e.pointerType==='touch')return;up()});
 addEventListener('mouseup',()=>{if(!touchMode)up()});addEventListener('contextmenu',e=>e.preventDefault());
-let gi=0,pauseAt=0,errShown=false;function showErr(m){if(errShown)return;errShown=true;const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:20;color:#fff;background:rgba(160,20,40,.85);font:12px/1.4 -apple-system,sans-serif;padding:6px 8px;border-radius:8px';d.textContent='エラー: '+m;document.body.appendChild(d)}
+let pauseAt=0,errShown=false;function showErr(m){if(errShown)return;errShown=true;const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:20;color:#fff;background:rgba(160,20,40,.85);font:12px/1.4 -apple-system,sans-serif;padding:6px 8px;border-radius:8px';d.textContent='エラー: '+m;document.body.appendChild(d)}
 addEventListener('error',e=>showErr((e.message||'')+' '+(e.lineno||'')));addEventListener('unhandledrejection',e=>showErr(String(e.reason)));
 function loop(now){requestAnimationFrame(loop);try{loop1(now)}catch(err){showErr(err.message+' '+((err.stack||'').split('\n')[0]))}}
 function loop1(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;AT+=dt;
  if(!paused){T+=dt;const p=STOPP[pi];if(p&&T>=p[0]){T=p[0];paused=true;pauseAt=now;ht.textContent=p[1];hint.classList.add('on')}}
- else if(holding){if(h0<pauseAt)h0=pauseAt;const k=Math.min(1,(now-h0)/HOLD);rf.style.strokeDashoffset=RC*(1-k);if(k>=1){holding=false;rf.style.strokeDashoffset=RC;hint.classList.remove('on');if(pi===STOPP.length-1){if(gi>0)document.getElementById('g'+(gi-1)).classList.remove('on');if(gi>=3){finish()}else{document.getElementById('g'+gi).classList.add('on');gi++;ht.textContent=gi===3?'長押しで、はじめる':'長押しで、次へ';setTimeout(()=>hint.classList.add('on'),350)}}else{paused=false;pi++}}}
+ else if(holding){if(h0<pauseAt)h0=pauseAt;const k=Math.min(1,(now-h0)/HOLD);rf.style.strokeDashoffset=RC*(1-k);if(k>=1){holding=false;rf.style.strokeDashoffset=RC;hint.classList.remove('on');if(pi===STOPP.length-1){finish()}else{paused=false;pi++}}}
  const stillTarget=paused&&stopAt(T)<.5&&T<TEND?1:0;STILL+=(stillTarget-STILL)*Math.min(1,dt*6);
  while(sfxI<SFX.length&&T>=SFX[sfxI][0]){SFX[sfxI][1]();sfxI++}schedule();
  render(T)}

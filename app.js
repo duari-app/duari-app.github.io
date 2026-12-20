@@ -1306,6 +1306,18 @@ const TOUR_IC={
  bell:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
  safe:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7.5 3v5.7c0 4.6-3.1 8.2-7.5 9.7-4.4-1.5-7.5-5.1-7.5-9.7V5.8z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.6"/></svg>'
 };
+// 物語のあとに出す、使い方のまとめ（1枚）（2026-12-20 ユーザー決定：物語はワクワク用、説明は戻ってから）
+function showHowto(){
+  if(document.getElementById('howto'))return;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  const rows=[...(STANDALONE?[]:[[IC.add,'まず、ホーム画面へ',ios?'Safariの共有ボタン →「ホーム画面に追加」。':'メニュー →「ホーム画面に追加」。']]),[IC.env,'今日の出来事','友だち全員への、1日1通の手紙。封をして、20時にいっせいにひらく。'],
+    [IC.note,'ノート','「ノート」の＋でつくって、リンクを友だちに。番が来たら書く。'],
+    [IC.place,'みんなの日記','地図の場所に200m以内まで行くと、書いて読める。']];
+  const el=document.createElement('div');el.id='howto';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','使い方');
+  el.innerHTML=`<div class="hw"><img class="hwm" src="mark.png" alt=""><h2>Duariの使い方</h2>${rows.map(r=>`<div class="hwr"><span class="hwi">${r[0]}</span><div><b>${r[1]}</b><p>${r[2]}</p></div></div>`).join('')}<button class="btn" id="hwGo">はじめる</button></div>`;
+  document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
+  $('#hwGo').onclick=()=>{el.classList.remove('on');setTimeout(()=>el.remove(),400)};
+}
 function tourPages(){
   // 使い方は物語（story.html）に移した。ここは「ホーム画面に追加」の案内だけ（2026-12-20）
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1333,7 +1345,7 @@ let tourDone=null;
 function showTour(){
   // 物語は1枚の画面として開く（iPhoneでは枠の中だと長押しが届かないため）
   if(!tourDone)tourDone=new Promise(()=>{});
-  location.href='story.html?v=1797745203';
+  location.href='story.html?v=1797745703';
   return tourDone;
 }
 function showTourOld(only){
@@ -1369,7 +1381,7 @@ function showTourOld(only){
   };
   draw();return tourDone;
 }
-if(location.hash==='#storydone'){ls.set('tourSeen',1);history.replaceState(null,'',location.pathname+location.search);if(!STANDALONE)showTourOld(['home'])}
+if(location.hash==='#storydone'){ls.set('tourSeen',1);history.replaceState(null,'',location.pathname+location.search);showHowto()}
 else if(!ls.get('tourSeen',0))showTour();
 
 (async()=>{
