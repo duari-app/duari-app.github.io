@@ -281,14 +281,16 @@ async function openHome(){
   const tcard=x=>`<div class="tnc${x.mine?' me':''}">${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax"><img src="wax-a.webp" alt=""></span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}</div></div>`;
   const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
-    $('#hm').innerHTML=`<div class="cdn"><div class="k">開封まで</div><div class="t" id="cdT">${cd()}</div><div class="d">${tw?'封をしました。20:00にみんなでひらきます':'今日の出来事を書くと、20:00に読めます'}</div>${tw?'':'<a class="btn" href="#today" style="margin-top:12px;text-decoration:none">今日の出来事を書く</a>'}</div>
+    const late=new Date().getHours()>=20;
+    $('#hm').innerHTML=`<div class="cdn"><div class="k">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}<div class="d">${late&&tw?'今日の封はひらきました':late?'書いて封をすると、すぐに読めます':tw?'封をしました。20:00にみんなでひらきます':'今日の出来事を書くと、20:00に読めます'}</div>${tw?'':'<a class="btn" href="#today" style="margin-top:12px;text-decoration:none">今日の出来事を書く</a>'}<div class="cdx">今日の出来事＝友だち全員への、1日1通の手紙</div></div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">交換日記の申しこみが${asksN}件あります</a>`:''}
       ${ln.length?`<div class="sec">昨夜ひらいた分<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
       <div class="sec">今日のみんな${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
-      ${tn.length?`<div class="tng${tn[0].opened?' op':''}">${tn.slice(0,4).map(tcard).join('')}</div>
+      ${tn.length?`<div class="tng${tn[0].opened?' op':''}" id="tnToday">${tn.slice(0,4).map(tcard).join('')}</div>
       ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}<p class="tnn">${tn[0].opened?'今日の封がひらきました':tw?'20:00に、いっせいにひらきます':'友だちの今日は、あなたも書くと読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
-    clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}e.textContent=cd()},1000);
+    openFx(tn);
+    clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1200)}},1000);
     tabs('home')};
   draw();
   try{await Promise.all([refreshInfo(),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{}),rpc('last_night',{p_tz:myTz||null}).then(async r=>{ln=r||[];await sign(ln.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
@@ -570,6 +572,18 @@ function shrink(file,max=1080){return new Promise((ok,ng)=>{const u=URL.createOb
 function shoot(face){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture',face);i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
 const duo=(ph,s=src,ns=false)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img class="bk${ns?' ns':''}" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front&&s(ph.front)?`<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">`:''}</figure>`:'';
 function pickFile(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
+// 20時の開封の瞬間：封ろうがはじけて、手紙がひらく（その日1回だけ）（2026-12-20）
+function openFx(tn){
+  if(!tn.length||!tn[0].opened)return;const day=new Date().toDateString();if(ls.get('openSeen','')===day)return;ls.set('openSeen',day);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const cards=[...document.querySelectorAll('#tnToday .tnc:not(.me)')];
+  cards.forEach((c,i)=>{const w=document.createElement('span');w.className='wax';w.innerHTML='<img src="wax-a.webp" alt="">';c.appendChild(w);
+    const who=c.querySelector('.who p'),bg=c.querySelector('.bg');const d=350+i*180;
+    who&&who.animate([{opacity:0,filter:'blur(6px)'},{opacity:0,filter:'blur(6px)',offset:.4},{opacity:1,filter:'blur(0)'}],{duration:900+d,easing:'ease-out'});
+    bg&&bg.animate([{filter:'brightness(.45) blur(4px)'},{filter:'brightness(.45) blur(4px)',offset:.35},{filter:'brightness(1.25)',offset:.7},{filter:'none'}],{duration:1100+d,easing:'ease-out'});
+    w.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(-50%,-50%) scale(1)',opacity:1,offset:Math.min(.6,d/(d+700))},{transform:'translate(-50%,-50%) scale(1.18) rotate(-6deg)',opacity:1,offset:Math.min(.75,(d+180)/(d+700))},{transform:'translate(-50%,-62%) scale(.2) rotate(24deg)',opacity:0}],{duration:d+700,easing:'cubic-bezier(.3,.6,.2,1)',fill:'forwards'}).onfinish=()=>w.remove();
+    c.animate([{boxShadow:'0 0 0 0 rgba(255,214,170,0)'},{boxShadow:'0 0 0 0 rgba(255,214,170,0)',offset:.5},{boxShadow:'0 0 28px 4px rgba(255,214,170,.55)',offset:.7},{boxShadow:'0 0 0 0 rgba(255,214,170,0)'}],{duration:d+1100})});
+}
 function openToday(){loadFx3d().catch(()=>{});
   view='today';stopSubs();let photo=null,blob=null;
   const n0=new Date(),dl=`${n0.getMonth()+1}月${n0.getDate()}日`;
@@ -579,7 +593,7 @@ function openToday(){loadFx3d().catch(()=>{});
    <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="200" placeholder="今日あったことを、ひとこと。" aria-label="今日の出来事"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
    <div class="tdf">${blob?`<div class="tdph"><img src="${URL.createObjectURL(blob)}" alt=""><button class="linkbtn" id="tdR">写真を外す</button></div>`:''}
    <div class="tdbs">${blob?'':`<button class="btn sub" id="tdP">写真をつける</button>`}<button class="btn" id="tdS">封をする</button></div>
-   <p class="tdnote">おたがいにフォローしている人に見えます。20時にいっせいにひらきます。</p></div></div>`;
+   <p class="tdnote">フォローしあっている友だち全員への手紙です。${new Date().getHours()>=20?'今日はもう20時をすぎたので、封をするとすぐにひらきます。':'20時に、いっせいにひらきます。'}</p></div></div>`;
    const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>$('#tdC').textContent=[...t.value].length+' / 200';
    $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
    $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
@@ -748,9 +762,24 @@ function openDiary(code){
     const fresh=!cur.d;cur.d=r.d;cur.pages=r.pages;cur.admin=!(r.d.members||[]).includes(me)&&isOwner;
     if(fresh&&!cur.admin){unsub.push(live([['pages','diary_id=eq.'+r.d.id],['diaries','id=eq.'+r.d.id],['diary_members','diary_id=eq.'+r.d.id],['page_reactions']],()=>{if(view==='diary'&&cur.code===code)load()}))}
     drawDiary();
+    if(fresh&&!cur.admin)askFollow(r.d);
   };
   cur.reload=()=>load();
   load(true);
+}
+// ノートの友だちを、まだフォローしていなければ1回だけ聞く（2026-12-20）
+async function askFollow(d){
+  if(d.mode==='random'||d.mode==='solo'||d.is_test)return;
+  const others=(d.members||[]).filter(x=>x!==me);if(!others.length)return;
+  const key='askF:'+d.id+':'+others.length;if(ls.get(key,0))return;
+  const st=(await Promise.all(others.map(u=>rpc('follow_state',{p_user:u}).then(f=>[u,f]).catch(()=>null)))).filter(Boolean);
+  if(view!=='diary'||cur.d?.id!==d.id)return;
+  ls.set(key,1);
+  const todo=st.filter(([u,f])=>!f.i_follow);if(!todo.length)return;
+  const fo=list=>guardLite(async()=>{for(const [u] of list)await rpc('follow_user',{p_user:u,p_on:true});toast('フォローしました')});
+  sheet([{hint:'ノートの友だちもフォローしますか？おたがいにフォローすると、毎晩20時に今日の出来事がとどきます。'},
+    ...(todo.length>1?[{label:'全員フォローする',go:()=>fo(todo)}]:[]),
+    ...todo.map(x=>({label:(x[1].follows_me?'フォローを返す：':'')+nameOf(x[0],d)+'さんをフォローする',go:()=>fo([x])}))]);
 }
 const RX={heart:'❤️',good:'👍',laugh:'😂',wow:'😮',sad:'😢'};
 function rxHtml(t,id,list,canAdd,photoOk,nameFn){
@@ -949,7 +978,7 @@ function startWriting(){
    <div class="page"><div class="ph"><span>${esc(flag(baseCc(d)))} ${esc(jd(bymd(d)))}のページ</span><span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX).map(([k,v])=>`<button type="button" data-wx="${k}" aria-pressed="${wx===k}" aria-label="${v[0]}">${v[1]}</button>`).join('')}</span><span class="sp"></span><span id="cnt" style="font-weight:400;color:var(--sub)"></span></div>
     <div class="ptopic">今日のお題：${esc(topicFor(code,today))}　<label style="white-space:nowrap"><input type="checkbox" id="ut" ${d.mode==='random'&&today===1?'checked':''}> このお題で書く</label></div>
     ${TEST&&d.test?`<div class="tsel">テスト：<select id="asw">${(d.members||[]).map(id=>`<option value="${esc(id)}" ${id===(holderOf(d,pages[pages.length-1])||me)?'selected':''}>${esc(nameOf(id,d))}${id===me?'（あなた）':''}として書く</option>`).join('')}</select></div>`:''}<textarea class="ta" id="ta" maxlength="${LIMIT}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div class="phx" id="phx"></div></div>
-   <p class="empty" style="padding:12px 4px;text-align:left;font-size:14px">${d.delivery==='slow'?'8時間後に届きます。':'すぐに届きます。'}届けたページは書き直せません。</p>
+   <p class="empty" style="padding:12px 4px;text-align:left;font-size:14px">${d.mode==='random'?'相手':'このノートの人'}にだけ${d.delivery==='slow'?'、8時間後に届きます。':'、すぐに届きます。'}届けたページは書き直せません。</p>
    <button class="btn" id="sd">書いて届ける</button>`;
   const ta=$('#ta');ta.value=ls.get(key,'');
   cur.ph=cur.ph&&cur.ph.code===code?cur.ph:{code,back:null};
@@ -1278,18 +1307,9 @@ const TOUR_IC={
  safe:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7.5 3v5.7c0 4.6-3.1 8.2-7.5 9.7-4.4-1.5-7.5-5.1-7.5-9.7V5.8z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.6"/></svg>'
 };
 function tourPages(){
+  // 使い方は物語（story.html）に移した。ここは「ホーム画面に追加」の案内だけ（2026-12-20）
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
-  return [
-   ['','まだ、読めない。','画面を長押しして、封をあけよう。'],
-   ...(STANDALONE?[]:[['home','まず、ホーム画面へ',ios?'Safariの共有ボタン →<br>「ホーム画面に追加」':'メニュー →「ホーム画面に追加」']]),
-   ['tonight','20時に、いっせいに開封','「今日の出来事」を書いて封をする。<br>20時に友だちの今日がひらく。'],
-   ['start','ノートをつくる','「ノート」の＋ →「友だちと」。<br>できたリンクを友だちに送る。'],
-   ['write','まん中の印から書く','番が来たら、いつでも書ける。<br>届けたら書き直せない。'],
-   ['shelf','届いたら、ひらく','「ひらいて読む」を押す。<br>写真には自撮りで反応できる。'],
-   ['place','みんなの日記','地図の印を押す。<br>200m以内に行くと書ける。'],
-   ['safe','困ったら右上の「…」','知らない人はブロックできる。'],
-   ['__END__','Duari','ふたりで、1冊。']
-  ];
+  return [['home','まず、ホーム画面へ',ios?'Safariの共有ボタン →<br>「ホーム画面に追加」':'メニュー →「ホーム画面に追加」']];
 }
 // 震え（Androidのみ。iPhoneのブラウザは震わせられない）
 function hap(n=1){if(navigator.vibrate)navigator.vibrate(n>1?[18,40,30]:10)}
@@ -1313,7 +1333,7 @@ let tourDone=null;
 function showTour(){
   // 物語は1枚の画面として開く（iPhoneでは枠の中だと長押しが届かないため）
   if(!tourDone)tourDone=new Promise(()=>{});
-  location.href='story.html?v=1797744268';
+  location.href='story.html?v=1797745203';
   return tourDone;
 }
 function showTourOld(only){
@@ -1323,7 +1343,7 @@ function showTourOld(only){
   const close=()=>{ls.set('tourSeen',1);el.classList.add('out');setTimeout(()=>{el.remove();fin()},380)};
   const R=78,C=2*Math.PI*R;
   const draw=()=>{const [ic,t,b]=pages[i],last=i===pages.length-1;
-    el.innerHTML=`<div class="tbar"><span class="tnum">${i+1} / ${pages.length}</span>${last?'':'<button class="tskip" id="tSkip">スキップ</button>'}</div>
+    el.innerHTML=`<div class="tbar"><span class="tnum">${pages.length>1?`${i+1} / ${pages.length}`:""}</span>${last?'':'<button class="tskip" id="tSkip">スキップ</button>'}</div>
      <div class="tbody sl-n">
       ${ILL[ic]?`<div class="seal ill" role="button" tabindex="0" aria-label="次へ">${ILL[ic]}<div class="hbar"><i></i></div><div class="sparks">${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14}deg;--d:${110+(k%3)*24}px"></i>`).join('')}</div></div>`:`<div class="seal" role="button" tabindex="0" aria-label="${last?'はじめる':'次へ'}">
        <svg class="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" class="rbg"/><circle cx="100" cy="100" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>
