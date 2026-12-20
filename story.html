@@ -519,7 +519,7 @@ function sfxPage(){if(!AC||muted)return;noise(AC.currentTime,.28,.14,2400)}
 function sfxOpen(){if(!AC||muted)return;const t0=AC.currentTime;[72,76,79,84,88].forEach((m,i)=>tone(mtof(m),t0+i*.07,1.4,.05,'sine',AC.destination))}
 const SFX=[[4.0,sfxPage],[5.3,sfxPage],[10.5,sfxPage],[11.4,sfxPage],[12.1,sfxPage],[17.2,sfxPage],[18.5,sfxPage],[23.2,sfxStamp],[28.5,sfxOpen]];let sfxI=0;
 document.getElementById('snd').onclick=e=>{e.stopPropagation();muted=!muted;e.currentTarget.classList.toggle('off',muted);if(AC){MG.gain.cancelScheduledValues(AC.currentTime);MG.gain.linearRampToValueAtTime(muted?0:.55,AC.currentTime+.3)}};
-const finish=()=>{if(doneF)return;doneF=true;if(AC){MG.gain.linearRampToValueAtTime(0,AC.currentTime+.4)}try{parent.postMessage({duariStory:'done'},'*')}catch(_){}};
+const finish=()=>{if(doneF)return;doneF=true;if(AC){MG.gain.linearRampToValueAtTime(0,AC.currentTime+.4)}if(window.parent!==window){try{parent.postMessage({duariStory:'done'},'*')}catch(_){}}else{try{localStorage.setItem('duari:tourSeen','1')}catch(_){}setTimeout(()=>location.replace('./#storydone'),450)}};
 document.getElementById('skip').onclick=e=>{e.stopPropagation();finish()};
 const down=e=>{const t=e.target&&e.target.closest&&e.target.closest('#skip,#snd');if(t)return;if(e.cancelable)e.preventDefault();startAudio();if(AC&&AC.state==='suspended')AC.resume();if(holding)return;holding=true;h0=performance.now()};
 const up=()=>{holding=false;rf.style.strokeDashoffset=RC};
