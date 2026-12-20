@@ -686,7 +686,7 @@ ${acct?`     <div class="sec">ほかの端末でも使う</div>
        <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（大文字・小文字・数字・記号で10文字以上）" aria-label="パスワード">
        <button class="btn sub" id="bEm">アカウントをつくる</button>`:`<p>アカウント：<b>${esc(mail)}</b><br>ほかの端末では「ログイン」から。</p>`}
        ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'アカウントがある人は、ログイン':'別のアカウントでログインする'}</button></div>`:''}
-     ${noAdminYet&&acct?`<div class="sec">管理人</div><div class="card"><p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button></div>`:''}`:''}`;
+     ${!isOwner&&acct&&!anon?`<div class="sec">管理人</div><div class="card">${noAdminYet?`<p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button>`:`<p>管理人に招待されたときは、ここで管理人の招待の合言葉を入れます。</p><button class="btn sub" id="bAdm">管理人の招待の合言葉を入れる</button>`}</div>`:''}`:''}`;
     if(!editing){rpc('my_follows').then(L=>{const e=$('#mutN');if(e)e.textContent=(L||[]).filter(x=>x.i_follow&&x.follows_me).length}).catch(()=>{});$('#bEdit')&&($('#bEdit').onclick=()=>{editing=true;acct=false;draw()});$('#bEdit2')&&($('#bEdit2').onclick=()=>{editing=true;acct=true;draw()});if(!setg){loadMems();(Object.keys(info).length?Promise.resolve():refreshInfo()).then(()=>{const e=$('#nbN');if(e)e.textContent=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length}).catch(()=>{})}$('#bPush2')&&($('#bPush2').onclick=e=>guardLite(async()=>{if(!PUSH_OK)throw (IS_IOS&&!STANDALONE?'ホーム画面のDuariから設定できます':'この端末では通知を使えません');if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}draw()},e.currentTarget));return}
     const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f,720);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
     $('#bBk')&&($('#bBk').onclick=()=>{editing=false;draw()});$('#pick')&&($('#pick').onclick=pk);$('#pick2')&&($('#pick2').onclick=pk);
@@ -704,7 +704,7 @@ ${acct?`     <div class="sec">ほかの端末でも使う</div>
       const {error:e3}=await sb.auth.updateUser({password:pw});if(e3){console.error(e3);throw 'パスワードを決められませんでした。もう一度どうぞ'}
       {const r=await sb.auth.getUser();if(r.data?.user)user=r.data.user}toast('アカウントをつくりました');editing=false;openMe()},e.currentTarget));
     if($('#bLogin'))$('#bLogin').onclick=emailLogin;
-    $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の合言葉</b>','管理人になる',{opts:'<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="管理人の合言葉" aria-label="管理人の合言葉">'}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;toast('管理人になりました');location.hash='admin'},e.currentTarget));
+    $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{const L=noAdminYet?'管理人の合言葉':'管理人の招待の合言葉';if(!await ask(noAdminYet?'<b>管理人の合言葉</b>':'<b>管理人の招待の合言葉</b>管理人になると、ノートの中身や通報を読んだり、利用を止めたりできるようになります。','管理人になる',{opts:`<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}toast('管理人になりました');location.hash='admin'},e.currentTarget));
   };
   draw();tabs(first?'':'me');if(!first&&!myDays)loadDays().then(()=>{if(view==='me'&&!$('#pn'))draw()});
 }
@@ -1242,9 +1242,9 @@ function bindTest(act){
   $('#tClr')&&($('#tClr').onclick=async()=>{if(await ask('<b>テスト用のデータを全部消しますか？</b>テストノートとテスト相手が消えます。本物のノートは消えません。','消す',{red:true}))act(async()=>{const n=await rpc('admin_clear_test');toast(n+'冊のテストノートとテスト相手を消しました')},'消しました')});
 }
 const ADM_MENU=[
- ['reports','知らせ（通報）'],['users','利用者'],['invites','招待の合言葉'],['lm','みんなの日記の見回り'],['notes','ノート'],
+ ['reports','知らせ（通報）'],['users','利用者'],['invites','招待の合言葉'],['admins','管理人'],['lm','みんなの日記の見回り'],['notes','ノート'],
  ['stats','数字'],['log','対応の記録'],['news','お知らせを出す'],['pois','地図の名所'],['maint','メンテナンス中の表示'],['test','テストモード'],['export','データの書き出し']];
-const ACT_L={close:'ノートを閉じた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した'};
+const ACT_L={close:'ノートを閉じた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した'};
 let admSec='';
 function admShell(title,inner){
   app.innerHTML=`<div class="nav">${admSec?`<a class="nbtn l" href="#admin" aria-label="もどる">${IC.back}</a>`:''}<span class="t">${esc(title)}</span>${admSec?'<span class="nbtn"></span>':''}</div><div id="adm">${inner||'<p class="empty">読みこんでいます…</p>'}</div>`;
@@ -1256,7 +1256,7 @@ async function openAdmin(sec){
   const title=admSec?(ADM_MENU.find(x=>x[0]===admSec)||['','管理人'])[1]:'管理人';
   admShell(title);
   try{
-    const f={reports:admReports,users:admUsers,invites:admInvites,lm:admLm,notes:admNotes,stats:admStats,log:admLog,news:admNews,pois:admPois,maint:admMaint,test:admTest,export:admExport}[admSec]||admMenu;
+    const f={reports:admReports,users:admUsers,invites:admInvites,admins:admAdmins,lm:admLm,notes:admNotes,stats:admStats,log:admLog,news:admNews,pois:admPois,maint:admMaint,test:admTest,export:admExport}[admSec]||admMenu;
     await f();
   }catch(e){console.error(e);if($('#adm'))$('#adm').innerHTML='<p class="empty">読みこめませんでした。</p>'}
 }
@@ -1319,6 +1319,22 @@ async function admInvites(){
     try{await navigator.clipboard.writeText(t);toast('案内文をコピーしました')}catch(_){}await explain(`<b>招待の合言葉：${esc(c)}</b>${n}人まで使えます。<br><br>${esc(t).replace(/\n/g,'<br>')}`);openAdmin('invites')},e.currentTarget);
   app.querySelectorAll('[data-rv]').forEach(b=>b.onclick=async()=>{if(await ask(`<b>${esc(b.dataset.rv)} を取り消しますか？</b>これからは使えなくなります。すでに入った人はそのままです。`,'取り消す',{red:true}))admAct(()=>rpc('admin_revoke_invite',{p_code:b.dataset.rv}),'取り消しました')});
 }
+async function admAdmins(){
+  const r=await rpc('admin_admins');
+  if(view!=='admin'||admSec!=='admins')return;
+  const ex=t=>{const m=Math.max(0,Math.round((Date.parse(t)-Date.now())/6e4));return m>=60?'あと'+Math.floor(m/60)+'時間':'あと'+m+'分'};
+  $('#adm').innerHTML=`<div class="card"><p>管理人の招待の合言葉をつくって友だちに渡すと、その人も管理人になれます。権限はあなたと同じで、ノートの中身や通報を読んだり、利用を止めたりできます。合言葉は1回だけ、24時間使えます。</p><button class="btn" id="bAInv">管理人の招待の合言葉をつくる</button></div>
+   <div class="sec">いまの管理人</div><div class="grp">${r.admins.map(x=>`<div class="ai"><div class="h"><b>${esc(x.name||'名前なし')}${x.me?'（あなた）':''}</b>${x.owner?'<span class="pill">最初の管理人</span>':''}</div><span style="color:var(--sub)">${dt(Date.parse(x.at))}から${x.by?'・招待した人：'+esc(x.by):''}</span>${x.owner?'':`<div class="row"><button data-arm="${esc(x.id)}" data-me="${x.me?1:''}" data-nm="${esc(x.name||'名前なし')}" style="color:#d70015">${x.me?'管理人をやめる':'管理人から外す'}</button></div>`}</div>`).join('')}</div>
+   ${r.invites.length?`<div class="sec">まだ使われていない招待</div><div class="grp">${r.invites.map(x=>`<div class="ai"><div class="h"><b>${esc(x.by||'')}さんがつくった招待</b><span class="pill open">${ex(x.expires)}</span></div><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span><div class="row"><button data-arv="${esc(x.id)}" style="color:#d70015">取り消す</button></div></div>`).join('')}</div>`:''}`;
+  $('#bAInv').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の招待の合言葉をつくりますか？</b>この合言葉を入れた人は、あなたと同じ権限の管理人になります。信頼できる人にだけ渡してください。','つくる'))return;
+    const c=(await rpc('admin_make_admin_invite')).code;const t=`Duariの管理人に招待します。\n${APP_URL}\nアカウントでログインしてから、プロフィールの「管理人の招待の合言葉を入れる」でこの合言葉を入れてください：${c}\n（24時間以内・1回だけ使えます）`;
+    try{await navigator.clipboard.writeText(t);toast('案内文をコピーしました')}catch(_){}await explain(`<b>管理人の招待の合言葉：${esc(c)}</b>この画面を閉じると、もう表示されません。24時間以内に1回だけ使えます。<br><br>${esc(t).replace(/\n/g,'<br>')}`);openAdmin('admins')},e.currentTarget);
+  app.querySelectorAll('[data-arv]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この招待を取り消しますか？</b>合言葉はもう使えなくなります。','取り消す',{red:true}))admAct(()=>rpc('admin_revoke_admin_invite',{p_id:+b.dataset.arv}),'取り消しました')});
+  app.querySelectorAll('[data-arm]').forEach(b=>b.onclick=async()=>{const mine=!!b.dataset.me;
+    if(!await ask(mine?'<b>管理人をやめますか？</b>もう一度なるには、ほかの管理人から招待してもらう必要があります。':`<b>${esc(b.dataset.nm)}さんを管理人から外しますか？</b>ふつうの利用者にもどります。日記やノートはそのままです。`,mine?'やめる':'外す',{red:true}))return;
+    try{await rpc('admin_remove',{p_user:b.dataset.arm});try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}
+      if(mine){isOwner=false;toast('管理人をやめました');location.hash='me'}else{toast('管理人から外しました');openAdmin('admins')}}catch(e){console.error(e);toast(typeof e==='string'?e:'できませんでした')}});
+}
 async function admLm(){
   const ns=await rpc('admin_lm_recent',{p_limit:150});
   if(view!=='admin'||admSec!=='lm')return;
@@ -1351,7 +1367,7 @@ async function admStats(){
 async function admLog(){
   const L=await rpc('admin_log_list',{p_limit:200});
   if(view!=='admin'||admSec!=='log')return;
-  $('#adm').innerHTML=`<div class="grp">${L.map(x=>`<div class="ai"><div class="h"><b>${esc(ACT_L[x.action]||x.action)}</b><span style="color:var(--sub);font-size:13px">${dt(Date.parse(x.at))}</span></div>${x.user||x.diary||x.detail?`<span style="color:var(--sub)">${[x.user&&esc(x.user)+'さん',x.diary&&'ノート '+esc(x.diary),x.detail&&esc(x.detail)].filter(Boolean).join('・')}</span>`:''}</div>`).join('')||'<p class="empty">まだ記録はありません。</p>'}</div>`;
+  $('#adm').innerHTML=`<div class="grp">${L.map(x=>`<div class="ai"><div class="h"><b>${esc(ACT_L[x.action]||x.action)}</b><span style="color:var(--sub);font-size:13px">${x.by?esc(x.by)+'・':''}${dt(Date.parse(x.at))}</span></div>${x.user||x.diary||x.detail?`<span style="color:var(--sub)">${[x.user&&esc(x.user)+'さん',x.diary&&'ノート '+esc(x.diary),x.detail&&esc(x.detail)].filter(Boolean).join('・')}</span>`:''}</div>`).join('')||'<p class="empty">まだ記録はありません。</p>'}</div>`;
 }
 async function admNews(){
   $('#adm').innerHTML=`<div class="card"><input type="text" id="anT" maxlength="60" placeholder="見出し" aria-label="見出し"><textarea class="ta" id="anB" maxlength="1000" placeholder="くわしく" aria-label="本文" style="min-height:120px"></textarea><button class="btn" id="anP">お知らせを出す</button><a class="linkbtn" href="#news" style="align-self:flex-start">これまでのお知らせ</a></div>`;
