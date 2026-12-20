@@ -794,6 +794,19 @@ main.fit .turn{margin:0 0 6px}
 .atile:active,.ast:active,.atour:active{opacity:.6}
 .atour{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:14px 0 0;padding:11px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600}
 .atour svg{width:20px;height:20px}
+/* ひとこと紹介（Bio）2026-12-20 */
+textarea.bio{min-height:0;line-height:1.55;resize:none;padding:10px 12px}
+.bioc{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);margin-top:4px}.bioc span:last-child{flex:none;font-variant-numeric:tabular-nums}
+.opts .bioc{text-align:left}
+.shero .sbio{margin:6px 0 0;max-width:320px;font-size:14px;line-height:1.55;color:#e8e3de;white-space:pre-line;cursor:pointer}
+.shero .sed{margin-top:4px}
+.sheet .grp .shd{padding:18px 18px 14px;border-bottom:.5px solid var(--line)}
+.psh{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.psh .av{width:64px;height:64px;font-size:26px;margin-bottom:4px}
+.psh b{font-size:17px}.psh small{font-size:12px;color:var(--sub)}
+.psh p{margin:6px 0 0;font-size:15px;line-height:1.6;white-space:pre-line;max-width:340px}.psh p.nob{color:var(--sub);font-size:13px}
+.ph[data-pu],.nav .t[data-pu]{cursor:pointer}
+body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 </style>
 </head>
 <body>
@@ -805,7 +818,7 @@ main.fit .turn{margin:0 0 6px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797833200"></script>
+<script src="app.js?v=1797834000"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>

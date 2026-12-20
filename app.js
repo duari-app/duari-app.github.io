@@ -116,7 +116,7 @@ function ask(html,yes='はい',o={}){return new Promise(r=>{$('#dlgMsg').innerHT
   const done=v=>{$('#dlg').classList.remove('on');r(v)};$('#dlgYes').onclick=()=>{if(o.check&&!o.check())return;done(true)};$('#dlgNo').onclick=()=>done(false)})}
 const explain=html=>ask(html,'わかった',{single:true});
 function sheet(items){
-  $('#sheetBox').innerHTML=`<div class="grp">${items.map((x,i)=>x.hint?`<div class="hint">${esc(x.hint)}</div>`:`<button data-i="${i}" class="${x.red?'red':''}">${esc(x.label)}</button>`).join('')}</div><button id="shNo">とじる</button>`;
+  $('#sheetBox').innerHTML=`<div class="grp">${items.map((x,i)=>x.html?`<div class="shd">${x.html}</div>`:x.hint?`<div class="hint">${esc(x.hint)}</div>`:`<button data-i="${i}" class="${x.red?'red':''}">${esc(x.label)}</button>`).join('')}</div><button id="shNo">とじる</button>`;
   $('#sheet').classList.add('on');
   const close=()=>$('#sheet').classList.remove('on');
   $('#shNo').onclick=close;$('#sheet').onclick=e=>{if(e.target.id==='sheet')close()};
@@ -569,10 +569,13 @@ function openStranger(){
   view='stranger';stopSubs();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#start" aria-label="もどる">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
    <div class="card"><p>誰かと2人で1冊。日記は8時間後に届きます。<br>写真は出ません。いやな相手はブロックできます。</p></div>
+   <div class="card"><h3>あなたのひとこと紹介</h3><p id="bioSL">相手に見えるのは、ペンネーム・国旗と時刻・この紹介です。</p>${bioField('bioS',bios[me]||'',false)}</div>
    <div class="warn">本名・連絡先・住所は書かないでください。</div>
    <button class="btn" id="bRand">誰かとつながる</button>`;
   tabs('shelf');
-  $('#bRand').onclick=e=>guard(randomMatch,e.currentTarget);
+  let touched=false;bindBio('bioS',()=>{});$('#bioS').addEventListener('input',()=>{touched=true});
+  getBio(me).then(v=>{const t=$('#bioS');if(!t||touched)return;t.value=v;bindBio('bioS');if(!v)$('#bioSL').textContent='書いておくと、つながった相手があなたを知るきっかけになります。'});
+  $('#bRand').onclick=e=>guard(async()=>{const t=$('#bioS');if(t&&(touched||me in bios)&&t.value.trim()!==(bios[me]||'').trim())await saveBio(t.value);await randomMatch()},e.currentTarget);
 }
 
 /* ---------- profile ---------- */
@@ -652,6 +655,7 @@ function heroHtml(){const p=myProf().photo,u=p&&src(p),n=myProf().name||'';const
   return `<div class="shero"><a class="pic r" href="#settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></a>
   <div class="mav">${u?`<img src="${esc(u)}" alt="">`:`<span style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(n.slice(0,1))}</span>`}</div>
   <b class="snm">${esc(n)}</b>
+  <p class="sbio" id="myBio" role="button"${bios[me]?'':' hidden'}>${esc(bios[me]||'')}</p><button class="sed" id="bBioH"${me in bios&&!bios[me]?'':' hidden'}>＋ ひとこと紹介を書く</button>
   <div class="sct"><span><b>${streakN()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`}
 async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.map(x=>x.photo).filter(Boolean))}catch(e){}
   const box=$('#mems');if(!box||view!=='me')return;
@@ -667,17 +671,18 @@ function calHtml(){const W='日月火水木金土',n=new Date();let c='',k7=0;fo
   return `<div class="wk"><div class="wn"><b>${streakN()}</b><small>日目</small></div><div class="ws">${c}</div></div><p class="wkm">今月は${km}日書きました</p>`}
 function openMe(st){
   view='me';stopSubs();const setg=st==='settings';
-  const first=!myProf().name;let photo=myProf().photo||null;let editing=first,acct=false;
+  const first=!myProf().name;let photo=myProf().photo||null;let editing=first,acct=false,bioV=null;
   const anon=!!user?.is_anonymous;const mail=user?.email||user?.new_email||'';
   const draw=()=>{
     app.innerHTML=`${first?'<div class="nav"><span class="nbtn"></span><span class="t"></span><span class="nbtn"></span></div>':editing?`<div class="nav"><button class="nbtn l" id="bBk" aria-label="もどる">${IC.back}</button><span class="t">${acct?'アカウント':'名前と写真'}</span><span class="nbtn"></span></div>`:setg?`<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">設定</span><span class="nbtn"></span></div>`:''}
 ${editing?'':!setg?`${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty">読みこんでいます…</p></div>`:`
-     <div class="grp mel">${1?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg></span><div class="nm"><b>通知</b><span class="sub">${!PUSH_OK?(IS_IOS&&!STANDALONE?'ホーム画面のDuariから設定できます':'この端末では使えません'):pushIsOn()?'オン':'オフ（押すとオン）'}</span></div><span class="chev">›</span></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><div class="nm"><b>アカウント</b><span class="sub">ペンネーム・写真${mail?'・'+esc(mail):'・メール'}</span></div><span class="chev">›</span></button><a class="nr" href="#about"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/></svg></span><div class="nm"><b>きまり・使い方</b><span class="sub">こまったときに</span></div><span class="chev">›</span></a>${isOwner?'<a class="nr" href="#admin"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/></svg></span><div class="nm"><b>管理人</b><span class="sub">管理人だけに見えています</span></div><span class="chev">›</span></a>':''}</div>`}
+     <div class="grp mel">${1?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg></span><div class="nm"><b>通知</b><span class="sub">${!PUSH_OK?(IS_IOS&&!STANDALONE?'ホーム画面のDuariから設定できます':'この端末では使えません'):pushIsOn()?'オン':'オフ（押すとオン）'}</span></div><span class="chev">›</span></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><div class="nm"><b>アカウント</b><span class="sub">ペンネーム・写真・紹介${mail?'・'+esc(mail):'・メール'}</span></div><span class="chev">›</span></button><a class="nr" href="#about"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/></svg></span><div class="nm"><b>きまり・使い方</b><span class="sub">こまったときに</span></div><span class="chev">›</span></a>${isOwner?'<a class="nr" href="#admin"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/></svg></span><div class="nm"><b>管理人</b><span class="sub">管理人だけに見えています</span></div><span class="chev">›</span></a>':''}</div>`}
      ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">番が来たら書く、交換日記。</p>
      <div class="grp" style="margin-bottom:12px"><ul class="rules"><li>相手が書くまで、次は書けない</li><li>届けた日記は書き直せない</li><li>デイリーレターは、20時にいっせいに開封</li></ul></div>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
      ${1?`<div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
       <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけです。</p></div>
+     ${first?'':`<div class="card"><h3>ひとこと紹介</h3>${bioField('bioA',bioV??bios[me]??'')}<p>ノートの相手に見えます。知らない人とのノートでは、相手があなたを知る手がかりになります。</p></div>`}
      <button class="btn" id="save">${first?'はじめる':'保存する'}</button>`:''}
 
 ${acct?`     <div class="sec">ほかの端末でも使う</div>
@@ -687,14 +692,15 @@ ${acct?`     <div class="sec">ほかの端末でも使う</div>
        <button class="btn sub" id="bEm">アカウントをつくる</button>`:`<p>アカウント：<b>${esc(mail)}</b><br>ほかの端末では「ログイン」から。</p>`}
        ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'アカウントがある人は、ログイン':'別のアカウントでログインする'}</button></div>`:''}
      ${!isOwner&&acct&&!anon?`<div class="sec">管理人</div><div class="card">${noAdminYet?`<p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button>`:`<p>管理人に招待されたときは、ここで管理人の招待の合言葉を入れます。</p><button class="btn sub" id="bAdm">管理人の招待の合言葉を入れる</button>`}</div>`:''}`:''}`;
-    if(!editing){rpc('my_follows').then(L=>{const e=$('#mutN');if(e)e.textContent=(L||[]).filter(x=>x.i_follow&&x.follows_me).length}).catch(()=>{});$('#bEdit')&&($('#bEdit').onclick=()=>{editing=true;acct=false;draw()});$('#bEdit2')&&($('#bEdit2').onclick=()=>{editing=true;acct=true;draw()});if(!setg){loadMems();(Object.keys(info).length?Promise.resolve():refreshInfo()).then(()=>{const e=$('#nbN');if(e)e.textContent=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length}).catch(()=>{})}$('#bPush2')&&($('#bPush2').onclick=e=>guardLite(async()=>{if(!PUSH_OK)throw (IS_IOS&&!STANDALONE?'ホーム画面のDuariから設定できます':'この端末では通知を使えません');if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}draw()},e.currentTarget));return}
+    if(!editing){if(!setg){const fill=v=>{const e=$('#myBio'),h=$('#bBioH');if(e){e.textContent=v;e.hidden=!v}if(h)h.hidden=!!v};getBio(me,true).then(fill);const eb=()=>editBio(fill);$('#myBio')&&($('#myBio').onclick=eb);$('#bBioH')&&($('#bBioH').onclick=eb)}rpc('my_follows').then(L=>{const e=$('#mutN');if(e)e.textContent=(L||[]).filter(x=>x.i_follow&&x.follows_me).length}).catch(()=>{});$('#bEdit')&&($('#bEdit').onclick=()=>{editing=true;acct=false;draw()});$('#bEdit2')&&($('#bEdit2').onclick=()=>{editing=true;acct=true;draw()});if(!setg){loadMems();(Object.keys(info).length?Promise.resolve():refreshInfo()).then(()=>{const e=$('#nbN');if(e)e.textContent=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length}).catch(()=>{})}$('#bPush2')&&($('#bPush2').onclick=e=>guardLite(async()=>{if(!PUSH_OK)throw (IS_IOS&&!STANDALONE?'ホーム画面のDuariから設定できます':'この端末では通知を使えません');if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}draw()},e.currentTarget));return}
     const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f,720);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
-    $('#bBk')&&($('#bBk').onclick=()=>{editing=false;draw()});$('#pick')&&($('#pick').onclick=pk);$('#pick2')&&($('#pick2').onclick=pk);
+    $('#bBk')&&($('#bBk').onclick=()=>{editing=false;bioV=null;draw()});
+    if($('#bioA')){bindBio('bioA',v=>{bioV=v});if(bioV==null)getBio(me,true).then(v=>{if(bioV!=null)return;const t=$('#bioA');if(t){t.value=v;bindBio('bioA',x=>{bioV=x})}})}$('#pick')&&($('#pick').onclick=pk);$('#pick2')&&($('#pick2').onclick=pk);
     $('#bPush')&&($('#bPush').onclick=e=>guardLite(async()=>{if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}const n=$('#pn').value;draw();$('#pn').value=n},e.currentTarget));
     if($('#pn'))$('#pn').oninput=()=>{const v=document.querySelector('.prof span.av.xl');if(v)v.textContent=[...$('#pn').value.trim()][0]||'？'};
     $('#rmph')&&($('#rmph').onclick=()=>{const n=$('#pn').value;photo=null;draw();$('#pn').value=n});
     if($('#save'))$('#save').onclick=e=>guardLite(async()=>{const name=$('#pn').value.trim().slice(0,16);if(!name)throw 'ペンネームを書いてください';
-      await rpc('save_profile',{p_name:name,p_photo:photo||null,p_tz:myTz||null,p_cc:myCc||null});prof[me]={name,photo,tz:myTz,cc:myCc};toast('保存しました');
+      await rpc('save_profile',{p_name:name,p_photo:photo||null,p_tz:myTz||null,p_cc:myCc||null});prof[me]={name,photo,tz:myTz,cc:myCc};if(bioV!=null&&bioV.trim()!==(bios[me]||'').trim())await saveBio(bioV);bioV=null;toast('保存しました');
       const back=ls.get('after','');ls.set('after','');if(first||back)location.hash=back||'shelf';else{editing=false;draw()}},e.currentTarget);
     $('#bEm')&&($('#bEm').onclick=e=>guardLite(async()=>{const em=$('#em').value.trim();if(!/^\S+@\S+\.\S+$/.test(em))throw 'メールアドレスを確かめてください';
       const pw=$('#pw').value;{const w=pwWeak(pw,em);if(w)throw w}
@@ -909,7 +915,7 @@ function bindRx(root,reload){
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
-  return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="pt">${p.at?(()=>{const bt=baseTz(d);const bd=ymdIn(bt,p.at);const ad=p.tz?ymdIn(p.tz,p.at):bd;const lo=ad!==bd?`<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5,7)}/${+ad.slice(8,10)}</span>`:'';return lo+esc(tzTime(p.at,bt))})():''}</span></div>
+  return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph" data-pu="${esc(p.author)}">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="pt">${p.at?(()=>{const bt=baseTz(d);const bd=ymdIn(bt,p.at);const ad=p.tz?ymdIn(p.tz,p.at):bd;const lo=ad!==bd?`<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5,7)}/${+ad.slice(8,10)}</span>`:'';return lo+esc(tzTime(p.at,bt))})():''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
    ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
@@ -936,6 +942,7 @@ function openFull(e,d){
   o.innerHTML=`<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button><span class="t">${esc(nameOf(e.author,d))}</span><span class="nbtn"></span></div><div class="fbody paper">${entryHtml(e,d)}</div>`;
   document.body.appendChild(o);const close=()=>{o.remove();if(view==='diary'&&cur.d)drawDiary()};
   $('#fx').onclick=close;bindRx(o,()=>{o.remove();cur.reload()});snapPaper(o);o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
+  o.querySelectorAll('.ph[data-pu]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();personSheet(x.dataset.pu,d)});
 }
 function drawDiary(){
   if(cur.writing||view!=='diary'||!cur.d)return;
@@ -969,7 +976,7 @@ function drawDiary(){
   const placeLine=d.place?`<div class="lt">場所：${esc(d.place.name)}${cur.admin?'':locked?`（${d.place.radius}m以内で開けます）`:`の近くにいます（${new Date(d.hereUntil).getHours()}:${String(new Date(d.hereUntil).getMinutes()).padStart(2,'0')}まで）`}</div>`:'';
   const ymd=cs?dateOfDay(cs.g).split('-').map(Number):null;const wd=ymd?['SUN','MON','TUE','WED','THU','FRI','SAT'][new Date(Date.UTC(ymd[0],ymd[1]-1,ymd[2])).getUTCDay()]:'';
   const page=locked?'':cs?`<article class="page paper">${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t">${esc(title)}<small>${esc([cs&&ymd?`${flag(baseCc(d))} ${ymd[1]}/${ymd[2]}（${'日月火水木金土'[new Date(Date.UTC(ymd[0],ymd[1]-1,ymd[2])).getUTCDay()]}）`:'',head,...(()=>{const zs=[];(d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz).forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?[zs.map(x=>`${flag(x.cc)} ${tzTime(Date.now(),x.z)}`).join(' ')]:[]})()].filter(Boolean).join('・'))}</small></span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t"${d.mode!=='group'&&(d.members||[]).find(v=>v!==me)?` data-pu="${esc((d.members||[]).find(v=>v!==me))}" role="button"`:''}>${esc(title)}<small>${esc([cs&&ymd?`${flag(baseCc(d))} ${ymd[1]}/${ymd[2]}（${'日月火水木金土'[new Date(Date.UTC(ymd[0],ymd[1]-1,ymd[2])).getUTCDay()]}）`:'',head,...(()=>{const zs=[];(d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz).forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?[zs.map(x=>`${flag(x.cc)} ${tzTime(Date.now(),x.z)}`).join(' ')]:[]})()].filter(Boolean).join('・'))}</small></span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
    ${placeLine?`<div class="turn">${placeLine}</div>`:''}
    ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><button class="btn sub" id="cp">リンクをコピー</button><p>リンクを開くだけで参加できます。</p></div>`:''}
    ${d.mode==='random'&&!cur.admin&&pages.length<3?'<div class="warn">本名や連絡先は書かないでください。</div>':''}
@@ -992,6 +999,7 @@ function drawDiary(){
   app.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(+b.dataset.rep));
   bindRx(app,()=>cur.reload());
   app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>viewPhoto(f));
+  app.querySelectorAll('#vw .ph[data-pu],.nav .t[data-pu]').forEach(x=>x.onclick=e=>{e.stopPropagation();personSheet(x.dataset.pu,d)});
   const clampN=cs&&cs.es.length>2?2:4;
   app.querySelectorAll('#vw .ent[data-en] .ptx').forEach(x=>{x.style.setProperty('--cl',clampN);x.classList.add('clamp');if(x.scrollHeight>x.clientHeight+4){x.classList.add('more');x.onclick=()=>{const e=cs.es.find(v=>String(v.n)===x.closest('.ent').dataset.en);if(e)openFull(e,d)}}else x.classList.remove('clamp')});
   snapPaper(app);
@@ -1059,7 +1067,7 @@ function moreMenu(st,cp){
   if(d.prev)set.push({label:`${(d.vol||2)-1}冊目を読む`,go:()=>location.hash='d-'+d.prev});
   items.push({label:'ノートの設定',go:sub(set)});
   const others=(d.members||[]).filter(v=>v!==me);
-  if(others.length)items.push({label:'メンバー',go:sub([{hint:'押すとフォローできます'},...others.map(v=>({label:`${nameOf(v,d)}`,go:()=>setTimeout(()=>followSheet(v,nameOf(v,d)),260)}))])});
+  if(others.length)items.push({label:'メンバー',go:sub([{hint:'押すと、ひとこと紹介とフォロー'},...others.map(v=>({label:`${nameOf(v,d)}`,go:()=>setTimeout(()=>personSheet(v,d),260)}))])});
   const help=[];
   if(cp&&cp.author!==me)help.push({label:'このページを管理人に知らせる',go:()=>report(cp.n)});
   if(d.mode==='random'&&pid&&!d.closed)help.push({label:`${nameOf(pid,d)} さんをブロック`,red:true,go:()=>blockPartner(pid)});
@@ -1211,6 +1219,35 @@ async function report(n){
   guard(async()=>{await rpc('report_page',{p_diary:cur.d.id,p_n:n,p_reason:reason});toast('管理人に知らせました。ありがとうございます')});
 }
 
+/* ---------- ひとこと紹介（Bio）（2026-12-20）：知らない人とのノートで、相手がどんな人か分かるように ---------- */
+const BIO_MAX=100;const bios={};
+async function getBio(id,fresh){if(!id)return '';if(!fresh&&id in bios)return bios[id];try{bios[id]=(await rpc('get_bio',{p_user:id}))||''}catch(e){if(!(id in bios))bios[id]=''}return bios[id]}
+function bioField(id,v,note=true){return `<textarea id="${id}" class="bio" maxlength="${BIO_MAX}" rows="3" placeholder="例：大学2年。朝の散歩と、古い映画が好きです。" aria-label="ひとこと紹介">${esc(v||'')}</textarea><div class="bioc"><span>${note?'本名・連絡先・住所は書かないでください。':''}</span><span id="${id}N">${[...(v||'')].length}/${BIO_MAX}</span></div>`}
+function bindBio(id,on){const t=$('#'+id);if(!t)return;const n=$('#'+id+'N');const up=()=>{const L=t.value.split('\n');if(L.length>3)t.value=L.slice(0,3).join('\n')+' '+L.slice(3).join(' ');if(n)n.textContent=[...t.value].length+'/'+BIO_MAX};t.oninput=()=>{up();on&&on(t.value)};up()}
+async function saveBio(v){const r=await rpc('save_bio',{p_bio:v||''});bios[me]=r||'';return bios[me]}
+async function editBio(after){
+  const v0=await getBio(me);let v=v0;
+  const p=ask('<b>ひとこと紹介</b>ノートの相手（知らない人とのノートも）に見えます。','保存する',{opts:bioField('bioE',v0),check:()=>{v=$('#bioE').value;return true}});bindBio('bioE');
+  if(!await p)return;guardLite(async()=>{const r=await saveBio(v);toast(r?'ひとこと紹介を保存しました':'ひとこと紹介を消しました');after&&after(r)});
+}
+async function reportBio(uid){
+  let reason='';
+  const ok=await ask('<b>この紹介を管理人に知らせる</b>相手には伝わりません。','送る',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){toast('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
+  if(!ok)return;guard(async()=>{await rpc('report_bio',{p_user:uid,p_reason:reason});toast('管理人に知らせました。ありがとうございます')});
+}
+// 名前やアイコンを押したとき：その人の紹介と、フォロー・知らせる
+async function personSheet(uid,d){
+  if(!uid)return;const name=nameOf(uid,d);const mine=uid===me;const pr=prof[uid]||{};
+  const b=await getBio(uid,true);
+  const items=[{html:`<div class="psh">${av(uid,d,'l')}<b>${esc(name)}${admB(uid)}</b>${pr.cc&&!mine?`<small>${esc(flag(pr.cc))}${pr.tz?' '+esc(tzTime(Date.now(),pr.tz)):''}</small>`:''}<p class="${b?'':'nob'}">${b?esc(b):'ひとこと紹介はまだありません'}</p></div>`}];
+  if(mine)items.push({label:b?'ひとこと紹介を書きかえる':'ひとこと紹介を書く',go:()=>setTimeout(()=>editBio(()=>{if(view==='diary'&&cur.reload)cur.reload()}),260)});
+  else if(!cur?.admin){
+    items.push({label:'フォロー',go:()=>setTimeout(()=>followSheet(uid,name),260)});
+    if(b)items.push({label:'この紹介を管理人に知らせる',go:()=>setTimeout(()=>reportBio(uid),260)});
+  }
+  sheet(items);
+}
+
 /* ---------- admin ---------- */
 let adm={};
 const dt=t=>{if(!t)return '—';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
@@ -1261,7 +1298,7 @@ const AIC=(()=>{const w=d=>`<svg viewBox="0 0 24 24" width="26" height="26" fill
  test:w('<path d="M9.5 3h5M10 3v6.2L4.8 18.5A1.7 1.7 0 0 0 6.3 21h11.4a1.7 1.7 0 0 0 1.5-2.5L14 9.2V3"/><path d="M7.4 14.5h9.2"/>'),
  export:w('<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4 16.5V20h16v-3.5"/>'),
  tour:w('<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>')}})();
-const ACT_L={close:'ノートを閉じた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した'};
+const ACT_L={close:'ノートを閉じた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した',bio_clear:'ひとこと紹介を消した'};
 let admSec='';
 function admShell(title,inner){
   app.innerHTML=`<div class="nav">${admSec?`<a class="nbtn l" href="#admin" aria-label="もどる">${IC.back}</a>`:''}<span class="t">${esc(title)}</span>${admSec?'<span class="nbtn"></span>':''}</div><div id="adm">${inner||'<p class="empty">読みこんでいます…</p>'}</div>`;
@@ -1293,13 +1330,13 @@ async function admMenu(){
 async function admReports(){
   const rr=await q(sb.from('reports').select('*').order('at',{ascending:false}).limit(300));
   const nq=await q(sb.from('bans').select('*'));banned=new Set(nq.filter(x=>!x.until||Date.parse(x.until)>Date.now()).map(x=>x.user_id));
-  const reps=rr.map(x=>({id:x.id,lmNote:x.lm_note,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,handled:x.handled,at:Date.parse(x.at)}));
+  const reps=rr.map(x=>({id:x.id,lmNote:x.lm_note,kind:x.kind,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,handled:x.handled,at:Date.parse(x.at)}));
   const rids=[...new Set(reps.map(x=>x.diaryId).filter(Boolean))];
   if(rids.length){const [hp,dd]=await Promise.all([q(sb.from('pages').select('diary_id,n,hidden').in('diary_id',rids)),q(sb.from('diaries').select('id,code').in('id',rids))]);reps.forEach(x=>{x.hidden=!!hp.find(p=>p.diary_id===x.diaryId&&p.n===x.n)?.hidden;x.diary=dd.find(d=>d.id===x.diaryId)?.code||''})}
   await loadProfiles([...new Set(reps.flatMap(x=>[x.by,x.author]).filter(Boolean))]);
   if(view!=='admin'||admSec!=='reports')return;
   const show=reps.filter(x=>!x.handled).concat(reps.filter(x=>x.handled).slice(0,30));
-  $('#adm').innerHTML=`<div class="grp">${show.length?show.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.lmNote?'みんなの日記':`ノート ${esc(x.diary)} の${esc(x.n||'')}番目`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span>書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.diary?`<a href="#d-${esc(x.diary)}">ノートを読む</a>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'表示にもどす':'非表示にする'}</button>`:''}${x.author?userBtns(x.author):''}${x.diaryId?`<button data-close="${esc(x.diaryId)}">ノートを閉じる</button>`:''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join(''):'<p class="empty">知らせはありません。</p>'}</div>`;
+  $('#adm').innerHTML=`<div class="grp">${show.length?show.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.kind==='bio'?'ひとこと紹介':x.lmNote?'みんなの日記':`ノート ${esc(x.diary)} の${esc(x.n||'')}番目`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span>書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.diary?`<a href="#d-${esc(x.diary)}">ノートを読む</a>`:''}${x.kind==='bio'&&x.author?`<button data-bioclr="${esc(x.author)}">紹介を消す</button>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'表示にもどす':'非表示にする'}</button>`:''}${x.author?userBtns(x.author):''}${x.diaryId?`<button data-close="${esc(x.diaryId)}">ノートを閉じる</button>`:''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join(''):'<p class="empty">知らせはありません。</p>'}</div>`;
   bindAdmBtns();
 }
 function userBtns(id){return `<button data-warn="${esc(id)}">注意する</button>${banned.has(id)?`<button data-unban="${esc(id)}">利用を再開</button>`:`<button data-ban="${esc(id)}" style="color:#d70015">利用を止める</button>`}<button data-out="${esc(id)}" style="color:#d70015">退会させる</button>`}
@@ -1314,6 +1351,7 @@ function bindAdmBtns(){
   app.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人を退会させますか？</b>ノートをすべて閉じ、利用を止めます。','退会させる',{red:true}))act(()=>rpc('admin_out',{p_user:b.dataset.out}),'退会させました')});
   app.querySelectorAll('[data-unban]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_unban',{p_user:b.dataset.unban}),'利用を再開しました'));
   app.querySelectorAll('[data-lh2]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_toggle_lm_note',{p_note:b.dataset.lh2}),'表示を切り替えました'));
+  app.querySelectorAll('[data-bioclr]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人のひとこと紹介を消しますか？</b>本人はあとで書き直せます。','消す',{red:true}))act(()=>rpc('admin_clear_bio',{p_user:b.dataset.bioclr}),'ひとこと紹介を消しました')});
   app.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_report_done',{p_report:b.dataset.done}),'対応済みにしました'));
 }
 async function admUsers(){
