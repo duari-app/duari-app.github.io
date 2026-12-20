@@ -2160,4 +2160,4 @@ begin
   begin alter publication supabase_realtime add table public.diary_members; exception when others then null; end;
   begin alter publication supabase_realtime add table public.page_reactions; exception when others then null; end;
 end $$;
-insert into announcements(key,title,body,at,pushed) values ('2026-12-20-paper','友だちとのノートが紙のノートに','友だちとのノートが、罫線のあるノートの紙になりました。日付の見出しがつき、写真はテープで貼った写真のように、いまの番の人は名前の横の赤い輪で分かります。','2026-12-20 19:50:00+00',true) on conflict do nothing;
+insert into announcements(key,title,body,at,pushed) values ('2026-12-20-paper','友だちとのノートが紙のノートに','友だちとのノートが、罫線のある白いノートの紙になりました。日付の見出しがつき、写真はテープで貼った写真のように、いまの番の人は名前の横の赤い輪で分かります。','2026-12-20 19:50:00+00',true) on conflict do nothing;

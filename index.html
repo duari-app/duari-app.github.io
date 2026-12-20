@@ -664,9 +664,9 @@ h1.big{font-size:32px}
 /* 2026-12-20 友だちとのノート画面を「紙のノート」に（A）。
    罫線は28pxのます目。紙の中の行・名前・写真・リアクションはすべてこのます目にそろえ、
    各日記の高さはJS（snapPaper）で28pxの倍数に切り上げる。罫線の位置は端末の文字の下端に合わせて JS が --rb を決める。 */
-.paper{--g:28px;--rb:24px;--pp:#f3ede2;--pi:#1f1b1a;--ps:#776d63;position:relative;color:var(--pi);background-color:var(--pp);
- background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
- border-radius:4px 12px 12px 4px;padding:var(--g) 14px var(--g) 42px;box-shadow:-3px 0 0 #d8cfc0,-6px 0 0 #bdb3a2}
+.paper{--g:28px;--rb:24px;--pp:#fff;--pi:#1f1b1a;--ps:#776d63;position:relative;color:var(--pi);background-color:var(--pp);
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .35 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+ border-radius:4px 12px 12px 4px;padding:var(--g) 14px var(--g) 42px;box-shadow:-3px 0 0 #dcdcdc,-6px 0 0 #b9b9b9}
 #vw>.paper{min-height:100%}
 .paper::before{content:'';position:absolute;left:0;right:0;top:var(--rt,var(--g));bottom:0;pointer-events:none;
  background:repeating-linear-gradient(transparent 0 var(--rb),#27395c2e var(--rb) calc(var(--rb) + 1px),transparent calc(var(--rb) + 1px) var(--g))}
@@ -688,7 +688,7 @@ h1.big{font-size:32px}
 .paper .ptx.clamp{min-height:0}
 .paper .ptx.more::after{line-height:var(--g);color:#b3213a;font-weight:700;background:linear-gradient(90deg,transparent,var(--pp) 24px)}
 .paper .ptopic{height:var(--g);line-height:var(--g);margin:0;color:var(--ps);font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.paper .duo{float:right;width:76px;aspect-ratio:auto;height:calc(var(--g)*4 - 4px);margin:2px -2px 0 12px;padding:4px 4px 16px;background:#fff;border-radius:2px;overflow:visible;transform:rotate(2.5deg);box-shadow:0 3px 8px #0003}
+.paper .duo{float:right;width:76px;outline:1px solid #0000000f;aspect-ratio:auto;height:calc(var(--g)*4 - 4px);margin:2px -2px 0 12px;padding:4px 4px 16px;background:#fff;border-radius:2px;overflow:visible;transform:rotate(2.5deg);box-shadow:0 3px 8px #0003}
 .paper .duo .bk{width:100%;height:100%;object-fit:cover;border-radius:0}
 .paper .duo .fr{left:8px;top:8px}
 .paper .duo::before{content:'';position:absolute;z-index:3;top:-8px;left:50%;width:44px;height:16px;margin-left:-22px;background:#e6d5a2c4;transform:rotate(-5deg);box-shadow:0 1px 2px #0002}
@@ -722,7 +722,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797800000"></script>
+<script src="app.js?v=1797801000"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
