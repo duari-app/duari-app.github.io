@@ -496,7 +496,7 @@ window.render=function(t){
  caps.forEach(([id,a,b])=>{document.getElementById(id).style.opacity=ss(a,a+.5,t)*(1-ss(b-.4,b,t))});
  document.getElementById('fin').style.opacity=ss(32.3,33.1,t)};
 
-const STOPP=[[0,'長押しで、はじめる'],[7.4,'長押しで、次へ'],[12.0,'長押しで、次へ'],[18.7,'長押しで、次へ'],[23.15,'長押しで、封をする'],[28.45,'長押しで、ひらく'],[33.6,'長押しで、はじめる']];
+const STOPP=[[0,'長押しで、はじめる'],[7.6,'長押しで、次へ'],[13.2,'長押しで、次へ'],[20.0,'長押しで、次へ'],[23.15,'長押しで、封をする'],[28.45,'長押しで、ひらく'],[33.6,'長押しで、はじめる']];
 let T=0,pi=0,paused=false,holding=false,h0=0,last=0,doneF=false;const HOLD=650,RC=163.4;const hint=document.getElementById('hint'),ht=document.getElementById('ht'),rf=document.getElementById('rf');
 
 // ---- sound (original, generated) ----
