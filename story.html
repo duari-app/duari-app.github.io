@@ -388,30 +388,40 @@ const FACE=(()=>{let sd=4242;const r=()=>{sd=(sd*16807)%2147483647;return (sd-1)
  // 線路
  const RA=GA+Math.PI/2,rdx=Math.cos(RA),rdy=Math.sin(RA),rail0=[D[0][0]+30,D[0][1]];
  const railD=(x,y)=>Math.abs((x-rail0[0])*-rdy+(y-rail0[1])*rdx);
- const cells=[];const N=Math.ceil(RMAX/S)+1;
+ const cells=[];
+ const SEEDS=[{x:D[0][0],y:D[0][1],ga:GA,S:150}];for(let k=0;k<7;k++){const a=k/7*6.283+r()*.6,dd=RF*(.55+r()*.6);SEEDS.push({x:Math.sin(a)*dd,y:-Math.cos(a)*dd,ga:r()*1.57,S:118+r()*60})}
+ const wob=(x,y,k)=>45*Math.sin(x/170+k*1.7)*Math.cos(y/190-k);
+ const own=(x,y)=>{let bk=0,bd=1e9;SEEDS.forEach((sd,k)=>{const d=Math.hypot(x-sd.x,y-sd.y)*(k?1:.8)+wob(x,y,k);if(d<bd){bd=d;bk=k}});return bk};
  let stadium=0,schools=0,shrines=0,station=0;
- for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){const [x,y]=toW(i*S,j*S);const rho=Math.hypot(x,y);if(rho>RMAX)continue;
-  const c={i,j,x,y,main:[(i%4+4)%4===0,(j%4+4)%4===0]};const rd=riverD(x,y);
-  if(inMt(x,y)){c.t='mt';cells.push(c);continue}
-  if(rd<10){c.t='water';cells.push(c);continue}
-  if(railD(x,y)<S*.32){c.t='rail';if(!station&&Math.hypot(x-D[0][0],y-D[0][1])<260){c.t='station';station=1}cells.push(c);continue}
-  const d=dens(x,y),q=r();
-  if(rd<S*.55)c.t='park';
-  else if(!stadium&&d<.3&&d>.12&&rho<RF*.9&&q<.2){c.t='stadium';stadium=1}
-  else if(d>.62)c.t=q<.55?'tower':q<.85?'office':'plaza';
-  else if(d>.3)c.t=q<.5?'apart':q<.8?'shop':q<.9?'office':'park';
-  else{if(schools<6&&q<.05){c.t='school';schools++}else if(shrines<3&&q<.08){c.t='shrine';shrines++}else c.t=q<.15?'park':q<.25?'apart':'houses'}
-  c.seed=r()*1e6|0;cells.push(c)}
+ SEEDS.forEach((sdd,k)=>{const S=sdd.S,c_=Math.cos(sdd.ga),s_=Math.sin(sdd.ga);const N=Math.ceil(RMAX*2/S)+1;
+  for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){const x=sdd.x+i*S*c_-j*S*s_,y=sdd.y+i*S*s_+j*S*c_;const rho=Math.hypot(x,y);if(rho>RMAX)continue;
+   if(own(x,y)!==k)continue;let nc=0;for(const [u,v] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){const px=x+u*S*c_-v*S*s_,py=y+u*S*s_+v*S*c_;if(own(px,py)===k)nc++}if(nc<3)continue;
+   const c={i,j,x,y,ga:sdd.ga,S,main:[(i%4+4)%4===0,(j%4+4)%4===0]};const rd=riverD(x,y);
+   if(inMt(x,y)){c.t='mt';cells.push(c);continue}
+   if(rd<10){c.t='water';cells.push(c);continue}
+   if(railD(x,y)<S*.32){c.t='rail';if(!station&&Math.hypot(x-D[0][0],y-D[0][1])<300){c.t='station';station=1}cells.push(c);continue}
+   const d=dens(x,y),q=r();
+   if(rd<S*.5)c.t=q<.6?'park':'houses';
+   else if(r()<.07)c.t='wild';
+   else if(!stadium&&d<.3&&d>.1&&rho<RF*.9&&q<.2){c.t='stadium';stadium=1}
+   else if(d>.62)c.t=q<.5?'tower':q<.8?'office':q<.9?'shop':'plaza';
+   else if(d>.3)c.t=q<.42?'apart':q<.72?'shop':q<.82?'office':q<.9?'park':'parking';
+   else if(d<.06&&q<.35)c.t=q<.22?'field':'wild';
+   else{if(schools<6&&q<.05){c.t='school';schools++}else if(shrines<3&&q<.09){c.t='shrine';shrines++}else c.t=q<.14?'park':q<.24?'apart':q<.28?'parking':'houses'}
+   c.seed=r()*1e6|0;cells.push(c)}});
+ // すき間の緑（区画に入らない所）
+ const inCell=(x,y)=>cells.some(c=>{const dx=x-c.x,dy=y-c.y,cc=Math.cos(c.ga),ss=Math.sin(c.ga);return Math.abs(dx*cc+dy*ss)<c.S/2&&Math.abs(-dx*ss+dy*cc)<c.S/2});
+ const gaps=[];for(let k=0;k<1800;k++){const a=r()*6.283,dd=Math.sqrt(r())*RMAX*.98,x=Math.sin(a)*dd,y=-Math.cos(a)*dd;if(riverD(x,y)<0||inMt(x,y)||inCell(x,y))continue;gaps.push({x,y,s:.7+r()*.7,c:r()<.15?'#b58aa0':r()<.5?'#3f6a45':'#4b7a4a'})}
  const mts=[];for(let k=0;k<9;k++){const a=r()*6.283,dd=r()*300;mts.push({x:MC[0]+Math.cos(a)*dd,y:MC[1]+Math.sin(a)*dd,b:120+r()*90,h:180+r()*160,snow:r()<.8})}
- return {RF,GA,S,W,ca,sa,cells,rivers,mts,D,rail0,rdx,rdy,toW}})();
+ return {RF,GA,S,W,ca,sa,cells,rivers,mts,D,rail0,rdx,rdy,toW,gaps}})();
 function drawFace(dark,al){if(!FACE.cv){const SZ=2048,RR=R-140,k=SZ/(2*RR);const c=document.createElement('canvas');c.width=c.height=SZ;const og=g,oT=TH,oC=CY,oN=NIGHT;g=c.getContext('2d');g.setTransform(k,0,0,k,SZ/2-CX*k,SZ/2-CY0*k);TH=0;CY=CY0;NIGHT=1;try{drawFace0()}finally{g=og;TH=oT;CY=oC;NIGHT=oN}FACE.cv=c;FACE.RR=RR}
  g.save();g.globalAlpha=al;g.translate(CX,CY);g.rotate(-TH);g.drawImage(FACE.cv,-FACE.RR,-FACE.RR,2*FACE.RR,2*FACE.RR);g.restore()}
-function drawFace0(){const F=FACE,{RF,S,W,ca,sa,toW}=F;let sd=99;const r=()=>{sd=(sd*16807)%2147483647;return (sd-1)/2147483646};
+function drawFace0(){const F=FACE,{RF,W}=F;let S=F.S,ca=F.ca,sa=F.sa;const setC=c=>{S=c.S||F.S;GA0=c.ga??F.GA;ca=Math.cos(GA0);sa=Math.sin(GA0)};let sd=99;const r=()=>{sd=(sd*16807)%2147483647;return (sd-1)/2147483646};
  const pr=(x,y,z=0)=>{const rho=Math.hypot(x,y)||1e-6,th=rho/RF,f=RF*Math.sin(th)/rho,l=z*Math.sin(th)/rho;return [CX+x*f+x*l,CY+y*f+y*l]};
  const col=(h,k=.55)=>rgb(lc(h,'#0b1026',k));
  const poly=(pts,fill)=>{g.fillStyle=fill;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fill()};
  const rect=(cx,cy,hu,hv,rot=0)=>{const c=Math.cos(GA0+rot),s=Math.sin(GA0+rot);return [[-hu,-hv],[hu,-hv],[hu,hv],[-hu,hv]].map(([u,v])=>[cx+u*c-v*s,cy+u*s+v*c])};
- const GA0=F.GA;const L=t=>g.globalCompositeOperation=t;
+ let GA0=F.GA;const L=t=>g.globalCompositeOperation=t;
  const glw=(x,y,rad,c,a)=>{L('lighter');glow(x,y,rad,c,a);L('source-over')};
  const WIN=[[255,214,140],[255,226,170],[255,240,210],[200,225,255],[255,196,120]];
  // 箱（壁は中心側だけ・窓・屋上）
@@ -434,30 +444,32 @@ function drawFace0(){const F=FACE,{RF,S,W,ca,sa,toW}=F;let sd=99;const r=()=>{sd
  g.save();g.beginPath();g.arc(CX,CY,R-145,0,7);g.clip();g.fillStyle='#141a24';g.fillRect(CX-R,CY-R,2*R,2*R);
  const land=F.cells.filter(c=>c.t!=='water'&&c.t!=='mt');
  // 道路（各区画のまわり）
- land.forEach(c=>{poly(rect(c.x,c.y,S/2,S/2).map(p=>pr(...p)),'#262b35')});
+ g.fillStyle='#18211d';g.fillRect(CX-R,CY-R,2*R,2*R);
+ land.forEach(c=>{setC(c);if(c.t==='wild'||c.t==='field')return;poly(rect(c.x,c.y,S/2,S/2).map(p=>pr(...p)),'#262b35')});
  // 山すその森
- F.cells.filter(c=>c.t==='mt').forEach(c=>{poly(rect(c.x,c.y,S/2+2,S/2+2).map(p=>pr(...p)),col('#2f4434',.45))});
+ F.cells.filter(c=>c.t==='mt').forEach(c=>{setC(c);poly(rect(c.x,c.y,S/2+2,S/2+2).map(p=>pr(...p)),col('#2f4434',.45))});
  // 川
  F.rivers.forEach(rv=>{for(const [w,c] of [[rv.w+26,col('#3d5a44',.5)],[rv.w,'#1d3a5c'],[rv.w*.35,'rgba(90,140,200,.18)']]){g.strokeStyle=c;g.lineCap='round';g.lineJoin='round';g.beginPath();rv.P.forEach((p,i)=>{const q=pr(p[0],p[1]);const rho=Math.hypot(p[0],p[1]);const sc=Math.max(.3,Math.cos(rho/RF));i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.lineWidth=w;g.stroke()}});
  // 橋（大通りが川をまたぐ）
- F.cells.filter(c=>c.t==='water').forEach(c=>{[0,1].forEach(ax=>{if(!c.main[ax])return;const hu=ax?S/2:W*.8,hv=ax?W*.8:S/2;const B=rect(c.x-(ax?0:S/2),c.y,hu,hv);poly(B.map(p=>pr(...p)),'#3a404c');g.strokeStyle='rgba(255,225,170,.5)';g.lineWidth=2;const P=B.map(p=>pr(...p));g.beginPath();g.moveTo(...P[0]);g.lineTo(...P[1]);g.moveTo(...P[3]);g.lineTo(...P[2]);g.stroke()})});
+ F.cells.filter(c=>c.t==='water').forEach(c=>{setC(c);[0,1].forEach(ax=>{if(!c.main[ax])return;const hu=ax?S/2:W*.8,hv=ax?W*.8:S/2;const B=rect(c.x-(ax?0:S/2),c.y,hu,hv);poly(B.map(p=>pr(...p)),'#3a404c');g.strokeStyle='rgba(255,225,170,.5)';g.lineWidth=2;const P=B.map(p=>pr(...p));g.beginPath();g.moveTo(...P[0]);g.lineTo(...P[1]);g.moveTo(...P[3]);g.lineTo(...P[2]);g.stroke()})});
  // 区画のベース
- land.forEach(c=>{const hs=S/2-W/2-(c.main[0]||c.main[1]?4:0);const base={park:'#2c4a35',school:'#3a3a33',stadium:'#2a3a30',shrine:'#24402f',houses:'#2a3029',plaza:'#3a3d44',rail:'#2b2a2a',station:'#2b2a2a'}[c.t]||'#30343c';poly(rect(c.x,c.y,hs,hs).map(p=>pr(...p)),base)});
+ land.forEach(c=>{setC(c);if(c.t==='wild')return;const hs=S/2-W/2-(c.main[0]||c.main[1]?4:0);const base={field:'#3a3f2a',parking:'#2c2f35',park:'#2c4a35',school:'#3a3a33',stadium:'#2a3a30',shrine:'#24402f',houses:'#2a3029',plaza:'#3a3d44',rail:'#2b2a2a',station:'#2b2a2a'}[c.t]||'#30343c';poly(rect(c.x,c.y,hs,hs).map(p=>pr(...p)),base)});
  // 線路
  {const P0=[F.rail0[0]-F.rdx*2400,F.rail0[1]-F.rdy*2400],P1=[F.rail0[0]+F.rdx*2400,F.rail0[1]+F.rdy*2400];const pts=[];for(let k=0;k<=240;k++){const u=k/240;pts.push(pr(P0[0]+(P1[0]-P0[0])*u,P0[1]+(P1[1]-P0[1])*u))}
   const line=(w,c,off=0)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();for(let k=0;k<=240;k++){const u=k/240;const x=P0[0]+(P1[0]-P0[0])*u-F.rdy*off,y=P0[1]+(P1[1]-P0[1])*u+F.rdx*off;if(Math.hypot(x,y)>RF*1.5)continue;const q=pr(x,y);g.lineTo(q[0],q[1])}g.stroke()};
   line(52,'#2e2c2a');line(3,'rgba(200,205,215,.55)',-14);line(3,'rgba(200,205,215,.55)',-6);line(3,'rgba(200,205,215,.55)',6);line(3,'rgba(200,205,215,.55)',14)}
  // 街灯（交差点）と車のライト
- land.forEach(c=>{const P=rect(c.x,c.y,S/2,S/2).map(p=>pr(...p));glw(P[0][0],P[0][1],34,[255,196,120],.38);g.fillStyle='#ffe6b8';g.beginPath();g.arc(P[0][0],P[0][1],3,0,7);g.fill();
+ land.forEach(c=>{setC(c);if(c.t==='wild'||c.t==='field')return;const P=rect(c.x,c.y,S/2,S/2).map(p=>pr(...p));glw(P[0][0],P[0][1],34,[255,196,120],.38);g.fillStyle='#ffe6b8';g.beginPath();g.arc(P[0][0],P[0][1],3,0,7);g.fill();
   if((c.main[0]||c.main[1])&&r()<.8){for(let k=0;k<3;k++){const u=r();const red=r()<.5;const x=c.main[1]?c.x+(u-.5)*S*ca-(S/2)*-sa*0:c.x;const ax=c.main[1];const along=(u-.5)*S;const off=(red?-1:1)*6;const lx=ax?along:-S/2+off,ly=ax?-S/2+off:along;const q=pr(c.x+lx*ca-ly*sa,c.y+lx*sa+ly*ca);g.fillStyle=red?'rgba(255,70,60,.95)':'rgba(255,250,230,.95)';g.beginPath();g.arc(q[0],q[1],3,0,7);g.fill();glw(q[0],q[1],12,red?[255,60,50]:[255,240,210],.45)}}});
  // もの（外側から内側へ）
- const objs=[];land.forEach(c=>objs.push({c,rho:Math.hypot(c.x,c.y)}));F.mts.forEach(m=>objs.push({m,rho:Math.hypot(m.x,m.y)}));objs.sort((a,b)=>b.rho-a.rho);
+ const objs=[];land.forEach(c=>objs.push({c,rho:Math.hypot(c.x,c.y)}));F.gaps.forEach(t=>objs.push({tr:t,rho:Math.hypot(t.x,t.y)}));F.mts.forEach(m=>objs.push({m,rho:Math.hypot(m.x,m.y)}));objs.sort((a,b)=>b.rho-a.rho);
  for(const ob of objs){if(ob.m){const m=ob.m;const N=10;const base=[],pk=pr(m.x,m.y,m.h);for(let i=0;i<N;i++){const a=i/N*6.283;const rr=m.b*(1+.16*Math.sin(a*3+m.x));base.push([m.x+Math.cos(a)*rr,m.y+Math.sin(a)*rr])}const bp=base.map(p=>pr(...p));
    for(let i=0;i<N;i++){const A=bp[i],B2=bp[(i+1)%N];const mx=(A[0]+B2[0])/2-pk[0],my=(A[1]+B2[1])/2-pk[1];const lit=(-mx*.6-my*.8)/(Math.hypot(mx,my)||1);poly([A,B2,pk],col(lit>0?'#7e9478':'#4d5f4c',.5-.15*Math.abs(lit)));}
    if(m.snow){g.fillStyle=col('#eef2f6',.42);g.beginPath();bp.forEach((A,i)=>{const kk=.3*(1+.3*Math.sin(i*2.3+m.y));const X=pk[0]+(A[0]-pk[0])*kk,Y=pk[1]+(A[1]-pk[1])*kk;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath();g.fill()}continue}
-  const c=ob.c;sd=c.seed||1;const hs=S/2-W/2-6;
+  if(ob.tr){tree(ob.tr.x,ob.tr.y,ob.tr.s,ob.tr.c);continue}
+  const c=ob.c;setC(c);sd=c.seed||1;const hs=S/2-W/2-6;
   switch(c.t){
-   case 'houses':{for(let a=0;a<2;a++)for(let b=0;b<3;b++){if(r()<.08){tree(c.x+((a-.5)*hs)*ca-((b-1)*hs*.66)*sa,c.y+((a-.5)*hs)*sa+((b-1)*hs*.66)*ca,.9);continue}const u=(a-.5)*hs,v=(b-1)*hs*.66;const x=c.x+u*ca-v*sa,y=c.y+u*sa+v*ca;house(x,y,hs*.36+r()*4,hs*.24+r()*3,r()<.5?0:Math.PI/2);if(r()<.4)tree(x+(r()-.5)*30,y+(r()-.5)*30,.6)}break}
+   case 'houses':{const nb=2+(r()*3|0);for(let a=0;a<2;a++)for(let b=0;b<nb;b++){if(r()<.15){tree(c.x+((a-.5)*hs)*ca-((b-1)*hs*.66)*sa,c.y+((a-.5)*hs)*sa+((b-1)*hs*.66)*ca,.9);continue}const u=(a-.5)*hs+(r()-.5)*10,v=((b+.5)/nb-.5)*hs*1.9+(r()-.5)*8;const x=c.x+u*ca-v*sa,y=c.y+u*sa+v*ca;const lw=hs*.95/nb;house(x,y,hs*(.26+r()*.14),Math.min(lw*.8,hs*(.18+r()*.1)),r()<.75?(r()-.5)*.12:Math.PI/2);if(r()<.4)tree(x+(r()-.5)*30,y+(r()-.5)*30,.6)}break}
    case 'apart':{const n=1+(r()*2|0);for(let k=0;k<n;k++){const v=n===1?0:(k-.5)*hs;const x=c.x-v*sa,y=c.y+v*ca;const hu=hs*.85,hv=n===1?hs*.5:hs*.38,h=50+r()*50;const B=rect(x,y,hu,hv);box(B,0,h,['#d6d2ca','#c9ced6','#e0d6c6','#bfc6cc'][r()*4|0],'#8d9299',{lit:.6});roofStuff(x,y,hu,hv,h)}break}
    case 'shop':{for(let k=0;k<3;k++){const v=(k-1)*hs*.66;const x=c.x-v*sa,y=c.y+v*ca;const h=22+r()*22;box(rect(x,y,hs*.9,hs*.28),0,h,['#d9cfc0','#c7c0b6','#e2d2bf','#b9c2c9'][r()*4|0],'#6f747c',{lit:.7,shop:1,fl:14})}break}
    case 'office':{const h=90+r()*90;const B=rect(c.x,c.y,hs*.8,hs*.6);box(B,0,h,['#b8c2cc','#9fb0c0','#c9cfd6'][r()*3|0],'#7c8794',{lit:.5,fl:15,wd:11});roofStuff(c.x,c.y,hs*.8,hs*.6,h);break}
@@ -468,6 +480,8 @@ function drawFace0(){const F=FACE,{RF,S,W,ca,sa,toW}=F;let sd=99;const r=()=>{sd
    case 'stadium':{const p=pr(c.x,c.y);const rx=hs*.95,ry=hs*.75;g.fillStyle=col('#c9ccd2',.45);g.beginPath();g.ellipse(p[0],p[1],rx,ry,GA0,0,7);g.fill();const t=pr(c.x,c.y,26);g.fillStyle=col('#e4e6ea',.4);g.beginPath();g.ellipse(t[0],t[1],rx*.92,ry*.92,GA0,0,7);g.fill();g.fillStyle='#4fae5a';g.beginPath();g.ellipse(t[0],t[1],rx*.62,ry*.58,GA0,0,7);g.fill();g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=2;g.beginPath();g.ellipse(t[0],t[1],rx*.62,ry*.58,GA0,0,7);g.stroke();glw(t[0],t[1],rx*1.3,[220,240,255],.35);for(let k=0;k<4;k++){const a=GA0+.6+k*Math.PI/2;glw(t[0]+Math.cos(a)*rx*.85,t[1]+Math.sin(a)*ry*.85,20,[255,255,240],.9)}break}
    case 'shrine':{for(let k=0;k<12;k++)tree(c.x+(r()-.5)*hs*1.8,c.y+(r()-.5)*hs*1.8,.9+r()*.4,'#2f5a3a');const B=rect(c.x,c.y,hs*.32,hs*.22);box(B,0,14,'#c8b79a','#5a3a2c',{lit:.2});const T=B.map(p=>pr(p[0],p[1],14)),tp=pr(c.x,c.y,26);for(let i=0;i<4;i++)poly([T[i],T[(i+1)%4],tp],col(['#6a4030','#4a2c22','#5a3628','#3f251c'][i],.4));const gx=c.x+hs*.75*sa,gy=c.y-hs*.75*ca;const q1=pr(gx-14*ca,gy-14*sa,22),q2=pr(gx+14*ca,gy+14*sa,22);g.strokeStyle='#d8432f';g.lineWidth=6;g.beginPath();g.moveTo(...q1);g.lineTo(...q2);g.stroke();glw((q1[0]+q2[0])/2,(q1[1]+q2[1])/2,26,[255,170,110],.4);break}
    case 'station':{const B=rect(c.x,c.y,hs*.35,hs*1.05,Math.PI/2);box(B,0,22,'#d9dde2','#aeb4bc',{lit:.8,fl:11});[-1,1].forEach(sg=>{const P=rect(c.x+sg*26*-sa,c.y+sg*26*ca,hs*1.4,7).map(p=>pr(p[0],p[1],12));poly(P,col('#e8ecf0',.35));glw((P[0][0]+P[2][0])/2,(P[0][1]+P[2][1])/2,60,[230,240,255],.35)});break}
+   case 'field':{const B=rect(c.x,c.y,hs,hs);for(let k=0;k<6;k++){const v=(k/6-.5+1/12)*hs*2;poly(rect(c.x-v*sa,c.y+v*ca,hs*.95,hs/6*.8).map(p=>pr(...p)),col(['#55603a','#6b6a3c','#4c5a36'][k%3],.5))}if(r()<.5)house(c.x+hs*.6*ca,c.y+hs*.6*sa,14,10,0);break}
+   case 'parking':{for(let k=0;k<14;k++){const u=(r()-.5)*hs*1.7,v=(r()-.5)*hs*1.7;const q=pr(c.x+u*ca-v*sa,c.y+u*sa+v*ca);g.fillStyle=['#c9ccd2','#8a2f2f','#2f4a7a','#e8e8e8','#3a3a3a'][r()*5|0];g.fillRect(q[0]-5,q[1]-3,10,6)}const q=pr(c.x,c.y);glw(q[0],q[1],60,[255,220,170],.3);break}
    case 'rail':{if(r()<.5)tree(c.x+(r()-.5)*hs,c.y+(r()-.5)*hs,.7);break}
   }}
  // 街のあかりのもや
