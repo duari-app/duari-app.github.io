@@ -1311,12 +1311,9 @@ const ILL={
 };
 let tourDone=null;
 function showTour(){
-  if(document.getElementById('story')||document.getElementById('tour'))return tourDone;
-  let fin;tourDone=new Promise(r=>fin=r);
-  const el=document.createElement('div');el.id='story';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','ようこそ');
-  el.innerHTML='<iframe src="story.html?v=1797743668" title="ようこそ" allow="autoplay"></iframe>';document.body.appendChild(el);
-  let closed=false;const close=()=>{if(closed)return;closed=true;removeEventListener('message',onMsg);ls.set('tourSeen',1);el.classList.add('out');setTimeout(()=>{el.remove();if(!STANDALONE){const p=showTourOld(['home']);p.then(fin)}else fin()},500)};
-  const onMsg=e=>{if(e.source===el.querySelector('iframe').contentWindow&&e.data&&e.data.duariStory==='done')close()};addEventListener('message',onMsg);
+  // 物語は1枚の画面として開く（iPhoneでは枠の中だと長押しが届かないため）
+  if(!tourDone)tourDone=new Promise(()=>{});
+  location.href='story.html?v=1797743934';
   return tourDone;
 }
 function showTourOld(only){
@@ -1352,7 +1349,8 @@ function showTourOld(only){
   };
   draw();return tourDone;
 }
-if(!ls.get('tourSeen',0))showTour();
+if(location.hash==='#storydone'){ls.set('tourSeen',1);history.replaceState(null,'',location.pathname+location.search);if(!STANDALONE)showTourOld(['home'])}
+else if(!ls.get('tourSeen',0))showTour();
 
 (async()=>{
   if(!CFG.url||!CFG.key||!window.supabase){failMsg=window.supabase?NOSETUP:NOCONN;route();return}
