@@ -1242,8 +1242,25 @@ function bindTest(act){
   $('#tClr')&&($('#tClr').onclick=async()=>{if(await ask('<b>テスト用のデータを全部消しますか？</b>テストノートとテスト相手が消えます。本物のノートは消えません。','消す',{red:true}))act(async()=>{const n=await rpc('admin_clear_test');toast(n+'冊のテストノートとテスト相手を消しました')},'消しました')});
 }
 const ADM_MENU=[
- ['reports','知らせ（通報）'],['users','利用者'],['invites','招待の合言葉'],['admins','管理人'],['lm','みんなの日記の見回り'],['notes','ノート'],
- ['stats','数字'],['log','対応の記録'],['news','お知らせを出す'],['pois','地図の名所'],['maint','メンテナンス中の表示'],['test','テストモード'],['export','データの書き出し']];
+ ['reports','知らせ（通報）','通報'],['lm','みんなの日記の見回り','日記の見回り'],['notes','ノート','ノート'],['log','対応の記録','対応の記録'],
+ ['users','利用者','利用者'],['invites','招待の合言葉','招待の合言葉'],['admins','管理人','管理人'],['news','お知らせを出す','お知らせ'],
+ ['pois','地図の名所','地図の名所'],['maint','メンテナンス中の表示','メンテナンス'],['test','テストモード','テストモード'],['export','データの書き出し','書き出し'],
+ ['stats','数字','数字']];
+const ADM_GROUPS=[['見守る',['reports','lm','notes','log']],['人とお知らせ',['users','invites','admins','news']],['アプリ',['pois','maint','test','export']]];
+const AIC=(()=>{const w=d=>`<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;return{
+ reports:w('<path d="M5 21V4"/><path d="M5 4.5h11.5l-2 4 2 4H5"/>'),
+ lm:w('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+ notes:w('<path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M5 16.5a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/>'),
+ log:w('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/>'),
+ users:w('<circle cx="9" cy="8.5" r="3.3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15.5 5.6a3.3 3.3 0 0 1 0 5.8"/><path d="M17.5 14.6A6 6 0 0 1 21 20"/>'),
+ invites:w('<circle cx="8" cy="15" r="4.5"/><path d="m11.3 11.7 8.2-8.2"/><path d="m16.5 6.5 2.5 2.5M14.3 8.7l2 2"/>'),
+ admins:w('<path d="m12 2.8 7.5 3v5.8c0 4.6-3.2 8.2-7.5 9.6-4.3-1.4-7.5-5-7.5-9.6V5.8z"/><path d="m8.8 12 2.3 2.3 4.2-4.3"/>'),
+ news:w('<path d="M3.5 10v4h3.5l7.5 4.5v-13L7 10z"/><path d="M17.5 9a4 4 0 0 1 0 6"/><path d="M7 14l1.2 5.5h2.3"/>'),
+ pois:w('<path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/>'),
+ maint:w('<path d="M14.7 6.3a4 4 0 0 0 5 5L14 17l-3 3a2.1 2.1 0 0 1-3-3l3-3 5.7-5.7"/><path d="M14.7 6.3 17.5 3.5a4 4 0 0 1 3 3l-2.8 2.8"/>'),
+ test:w('<path d="M9.5 3h5M10 3v6.2L4.8 18.5A1.7 1.7 0 0 0 6.3 21h11.4a1.7 1.7 0 0 0 1.5-2.5L14 9.2V3"/><path d="M7.4 14.5h9.2"/>'),
+ export:w('<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4 16.5V20h16v-3.5"/>'),
+ tour:w('<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>')}})();
 const ACT_L={close:'ノートを閉じた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した'};
 let admSec='';
 function admShell(title,inner){
@@ -1263,11 +1280,14 @@ async function openAdmin(sec){
 async function admMenu(){
   const [st,rr,du,mt]=await Promise.all([rpc('admin_stats'),q(sb.from('reports').select('id').eq('handled',false)),rpc('admin_dupes'),sb.from('app_settings').select('value').eq('key','maintenance').maybeSingle()]);
   const mOn=!!mt.data?.value?.on;
-  const badge={reports:rr.length||'',users:(du||[]).length?(du.length+'組 重複?'):'',maint:mOn?'オン':'',test:TEST?'オン':''};
+  const badge={reports:[rr.length||'',1],users:[(du||[]).length||'',0],maint:[mOn?'オン':'',1],test:[TEST?'オン':'',0]};
   if(view!=='admin'||admSec)return;
-  $('#adm').innerHTML=`<div class="tiles" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><div class="tile ${rr.length?'alert':''}" style="padding:8px 10px"><b style="font-size:20px;line-height:1.2">${rr.length}</b><span style="font-size:11px;line-height:1.3;display:block;white-space:nowrap">未対応</span></div><div class="tile" style="padding:8px 10px"><b style="font-size:20px;line-height:1.2">${st.users}</b><span style="font-size:11px;line-height:1.3;display:block;white-space:nowrap">利用者</span></div><div class="tile" style="padding:8px 10px"><b style="font-size:20px;line-height:1.2">${st.today}</b><span style="font-size:11px;line-height:1.3;display:block;white-space:nowrap">今日書いた人</span></div><div class="tile" style="padding:8px 10px"><b style="font-size:20px;line-height:1.2">${st.week}</b><span style="font-size:11px;line-height:1.3;display:block;white-space:nowrap">7日で書いた人</span></div></div>
-   <div class="grp">${ADM_MENU.map(([k,l])=>`<a class="arow" href="#admin-${k}"><span>${esc(l)}</span>${badge[k]?`<span class="pill ${k==='reports'||k==='maint'?'open':''}">${esc(badge[k])}</span>`:''}<i>${IC.chev}</i></a>`).join('')}</div>
-   <button class="btn sub" id="aTour" style="margin-top:12px">ようこそ案内を見る</button>`;
+  const lab=k=>(ADM_MENU.find(x=>x[0]===k)||[])[2]||k;
+  const stat=(k,n,l,al)=>`<a class="ast${al?' alert':''}" href="#admin-${k}"><b>${n}</b><span>${l}</span></a>`;
+  const tile=k=>{const [t,red]=badge[k]||[];return `<a class="atile" href="#admin-${k}">${AIC[k]}<span>${esc(lab(k))}</span>${t?`<em class="${red?'r':''}">${esc(t)}</em>`:''}</a>`};
+  $('#adm').innerHTML=`<div class="astats">${stat('reports',rr.length,'未対応',rr.length)}${stat('users',st.users,'利用者')}${stat('stats',st.today,'今日書いた人')}${stat('stats',st.week,'7日で書いた人')}</div>
+   ${ADM_GROUPS.map(([g,ks])=>`<div class="asec">${g}</div><div class="agrid">${ks.map(tile).join('')}</div>`).join('')}
+   <button class="atour" id="aTour">${AIC.tour}<span>ようこそ案内を見る</span></button>`;
   $('#aTour').onclick=()=>showTour();
 }
 async function admReports(){
