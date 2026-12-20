@@ -293,7 +293,7 @@ function drawRail(dark,t){DK=dark;
  // train: cars along arc, moving opposite to walk
  const train=(tpos,dir)=>{const N=6,L=96,gap=4;for(let i=0;i<N;i++){const sx=tpos+i*(L+gap);const a=(sx+L/2)/R;const head=dir>0?i==N-1:i==0,tail=dir>0?i==0:i==N-1;at(a,()=>{g.translate(0,-RH);F('#d9dee2');rr(-L/2,-34,L,34,head?(dir>0?[4,14,4,4]:[14,4,4,4]):5);F('#2f8f5a');g.fillRect(-L/2,-12,L,4);
   for(let j=0;j<5;j++)win(-L/2+8+j*18,-28,12,11,90+i*7+j);F('#3b3a44');g.fillRect(-L/2+4,-1,L-8,3);if(head&&NIGHT>0){g.save();g.globalCompositeOperation='lighter';glow(dir*L/2,-12,40,[255,240,200],.5*NIGHT);g.restore()}})}};
- train(-700+t*260,1);train(2500-t*150,-1);}
+ train(-700+AT*260,1);train(2500-AT*150,-1);}
 // --- person (side view, facing +x), feet at 0, ~105 tall at scale 1
 function seg(x,y,a,l){return[x+Math.sin(a)*l,y+Math.cos(a)*l]}
 function hand(e,p,col){const a=Math.atan2(p[1]-e[1],p[0]-e[0]);g.save();g.translate(p[0],p[1]);g.rotate(a);g.fillStyle=col;g.beginPath();g.ellipse(1.6,0,3.6,2.5,0,0,7);g.fill();g.beginPath();g.ellipse(.4,-2.1,1.8,1.1,-.6,0,7);g.fill();g.fillStyle='rgba(60,25,20,.16)';g.beginPath();g.ellipse(2.4,.9,2.4,1.1,0,0,7);g.fill();g.restore()}
@@ -401,7 +401,7 @@ function post(t){g.save();g.globalAlpha=.05;g.globalCompositeOperation='overlay'
  const vg=g.createRadialGradient(W/2,H*.48,H*.3,W/2,H*.5,H*.78);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(8,6,18,.32)');g.fillStyle=vg;g.fillRect(0,0,W,H)}
 let AT=0,STILL=0;
 window.render=function(t){
- TT=AT;const D=dist(t)+(t>TEND?eo((t-TEND)/3)*1.2:0);TH=SPEED*D;P=cl(t/30.4);NIGHT=ss(25.1,27.5,t);
+ TT=AT;if(t>TEND+3&&window._e0==null)window._e0=AT;const D=dist(t)+(t>TEND?eo((t-TEND)/3)*1.2:0)+(t>TEND+3&&window._e0!=null?(AT-window._e0)*.06:0);TH=SPEED*D;P=cl(t/30.4);NIGHT=ss(25.1,27.5,t);
  const zoom=ss(30.9,33.5,t);SC=mix(1,.15,eo(zoom));VIS=zoom>0?3.3:.42;
  const [top,bot]=skyAt(P);SKYB=bot;const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,rgb(top));gr.addColorStop(.72,rgb(bot));gr.addColorStop(1,rgb(bot));
  g.setTransform(DPR,0,0,DPR,0,0);g.fillStyle=gr;g.fillRect(0,0,W,H);
@@ -476,7 +476,7 @@ window.render=function(t){
  const meTurn=Math.max(ss(16.85,17.2,t)*(1-ss(20.5,20.8,t)),ss(6.75,7.05,t)*(1-ss(8.05,8.35,t)));let mf=Math.cos(meTurn*Math.PI);if(Math.abs(mf)<.08)mf=.08*Math.sign(mf||1);
  const holdMe=(t>17.2&&t<19.8)||(t>10.4&&t<12.8)||(t>6.9&&t<7.45);const waveMe=(t>19.8&&t<20.5)||(t>12.8&&t<13.6)||(t>7.45&&t<8.1);
  const optMe={phone:!holdMe&&!waveMe,hold:holdMe||waveMe,wave:waveMe};g.save();g.translate(CX,CY-R);g.scale(mf*PS,PS);person({coat:'#1d1d22',sc:'#c4283f',hair:'#221d1d',hs:'short',bag:'cross',bagc:'#5a3e2e'},myPh,walk,dark*.6,optMe);g.restore();
- trees.filter(x=>x.front).forEach(x=>drawTree(x,dark));if(t<TEND+.5){cars.filter(c=>c.lane).forEach(c=>drawCar(c,AT,dark));cars.filter(c=>!c.lane).forEach(c=>drawCar(c,AT,dark));}
+ trees.filter(x=>x.front).forEach(x=>drawTree(x,dark));{cars.filter(c=>c.lane).forEach(c=>drawCar(c,AT,dark));cars.filter(c=>!c.lane).forEach(c=>drawCar(c,AT,dark));}
  const meP=[CX+mf*26,CY-R-100];
  const P_={me:meP,...fp};
  const fly=(t0,dur,A,B,lift)=>{if(t>t0&&t<t0+dur){const a=P_[A],b=P_[B];if(!a||!b)return;const k=eo((t-t0)/dur);const p=arcp(a,b,k,lift);paper(p[0],p[1],k*6.3*(b[0]>a[0]?1:-1),1.3*ss(t0,t0+.2,t)*(1-ss(t0+dur-.2,t0+dur,t)))}};
