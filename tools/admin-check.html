@@ -1,0 +1,26 @@
+<!doctype html><html lang="ja" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>admin check</title><style id="st"></style></head>
+<body><main id="app"></main><nav class="tabbar" id="tabbar"></nav>
+<script>
+(async()=>{
+ const p=new URLSearchParams(location.search);if(p.get('t'))document.documentElement.dataset.theme=p.get('t');
+ const html=await (await fetch('../index.html?'+Date.now())).text();
+ document.getElementById('st').textContent=[...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n');
+ const js=await (await fetch('../app.js?'+Date.now())).text();
+ const cut=(a,b)=>js.slice(js.indexOf(a),js.indexOf(b));
+ const IC=eval('('+cut('const IC={','const SPLASH').replace('const IC=','').trim().replace(/;$/,'')+')');
+ const code=cut('const ADM_MENU=[','const ACT_L=');
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const r=new Function('esc',code+';return {ADM_MENU,ADM_GROUPS,AIC}')(esc);
+ const {ADM_MENU,ADM_GROUPS,AIC}=r;
+ const TEST=true;const rr=[1,2];const st={users:12,today:3,week:7};const du=[1];const mOn=true;
+ const badge={reports:[rr.length||'',1],users:[(du||[]).length||'',0],maint:[mOn?'オン':'',1],test:[TEST?'オン':'',0]};
+ const lab=k=>(ADM_MENU.find(x=>x[0]===k)||[])[2]||k;
+ const stat=(k,n,l,al)=>`<a class="ast${al?' alert':''}" href="#admin-${k}"><b>${n}</b><span>${l}</span></a>`;
+ const tile=k=>{const [t,red]=badge[k]||[];return `<a class="atile" href="#admin-${k}">${AIC[k]}<span>${esc(lab(k))}</span>${t?`<em class="${red?'r':''}">${esc(t)}</em>`:''}</a>`};
+ document.getElementById('app').innerHTML=`<div class="nav"><span class="t">管理人</span></div><div id="adm"><div class="astats">${stat('reports',rr.length,'未対応',rr.length)}${stat('users',st.users,'利用者')}${stat('stats',st.today,'今日書いた人')}${stat('stats',st.week,'7日で書いた人')}</div>
+   ${ADM_GROUPS.map(([g,ks])=>`<div class="asec">${g}</div><div class="agrid">${ks.map(tile).join('')}</div>`).join('')}
+   <button class="atour" id="aTour">${AIC.tour}<span>ようこそ案内を見る</span></button></div>`;
+ const t=[['home','ホーム',IC.home],['shelf','ノート',IC.note],['write','書く',IC.add],['places','みんなの日記',IC.place],['me','プロフィール',IC.user]];
+ document.getElementById('tabbar').innerHTML=t.map(([k,l,ic])=>`<a class="${k==='me'?'on':''}">${ic}${l}</a>`).join('');
+})();
+</script></body></html>
