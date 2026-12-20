@@ -531,12 +531,15 @@ addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 addEventListener('pointerdown',e=>{if(touchMode||e.pointerType==='touch')return;down(e)},{passive:false});
 addEventListener('pointerup',e=>{if(touchMode||e.pointerType==='touch')return;up()});
 addEventListener('mouseup',()=>{if(!touchMode)up()});addEventListener('contextmenu',e=>e.preventDefault());
-let pauseAt=0;function loop(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;AT+=dt;
+let pauseAt=0,errShown=false;function showErr(m){if(errShown)return;errShown=true;const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:20;color:#fff;background:rgba(160,20,40,.85);font:12px/1.4 -apple-system,sans-serif;padding:6px 8px;border-radius:8px';d.textContent='エラー: '+m;document.body.appendChild(d)}
+addEventListener('error',e=>showErr((e.message||'')+' '+(e.lineno||'')));addEventListener('unhandledrejection',e=>showErr(String(e.reason)));
+function loop(now){requestAnimationFrame(loop);try{loop1(now)}catch(err){showErr(err.message+' '+((err.stack||'').split('\n')[0]))}}
+function loop1(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;AT+=dt;
  if(!paused){T+=dt;const p=STOPP[pi];if(p&&T>=p[0]){T=p[0];paused=true;pauseAt=now;ht.textContent=p[1];hint.classList.add('on')}}
  else if(holding){if(h0<pauseAt)h0=pauseAt;const k=Math.min(1,(now-h0)/HOLD);rf.style.strokeDashoffset=RC*(1-k);if(k>=1){holding=false;rf.style.strokeDashoffset=RC;hint.classList.remove('on');if(pi===STOPP.length-1){finish()}else{paused=false;pi++}}}
  const stillTarget=paused&&stopAt(T)<.5&&T<TEND?1:0;STILL+=(stillTarget-STILL)*Math.min(1,dt*6);
  while(sfxI<SFX.length&&T>=SFX[sfxI][0]){SFX[sfxI][1]();sfxI++}schedule();
- render(T);requestAnimationFrame(loop)}
-Promise.all([document.fonts.ready,WAXI.decode().catch(()=>{})]).then(()=>{render(0);document.getElementById('ld').classList.add('out');requestAnimationFrame(loop)});
+ render(T)}
+Promise.race([Promise.all([document.fonts.ready,WAXI.decode().catch(()=>{})]),new Promise(r=>setTimeout(r,2500))]).then(()=>{render(0);document.getElementById('ld').classList.add('out');requestAnimationFrame(loop)});
 
 </script></body></html>
