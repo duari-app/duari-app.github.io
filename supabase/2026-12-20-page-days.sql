@@ -1,5 +1,6 @@
 -- Duari：日付の基準を変えたら、サーバーの日記のページ（何日目）も入れ直す（2026-12-20）
--- Supabase の「SQL Editor」に全部貼って「Run」。何度実行しても大丈夫です。
+-- 2026-12-20 に Supabase へ反映済み（migration redate_pages_on_tz_change_20261220）。何度実行しても大丈夫です。
+-- pages にも tz 列があるため、変数は v_tz、pages は別名 p で書いている。
 
 -- 日記のページ（何日目）を、いまの日付の基準で入れ直す（2026-12-20）
 -- 書いた時刻 at を基準のタイムゾーンの日付にして date を決め、day = date - 開始日 + 1（1冊の範囲に収める）。
@@ -7,21 +8,21 @@
 -- テストモードのノートは日付を進めて書いているので触らない。
 create or replace function public._redate_pages(p_diary uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare d diaries; tz text; total int;
+declare d diaries; v_tz text; total int;
 begin
   select * into d from diaries where id = p_diary;
   if not found or d.is_test then return; end if;
-  tz := _base_tz(d);
+  v_tz := _base_tz(d);
   if d.start_date is null then
-    update pages set date = (at at time zone tz)::date where diary_id = d.id;
+    update pages p set date = (p.at at time zone v_tz)::date where p.diary_id = d.id;
     return;
   end if;
   total := _month_end(d.start_date) - d.start_date + 1;
-  update pages set date = (at at time zone tz)::date,
-    day = least(total, greatest(1, (at at time zone tz)::date - d.start_date + 1))
-  where diary_id = d.id
-    and (date is distinct from (at at time zone tz)::date
-      or day is distinct from least(total, greatest(1, (at at time zone tz)::date - d.start_date + 1)));
+  update pages p set date = (p.at at time zone v_tz)::date,
+    day = least(total, greatest(1, (p.at at time zone v_tz)::date - d.start_date + 1))
+  where p.diary_id = d.id
+    and (p.date is distinct from (p.at at time zone v_tz)::date
+      or p.day is distinct from least(total, greatest(1, (p.at at time zone v_tz)::date - d.start_date + 1)));
 end $$;
 revoke all on function public._redate_pages(uuid) from public, anon, authenticated;
 

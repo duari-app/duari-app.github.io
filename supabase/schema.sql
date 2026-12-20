@@ -675,21 +675,21 @@ end $$;
 -- テストモードのノートは日付を進めて書いているので触らない。
 create or replace function public._redate_pages(p_diary uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare d diaries; tz text; total int;
+declare d diaries; v_tz text; total int;
 begin
   select * into d from diaries where id = p_diary;
   if not found or d.is_test then return; end if;
-  tz := _base_tz(d);
+  v_tz := _base_tz(d);
   if d.start_date is null then
-    update pages set date = (at at time zone tz)::date where diary_id = d.id;
+    update pages p set date = (p.at at time zone v_tz)::date where p.diary_id = d.id;
     return;
   end if;
   total := _month_end(d.start_date) - d.start_date + 1;
-  update pages set date = (at at time zone tz)::date,
-    day = least(total, greatest(1, (at at time zone tz)::date - d.start_date + 1))
-  where diary_id = d.id
-    and (date is distinct from (at at time zone tz)::date
-      or day is distinct from least(total, greatest(1, (at at time zone tz)::date - d.start_date + 1)));
+  update pages p set date = (p.at at time zone v_tz)::date,
+    day = least(total, greatest(1, (p.at at time zone v_tz)::date - d.start_date + 1))
+  where p.diary_id = d.id
+    and (p.date is distinct from (p.at at time zone v_tz)::date
+      or p.day is distinct from least(total, greatest(1, (p.at at time zone v_tz)::date - d.start_date + 1)));
 end $$;
 revoke all on function public._redate_pages(uuid) from public, anon, authenticated;
 
