@@ -942,13 +942,31 @@ function drawDiary(){
   const nt=[...pages.map(p=>p.deliverAt||0),d.place&&!cur.admin?(d.hereUntil||0):0].filter(t=>t>now).sort((a,b)=>a-b)[0];
   if(nt)tick=setTimeout(()=>{if(view==='diary'&&cur.code===code)cur.reload()},Math.min(nt-now+1500,60000));
 }
-const tzName=tz=>{const c=TZC[tz];const n={JP:'日本',KR:'韓国',CN:'中国',TW:'台湾',HK:'香港',US:'アメリカ',CA:'カナダ',GB:'イギリス',FR:'フランス',DE:'ドイツ',AU:'オーストラリア',NZ:'ニュージーランド',SG:'シンガポール',TH:'タイ',PH:'フィリピン',VN:'ベトナム',ID:'インドネシア',MY:'マレーシア',IN:'インド',BR:'ブラジル',MX:'メキシコ',IT:'イタリア',ES:'スペイン'}[c];const city=String(tz||'').split('/').pop().replace(/_/g,' ');return n?`${n}（${city}）`:city||'この端末'};
+// 日付の基準にできる国と都市（2026-12-20：メンバーに関係なく、いろいろな国から選べるように）
+const TZL=[['日本','JP','Asia/Tokyo'],['韓国','KR','Asia/Seoul'],['中国','CN','Asia/Shanghai'],['台湾','TW','Asia/Taipei'],['香港','HK','Asia/Hong_Kong'],['モンゴル','MN','Asia/Ulaanbaatar'],['フィリピン','PH','Asia/Manila'],['ベトナム','VN','Asia/Ho_Chi_Minh'],['タイ','TH','Asia/Bangkok'],['カンボジア','KH','Asia/Phnom_Penh'],['マレーシア','MY','Asia/Kuala_Lumpur'],['シンガポール','SG','Asia/Singapore'],['インドネシア（ジャカルタ）','ID','Asia/Jakarta'],['インドネシア（バリ）','ID','Asia/Makassar'],['インド','IN','Asia/Kolkata'],['ネパール','NP','Asia/Kathmandu'],['スリランカ','LK','Asia/Colombo'],['バングラデシュ','BD','Asia/Dhaka'],['パキスタン','PK','Asia/Karachi'],['アラブ首長国連邦（ドバイ）','AE','Asia/Dubai'],['サウジアラビア','SA','Asia/Riyadh'],['カタール','QA','Asia/Qatar'],['イスラエル','IL','Asia/Jerusalem'],['トルコ','TR','Europe/Istanbul'],['エジプト','EG','Africa/Cairo'],['モロッコ','MA','Africa/Casablanca'],['ケニア','KE','Africa/Nairobi'],['ナイジェリア','NG','Africa/Lagos'],['南アフリカ','ZA','Africa/Johannesburg'],['イギリス','GB','Europe/London'],['アイルランド','IE','Europe/Dublin'],['フランス','FR','Europe/Paris'],['ドイツ','DE','Europe/Berlin'],['イタリア','IT','Europe/Rome'],['スペイン','ES','Europe/Madrid'],['ポルトガル','PT','Europe/Lisbon'],['オランダ','NL','Europe/Amsterdam'],['ベルギー','BE','Europe/Brussels'],['スイス','CH','Europe/Zurich'],['オーストリア','AT','Europe/Vienna'],['デンマーク','DK','Europe/Copenhagen'],['スウェーデン','SE','Europe/Stockholm'],['ノルウェー','NO','Europe/Oslo'],['フィンランド','FI','Europe/Helsinki'],['アイスランド','IS','Atlantic/Reykjavik'],['ポーランド','PL','Europe/Warsaw'],['チェコ','CZ','Europe/Prague'],['ハンガリー','HU','Europe/Budapest'],['ギリシャ','GR','Europe/Athens'],['ウクライナ','UA','Europe/Kiev'],['ロシア（モスクワ）','RU','Europe/Moscow'],['アメリカ（ニューヨーク）','US','America/New_York'],['アメリカ（シカゴ）','US','America/Chicago'],['アメリカ（デンバー）','US','America/Denver'],['アメリカ（ロサンゼルス）','US','America/Los_Angeles'],['アメリカ（アラスカ）','US','America/Anchorage'],['アメリカ（ハワイ）','US','Pacific/Honolulu'],['カナダ（トロント）','CA','America/Toronto'],['カナダ（バンクーバー）','CA','America/Vancouver'],['カナダ（カルガリー）','CA','America/Edmonton'],['カナダ（レジャイナ）','CA','America/Regina'],['カナダ（ウィニペグ）','CA','America/Winnipeg'],['カナダ（ハリファックス）','CA','America/Halifax'],['メキシコ','MX','America/Mexico_City'],['ブラジル（サンパウロ）','BR','America/Sao_Paulo'],['アルゼンチン','AR','America/Argentina/Buenos_Aires'],['チリ','CL','America/Santiago'],['ペルー','PE','America/Lima'],['コロンビア','CO','America/Bogota'],['オーストラリア（シドニー）','AU','Australia/Sydney'],['オーストラリア（メルボルン）','AU','Australia/Melbourne'],['オーストラリア（ブリスベン）','AU','Australia/Brisbane'],['オーストラリア（アデレード）','AU','Australia/Adelaide'],['オーストラリア（パース）','AU','Australia/Perth'],['ニュージーランド','NZ','Pacific/Auckland'],['グアム','GU','Pacific/Guam'],['フィジー','FJ','Pacific/Fiji']];
+const tzName=tz=>{const l=TZL.find(x=>x[2]===tz);if(l)return l[0];const c=TZC[tz];const n={JP:'日本',KR:'韓国',CN:'中国',TW:'台湾',HK:'香港',US:'アメリカ',CA:'カナダ',GB:'イギリス',FR:'フランス',DE:'ドイツ',AU:'オーストラリア',NZ:'ニュージーランド',SG:'シンガポール',TH:'タイ',PH:'フィリピン',VN:'ベトナム',ID:'インドネシア',MY:'マレーシア',IN:'インド',BR:'ブラジル',MX:'メキシコ',IT:'イタリア',ES:'スペイン'}[c];const city=String(tz||'').split('/').pop().replace(/_/g,' ');return n?`${n}（${city}）`:city||'この端末'};
+const tzOff=tz=>{try{return new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'shortOffset'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName').value.replace('GMT','UTC')}catch(e){return ''}};
 function tzPicker(){
-  const {d}=cur;const opts=[];const seen=new Set();
-  const add=(tz,cc,who)=>{if(!tz||seen.has(tz))return;seen.add(tz);opts.push({label:`${flag(cc||TZC[tz])} ${tzName(tz)}${who?'・'+who:''}${tz===baseTz(d)?'　✓':''}`,go:()=>guard(async()=>{await rpc('set_diary_tz',{p_diary:d.id,p_tz:tz,p_cc:cc||TZC[tz]||null});toast('日付の基準を変えました');cur.reload()})})};
+  const {d}=cur;const now=baseTz(d);$('#tzp')?.remove();
+  const ok=tz=>{try{new Intl.DateTimeFormat('en-US',{timeZone:tz});return true}catch(e){return false}};
+  const top=[];const seen=new Set();
+  const add=(tz,cc,who)=>{if(!tz||seen.has(tz)||!ok(tz))return;seen.add(tz);top.push({tz,cc:cc||TZL.find(x=>x[2]===tz)?.[1]||TZC[tz]||'',name:tzName(tz),who})};
   (d.members||[]).forEach(id=>add(prof[id]?.tz,prof[id]?.cc,id===me?'あなた':nameOf(id,d)+' さん'));
   add(myTz,myCc,'この端末');
-  sheet([{hint:'どこの国の日付で数えるかを選びます。'},...opts]);
+  const all=TZL.filter(x=>ok(x[2])).map(([name,cc,tz])=>({tz,cc,name}));
+  const row=x=>`<button class="tzr${x.tz===now?' on':''}" data-tz="${esc(x.tz)}" data-cc="${esc(x.cc||'')}"><span class="fl">${esc(flag(x.cc))||'🌐'}</span><span class="nm"><b>${esc(x.name)}</b>${x.who?`<small>${esc(x.who)}</small>`:''}</span><span class="tm">${esc(tzTime(Date.now(),x.tz))}<small>${esc(tzOff(x.tz))}</small></span>${x.tz===now?'<span class="ck">✓</span>':''}</button>`;
+  const o=document.createElement('div');o.id='tzp';
+  o.innerHTML=`<div class="fnav"><button class="nbtn l" id="tzx" aria-label="とじる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
+   <input type="search" id="tzq" placeholder="国や都市の名前でさがす" aria-label="国や都市の名前でさがす" autocomplete="off">
+   <div class="tzl" id="tzl"></div>`;
+  document.body.appendChild(o);
+  const draw=()=>{const q=($('#tzq').value||'').trim().toLowerCase();
+    const hit=x=>!q||x.name.toLowerCase().includes(q)||x.tz.toLowerCase().replace(/_/g,' ').includes(q);
+    const t=top.filter(hit),r=all.filter(x=>hit(x)&&!seen.has(x.tz));
+    $('#tzl').innerHTML=(t.length?`<div class="sec">メンバーとこの端末</div><div class="grp">${t.map(row).join('')}</div>`:'')+(r.length?`<div class="sec">国と都市</div><div class="grp">${r.map(row).join('')}</div>`:'')+(!t.length&&!r.length?'<p class="empty">見つかりませんでした</p>':'');
+    $('#tzl').querySelectorAll('[data-tz]').forEach(b=>b.onclick=()=>{const tz=b.dataset.tz,cc=b.dataset.cc||null;if(tz===now){o.remove();return}
+      guard(async()=>{await rpc('set_diary_tz',{p_diary:d.id,p_tz:tz,p_cc:cc});o.remove();toast(`日付の基準を ${flag(cc)} ${tzName(tz)} にしました`);cur.reload()})});};
+  $('#tzq').oninput=draw;$('#tzx').onclick=()=>o.remove();draw();
 }
 async function followSheet(uid,name,extra=[]){
   let f;try{f=await rpc('follow_state',{p_user:uid})}catch(e){toast(e);return}
