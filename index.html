@@ -711,6 +711,13 @@ h1.big{font-size:32px}
 .turn b{font-weight:800;letter-spacing:-.01em}
 .turn .lt{color:var(--sub);font-size:12.5px}
 .flip{margin-top:10px}
+
+/* 2026-12-20 紙のノート：自分の日記は青いペン（文字が青・左の余白に青い線・うすい青の下じき・名前の横に「あなた」）。高さは変えないので罫線との合わせはそのまま */
+.paper .ent.me::before{content:'';position:absolute;z-index:-1;left:-9px;right:-14px;top:0;bottom:0;background:#26428b0f;border-radius:2px}
+.paper .ent.me::after{content:'';position:absolute;left:-20px;top:5px;bottom:5px;width:3px;border-radius:2px;background:#26428b}
+.paper .ent.me .ptx{color:#26428b}
+.paper .ent.me .ptx.more::after{color:#26428b;background:linear-gradient(90deg,transparent,#f2f4f9 24px)}
+.paper .ph .mine{flex:none;font-size:10.5px;font-weight:700;line-height:16px;padding:0 6px;border-radius:99px;background:#26428b;color:#fff;margin-left:2px}
 </style>
 </head>
 <body>
@@ -722,7 +729,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797801000"></script>
+<script src="app.js?v=1797802000"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
