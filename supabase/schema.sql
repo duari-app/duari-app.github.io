@@ -1062,6 +1062,10 @@ begin
       from diary_members dm left join profiles p on p.id = pg.author
       where dm.diary_id = d.id and dm.user_id <> pg.author;
   end loop;
+  -- デイリーレターにコメントが来た（書いた人へ）（2026-12-20）
+  with u as (update daily_comments set pushed = true where pushed = false returning daily_comments.post_id, daily_comments.user_id)
+  insert into _msg select x.author, 'Duari', coalesce(p.name, 'だれか') || 'さんが、あなたのデイリーレターにコメントしました', app || '#home', 'dc-' || x.id
+    from u join daily_posts x on x.id = u.post_id left join profiles p on p.id = u.user_id where x.author <> u.user_id;
   -- そっと知らせる・管理人から
   with u as (update notices set pushed = true where pushed = false returning notices.user_id, notices.kind, notices.body)
   insert into _msg select u.user_id, 'Duari', case when u.kind = 'nudge' then u.body else '管理人からお知らせがあります' end, app, 'n-' || u.kind from u;
@@ -1761,6 +1765,7 @@ end $$;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-18-splash','ひらいたときの画面','アプリをひらくと、Duariの輪と「書くまで、ひらかない。」が出てからホームに移ります。','2026-12-18 18:50+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-20-story','ようこそ案内が物語に','はじめてひらくと、小さな街を歩く「ある1日」の物語が流れます。長押しで場面が進みます。設定の「きまり・使い方」からいつでも見られます。','2026-12-20 05:10+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-20-open','開封がもっと分かりやすく','19時に「あと1時間で開封」、20時に「ひらきました」と通知が届きます。20時には封ろうがはじけて手紙がひらきます。ノートの友だちをフォローしていないときは、一度だけ聞くようにしました。','2026-12-20 06:20+00',true) on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values ('2026-12-20-letter','デイリーレターにリアクションとコメント','「今日の出来事」は「デイリーレター」という名前になりました。ひらいた手紙を押すと、リアクションとコメントができます。コメントが来ると通知でお知らせします。','2026-12-20 06:40+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-18-tidy','プロフィールと設定を整理しました','フォローは「友だち」の数字から。ペンネーム・写真・メールとパスワードは設定の「アカウント」、通知は設定の「通知」にまとめました。','2026-12-18 07:50+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-letter','今日の出来事が手紙になりました','便せんに書いて封をすると、手紙が三つ折りになって封筒に入り、スタンプで封ろうが押されます。','2026-12-17 21:40+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-anim','封をする・届ける・本をひらく','今日の出来事に封をするとき、ノートに日記を届けたとき、思い出の本をひらくときに、動きがつきました。思い出の本は黒い表紙になりました。',now(),false) on conflict (key) do nothing;
@@ -1897,7 +1902,7 @@ $$;
 
 drop function if exists public.tonight(text);
 create or replace function public.tonight(p_tz text default null)
-returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean)
+returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, cm int)
 language plpgsql stable security definer set search_path = public as $$
 #variable_conflict use_column
 declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d0 date; op boolean; w boolean;
@@ -1909,7 +1914,8 @@ begin
   op := w and lt::time >= time '20:00';
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
-    case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me
+    case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me,
+    x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
   from daily_posts x left join profiles pr on pr.id = x.author
   where x.day = d0 and not x.hidden and can_see_today(x.author)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
@@ -1917,8 +1923,9 @@ begin
 end $$;
 
 -- 昨夜ひらいた分：次の20時まで読める（2026-12-17 ユーザー決定）
+drop function if exists public.last_night(text);
 create or replace function public.last_night(p_tz text default null)
-returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean)
+returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, cm int)
 language plpgsql stable security definer set search_path = public as $$
 #variable_conflict use_column
 declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d1 date; w boolean;
@@ -1930,13 +1937,90 @@ begin
   w := exists(select 1 from daily_posts x where x.author = me and x.day = d1);
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
-    case when w then x.body end, case when w then x.photo end, w, w, x.author = me
+    case when w then x.body end, case when w then x.photo end, w, w, x.author = me,
+    x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
   from daily_posts x left join profiles pr on pr.id = x.author
   where x.day = d1 and not x.hidden and can_see_today(x.author)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.at desc;
 end $$;
 grant execute on function public.last_night(text) to authenticated;
+
+-- デイリーレターのリアクションとコメント（2026-12-20 ユーザー要望）
+-- 見えるのは、その手紙がひらいて読める人だけ（書いた本人・相互フォローで同じ日に書いた人）
+create table if not exists public.daily_reactions(
+  post_id uuid not null references public.daily_posts(id) on delete cascade, user_id uuid not null,
+  kind text not null, at timestamptz not null default now(), primary key(post_id, user_id));
+alter table public.daily_reactions enable row level security;
+create table if not exists public.daily_comments(
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.daily_posts(id) on delete cascade, user_id uuid not null,
+  body text not null check (char_length(body) between 1 and 200),
+  at timestamptz not null default now(), pushed boolean not null default false);
+alter table public.daily_comments enable row level security;
+create index if not exists daily_comments_post on public.daily_comments(post_id, at);
+
+create or replace function public._can_view_post(p_viewer uuid, p_post uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare x daily_posts; vtz text; lt timestamp;
+begin
+  select * into x from daily_posts where id = p_post;
+  if not found or x.hidden then return false; end if;
+  if x.author = p_viewer then return true; end if;
+  if not exists(select 1 from follows where follower = p_viewer and followee = x.author)
+     or not exists(select 1 from follows where follower = x.author and followee = p_viewer)
+     or exists(select 1 from restricts where owner = x.author and target = p_viewer)
+     or exists(select 1 from blocks b where (b.blocker = p_viewer and b.blocked = x.author) or (b.blocker = x.author and b.blocked = p_viewer)) then return false; end if;
+  if not exists(select 1 from daily_posts y where y.author = p_viewer and y.day = x.day) then return false; end if;
+  select coalesce(nullif(tz, ''), 'Asia/Tokyo') into vtz from profiles where id = p_viewer;
+  begin lt := _now() at time zone coalesce(vtz, 'Asia/Tokyo'); exception when others then lt := _now() at time zone 'Asia/Tokyo'; end;
+  return x.day < lt::date or lt::time >= time '20:00';
+end $$;
+
+create or replace function public.daily_thread(p_post uuid) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null or not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  return json_build_object(
+    'reactions', coalesce((select json_agg(json_build_object('user_id', r.user_id, 'kind', r.kind, 'name', coalesce(p.name, 'だれか'), 'at', r.at) order by r.at)
+      from daily_reactions r left join profiles p on p.id = r.user_id
+      where r.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = r.user_id) or (b.blocker = r.user_id and b.blocked = me))), '[]'::json),
+    'comments', coalesce((select json_agg(json_build_object('id', c.id, 'user_id', c.user_id, 'name', coalesce(p.name, 'だれか'), 'photo_av', p.photo, 'body', c.body, 'at', c.at) order by c.at)
+      from daily_comments c left join profiles p on p.id = c.user_id
+      where c.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = c.user_id) or (b.blocker = c.user_id and b.blocked = me))), '[]'::json));
+end $$;
+
+create or replace function public.daily_react(p_post uuid, p_kind text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  if p_kind is null then delete from daily_reactions where post_id = p_post and user_id = me; return; end if;
+  if p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'このリアクションは使えません'; end if;
+  insert into daily_reactions(post_id, user_id, kind) values (p_post, me, p_kind)
+    on conflict (post_id, user_id) do update set kind = excluded.kind, at = now();
+end $$;
+
+create or replace function public.daily_comment(p_post uuid, p_body text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); b text := left(trim(coalesce(p_body, '')), 200);
+begin
+  if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  if b = '' then raise exception 'なにか書いてから送りましょう'; end if;
+  if (select count(*) from daily_comments where user_id = me and at > now() - interval '1 hour') >= 30 then
+    raise exception 'コメントが多すぎます。少し時間をおいてください'; end if;
+  insert into daily_comments(post_id, user_id, body) values (p_post, me, b);
+end $$;
+
+create or replace function public.daily_comment_delete(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  delete from daily_comments c where c.id = p_id
+    and (c.user_id = me or exists(select 1 from daily_posts x where x.id = c.post_id and x.author = me));
+end $$;
+
 -- 思い出：自分のデイリーレター（プロフィール）
 create or replace function public.my_posts() returns table(day date, body text, photo text)
 language sql stable security definer set search_path = public as $$
