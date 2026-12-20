@@ -147,7 +147,14 @@ function av(id,d,size=''){
   if(p&&!hidePhoto&&src(p))return `<img class="av ${size}" src="${esc(src(p))}" alt="${esc(n)}">`;
   return `<span class="av ${size}" style="--c:${COLORS[hue(id)%COLORS.length]}" aria-label="${esc(n)}">${esc(n.slice(0,1))}</span>`;
 }
-function gIcon(d,size=''){const n=d.gname||'グループ';const c=/^#[0-9a-fA-F]{6}$/.test(d.gcolor||'')?d.gcolor:GCOLORS[0];return `<span class="av gi ${size}" style="--c:${c}" aria-label="${esc(n)}">${esc(n.slice(0,1))}</span>`}
+function gIcon(d,size=''){const n=d.gname||'グループ';const c=/^#[0-9a-fA-F]{6}$/.test(d.gcolor||'')?d.gcolor:GCOLORS[0];const u=d.id&&gPh[d.id];if(d.id)setTimeout(()=>loadGPhoto(d),0);return `<span class="av gi ${size}${u?' ph':''}" style="--c:${c}" aria-label="${esc(n)}" data-gid="${esc(d.id||'')}">${u?`<img src="${esc(u)}" alt="">`:esc(n.slice(0,1))}</span>`}
+// グループの写真（2026-12-20）：メンバーだけが見られる pages/{ノート}/{メンバー}/ に gicon-{時刻}.jpg を置き、いちばん新しいものを使う。gicon-off-{時刻}.png は「写真なし」の印
+const gPh={},gPhAsk={};
+async function loadGPhoto(d,force){if(!d||!d.id||d.mode!=='group'||(gPhAsk[d.id]&&!force))return;gPhAsk[d.id]=1;
+  try{const L=await Promise.all((d.members||[]).map(u=>sb.storage.from('photos').list(`pages/${d.id}/${u}`,{search:'gicon-',limit:100}).then(r=>(r.data||[]).filter(f=>/^gicon-/.test(f.name)).map(f=>({path:`pages/${d.id}/${u}/${f.name}`,t:+((f.name.match(/^gicon-(?:off-)?(\d+)/)||[])[1]||0),off:/^gicon-off-/.test(f.name)}))).catch(()=>[])));
+    const top=L.flat().sort((x,y)=>y.t-x.t)[0];
+    if(!top||top.off)gPh[d.id]=null;else{await sign([top.path]);gPh[d.id]=src(top.path)||null}
+    document.querySelectorAll(`[data-gid="${d.id}"]`).forEach(x=>{const u=gPh[d.id];if(u){x.innerHTML=`<img src="${esc(u)}" alt="">`;x.classList.add('ph')}else{x.textContent=(d.gname||'グループ').slice(0,1);x.classList.remove('ph')}})}catch(e){console.warn(e)}}
 async function loadProfiles(ids,force){
   const need=[...new Set(ids)].filter(id=>id&&(force||!(id in prof)));
   if(!need.length)return;
@@ -989,21 +996,27 @@ async function openFollows(){
   box.innerHTML=L.length?`<p class="empty" style="margin:0 0 10px">おたがいにフォローしている人に、デイリーレターが見えます。</p><div class="grp">${L.map(x=>`<button class="nr" data-fu="${esc(x.id)}" data-fn="${esc(x.name)}" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit">${x.photo&&src(x.photo)?`<img class="av" src="${esc(src(x.photo))}" alt="">`:`<span class="av" style="--c:${COLORS[hue(x.id)%COLORS.length]}">${esc(x.name.slice(0,1))}</span>`}<div class="nm"><div><b>${esc(x.name)}</b></div><div class="sub">${lab(x)}</div></div></button>`).join('')}</div>`:'<p class="empty">まだ誰もいません。みんなの日記の名前や、ノートの「…」からフォローできます。</p>';
   box.querySelectorAll('[data-fu]').forEach(b=>b.onclick=()=>followSheet(b.dataset.fu,b.dataset.fn));
 }
+// 「…」メニュー（2026-12-20 短く）：そっと知らせる／ノートの設定／メンバー／困ったとき。まれな項目は中にまとめた
 function moreMenu(st,cp){
   const {d,code,pages}=cur;const grp=d.mode==='group';const pid=(d.members||[]).find(v=>v!==me);const items=[];
-  if(cp&&cp.author!==me)items.push({label:'このページを管理人に知らせる',go:()=>report(cp.n)});
+  const sub=xs=>()=>setTimeout(()=>sheet(xs),260);
   if(st.k==='theirs'&&!d.closed)items.push({label:`${nameOf(st.holder,d)} さんにそっと知らせる`,go:()=>guard(async()=>{await rpc('nudge',{p_diary:d.id});toast('知らせました。Duariを開いたときに表示されます')})});
-  if(grp)items.push({label:'グループの名前とアイコン',go:groupSettings});
-  if(d.place&&!d.closed)items.push({label:`場所を変える（いま ${d.place.name}）`,go:setPlace});
-  items.push({label:`日付の基準を変える（いま ${flag(baseCc(d))} ${tzName(baseTz(d))}）`,go:tzPicker});
-  const pins=ls.get('pins',[]);const pinned=pins.includes(code);
-  items.push({label:pinned?'一番上への固定をやめる':'一番上に固定する',go:()=>{ls.set('pins',pinned?pins.filter(x=>x!==code):[...pins,code]);toast(pinned?'固定をやめました':'本棚の上に固定しました')}});
-  if(d.prev)items.push({label:`${(d.vol||2)-1}冊目を読み返す`,go:()=>location.hash='d-'+d.prev});
-  (d.members||[]).filter(v=>v!==me).forEach(v=>items.push({label:`${nameOf(v,d)} さんのフォロー`,go:()=>followSheet(v,nameOf(v,d))}));
-  if(d.mode==='random'&&pid&&!d.closed)items.push({label:`${nameOf(pid,d)} さんをブロックする`,red:true,go:()=>blockPartner(pid)});
-  if(!d.closed&&st.k!=='full'&&(d.members||[]).length>1)items.push({label:grp?'このノートからぬける':'この交換日記を終わりにする',red:true,go:endDiary});
-  if(!d.closed&&d.mode==='solo'&&pages.length)items.push({label:'この日記を終わりにする',red:true,go:endDiary});
-  else if(!d.closed&&(d.members||[]).length<2)items.push({label:'このノートを消す',red:true,go:endDiary});
+  const pins=ls.get('pins',[]);const pinned=pins.includes(code);const set=[];
+  if(grp)set.push({label:'グループの名前と写真',go:()=>setTimeout(groupSettings,260)});
+  set.push({label:`日付の基準（${flag(baseCc(d))} ${tzName(baseTz(d))}）`,go:tzPicker});
+  set.push({label:pinned?'固定をやめる':'一番上に固定',go:()=>{ls.set('pins',pinned?pins.filter(x=>x!==code):[...pins,code]);toast(pinned?'固定をやめました':'一番上に固定しました')}});
+  if(d.place&&!d.closed)set.push({label:`場所を変える（いま ${d.place.name}）`,go:setPlace});
+  if(d.prev)set.push({label:`${(d.vol||2)-1}冊目を読む`,go:()=>location.hash='d-'+d.prev});
+  items.push({label:'ノートの設定',go:sub(set)});
+  const others=(d.members||[]).filter(v=>v!==me);
+  if(others.length)items.push({label:'メンバー',go:sub([{hint:'押すとフォローできます'},...others.map(v=>({label:`${nameOf(v,d)}`,go:()=>setTimeout(()=>followSheet(v,nameOf(v,d)),260)}))])});
+  const help=[];
+  if(cp&&cp.author!==me)help.push({label:'このページを管理人に知らせる',go:()=>report(cp.n)});
+  if(d.mode==='random'&&pid&&!d.closed)help.push({label:`${nameOf(pid,d)} さんをブロック`,red:true,go:()=>blockPartner(pid)});
+  if(!d.closed&&st.k!=='full'&&(d.members||[]).length>1)help.push({label:grp?'このノートからぬける':'この交換日記を終わりにする',red:true,go:endDiary});
+  if(!d.closed&&d.mode==='solo'&&pages.length)help.push({label:'この日記を終わりにする',red:true,go:endDiary});
+  else if(!d.closed&&(d.members||[]).length<2)help.push({label:'このノートを消す',red:true,go:endDiary});
+  if(help.length)items.push({label:'困ったとき',go:sub(help)});
   if(d.closed&&d.closedBy===me&&!grp&&d.closedReason!=='block')items.push({label:'交換日記を再開する',go:()=>guard(async()=>{await rpc('reopen_diary',{p_diary:d.id});cur.reload()})});
   sheet(items);
 }
@@ -1020,11 +1033,15 @@ async function blockPartner(pid){
   guard(async()=>{await rpc('block_user',{p_diary:d.id,p_user:pid});blocks=[...new Set([...blocks,pid])];toast('ブロックしました');cur.reload()});
 }
 async function groupSettings(){
-  const {d}=cur;let col=d.gcolor||GCOLORS[0];
-  const ok=await ask('<b>グループの名前とアイコン</b>メンバー全員に同じものが見えます。','保存',{opts:`<input type="text" id="gsn" maxlength="16" value="${esc(d.gname||'')}" placeholder="グループの名前" aria-label="グループの名前"><div class="sw" style="margin-top:10px">${GCOLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-pressed="${c===col}" aria-label="色"></button>`).join('')}</div>`,check:()=>{col=document.querySelector('#dlgOpts [aria-pressed=true]')?.dataset.c||col;return true}});
-  if(!ok)return;
-  const name=($('#gsn')?.value||'').trim()||'グループ';
-  guard(async()=>{await rpc('set_group',{p_diary:d.id,p_gname:name,p_gcolor:col});cur.reload()});
+  const {d}=cur;const has=!!gPh[d.id];
+  sheet([{label:`名前を変える（いま ${d.gname||'グループ'}）`,go:async()=>{await wait(250);const ok=await ask('<b>グループの名前</b>','保存',{opts:`<input type="text" id="gsn" maxlength="16" value="${esc(d.gname||'')}" placeholder="グループの名前" aria-label="グループの名前">`});if(!ok)return;
+      const name=($('#gsn')?.value||'').trim()||'グループ';guard(async()=>{await rpc('set_group',{p_diary:d.id,p_gname:name,p_gcolor:/^#[0-9a-fA-F]{6}$/.test(d.gcolor||'')?d.gcolor:null});toast('名前を変えました');cur.reload()})}},
+    {label:has?'写真を変える':'写真を選ぶ',go:()=>guardLite(async()=>{const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f,480);
+      const {error}=await sb.storage.from('photos').upload(`pages/${d.id}/${me}/gicon-${Date.now()}.jpg`,b,{contentType:'image/jpeg',upsert:false});if(error){console.error(error);throw '写真を送れませんでした'}
+      await loadGPhoto(d,true);toast('グループの写真を変えました');drawDiary()})},
+    ...(has?[{label:'写真を外す',red:true,go:()=>guardLite(async()=>{const c=document.createElement('canvas');c.width=c.height=1;const b=await new Promise(r=>c.toBlob(r,'image/png'));
+      const {error}=await sb.storage.from('photos').upload(`pages/${d.id}/${me}/gicon-off-${Date.now()}.png`,b,{contentType:'image/png',upsert:false});if(error){console.error(error);throw '外せませんでした'}
+      await loadGPhoto(d,true);toast('写真を外しました');drawDiary()})}]:[])]);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#dlgOpts [data-c]');if(!b)return;document.querySelectorAll('#dlgOpts [data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 async function nextVolume(){const r=await rpc('next_volume',{p_diary:cur.d.id,p_offset:TEST?TOFF:0});go(r.code)}
