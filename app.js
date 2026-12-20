@@ -14,7 +14,8 @@ const per=d=>Math.max(2,(d&&d.max)||2);
 const dnum=ymdS=>{const [y,m,dd]=String(ymdS).split('-').map(Number);return Math.round(Date.UTC(y,m-1,dd)/864e5)};
 const startOf=(d,pages)=>d.start||(pages&&pages[0]&&pages[0].date)||null;
 const dayOf=(d,pages,date)=>{const st=startOf(d,pages);return st?dnum(date)-dnum(st)+1:1};
-const pDay=(p,d,pages)=>p.day||dayOf(d,pages,p.date);
+// 日記がどのページ（何日目）に入るか：書いた時刻を、いまのノートの日付の基準の日付にして決める（基準を変えたら並べ直る。2026-12-20）
+const pDay=(p,d,pages)=>{if(p.at&&isFinite(p.at)&&startOf(d,pages)){const x=dayOf(d,pages,ymdIn(baseTz(d),p.at));return Math.max(1,Math.min(totalOf(d,pages),x))}return p.day||dayOf(d,pages,p.date)};
 const ymdIn=(tz,t=Date.now())=>{try{const pr=new Intl.DateTimeFormat('en-CA',{timeZone:tz||undefined,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(t));const g=k=>pr.find(x=>x.type===k).value;return `${g('year')}-${g('month')}-${g('day')}`}catch(e){return ymd(new Date(t))}};
 const baseTz=d=>(d&&d.tz)||(d&&prof[(d.members||[])[0]]?.tz)||myTz;
 const baseCc=d=>(d&&d.cc)||(d&&prof[(d.members||[])[0]]?.cc)||TZC[baseTz(d)]||'';
@@ -851,7 +852,7 @@ function bindRx(root,reload){
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
-  return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph"><span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="pt">${p.at?(()=>{const bt=baseTz(d);const other=p.date&&ymdIn(bt,p.at)!==p.date;return esc(tzTime(p.at,bt,other))})():''}</span></div>
+  return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph"><span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="pt">${p.at?(()=>{const bt=baseTz(d);const bd=ymdIn(bt,p.at);const ad=p.tz?ymdIn(p.tz,p.at):bd;const lo=ad!==bd?`<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5,7)}/${+ad.slice(8,10)}</span>`:'';return lo+esc(tzTime(p.at,bt))})():''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
    ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
