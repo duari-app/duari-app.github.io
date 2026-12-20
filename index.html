@@ -656,6 +656,11 @@ h1.big{font-size:32px}
 #wel h1{margin:22px 0 8px;font-size:34px;letter-spacing:.02em;transition:opacity .5s}#wel .wt{margin:0;font-size:15px;line-height:1.8;opacity:.75;transition:opacity .5s}
 #wel .wh{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 40px);margin:0;font-size:14px;font-weight:600;letter-spacing:.08em;opacity:.85;animation:wbl 2.4s ease-in-out infinite;transition:opacity .4s}@keyframes wbl{50%{opacity:.4}}
 #wel.go .wlk,#wel.go h1,#wel.go .wt,#wel.go .wh,#wel.go .wsk,#wel.go svg{opacity:0;transition:opacity .35s}#wel.go #welM{animation:none;transform:scale(.64);transition:transform .8s cubic-bezier(.4,0,.2,1)}#wel.go .wc{transform:translateY(var(--dy,0));transition:transform .8s cubic-bezier(.4,0,.2,1)}
+#gate{position:fixed;inset:0;z-index:25;background:radial-gradient(120% 80% at 50% 18%,#2a0e13,#080808 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 20px);opacity:0;transition:opacity .35s;overflow-y:auto}#gate.on{opacity:1}
+#gate .gw{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:center}#gate .gm{width:76px;height:76px;align-self:center}#gate h1{margin:2px 0 0;font-size:30px;letter-spacing:.02em}#gate .gl{margin:0 0 8px;font-size:15px;opacity:.8}
+#gate .gseg{display:flex;background:rgba(255,255,255,.08);border-radius:99px;padding:3px;margin-bottom:4px}#gate .gseg button{flex:1;border:0;background:none;color:rgba(255,255,255,.7);font:600 14px/1 inherit;font-family:inherit;padding:10px 6px;border-radius:99px;min-height:38px}#gate .gseg button.on{background:#fff;color:#000}
+#gate input{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.14)}#gate input::placeholder{color:rgba(255,255,255,.45)}#gate .gh{margin:-2px 0 4px;font-size:12px;opacity:.6;text-align:left}#gate .btn{margin-top:4px}
+#gate .glk{display:flex;justify-content:space-between}#gate .linkbtn{color:rgba(255,255,255,.8);font-size:14px;font-weight:500}#gate .gn{margin:8px 0 0;font-size:13px;line-height:1.6;opacity:.7}
 #howto{position:fixed;inset:0;z-index:9999;background:radial-gradient(120% 80% at 50% 20%,#2a0e13,#080808 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 20px);opacity:0;transition:opacity .4s}#howto.on{opacity:1}
 #howto .hw{width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center}#howto .hwm{width:72px;height:72px;margin-bottom:8px}#howto h2{font-size:22px;margin:0 0 18px;letter-spacing:.04em}
 #howto .hwr{display:flex;gap:14px;align-items:flex-start;width:100%;padding:13px 2px;border-top:1px solid rgba(255,255,255,.1);text-align:left}#howto .hwi{flex:none;width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.08);display:grid;place-items:center}#howto .hwi svg{width:20px;height:20px}
@@ -778,7 +783,7 @@ main.fit .turn{margin:0 0 6px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797812000"></script>
+<script src="app.js?v=1797830000"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>

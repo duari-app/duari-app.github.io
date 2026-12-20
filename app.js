@@ -680,7 +680,7 @@ ${editing?'':!setg?`${heroHtml()}<div class="sec">思い出</div><div id="mems" 
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>相手に見えるのはペンネームとアイコンだけです。</p></div>
      <button class="btn" id="save">${first?'はじめる':'保存する'}</button>`:''}
 
-${first||acct?`     <div class="sec">ほかの端末でも使う</div>
+${acct?`     <div class="sec">ほかの端末でも使う</div>
      <div class="card">${anon?`<p>メールとパスワードを決めると、ほかの端末や機種変更でも続けられます。</p>
        <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
        <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（大文字・小文字・数字・記号で10文字以上）" aria-label="パスワード">
@@ -744,6 +744,56 @@ async function emailLogin(){
   const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
   if(error){console.error(error);toast(/invalid/i.test(error.message)?'メールかパスワードがちがいます':/confirm/i.test(error.message)?'メールの確認が終わっていません':'ログインできませんでした。少し待ってもう一度どうぞ');return}
   location.hash='home';location.reload();
+}
+
+/* ---------- アカウントをつくるまで使えない（2026-12-20 ユーザー決定） ---------- */
+let acctOK=false,howtoLater=false;
+function authGate(sess){
+  return new Promise(res=>{
+    const had=!!sess;let mode='new',em0='';
+    const el=document.createElement('div');el.id='gate';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','アカウント');
+    const done=async()=>{const {data:{session:s}}=await sb.auth.getSession();if(!s||s.user?.is_anonymous)return false;el.classList.remove('on');setTimeout(()=>el.remove(),350);res(s);return true};
+    const err=(e,fb)=>{console.error(e);const m=String(e?.message||e||'');return /rate|seconds|security purposes/i.test(m)?'少し待ってからもう一度どうぞ':fb};
+    const draw=()=>{
+      el.innerHTML=`<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1>
+       <p class="gl">${!had?'はじめに、アカウントをつくります。':mode==='new'?'いまの記録は、そのまま引き継がれます。':'ログインすると、そのアカウントの記録に切りかわります。'}</p>
+       <div class="gseg"><button type="button" data-m="new" class="${mode==='new'?'on':''}">アカウントをつくる</button><button type="button" data-m="in" class="${mode==='in'?'on':''}">ログイン</button></div>
+       <input type="text" inputmode="email" autocomplete="${mode==='new'?'email':'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
+       <input type="password" autocomplete="${mode==='new'?'new-password':'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
+       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p><button class="btn" id="gGo">つくる</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div>'}
+       ${IOS_BROWSER?'<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>':''}</div>`;
+      el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{em0=$('#gEm').value.trim();mode=b.dataset.m;draw()});
+      const busy=async(btn,fn)=>{btn.disabled=true;try{await fn()}catch(e){toast(typeof e==='string'?e:'うまくいきませんでした。少し待ってもう一度どうぞ')}btn.disabled=false};
+      $('#gGo').onclick=e=>busy(e.currentTarget,async()=>{
+        const em=$('#gEm').value.trim(),pw=$('#gPw').value;em0=em;
+        if(!EM_RE.test(em))throw 'メールアドレスを確かめてください';
+        if(mode==='in'){if(!pw)throw 'パスワードを入れてください';
+          const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
+          if(error)throw /invalid/i.test(error.message)?'メールかパスワードがちがいます':/confirm/i.test(error.message)?'メールの確認が終わっていません':err(error,'ログインできませんでした。少し待ってもう一度どうぞ');
+          if(!await done())throw 'ログインできませんでした。もう一度どうぞ';return}
+        {const w=pwWeak(pw);if(w)throw w}
+        let {data:{session:s}}=await sb.auth.getSession();
+        if(!s){const r=await sb.auth.signInAnonymously();if(r.error)throw err(r.error,'つくれませんでした。少し待ってもう一度どうぞ')}
+        const {error}=await sb.auth.updateUser({email:em});
+        if(error){if(/already|registered|exists/i.test(error.message)){mode='in';draw();throw 'そのメールはもう使われています。ログインしてください'}throw err(error,'メールを送れませんでした。少し待ってもう一度どうぞ')}
+        const code=await askCode(em);if(!code)return;
+        const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:'email_change'});if(e2)throw '数字がちがうか、時間が切れました。もう一度どうぞ';
+        const {error:e3}=await sb.auth.updateUser({password:pw});if(e3)throw err(e3,'パスワードを決められませんでした。もう一度どうぞ');
+        await sb.auth.refreshSession();
+        if(!await done())throw 'もう一度どうぞ';toast('アカウントをつくりました')});
+      const viaMail=(btn,reset)=>busy(btn,async()=>{
+        const em=$('#gEm').value.trim();em0=em;if(!EM_RE.test(em))throw 'メールアドレスを入れてから押してください';
+        const {error}=reset?await sb.auth.resetPasswordForEmail(em):await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false}});
+        if(error)throw /not found|signups not allowed/i.test(error.message)?'そのメールは登録されていません':err(error,'送れませんでした。少し待ってもう一度どうぞ');
+        const code=await askCode(em);if(!code)return;
+        const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:reset?'recovery':'email'});if(e2)throw '数字がちがうか、時間が切れました';
+        window._pwEm=em;if(reset&&!await newPassword())return;
+        if(!await done())throw 'ログインできませんでした。もう一度どうぞ'});
+      $('#gCode')&&($('#gCode').onclick=e=>viaMail(e.currentTarget,false));
+      $('#gReset')&&($('#gReset').onclick=e=>viaMail(e.currentTarget,true));
+    };
+    draw();document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
+  });
 }
 
 /* ---------- about ---------- */
@@ -1405,6 +1455,7 @@ function showWelcome(){
 }
 // 物語のあとに出す、使い方のまとめ（1枚）（2026-12-20 ユーザー決定：物語はワクワク用、説明は戻ってから）
 function showHowto(){
+  if(!acctOK){howtoLater=true;return}
   if(document.getElementById('howto'))return;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
   const rows=[...(STANDALONE?[]:[[IC.add,'まず、ホーム画面へ',ios?'Safariの共有ボタン →「ホーム画面に追加」。':'メニュー →「ホーム画面に追加」。']]),[IC.env,'デイリーレター','友だち全員への、1日1通の手紙。封をして、20時にいっせいにひらく。'],
@@ -1478,6 +1529,7 @@ function showTourOld(only){
   };
   draw();return tourDone;
 }
+if(/^#d-[A-Za-z0-9]{6}$/.test(location.hash)&&!ls.get('tourSeen',0))ls.set('after',location.hash.slice(1));
 if(location.hash==='#storydone'){ls.set('tourSeen',1);history.replaceState(null,'',location.pathname+location.search);showHowto()}
 else if(!ls.get('tourSeen',0))showWelcome();
 
@@ -1486,8 +1538,8 @@ else if(!ls.get('tourSeen',0))showWelcome();
   sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   try{
     let {data:{session}}=await sb.auth.getSession();
-    if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
-    user=session.user;me=user.id;
+    if(!session||session.user?.is_anonymous){hideSplash();session=await authGate(session)}
+    user=session.user;me=user.id;acctOK=true;
   }catch(e){console.error(e);failMsg=NOCONN+'（ログインできませんでした）';route();hideSplash();return}
   sb.auth.onAuthStateChange((ev,s)=>{if(s?.user){user=s.user;if(s.user.id!==me)location.reload()}});
   if(/access_token=|error_description=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
@@ -1505,7 +1557,8 @@ else if(!ls.get('tourSeen',0))showWelcome();
   try{const ns=await q(sb.from('notices').select('*').eq('user_id',me).eq('seen',false).order('at'));
     if(ns.length){setTimeout(async()=>{rpc('mark_notices_seen',{p_ids:ns.map(x=>x.id)}).catch(()=>{});await explain(ns.map(x=>'<b>'+esc({nudge:'あなたの番です',warn:'管理人からの注意',result:'お知らせへの対応',ban:'利用の停止',unban:'利用の再開'}[x.kind]||'管理人から')+'</b>'+esc(x.body)).join('<br><br>'));showNews()},600)}else setTimeout(showNews,600)}catch(e){setTimeout(showNews,600)}
   ready=true;
-  route();hideSplash();
+  {const af=ls.get('after','');if(af&&myProf().name){ls.set('after','');if(!/^d-/.test(location.hash.slice(1)))history.replaceState(null,'','#'+af)}}
+  route();hideSplash();if(howtoLater){howtoLater=false;showHowto()}
 })();
 }
 
