@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>入力欄の確認</title></head>
+<body><main id="m" style="padding-top:12px"></main>
+<script>
+fetch('../index.html?'+Date.now()).then(r=>r.text()).then(t=>{
+const css=t.match(/<style>([\s\S]*?)<\/style>/)[1];const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+const dlg=(title,opts)=>`<div class="dlg on" style="position:relative;inset:auto;background:none;padding:6px 0"><div class="box"><div class="msg"><b>${title}</b>確認用の小窓です。</div><div class="opts">${opts}</div><div class="bt"><button>やめる</button><button>はい</button></div></div></div>`;
+document.getElementById('m').innerHTML=
+dlg('管理人の招待の合言葉','<input type="text" id="adS" placeholder="管理人の招待の合言葉" value="ABCDEF">')+
+dlg('場所の名前','<input type="text" placeholder="場所の名前（例：渋谷駅）">')+
+dlg('グループの名前','<input type="text" placeholder="グループの名前" value="なかよし">')+
+dlg('確認コード','<input type="text" inputmode="numeric" placeholder="6けたの数字" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:.2em">')+
+dlg('通報','<label><input type="radio" name="w" checked> ひとつめ</label><label><input type="radio" name="w"> ふたつめ</label>')+
+dlg('ひとこと','<textarea class="ta" style="min-height:90px;background:var(--fill);border-radius:10px;padding:8px">文章</textarea>')+
+`<div class="card"><h3>合言葉をもらった人</h3><div class="joinrow"><input type="text" placeholder="例：K7Q2MP" value="K7Q2MP" style="font-family:ui-monospace,monospace;letter-spacing:.2em"><button class="btn">参加</button></div></div>
+<div class="card"><div class="sec">利用者</div><input type="search" placeholder="名前でさがす" value="なべ" style="margin-bottom:8px"><div class="joinrow"><input type="search" placeholder="名前"><button class="btn sml">さがす</button></div></div>
+<div class="card"><h3>ペンネーム</h3><input type="text" placeholder="例：なべ"><input type="password" placeholder="パスワード" value="abc" style="margin-top:8px"><input type="text" inputmode="email" placeholder="メールアドレス" style="margin-top:8px"></div>
+<div class="tsel">テスト：<select><option>Aとして書く</option></select></div>
+<div id="lt" style="position:relative;opacity:1;transform:none;inset:auto"><div class="ltf"><input placeholder="コメントを書く"><button class="btn" style="width:auto;padding:0 18px">送る</button></div></div>`;
+const out=[...document.querySelectorAll('input:not([type=radio]),textarea,select')].map(e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return (e.placeholder||e.tagName)+': 幅'+Math.round(r.width)+' 高さ'+Math.round(r.height)+' 文字'+c.fontSize});
+const p=document.createElement('pre');p.style.cssText='font-size:12px;white-space:pre-wrap';p.textContent=out.join('\n');document.body.appendChild(p);
+});
+</script></body></html>
