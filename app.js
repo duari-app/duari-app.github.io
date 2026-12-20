@@ -1285,7 +1285,7 @@ async function admMenu(){
   const lab=k=>(ADM_MENU.find(x=>x[0]===k)||[])[2]||k;
   const stat=(k,n,l,al)=>`<a class="ast${al?' alert':''}" href="#admin-${k}"><b>${n}</b><span>${l}</span></a>`;
   const tile=k=>{const [t,red]=badge[k]||[];return `<a class="atile" href="#admin-${k}">${AIC[k]}<span>${esc(lab(k))}</span>${t?`<em class="${red?'r':''}">${esc(t)}</em>`:''}</a>`};
-  $('#adm').innerHTML=`<div class="astats">${stat('reports',rr.length,'未対応',rr.length)}${stat('users',st.users,'利用者')}${stat('stats',st.today,'今日書いた人')}${stat('stats',st.week,'7日で書いた人')}</div>
+  $('#adm').innerHTML=`<div class="astats">${stat('reports',rr.length,'未対応',rr.length)}${stat('users',st.users,'利用者')}${stat('stats',st.today,'今日書いた人')}${stat('stats',st.week,'7日で書いた')}</div>
    ${ADM_GROUPS.map(([g,ks])=>`<div class="asec">${g}</div><div class="agrid">${ks.map(tile).join('')}</div>`).join('')}
    <button class="atour" id="aTour">${AIC.tour}<span>ようこそ案内を見る</span></button>`;
   $('#aTour').onclick=()=>showTour();
