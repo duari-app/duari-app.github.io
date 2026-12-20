@@ -1333,6 +1333,27 @@ const TOUR_IC={
  bell:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
  safe:'<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7.5 3v5.7c0 4.6-3.1 8.2-7.5 9.7-4.4-1.5-7.5-5.1-7.5-9.7V5.8z"/><path d="M8.8 12.2l2.3 2.3 4.2-4.6"/></svg>'
 };
+// はじめて開いたとき：ようこそ → 輪を長押し → 物語へ（2026-12-20 ユーザー要望）
+function showWelcome(){
+  const t0=performance.now();
+  const go=()=>{if(document.getElementById('splash')&&performance.now()-t0<3500){setTimeout(go,120);return}
+    if(document.getElementById('wel'))return;
+    const el=document.createElement('div');el.id='wel';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','ようこそ');
+    el.innerHTML=`<button class="wsk" id="welSk">スキップ</button><div class="wc"><p class="wlk">ようこそ</p><div class="wr"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" class="wb"/><circle cx="60" cy="60" r="56" class="wf" id="welF"/></svg><img src="mark.png" alt="" id="welM"></div><h1>Duari</h1><p class="wt">書くまで、ひらかない。<br>ある1日を、のぞいてみよう。</p></div><p class="wh" id="welH">輪を長押しして、はじめる</p>`;
+    document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
+    const F=el.querySelector('#welF'),C=2*Math.PI*56;F.style.strokeDasharray=C;F.style.strokeDashoffset=C;
+    let h0=0,raf=0,done=false;
+    const tick=now=>{const k=Math.min(1,(now-h0)/900);F.style.strokeDashoffset=C*(1-k);el.style.setProperty('--k',k);if(k>=1){fin();return}raf=requestAnimationFrame(tick)};
+    const down=e=>{if(done||e.target.closest('#welSk'))return;if(e.cancelable)e.preventDefault();cancelAnimationFrame(raf);h0=performance.now();el.classList.add('hold');raf=requestAnimationFrame(tick)};
+    const up=()=>{if(done)return;cancelAnimationFrame(raf);el.classList.remove('hold');F.style.strokeDashoffset=C;el.style.setProperty('--k',0)};
+    const fin=()=>{done=true;const r=el.querySelector('#welM').getBoundingClientRect();el.style.setProperty('--dy',(innerHeight/2-(r.top+r.height/2))+'px');el.classList.remove('hold');el.classList.add('go');setTimeout(()=>{location.href='story.html?v='+Date.now()},900)};
+    el.addEventListener('touchstart',down,{passive:false});el.addEventListener('touchend',up);el.addEventListener('touchcancel',up);
+    el.addEventListener('mousedown',e=>{if(!('ontouchstart' in window))down(e)});addEventListener('mouseup',()=>{if(!('ontouchstart' in window))up()});
+    el.addEventListener('contextmenu',e=>e.preventDefault());
+    el.querySelector('#welSk').onclick=()=>{done=true;ls.set('tourSeen',1);el.classList.remove('on');setTimeout(()=>{el.remove();showHowto()},400)};
+  };
+  go();
+}
 // 物語のあとに出す、使い方のまとめ（1枚）（2026-12-20 ユーザー決定：物語はワクワク用、説明は戻ってから）
 function showHowto(){
   if(document.getElementById('howto'))return;
@@ -1409,7 +1430,7 @@ function showTourOld(only){
   draw();return tourDone;
 }
 if(location.hash==='#storydone'){ls.set('tourSeen',1);history.replaceState(null,'',location.pathname+location.search);showHowto()}
-else if(!ls.get('tourSeen',0))showTour();
+else if(!ls.get('tourSeen',0))showWelcome();
 
 (async()=>{
   if(!CFG.url||!CFG.key||!window.supabase){failMsg=window.supabase?NOSETUP:NOCONN;route();return}
