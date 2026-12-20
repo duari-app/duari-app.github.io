@@ -1003,6 +1003,8 @@ create table if not exists public.push_subs(
 );
 alter table public.push_subs enable row level security;
 create table if not exists public.push_daily(user_id uuid not null, day date not null, primary key(user_id, day));
+create table if not exists public.push_daily_k(user_id uuid not null, day date not null, kind text not null, primary key(user_id, day, kind));
+alter table public.push_daily_k enable row level security;
 alter table public.push_daily enable row level security;
 alter table public.pages add column if not exists pushed boolean not null default false;
 alter table public.notices add column if not exists pushed boolean not null default false;
@@ -1045,7 +1047,7 @@ end $$;
 create or replace function public._push_collect()
 returns table(endpoint text, p256dh text, auth text, title text, body text, url text, tag text)
 language plpgsql security definer set search_path = public as $$
-declare r record; pg pages; d diaries; h uuid; lt timestamp; app text := 'https://duari-app.github.io/';
+declare r record; pg pages; d diaries; h uuid; lt timestamp; n_open int; app text := 'https://duari-app.github.io/';
 begin
   create temp table if not exists _msg(user_id uuid, title text, body text, url text, tag text) on commit drop;
   -- 日記が届いた（あなたの番）
@@ -1069,11 +1071,33 @@ begin
   -- 毎日20時（その人の国の時刻）：自分の番でまだ書いていない人へ
   for r in select distinct s.user_id, coalesce(p.tz, 'Asia/Tokyo') as tz from push_subs s left join profiles p on p.id = s.user_id loop
     begin lt := now() at time zone r.tz; exception when others then lt := now() at time zone 'Asia/Tokyo'; end;
+    -- 19時：今日の出来事をまだ書いていない人へ（友だちがいる人だけ）（2026-12-20）
+    if extract(hour from lt) = 19
+       and not exists(select 1 from push_daily_k k where k.user_id = r.user_id and k.day = lt::date and k.kind = 'remind')
+       and not exists(select 1 from daily_posts x where x.author = r.user_id and x.day = lt::date)
+       and exists(select 1 from follows a join follows b on b.follower = a.followee and b.followee = a.follower where a.follower = r.user_id) then
+      insert into push_daily_k values (r.user_id, lt::date, 'remind') on conflict do nothing;
+      insert into _msg values (r.user_id, 'Duari', 'あと1時間で開封です。今日の出来事を書いて、封をしましょう', app || '#home', 'remind');
+    end if;
     if extract(hour from lt) <> 20 then continue; end if;
+    -- 20時：書いた人へ「ひらきました」（2026-12-20）
+    if not exists(select 1 from push_daily_k k where k.user_id = r.user_id and k.day = lt::date and k.kind = 'open')
+       and exists(select 1 from daily_posts x where x.author = r.user_id and x.day = lt::date) then
+      insert into push_daily_k values (r.user_id, lt::date, 'open') on conflict do nothing;
+      select count(*) into n_open from daily_posts x
+        where x.day = lt::date and x.author <> r.user_id and not x.hidden
+          and exists(select 1 from follows a where a.follower = r.user_id and a.followee = x.author)
+          and exists(select 1 from follows b where b.follower = x.author and b.followee = r.user_id)
+          and not exists(select 1 from restricts rs where rs.owner = x.author and rs.target = r.user_id)
+          and not exists(select 1 from blocks bl where (bl.blocker = r.user_id and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = r.user_id));
+      insert into _msg values (r.user_id, 'Duari',
+        case when n_open > 0 then '開封の時間です。友だち' || n_open || '人の今日の出来事がひらきました' else '開封の時間です。今日の出来事がひらきました' end,
+        app || '#home', 'open');
+    end if;
     if exists(select 1 from push_daily pd where pd.user_id = r.user_id and pd.day = lt::date) then continue; end if;
     insert into push_daily values (r.user_id, lt::date);
     if _my_turn(r.user_id) then
-      insert into _msg values (r.user_id, 'Duari', '今日の日記を書きましょう。あなたの番のノートがあります', app || '#shelf', 'daily');
+      insert into _msg values (r.user_id, 'Duari', 'あなたの番のノートがあります', app || '#shelf', 'daily');
     end if;
   end loop;
   return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
@@ -1736,6 +1760,7 @@ end $$;
 
 insert into announcements(key,title,body,at,pushed) values ('2026-12-18-splash','ひらいたときの画面','アプリをひらくと、Duariの輪と「書くまで、ひらかない。」が出てからホームに移ります。','2026-12-18 18:50+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-20-story','ようこそ案内が物語に','はじめてひらくと、小さな街を歩く「ある1日」の物語が流れます。長押しで場面が進みます。設定の「きまり・使い方」からいつでも見られます。','2026-12-20 05:10+00',true) on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values ('2026-12-20-open','開封がもっと分かりやすく','19時に「あと1時間で開封」、20時に「ひらきました」と通知が届きます。20時には封ろうがはじけて手紙がひらきます。ノートの友だちをフォローしていないときは、一度だけ聞くようにしました。','2026-12-20 06:20+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-18-tidy','プロフィールと設定を整理しました','フォローは「友だち」の数字から。ペンネーム・写真・メールとパスワードは設定の「アカウント」、通知は設定の「通知」にまとめました。','2026-12-18 07:50+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-letter','今日の出来事が手紙になりました','便せんに書いて封をすると、手紙が三つ折りになって封筒に入り、スタンプで封ろうが押されます。','2026-12-17 21:40+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-anim','封をする・届ける・本をひらく','今日の出来事に封をするとき、ノートに日記を届けたとき、思い出の本をひらくときに、動きがつきました。思い出の本は黒い表紙になりました。',now(),false) on conflict (key) do nothing;
