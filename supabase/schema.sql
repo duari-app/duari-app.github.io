@@ -2503,3 +2503,15 @@ grant execute on function public.save_bio(text) to authenticated;
 grant execute on function public.report_bio(uuid, text) to authenticated;
 grant execute on function public.admin_clear_bio(uuid) to authenticated;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-20-bio','ひとこと紹介を書けるようになりました','プロフィールの名前の下や「知らない誰かと」の画面で、100字までのひとこと紹介を書けます。ノートで相手の名前やアイコンを押すと、その人の紹介が見られます。本名・連絡先・住所は書かないでください。','2026-12-20 23:40:00+00',true) on conflict (key) do nothing;
+
+-- ===== 申しこみ一覧のひとこと紹介（2026-12-20）=====
+create or replace function public.ask_bios()
+returns table(id uuid, bio text)
+language sql stable security definer set search_path = public as $$
+  select a.id, p.bio
+  from exchange_asks a join profiles p on p.id = a.from_user
+  where a.to_user = auth.uid() and a.status = 'wait' and p.bio is not null
+    and not exists(select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = a.from_user) or (b.blocker = a.from_user and b.blocked = auth.uid()))
+$$;
+revoke execute on function public.ask_bios() from public, anon;
+grant execute on function public.ask_bios() to authenticated;
