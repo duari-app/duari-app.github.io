@@ -1735,6 +1735,7 @@ begin
 end $$;
 
 insert into announcements(key,title,body,at,pushed) values ('2026-12-18-splash','ひらいたときの画面','アプリをひらくと、Duariの輪と「書くまで、ひらかない。」が出てからホームに移ります。','2026-12-18 18:50+00',true) on conflict (key) do nothing;
+insert into announcements(key,title,body,at,pushed) values ('2026-12-20-story','ようこそ案内が物語に','はじめてひらくと、小さな街を歩く「ある1日」の物語が流れます。長押しで場面が進みます。設定の「きまり・使い方」からいつでも見られます。','2026-12-20 05:10+00',true) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-18-tidy','プロフィールと設定を整理しました','フォローは「友だち」の数字から。ペンネーム・写真・メールとパスワードは設定の「アカウント」、通知は設定の「通知」にまとめました。','2026-12-18 07:50+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-letter','今日の出来事が手紙になりました','便せんに書いて封をすると、手紙が三つ折りになって封筒に入り、スタンプで封ろうが押されます。','2026-12-17 21:40+00',false) on conflict (key) do nothing;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-17-anim','封をする・届ける・本をひらく','今日の出来事に封をするとき、ノートに日記を届けたとき、思い出の本をひらくときに、動きがつきました。思い出の本は黒い表紙になりました。',now(),false) on conflict (key) do nothing;

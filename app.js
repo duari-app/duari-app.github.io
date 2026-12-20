@@ -1311,8 +1311,17 @@ const ILL={
 };
 let tourDone=null;
 function showTour(){
+  if(document.getElementById('story')||document.getElementById('tour'))return tourDone;
+  let fin;tourDone=new Promise(r=>fin=r);
+  const el=document.createElement('div');el.id='story';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','ようこそ');
+  el.innerHTML='<iframe src="story.html?v=1797742848" title="ようこそ" allow="autoplay"></iframe>';document.body.appendChild(el);
+  let closed=false;const close=()=>{if(closed)return;closed=true;removeEventListener('message',onMsg);ls.set('tourSeen',1);el.classList.add('out');setTimeout(()=>{el.remove();if(!STANDALONE){const p=showTourOld(['home']);p.then(fin)}else fin()},500)};
+  const onMsg=e=>{if(e.source===el.querySelector('iframe').contentWindow&&e.data&&e.data.duariStory==='done')close()};addEventListener('message',onMsg);
+  return tourDone;
+}
+function showTourOld(only){
   if(document.getElementById('tour'))return tourDone;
-  const pages=tourPages();let i=0,fin;tourDone=new Promise(r=>fin=r);
+  let pages=tourPages();if(only)pages=pages.filter(p=>only.includes(p[0]));let i=0,fin;tourDone=new Promise(r=>fin=r);
   const el=document.createElement('div');el.id='tour';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el);
   const close=()=>{ls.set('tourSeen',1);el.classList.add('out');setTimeout(()=>{el.remove();fin()},380)};
   const R=78,C=2*Math.PI*R;
