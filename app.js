@@ -792,7 +792,7 @@ function authGate(sess){
       $('#gCode')&&($('#gCode').onclick=e=>viaMail(e.currentTarget,false));
       $('#gReset')&&($('#gReset').onclick=e=>viaMail(e.currentTarget,true));
     };
-    draw();document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
+    document.body.appendChild(el);draw();requestAnimationFrame(()=>el.classList.add('on'));
   });
 }
 
