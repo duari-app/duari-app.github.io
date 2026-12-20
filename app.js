@@ -310,8 +310,9 @@ async function openAsks(){
   view='asks';stopSubs();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">申しこみ</span><span class="nbtn"></span></div><div id="al"><p class="empty">読みこんでいます…</p></div>`;
   tabs('home');
-  const a=await loadAsks();const box=$('#al');if(!box||view!=='asks')return;
-  box.innerHTML=a.length?`<div class="grp">${a.map(x=>`<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${x.my_note?`<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length>=40?'…':''}」を読んで</span>`:''}<div class="row"><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button><button class="btn sml sub" data-an="${esc(x.id)}">ことわる</button></div></div>`).join('')}</div>`:'<p class="empty">いまは申しこみはありません</p>';
+  const [a,ab]=await Promise.all([loadAsks(),rpc('ask_bios').catch(()=>[])]);const box=$('#al');if(!box||view!=='asks')return;
+  const bm={};(ab||[]).forEach(x=>{if(x&&x.bio)bm[x.id]=x.bio});
+  box.innerHTML=a.length?`<div class="grp">${a.map(x=>`<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${bm[x.id]?`<p class="abio">${esc(bm[x.id])}</p>`:''}${x.my_note?`<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length>=40?'…':''}」を読んで</span>`:''}<div class="row"><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button><button class="btn sml sub" data-an="${esc(x.id)}">ことわる</button></div></div>`).join('')}</div>`:'<p class="empty">いまは申しこみはありません</p>';
   box.querySelectorAll('[data-ay]').forEach(b=>b.onclick=e=>guardLite(async()=>{const r=await rpc('answer_ask',{p_id:b.dataset.ay,p_ok:true,p_tz:myTz||null,p_cc:myCc||null});location.hash='d-'+r.code},e.currentTarget));
   box.querySelectorAll('[data-an]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>ことわりますか？</b>相手には伝わりません。','ことわる'))return;guardLite(async()=>{await rpc('answer_ask',{p_id:b.dataset.an,p_ok:false});openAsks()},b)});
 }
