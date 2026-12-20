@@ -22,9 +22,9 @@ function paperTexture(W, H, text, dateLabel, F) {
   const S = 1024 / W, c = document.createElement('canvas');
   c.width = 1024; c.height = Math.round(H * S);
   const g = c.getContext('2d'); g.scale(S, S);
-  g.fillStyle = '#f6f1e8'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); // ノートと同じ白（2026-12-20）
   for (let i = 0; i < 1400; i++) {
-    g.fillStyle = `rgba(${120 + Math.random() * 40},${100 + Math.random() * 30},70,${Math.random() * .03})`;
+    { const v = 90 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * .03})`; }
     g.fillRect(Math.random() * W, Math.random() * H, .4 + Math.random(), .4 + Math.random());
   }
   const pad = 20, top = 50, lh = 30, fam = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
@@ -94,7 +94,7 @@ export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx 
   const base = geo.attributes.position.array.slice();
   const front = new T.Mesh(geo, new T.MeshStandardMaterial({ map: paperTexture(LW, LH, text, dateLabel, fonts), roughness: .92, side: T.FrontSide }));
   front.material.toneMapped = false; front.material.color.setRGB(1.16, 1.19, 1.24); // 画面の便せんと同じ明るさに
-  const back = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xece4d6, roughness: .95, side: T.BackSide }));
+  const back = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xf1f1f1, roughness: .95, side: T.BackSide }));
   front.castShadow = back.castShadow = true; front.receiveShadow = back.receiveShadow = true;
   const letter = new T.Group(); letter.add(front, back); letter.position.set(cx, -cy, 1); sc.add(letter);
   const y1 = -third / 2, y2 = third / 2, rA = 3, rB = 6.5;

@@ -493,9 +493,9 @@ h1.big{font-size:32px}
 .fx{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:rgba(0,0,0,0);transition:background .35s;pointer-events:auto}
 .fx.on{background:rgba(0,0,0,.82)}.fx.out{opacity:0;transition:opacity .45s}
 .fx .fxc{position:relative;width:min(78vw,300px);height:200px;perspective:900px}
-.fx .fxp{position:absolute;inset:0;border-radius:6px;background:linear-gradient(#f6f1e8,#ece4d6);box-shadow:0 20px 50px rgba(0,0,0,.5);padding:22px 22px;color:#2b2522;font-size:14px;line-height:1.8;overflow:hidden;opacity:0;transform:translateY(40px) scale(.94)}
+.fx .fxp{position:absolute;inset:0;border-radius:6px;background:linear-gradient(#fff,#f1f1f1);box-shadow:0 20px 50px rgba(0,0,0,.5);padding:22px 22px;color:#2b2522;font-size:14px;line-height:1.8;overflow:hidden;opacity:0;transform:translateY(40px) scale(.94)}
 .fx .fxp p{margin:0;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
-.fx .fxp::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 24px,rgba(120,100,70,.14) 24px 25px);background-position:0 21px;pointer-events:none}
+.fx .fxp::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 24px,#27395c24 24px 25px);background-position:0 21px;pointer-events:none}
 .fx.on .fxp{animation:fxIn .45s cubic-bezier(.2,.8,.2,1) forwards}
 .fx .fxt{display:flex;flex-direction:column;align-items:center;gap:4px;opacity:0;color:#fff;margin:0}
 .fx .fxt b{font-size:20px;font-weight:800}.fx .fxt span{font-size:13px;color:var(--sub)}
@@ -516,7 +516,7 @@ h1.big{font-size:32px}
 .fx.fxseal.on .lt{opacity:1;transform:none}
 .fx.fxseal.ins .lt{transform:translateY(12px);transition:transform .45s cubic-bezier(.5,0,.4,1)}
 .fx.fxseal .pn{position:absolute;left:0;right:0;height:var(--ph);transform-style:preserve-3d;transition:transform .48s cubic-bezier(.45,.05,.3,1)}
-.fx.fxseal .fa{position:absolute;inset:0;overflow:hidden;background:#f6f1e8;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:inherit}
+.fx.fxseal .fa{position:absolute;inset:0;overflow:hidden;background:#fff;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:inherit}
 .fx.fxseal .p1{top:0;transform-origin:bottom center;border-radius:4px 4px 0 0;z-index:3}
 .fx.fxseal .p2{top:var(--ph);z-index:1}
 .fx.fxseal .p2 .fa{box-shadow:0 10px 30px rgba(0,0,0,.35)}
@@ -574,7 +574,7 @@ h1.big{font-size:32px}
 .fx.fxbook .bk2.pb{background:linear-gradient(270deg,#cfc5b4 0,#e9e2d6 8%,#f1ebe1 30%,#ece5da);box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)}
 .fx.fxbook .cv .fr img{width:100%;height:100%;display:block}
 .fx.fxbook .cv .fr{box-shadow:0 24px 50px rgba(0,0,0,.6)}
-.fx.fxbook .pgx{background:linear-gradient(90deg,#d6cdbd 0,#efe9df 5%,#f6f1e8 14%,#f6f1e8);color:#2b2522;padding:26px 22px 30px 30px;box-shadow:0 24px 50px rgba(0,0,0,.55),inset -1px 0 0 rgba(0,0,0,.06)}
+.fx.fxbook .pgx{background:linear-gradient(90deg,#d4d4d4 0,#efefef 5%,#fff 14%,#fff);color:#2b2522;padding:26px 22px 30px 30px;box-shadow:0 24px 50px rgba(0,0,0,.55),inset -1px 0 0 rgba(0,0,0,.06)}
 .fx.fxbook .pgx::before{content:"";position:absolute;inset:86px 22px 40px 30px;background:repeating-linear-gradient(transparent 0 29px,rgba(120,100,70,.16) 29px 30px);pointer-events:none}
 .fx.fxbook .ph{font-size:24px;font-weight:800;letter-spacing:-.02em;padding-bottom:14px;border-bottom:1.5px solid #6b1726;margin-bottom:12px}
 .fx.fxbook .ph small{font-size:13px;font-weight:600;color:#8a7d70;margin-left:2px}
@@ -591,8 +591,8 @@ h1.big{font-size:32px}
 .fx.fxbook.flat .bkx{opacity:1}
 @media (prefers-reduced-motion: reduce){.fx *{animation:none!important;transition:none!important}}
 
-/* デイリーレター：便せん（2026-12-17） */
-.card.letter{background:#f6f1e8;color:#2a2124;border-radius:6px;padding:18px 18px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+/* デイリーレター：便せん（2026-12-17。2026-12-20 ノートと同じ白に） */
+.card.letter{background:#fff;color:#2a2124;border-radius:6px;padding:18px 18px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .card.letter textarea{background:repeating-linear-gradient(transparent 0 31px,rgba(142,36,48,.22) 31px 32px);border:0;color:#2a2124;font-size:17px;line-height:32px;padding:0;min-height:192px!important;outline:none;box-shadow:none;resize:none}
 .card.letter textarea::placeholder{color:#9a8f86}
 .card.letter #tdC{color:#7a6e66}
@@ -621,7 +621,7 @@ h1.big{font-size:32px}
 /* デイリーレター：便せんを真ん中に（2026-12-18） */
 .tdw{display:flex;flex-direction:column;min-height:calc(100dvh - 20px)}
 .tdm{flex:1;display:grid;place-items:center;padding:6px 0 14px}
-.tdcard{position:relative;background:#f6f1e8;color:#2a2124;border-radius:6px;box-shadow:0 14px 36px rgba(0,0,0,.5);box-sizing:border-box;padding:20px 20px 0;display:flex;flex-direction:column}
+.tdcard{position:relative;background:#fff;color:#2a2124;border-radius:6px;box-shadow:0 14px 36px rgba(0,0,0,.5);box-sizing:border-box;padding:20px 20px 0;display:flex;flex-direction:column}
 .tdcard .tdd{font-size:14px;font-weight:800;line-height:22px;height:22px;margin-bottom:8px}
 .tdcard textarea{flex:1;margin:0 0 30px;padding:0;border:0;border-radius:0;outline:none;box-shadow:none;resize:none;background:repeating-linear-gradient(transparent 0 29px,rgba(142,36,48,.22) 29px 30px);color:#2a2124;font-size:16px;line-height:30px;min-height:0}
 .tdcard textarea::placeholder{color:#9a8f86}
@@ -640,7 +640,7 @@ h1.big{font-size:32px}
 .tnc[data-lt]{cursor:pointer}.tnc .tcm{display:block;font-size:11px;opacity:.85;margin-top:4px}
 #lt{position:fixed;inset:0;z-index:800;background:var(--bg,#0b0b0c);transform:translateY(16px);opacity:0;transition:opacity .25s,transform .25s;display:flex;flex-direction:column}#lt.on{opacity:1;transform:none}
 #lt .nav{padding:0 8px}#lt .ltw{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}#lt .ltb{flex:1;overflow:auto;padding:4px 16px 16px;-webkit-overflow-scrolling:touch}
-#lt .ltl{background:#f7f2e8;color:#2a2622;border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}#lt .ltp{width:100%;border-radius:12px;display:block;margin-bottom:12px;max-height:46vh;object-fit:cover}
+#lt .ltl{background:#fff;color:#2a2622;border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}#lt .ltp{width:100%;border-radius:12px;display:block;margin-bottom:12px;max-height:46vh;object-fit:cover}
 #lt .ltn b{font-size:15px}#lt .ltn small{margin-left:8px;opacity:.6;font-size:12px}#lt .ltl p{margin:8px 0 0;font-size:16px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
 #lt .ltr{display:flex;gap:8px;margin-top:14px}#lt .ltr button{flex:1;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:20px;position:relative;color:#fff}#lt .ltr button.on{border-color:#c4283f;background:rgba(196,40,63,.18)}#lt .ltr i{font-style:normal;font-size:11px;font-weight:700;margin-left:3px;vertical-align:middle}
 #lt .ltrn{font-size:12px;opacity:.7;margin:8px 2px 0}
@@ -778,7 +778,7 @@ main.fit .turn{margin:0 0 6px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797809000"></script>
+<script src="app.js?v=1797812000"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>

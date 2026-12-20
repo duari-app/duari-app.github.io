@@ -1085,7 +1085,7 @@ function startWriting(){
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
-let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797623328').catch(e=>{fx3d=null;throw e}));
+let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797812000').catch(e=>{fx3d=null;throw e}));
 async function sealFx(text,o={}){if(RM)return;
   try{const M=await Promise.race([loadFx3d(),wait(2500).then(()=>{throw 'slow'})]);return await sealFx3d(M,text,o)}catch(e){console.warn('fx3d',e)}
   if(o.card)o.card.style.visibility='hidden';
