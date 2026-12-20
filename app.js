@@ -851,7 +851,7 @@ function bindRx(root,reload){
 }
 function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
-  return `<div class="ent" data-en="${p.n}"><div class="ph">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="sp"></span><span class="pt">${p.tz&&p.at?`${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))}`:''}${w?' '+w[1]:''}</span></div>
+  return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}${admB(p.author)}</span>${mine?'<span class="mine">あなた</span>':''}<span class="sp"></span><span class="pt">${p.tz&&p.at?`${esc(flag(p.cc))} ${esc(tzTime(p.at,p.tz,true))}`:''}${w?' '+w[1]:''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
    ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
