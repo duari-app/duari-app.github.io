@@ -2,7 +2,7 @@
 <body><main id="app"></main><nav class="tabbar" id="tabbar"></nav>
 <script>
 (async()=>{
- const p=new URLSearchParams(location.search);if(p.get('t'))document.documentElement.dataset.theme=p.get('t');
+ const p=new URLSearchParams(location.search);if(p.get('w'))document.getElementById('app').style.cssText=`max-width:${p.get('w')}px;margin:0`;if(p.get('t'))document.documentElement.dataset.theme=p.get('t');
  const html=await (await fetch('../index.html?'+Date.now())).text();
  document.getElementById('st').textContent=[...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join('\n');
  const js=await (await fetch('../app.js?'+Date.now())).text();
