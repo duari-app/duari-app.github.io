@@ -278,7 +278,7 @@ async function openHome(){
   tabs('home');
   if(!ready||!me)return;
   let tn=[],ln=[];
-  const tcard=x=>`<div class="tnc${x.mine?' me':''}">${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax"><img src="wax-a.webp" alt=""></span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}</div></div>`;
+  const tcard=x=>`<div class="tnc${x.mine?' me':''}"${(x.opened||x.mine)&&x.id?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''}>${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax"><img src="wax-a.webp" alt=""></span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}${(x.rx||x.cm)&&(x.opened||x.mine)?`<span class="tcm">${x.rx?`♡ ${x.rx}`:''}${x.rx&&x.cm?'　':''}${x.cm?`💬 ${x.cm}`:''}</span>`:''}</div></div>`;
   const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     const late=new Date().getHours()>=20;
@@ -290,6 +290,7 @@ async function openHome(){
       ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}<p class="tnn">${tn[0].opened?'今日の封がひらきました':tw?'20:00に、いっせいにひらきます':'友だちの今日は、あなたも書くと読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     openFx(tn);
+    $('#hm').querySelectorAll('[data-lt]').forEach(el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;const go=()=>openLetter(x,()=>{if(view==='home')route()});el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}});
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1200)}},1000);
     tabs('home')};
   draw();
@@ -584,6 +585,32 @@ function openFx(tn){
     w.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(-50%,-50%) scale(1)',opacity:1,offset:Math.min(.6,d/(d+700))},{transform:'translate(-50%,-50%) scale(1.18) rotate(-6deg)',opacity:1,offset:Math.min(.75,(d+180)/(d+700))},{transform:'translate(-50%,-62%) scale(.2) rotate(24deg)',opacity:0}],{duration:d+700,easing:'cubic-bezier(.3,.6,.2,1)',fill:'forwards'}).onfinish=()=>w.remove();
     c.animate([{boxShadow:'0 0 0 0 rgba(255,214,170,0)'},{boxShadow:'0 0 0 0 rgba(255,214,170,0)',offset:.5},{boxShadow:'0 0 28px 4px rgba(255,214,170,.55)',offset:.7},{boxShadow:'0 0 0 0 rgba(255,214,170,0)'}],{duration:d+1100})});
 }
+// デイリーレターをひらいた画面：リアクションとコメント（2026-12-20）
+async function openLetter(x,onClose){
+  document.getElementById('lt')?.remove();
+  const el=document.createElement('div');el.id='lt';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','デイリーレター');document.body.appendChild(el);
+  let th={reactions:[],comments:[]},changed=false;
+  const close=()=>{el.classList.remove('on');setTimeout(()=>el.remove(),300);if(changed&&onClose)onClose()};
+  const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>cnt[r.kind]=(cnt[r.kind]||0)+1);
+    const keepV=el.querySelector('#ltIn')?.value||'';
+    el.innerHTML=`<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><span class="nbtn"></span></div>
+    <div class="ltb"><div class="ltl">${x.photo&&src(x.photo)?`<img class="ltp" src="${esc(src(x.photo))}" alt="">`:''}<div class="ltn"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small></div><p>${esc(x.body||'')}</p></div>
+    <div class="ltr" role="group" aria-label="リアクション">${Object.entries(RX).map(([k,v])=>`<button data-rk="${k}" aria-pressed="${mine?.kind===k}" class="${mine?.kind===k?'on':''}">${v}${cnt[k]?`<i>${cnt[k]}</i>`:''}</button>`).join('')}</div>
+    ${th.reactions.length?`<p class="ltrn">${th.reactions.map(r=>esc(r.user_id===me?'あなた':r.name)+' '+(RX[r.kind]||'')).join('、')}</p>`:''}
+    <div class="sec" style="margin-top:14px">コメント${th.comments.length?` ${th.comments.length}`:''}</div>
+    ${th.comments.length?th.comments.map(c=>`<div class="ltc"><span class="ltca" style="background:${COLORS[hue(c.user_id)%COLORS.length]}">${c.photo_av&&src(c.photo_av)?`<img src="${esc(src(c.photo_av))}" alt="">`:esc([...(c.name||'?')][0])}</span><div><b>${esc(c.user_id===me?'あなた':c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id===me||x.mine?`<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>`:''}</div>`).join(''):'<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}
+    </div><div class="ltf"><input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
+    const inp=el.querySelector('#ltIn');inp.value=keepV;
+    el.querySelector('#ltX').onclick=close;
+    el.querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>guardLite(async()=>{const k=b.dataset.rk;await rpc('daily_react',{p_post:x.id,p_kind:mine?.kind===k?null:k});changed=true;await load()}));
+    el.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>guardLite(async()=>{if(!await ask('このコメントを消しますか？','消す'))return;await rpc('daily_comment_delete',{p_id:b.dataset.cd});changed=true;await load()}));
+    const send=()=>guardLite(async()=>{const v=inp.value.trim();if(!v)return;await rpc('daily_comment',{p_post:x.id,p_body:v});inp.value='';changed=true;await load();const b=el.querySelector('.ltb');b&&(b.scrollTop=b.scrollHeight)},el.querySelector('#ltS'));
+    el.querySelector('#ltS').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send()}};
+  };
+  const load=async()=>{try{th=await rpc('daily_thread',{p_post:x.id})||th;await sign(th.comments.map(c=>c.photo_av))}catch(e){toast(e)}draw()};
+  draw();requestAnimationFrame(()=>el.classList.add('on'));await load();
+}
+if(location.hostname==='localhost')window.__dbg={openLetter,setRpc:f=>{rpc=f}};
 function openToday(){loadFx3d().catch(()=>{});
   view='today';stopSubs();let photo=null,blob=null;
   const n0=new Date(),dl=`${n0.getMonth()+1}月${n0.getDate()}日`;
