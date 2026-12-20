@@ -738,6 +738,16 @@ h1.big{font-size:32px}
 .flip button{width:36px;height:32px;flex:none}
 .flip .dots{flex:1;margin:0;max-width:none;gap:5px}
 .flip .dots i{width:7px;height:7px}
+
+/* 2026-12-20 ノート画面をもう一段すっきり：日付・番・相手の時刻はタイトルの下の1行に。紙の外の行は、めくる点だけ。日記の名前の行は名前と時刻だけ */
+.nav .t small{display:block;font-size:11.5px;font-weight:500;letter-spacing:0;color:var(--sub);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav .t:has(small){line-height:1.2}
+.paper{--rt:10px;padding-top:10px;padding-bottom:10px}
+#full .fbody.paper{--rt:10px;padding-top:10px;padding-bottom:10px}
+.paper .ph{gap:8px}.paper .ph .pt{margin-left:auto}
+.flip{margin-top:6px;justify-content:center}
+.flip .dots{flex:none;max-width:100%}
+main.fit .turn{margin:0 0 6px}
 </style>
 </head>
 <body>
@@ -749,7 +759,7 @@ h1.big{font-size:32px}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797803000"></script>
+<script src="app.js?v=1797804000"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
