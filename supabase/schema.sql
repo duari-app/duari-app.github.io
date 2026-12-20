@@ -2231,3 +2231,4 @@ end $$;
 drop policy if exists duari_require_account on storage.objects;
 create policy duari_require_account on storage.objects as restrictive for all to authenticated
   using ((select public._has_account())) with check ((select public._has_account()));
+insert into announcements(key,title,body,at,pushed) values ('2026-12-20-account','はじめにアカウントをつくります','Duariは、メールとパスワードのアカウントをつくってから使う形になりました。いままで使っていた人も、アカウントをつくれば記録はそのまま続きます。ほかの端末では「ログイン」から。','2026-12-20 22:15:00+00',true) on conflict (key) do nothing;
