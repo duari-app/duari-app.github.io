@@ -845,6 +845,10 @@ body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 /* 2026-12-21 紙のノート：自分の日記は青いインクだけ（左の線は余白線と重なるので消す）、続きのぼかしは紙の色 */
 .paper .ent.me::after{display:none}
 .paper .ptx.more::after,.paper .ent.me .ptx.more::after{background:linear-gradient(90deg,rgba(242,234,219,0),#f2eadb 24px)}
+
+.fxnote .nbk{position:fixed;z-index:1;opacity:0;transition:opacity .22s;transform-origin:50% 50%;pointer-events:none}
+.fxnote .nbk.on{opacity:1}
+.fxnote .stg3 canvas{transition:opacity .2s}
 </style>
 </head>
 <body>
@@ -856,7 +860,7 @@ body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797839108"></script>
+<script src="app.js?v=1797839626"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
