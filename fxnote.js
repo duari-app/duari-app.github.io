@@ -1,0 +1,194 @@
+// Duari：ノートを書き終えたときの演出（しおりを挟んで閉じ、輪の印を押して次の人へ）を three.js で描く。
+// 書く画面の紙（.paper.wpaper）と同じ見た目の紙から始まり、その場でノートが閉じていく。
+import * as T from './vendor/three-170.min.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const ss = (a, b, x) => { const u = seg(x, a, b); return u * u * (3 - 2 * u); };
+const eio = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const eout = u => 1 - Math.pow(1 - u, 3);
+const lerp = (a, b, u) => a + (b - a) * u;
+let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+const tex = (c, srgb = true) => { const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+
+// 書く画面と同じ紙を canvas に描く（読む画面・書く画面と同じ色と罫線）
+export function drawPaper(c, x, { g = 28, rb = 24, rt = 84, scale = 2, gutter = 'left' } = {}) {
+  const W = c.width / scale, H = c.height / scale;
+  x.save(); x.scale(scale, scale);
+  x.fillStyle = '#f2eadb'; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 2600; i++) { const v = 80 + rnd() * 60 | 0; x.fillStyle = `rgba(${v},${v - 10},${v - 25},${rnd() * .06})`; x.fillRect(rnd() * W, rnd() * H, .5 + rnd(), .5 + rnd()); }
+  const gr = gutter === 'left' ? x.createLinearGradient(0, 0, 22, 0) : x.createLinearGradient(W, 0, W - 22, 0);
+  gr.addColorStop(0, 'rgba(70,45,20,.2)'); gr.addColorStop(1, 'rgba(70,45,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgba(140,118,90,.34)'; for (let y = rt + rb; y < H; y += g) x.fillRect(0, y, W, 1);
+  x.fillStyle = 'rgba(125,30,43,.32)'; x.fillRect(gutter === 'left' ? 32 : W - 34, 0, 1.5, H);
+  x.restore();
+}
+
+export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target }) {
+  const r = new T.WebGLRenderer({ antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h);
+  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = T.SRGBColorSpace;
+  r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setClearColor(0x000000, 0);
+  r.domElement.className = 'gl'; stage.appendChild(r.domElement);
+  const sc = new T.Scene(); const pm = new T.PMREMGenerator(r);
+  sc.environment = pm.fromScene(new RoomEnvironment(), .04).texture; sc.environmentIntensity = .22;
+
+  // 単位：ページの幅を 1.55 とする。画面の px は U をかけて変換する
+  const BW = 1.55, U = (BW - .03) / rect.width, BH = rect.height * U + .05, CT = .05, PD = .12, HP = CT + PD;
+  const fov = 30, dist = (h / 2) * U / Math.tan(fov * Math.PI / 360);
+  const cam = new T.PerspectiveCamera(fov, w / h, .05, 100);
+  const key = new T.SpotLight(0xffe7c8, 46, 0, .72, 1, 1.5); key.position.set(-2.4, 2.6, 7.4); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0003; key.shadow.normalBias = .01; key.shadow.radius = 5; sc.add(key, key.target);
+  sc.add(new T.HemisphereLight(0x8090b0, 0x1a120c, .18));
+  const rim = new T.DirectionalLight(0xbfd0ff, .35); rim.position.set(4, 5, 2.5); sc.add(rim);
+
+  // 机：暗いくるみ材
+  const [tc, tx] = cv(1024, 1024); {
+    const id = tx.createImageData(1024, 1024), D = id.data, ph = []; for (let k = 0; k < 6; k++) ph.push([rnd() * 6.28, 1 + rnd() * 3]);
+    for (let y = 0; y < 1024; y++) for (let X = 0; X < 1024; X++) {
+      const u = X / 1024, v = y / 1024; let wv = 0; for (const [p, f] of ph) wv += Math.sin(v * f * 6.28 + p + u * 1.3) * .12;
+      const gg = Math.sin((u * 38 + wv * 9 + Math.sin(v * 5.3 + u * 2) * 1.2) * 3.14) * .5 + .5, fine = Math.sin(u * 900 + wv * 40) * .5 + .5;
+      const t = .55 + gg * .3 + fine * .08 + (rnd() - .5) * .06, i = (y * 1024 + X) * 4; D[i] = 17 * t + 3; D[i + 1] = 11 * t + 2; D[i + 2] = 8 * t + 2; D[i + 3] = 255;
+    }
+    tx.putImageData(id, 0, 0);
+  }
+  const tableM = new T.MeshPhysicalMaterial({ map: tex(tc), roughness: .6, clearcoat: .2, clearcoatRoughness: .6, transparent: true, opacity: 0 });
+  const table = new T.Mesh(new T.PlaneGeometry(16, 16), tableM); table.rotation.z = .08; table.position.z = -.002; table.receiveShadow = true; sc.add(table);
+
+  // 紙
+  const rT = tex(right), lT = tex(left);
+  const [ec, ex] = cv(16, 512); ex.fillStyle = '#e6dcc8'; ex.fillRect(0, 0, 16, 512); for (let y = 0; y < 512; y += 3) { ex.fillStyle = `rgba(120,100,70,${.12 + rnd() * .18})`; ex.fillRect(0, y, 16, 1); }
+  const eT = tex(ec), edgeM = new T.MeshStandardMaterial({ map: eT, roughness: .95 });
+  // 革
+  const [gc, gx] = cv(512, 512); {
+    const id = gx.createImageData(512, 512); for (let i = 0; i < id.data.length; i += 4) { const v = 128 + (rnd() - .5) * 70; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+    gx.putImageData(id, 0, 0); gx.filter = 'blur(1.2px)'; gx.drawImage(gc, 0, 0); gx.filter = 'none';
+  }
+  const grainT = tex(gc, false); grainT.wrapS = grainT.wrapT = T.RepeatWrapping; grainT.repeat.set(2, 2);
+  const leather = new T.MeshPhysicalMaterial({ color: 0x070607, roughness: .64, bumpMap: grainT, bumpScale: 3, sheen: .18, sheenColor: new T.Color(0x2a2628), sheenRoughness: .55, specularIntensity: .8 });
+  // 表紙の縫い目と DUARI
+  const [fc, fx] = cv(1024, Math.round(1024 * (BH + .09) / (BW + .07))); {
+    const FH = fc.height; fx.strokeStyle = 'rgba(0,0,0,.55)'; fx.lineWidth = 5; fx.strokeRect(34, 34, 1024 - 68, FH - 68);
+    fx.strokeStyle = 'rgba(110,100,96,.55)'; fx.setLineDash([16, 10]); fx.lineWidth = 3.5; fx.strokeRect(50, 50, 1024 - 100, FH - 100); fx.setLineDash([]);
+    fx.fillStyle = 'rgba(120,112,108,.55)'; fx.font = '800 34px "Hiragino Sans","Noto Sans JP",sans-serif'; try { fx.letterSpacing = '10px'; } catch (_) {} fx.fillText('DUARI', 96, FH - 104);
+  }
+  const fT = tex(fc);
+
+  const book = new T.Group(); sc.add(book);
+  const mk = (g, m, cs = true) => { const o = new T.Mesh(g, m); o.castShadow = cs; o.receiveShadow = true; return o; };
+  const covG = new RoundedBoxGeometry(BW + .07, BH + .09, CT, 4, .022);
+  const ptop = (u, k) => HP + k * (-.07 * Math.exp(-u * 7.5) + .018 * Math.sin(Math.min(1, u * 1.25) * Math.PI) * (1 - u * .4));
+  function makeHalf(side, map) {
+    const g = new T.Group(), zo = -HP;
+    const cov = mk(covG, leather); cov.position.set(side * (BW / 2 + .03), 0, CT / 2 + zo); g.add(cov);
+    const NX = 44, pw = BW - .03, ph = BH - .05;
+    const top = new T.PlaneGeometry(pw, ph, NX, 1), tp = top.attributes.position, tu = [];
+    for (let i = 0; i < tp.count; i++) tu.push([(tp.getX(i) + pw / 2) / pw, tp.getY(i)]);
+    g.add(mk(top, new T.MeshStandardMaterial({ map, roughness: .9 })));
+    const wall = yy => {
+      const geo = new T.BufferGeometry(), pos = new Float32Array((NX + 1) * 6), uvs = new Float32Array((NX + 1) * 4), idx = [];
+      for (let i = 0; i <= NX; i++) { uvs.set([i / NX, 0], i * 4); uvs.set([i / NX, 1], i * 4 + 2); if (i < NX) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+      geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(uvs, 2)); geo.setIndex(idx);
+      g.add(mk(geo, new T.MeshStandardMaterial({ map: eT, roughness: .95, side: T.DoubleSide }))); return { geo, pos, yy };
+    };
+    const w1 = wall(-ph / 2), w2 = wall(ph / 2);
+    const om = mk(new T.PlaneGeometry(PD, ph), edgeM); om.rotation.y = side * Math.PI / 2; g.add(om);
+    return {
+      g, shape(k) {
+        for (let i = 0; i < tp.count; i++) { const [u, y] = tu[i]; const uu = side < 0 ? 1 - u : u; tp.setXYZ(i, side * uu * pw, y, ptop(uu, k) + zo); }
+        tp.needsUpdate = true; top.computeVertexNormals();
+        for (const wl of [w1, w2]) { for (let i = 0; i <= NX; i++) { const uu = i / NX, xx = side * uu * pw; wl.pos.set([xx, wl.yy, CT + zo], i * 6); wl.pos.set([xx, wl.yy, ptop(uu, k) + zo], i * 6 + 3); } wl.geo.attributes.position.needsUpdate = true; wl.geo.computeVertexNormals(); }
+        const zt = ptop(1, k); om.position.set(side * pw, 0, (CT + zt) / 2 + zo); om.scale.set((zt - CT) / PD, 1, 1);
+      }
+    };
+  }
+  const LH = makeHalf(-1, lT), RH = makeHalf(1, rT);
+  LH.g.position.z = HP; RH.g.position.z = HP; book.add(LH.g, RH.g);
+  const decal = new T.Mesh(new T.PlaneGeometry(BW + .05, BH + .07), new T.MeshStandardMaterial({ map: fT, transparent: true, roughness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  decal.position.set(BW / 2 + .03, 0, -HP - .0015); decal.rotation.y = Math.PI; RH.g.add(decal);
+  const ringT = new T.TextureLoader().load(ringUrl, t => { t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; }); const RA = 403 / 296, ringW = .7;
+  const ring = new T.Mesh(new T.PlaneGeometry(ringW, ringW / RA), new T.MeshBasicMaterial({ map: ringT, transparent: true, toneMapped: false, color: 0xb3b3b3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+  ring.renderOrder = 2; ring.position.set(BW / 2 + .03, BH * .06, -HP - .003); ring.rotation.y = Math.PI; ring.visible = false; RH.g.add(ring);
+  // 背
+  const SN = 24, spG = new T.PlaneGeometry(1, BH + .09, SN, 1), spP = spG.attributes.position, spY = [];
+  for (let i = 0; i < spP.count; i++) spY.push([spP.getX(i) + .5, spP.getY(i)]);
+  const spine = mk(spG, new T.MeshPhysicalMaterial({ color: 0x070607, roughness: .6, bumpMap: grainT, bumpScale: 2, sheen: .25, side: T.DoubleSide })); book.add(spine);
+  const spineShape = cz => { const A = cz * Math.PI; for (let i = 0; i < spP.count; i++) { const [u, y] = spY[i], a = u * A; spP.setXYZ(i, HP * Math.sin(a), y, HP - HP * Math.cos(a)); } spP.needsUpdate = true; spG.computeVertexNormals(); spine.visible = cz > .02; };
+  // しおり
+  const RN = 60, RL = BH + .5, RWD = .058;
+  const [ac, ax] = cv(32, 256); ax.fillStyle = '#fff'; ax.fillRect(0, 0, 32, 256); ax.fillStyle = '#000'; ax.beginPath(); ax.moveTo(0, 256); ax.lineTo(16, 232); ax.lineTo(32, 256); ax.fill();
+  const ribG = new T.PlaneGeometry(RWD, 1, 1, RN), ribP = ribG.attributes.position;
+  const rib = mk(ribG, new T.MeshPhysicalMaterial({ color: 0x4e0f1b, roughness: .4, sheen: .2, sheenColor: new T.Color(0x7a2a36), side: T.DoubleSide, alphaMap: tex(ac, false), alphaTest: .5 })); book.add(rib);
+  const anchor = [.02, BH / 2 - .02];
+  const ribPose = (b, cz, k) => {
+    const pts = [], d0 = [-.42, -1], n0 = Math.hypot(...d0);
+    for (let i = 0; i <= RN; i++) {
+      const s = i / RN * RL; let x = lerp(anchor[0] + d0[0] / n0 * s, anchor[0] + .03 + Math.sin(s * 3) * .006, eio(b)), y = lerp(anchor[1] + d0[1] / n0 * s, anchor[1] - s, eio(b)), z;
+      if (y > -BH / 2 + .02 && Math.abs(x) < BW) z = ptop(Math.min(1, Math.abs(x) / (BW - .03)), k) + .004;
+      else { const o = Math.max(0, -BH / 2 + .02 - y); z = cz < .01 ? Math.max(.004, ptop(Math.min(1, Math.abs(x) / (BW - .03)), k) - o * 1.7) : Math.max(.004, HP - o * 1.7); y = -BH / 2 + .02 - o * .62; }
+      z += Math.sin(Math.PI * cl(b)) * .38 * Math.pow(s / RL, .8); pts.push([x, y, z]);
+    }
+    return pts;
+  };
+  const ribApply = pts => {
+    for (let i = 0; i <= RN; i++) {
+      const p = pts[RN - i], q = pts[Math.min(RN, RN - i + 1)], q0 = pts[Math.max(0, RN - i - 1)], dx = q[0] - q0[0], dy = q[1] - q0[1], n = Math.hypot(dx, dy) || 1;
+      const nx = -dy / n * RWD / 2, ny = dx / n * RWD / 2; ribP.setXYZ(i * 2, p[0] - nx, p[1] - ny, p[2]); ribP.setXYZ(i * 2 + 1, p[0] + nx, p[1] + ny, p[2]);
+    }
+    ribP.needsUpdate = true; ribG.computeVertexNormals();
+  };
+  // 真鍮のスタンプ
+  const stamp = new T.Group(); sc.add(stamp); stamp.visible = false;
+  const brass = new T.MeshPhysicalMaterial({ color: 0xa07a3a, metalness: 1, roughness: .28, envMapIntensity: 2.4, clearcoat: .4, clearcoatRoughness: .2 });
+  const lacq = new T.MeshPhysicalMaterial({ color: 0x0b0b0c, roughness: .22, clearcoat: 1, clearcoatRoughness: .08 }); {
+    const V = a => a.map(([p, q]) => new T.Vector2(p, q));
+    const base = mk(new T.LatheGeometry(V([[0, 0], [.43, 0], [.442, .008], [.445, .05], [.437, .066], [.41, .074], [.31, .08], [.29, .094], [.27, .1], [.2, .106], [.17, .13], [.15, .17], [.12, .19], [.11, .2], [0, .2]]), 96), brass);
+    const neck = mk(new T.CylinderGeometry(.09, .12, .22, 32), brass); neck.position.y = .27;
+    const handle = mk(new T.LatheGeometry(V([[0, 0], [.12, 0], [.13, .06], [.1, .2], [.085, .34], [.11, .48], [.2, .66], [.24, .78], [.22, .9], [.15, .98], [0, 1]]), 64), lacq); handle.position.y = .36;
+    const band = mk(new T.TorusGeometry(.1, .018, 16, 48), brass); band.rotation.x = Math.PI / 2; band.position.y = .38;
+    const gg = new T.Group(); gg.add(base, neck, handle, band); gg.rotation.x = Math.PI / 2; stamp.add(gg);
+  }
+
+  // カメラ：最初は書く画面の紙とぴったり重なる真上から、ノート全体が見える斜めへ
+  const sx = (rect.left + rect.width / 2 - w / 2) * U, sy = -(rect.top + rect.height / 2 - h / 2) * U;
+  const P0 = new T.Vector3((BW - .03) / 2 - sx, -sy, -HP), P1 = new T.Vector3(0, BH * .04, 0);
+  const D1 = dist * Math.max(1.05, (2 * BW + .4) / (w * U * .94)), TILT = .42;
+  const setCam = (look, D, tilt) => { cam.position.set(look.x, look.y - D * Math.sin(tilt), look.z + D * Math.cos(tilt)); cam.up.set(0, 1, 0); cam.lookAt(look); cam.updateMatrixWorld(); };
+  const toWorld = (px, py, along) => { const v = new T.Vector3((px / w) * 2 - 1, -(py / h) * 2 + 1, .5).unproject(cam); const d = v.sub(cam.position).normalize(); return cam.position.clone().add(d.multiplyScalar(along)); };
+  const END = 5600;
+  const stateAt = t => {
+    const a = eio(seg(t, 120, 1150)), push = ss(2750, 3300, t) * (1 - ss(4000, 4600, t));
+    const look = P0.clone().lerp(P1, a), D = lerp(dist, D1, a) * (1 - .16 * push);
+    setCam(look, D, TILT * a);
+    tableM.opacity = ss(60, 650, t);
+    const cz = eio(ss(1900, 2700, t)), k = cz > 0 ? 1 - Math.pow(cz, .6) : ss(150, 1000, t);
+    LH.shape(k); RH.shape(k); RH.g.rotation.y = -cz * Math.PI; spineShape(cz);
+    book.position.set(BW / 2 * cz, 0, -HP * (1 - a)); book.rotation.set(0, 0, 0); book.scale.setScalar(1);
+    rib.visible = t > 900; ribApply(ribPose(ss(1150, 1850, t), cz, k));
+    // スタンプ
+    const top = 2 * HP + book.position.z, cxw = 0, cyw = BH * .06;
+    const far = new T.Vector3(2.9, .9, 1.2), hov = new T.Vector3(cxw, cyw, top + .35), dn = new T.Vector3(cxw, cyw, top - .012);
+    const sIn = eio(ss(2800, 3450, t)), sOut = eio(ss(3870, 4500, t)); let sp;
+    if (t < 3450) sp = far.clone().lerp(hov, sIn); else if (t < 3750) sp = hov.clone().lerp(dn, eio(ss(3450, 3550, t))); else if (t < 3870) sp = dn.clone().lerp(hov, eio(ss(3750, 3870, t))); else sp = hov.clone().lerp(far, sOut);
+    stamp.visible = t > 2750 && sOut < .999; stamp.position.copy(sp); const tl = (1 - sIn) * .5 + sOut * .5; stamp.rotation.set(-tl * .15, tl * .75, 0);
+    const press = ss(3450, 3570, t) - ss(3750, 3870, t); book.position.z -= press * .018;
+    ring.visible = t > 3850; ring.material.color.setScalar(.7 + .3 * ss(3850, 4100, t) * (1 - ss(4100, 4700, t)));
+    // 次の人へ
+    const dp = eio(ss(4650, 5400, t));
+    if (dp > 0 && target) { const tg = toWorld(target.x, target.y, D * .78); book.position.lerp(tg, dp); book.position.z += Math.sin(Math.PI * dp) * .6; book.scale.setScalar(Math.max(.0001, 1 - dp * .9)); book.rotation.z = dp * .35; book.rotation.x = -dp * .25; }
+    const cs = dp < .12; if (book.__cs !== cs) { book.__cs = cs; book.traverse(o => { if (o.isMesh) o.castShadow = cs; }); }
+    if (dp >= .985) book.scale.setScalar(.0001);
+    r.render(sc, cam);
+  };
+  const run = (on) => new Promise(res => {
+    const t0 = performance.now();
+    const tick = () => { const t = performance.now() - t0; stateAt(Math.min(t, END)); on && on(t); t < END ? requestAnimationFrame(tick) : res(); };
+    requestAnimationFrame(tick);
+  });
+  const dispose = () => { r.dispose(); pm.dispose(); r.domElement.remove(); };
+  stateAt(0);
+  return { run, stateAt, END, dispose };
+}
