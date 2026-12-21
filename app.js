@@ -1585,7 +1585,7 @@ let tourDone=null;
 function showTour(){
   // 物語は1枚の画面として開く（iPhoneでは枠の中だと長押しが届かないため）
   if(!tourDone)tourDone=new Promise(()=>{});
-  location.href='story.html?v=1797826225';
+  location.href='story.html?v=1797830873';
   return tourDone;
 }
 function showTourOld(only){
