@@ -1211,7 +1211,7 @@ function letterFonts(card){if(!card)return null;const ta=card.querySelector('tex
 async function sealFx3d(M,text,o={}){
   // 2026-12-21 ユーザー決定: 封筒は赤をやめクリーム色の紙。閉じ口に先にロウを垂らしておき、長押しでスタンプを押して封をして送る
   const W=innerWidth,H=innerHeight,n=new Date(),rc=o.card&&o.card.getBoundingClientRect();const LW=rc?rc.width:Math.min(W*.68,280);
-  const d=fxLayer(`<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="wax-m.webp" alt=""><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div>
+  const d=fxLayer(`<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div>
    <p class="lhint">長押しで、封をする</p>
    <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal fx3'+(rc?' inpl':''));
   const stg=d.querySelector('.stg3'),mv=d.querySelector('.lmv'),hint=d.querySelector('.lhint');let S;
