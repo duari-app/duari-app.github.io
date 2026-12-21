@@ -143,34 +143,41 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     }
     return pts;
   };
-  const ribApply = pts => {
-    for (let i = 0; i <= RN; i++) {
-      const p = pts[RN - i], q = pts[Math.min(RN, RN - i + 1)], q0 = pts[Math.max(0, RN - i - 1)], dx = q[0] - q0[0], dy = q[1] - q0[1], n = Math.hypot(dx, dy) || 1;
-      const nx = -dy / n * RWD / 2, ny = dx / n * RWD / 2; ribP.setXYZ(i * 2, p[0] - nx, p[1] - ny, p[2]); ribP.setXYZ(i * 2 + 1, p[0] + nx, p[1] + ny, p[2]);
+  const ribApply = pts => { // 幅の向きは一つ前の向きを引きついで決める（垂れた所でねじれないように）
+    let nx = 1, ny = 0, nz = 0;
+    for (let i = RN; i >= 0; i--) {
+      const p = pts[RN - i], q = pts[Math.min(RN, RN - i + 1)], q0 = pts[Math.max(0, RN - i - 1)];
+      let tx = q[0] - q0[0], ty = q[1] - q0[1], tz = q[2] - q0[2]; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      if (i === RN) { nx = ty; ny = -tx; nz = 0; } // 最初は紙に平らに
+      const dp = nx * tx + ny * ty + nz * tz; nx -= dp * tx; ny -= dp * ty; nz -= dp * tz; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      const hx = nx * RWD / 2, hy = ny * RWD / 2, hz = nz * RWD / 2;
+      ribP.setXYZ(i * 2, p[0] + hx, p[1] + hy, p[2] + hz); ribP.setXYZ(i * 2 + 1, p[0] - hx, p[1] - hy, p[2] - hz);
     }
     ribP.needsUpdate = true; ribG.computeVertexNormals();
   };
+
   // しおりの動き：上の端は本の背に留まり、下の端を指でつまんで持ち上げ、ページの真ん中に下ろす。あいだはひもの重さで垂れる（やわらかいひもの計算）
   const SURF = (x, y, k) => (y > -BH / 2 + .02 && y < BH / 2 && Math.abs(x) < BW - .03) ? ptop(Math.min(1, Math.abs(x) / (BW - .03)), k) + .004 : -9;
   const SL = RL / RN; let sim = null;
   const simReset = () => { const p0 = ribPose(0, 0, 1); sim = { t: 1300, p: p0.map(q => q.slice()), o: p0.map(q => q.slice()) }; };
-  const tailAt = (t, p0) => { // つまんだ先の通り道
-    const u = eio(ss(1300, 2150, t)), end = [anchor[0] + .02, -BH / 2 - .42, .02];
-    const x = lerp(p0[0], end[0], u), y = lerp(p0[1], end[1], u), z = lerp(p0[2], end[2], u) + Math.sin(Math.PI * u) * .7;
-    return [x, y, z];
+  const tailAt = (t, p0) => { // つまんだ先は、背の留め口を中心に弧を描いて持ち上げ、まっすぐ下ろす
+    const u = eio(ss(1300, 2150, t)), dx = p0[0] - anchor[0], dy = p0[1] - anchor[1], R = Math.hypot(dx, dy), th0 = Math.atan2(dx, -dy);
+    const th = lerp(th0, 0, u), rr = R * (1 - .05 * Math.sin(Math.PI * u));
+    return [anchor[0] + .01 * u + rr * Math.sin(th), anchor[1] - rr * Math.cos(th), lerp(p0[2], HP - .3, u) + .42 * Math.sin(Math.PI * u)];
   };
   const simTo = (t, k) => {
     if (!sim || t < sim.t) simReset();
     const P = sim.p, O = sim.o, tail0 = ribPose(0, 0, 1)[RN], dt = 1 / 240, g = 9.8 * .55;
     while (sim.t < t) {
       sim.t += dt * 1000; const held = sim.t < 2150;
-      for (let i = 1; i <= RN; i++) { if (i === RN && held) continue; const p = P[i], o = O[i]; const vx = (p[0] - o[0]) * .985, vy = (p[1] - o[1]) * .985, vz = (p[2] - o[2]) * .985; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; p[0] += vx; p[1] += vy; p[2] += vz - g * dt * dt; }
+      for (let i = 1; i <= RN; i++) { if (i === RN && held) continue; const p = P[i], o = O[i]; const vx = (p[0] - o[0]) * .965, vy = (p[1] - o[1]) * .965, vz = (p[2] - o[2]) * .975; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; p[0] += vx; p[1] += vy; p[2] += vz - g * dt * dt; }
       if (held) { const q = tailAt(sim.t, tail0); O[RN] = P[RN].slice(); P[RN][0] = q[0]; P[RN][1] = q[1]; P[RN][2] = q[2]; }
       P[0][0] = anchor[0]; P[0][1] = anchor[1]; P[0][2] = SURF(anchor[0], anchor[1], k) > -9 ? SURF(anchor[0], anchor[1], k) : HP + .004;
       for (let it = 0; it < 14; it++) {
         for (let i = 0; i < RN; i++) { const a = P[i], b = P[i + 1]; const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || 1e-6, df = (d - SL) / d;
           const wa = i === 0 ? 0 : .5, wb = (i + 1 === RN && held) ? 0 : .5, sm = wa + wb || 1;
           a[0] += dx * df * wa / sm; a[1] += dy * df * wa / sm; a[2] += dz * df * wa / sm; b[0] -= dx * df * wb / sm; b[1] -= dy * df * wb / sm; b[2] -= dz * df * wb / sm; }
+        for (let i = 0; i + 2 <= RN; i++) { const a = P[i], b = P[i + 2]; const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || 1e-6; if (d < 1.94 * SL) { const df = (d - 1.94 * SL) / d * .45, wa = i === 0 ? 0 : 1, wb = (i + 2 === RN && held) ? 0 : 1; a[0] += dx * df * wa; a[1] += dy * df * wa; a[2] += dz * df * wa; b[0] -= dx * df * wb; b[1] -= dy * df * wb; b[2] -= dz * df * wb; } }
         for (let i = 1; i <= RN; i++) { const p = P[i], sz = SURF(p[0], p[1], k); if (sz > -9 && p[2] < sz) { p[2] = sz; O[i][0] = lerp(O[i][0], p[0], .3); O[i][1] = lerp(O[i][1], p[1], .3); } }
       }
     }
@@ -207,7 +214,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     book.position.set(-BW / 2 * cz, 0, -HP * (1 - a)); book.rotation.set(0, 0, 0); book.scale.setScalar(1);
     book.position.z += Math.sin(Math.PI * ss(3200, 3450, t)) * .03 + turn * .25;
     pivot.rotation.set(.10 * turn, -.56 * turn, 0); pL.intensity = 4 * turn; pL2.intensity = 1.2 * turn; key.intensity = 40 * (1 - .75 * turn);
-    rib.material.opacity = ss(150, 500, t); rib.visible = t > 150; { let pts; if (t < 1300) pts = ribPose(0, cz, k); else { const sp = simTo(Math.min(t, 2700), k); const bl = eio(ss(2350, 2600, t)); if (bl > 0) { const rp = ribPose(1, cz, k); pts = sp.map((q, i) => q.map((v, j) => lerp(v, rp[i][j], bl))); } else pts = sp; } ribApply(pts); }
+    rib.material.opacity = ss(150, 500, t); rib.visible = t > 150; { let pts; if (t < 1300) pts = ribPose(0, cz, k); else { const sp = simTo(Math.min(t, 2700), k); const bl = eio(ss(2250, 2650, t)); if (bl > 0) { const rp = ribPose(1, cz, k); pts = sp.map((q, i) => q.map((v, j) => lerp(v, rp[i][j], bl))); } else pts = sp; } ribApply(pts); }
     stamp.visible = false; ring.visible = false;
     r.render(sc, cam);
   };
