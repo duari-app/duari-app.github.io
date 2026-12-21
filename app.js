@@ -1235,7 +1235,7 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797881923').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797884636').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1317,23 +1317,24 @@ async function openNoteFx(n,from,d){
   const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;M.drawPaper(lc,lc.getContext('2d'),{g:28,rb:RB||24,rt:10,scale:2,gutter:'right'});
   const nm=from?(from===me?'あなた':nameOf(from,d)+'さん'):'';
   const f=fxLayer(`<div class="stg3"></div><p class="fxt fxtop">${nm?`<b>${esc(nm)}から届きました</b>`:''}</p>`,'fxnote fxopen');
-  let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:rr,right,left:lc})}catch(e){f.remove();return}
+  let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:rr,right,left:lc,shine:false})}catch(e){f.remove();return}
   card.style.visibility='hidden';f.style.background='radial-gradient(120% 70% at 50% 40%,#34261e,#0a0909 62%)';S.canvas.style.opacity='0';
   S.stateAt(S.END);const bx=S.bookBox(),cv=S.canvas;cv.style.transformOrigin=`${bx.x+bx.w/2}px ${bx.y+bx.h/2}px`;
   cv.style.transition='none';cv.style.transform=`translate(0,${-(bx.y+bx.h)}px) scale(.25) rotate(-12deg)`;
-  const sp=document.createElement('i');sp.className='spill';Object.assign(sp.style,{left:(bx.x+bx.w/2)+'px',top:(bx.y+bx.h/2)+'px'});f.appendChild(sp);
-  await wait(30);f.classList.add('done');cv.style.transition='transform .5s cubic-bezier(.3,1.25,.4,1),opacity .15s';cv.style.opacity='1';cv.style.transform='none';
-  await wait(470);try{sfxPatan()}catch(e){}cv.classList.add('land');
-  await wait(180);cv.style.transition='none';
+  // 本が手前にそっと置かれる（下からすべりこんで止まる。はねたり光ったりはしない）
+  cv.style.transition='none';cv.style.transform=`translate(0,${H-bx.y+20}px)`;
+  await wait(30);f.classList.add('done');cv.style.transition='transform .6s cubic-bezier(.2,.7,.25,1),opacity .2s';cv.style.opacity='1';cv.style.transform='none';
+  await wait(560);try{sfxPatan()}catch(e){}
+  await wait(220);cv.style.transition='none';
   // 書き終えたときの動きを逆に再生：本がひらき、相手のページへだんだん近づいて、そのまま読む画面に戻る
   const T0=performance.now(),END=S.END,P1=END-380,DV=900;let opened=false;
   await new Promise(res=>{const tick=()=>{const t=performance.now()-T0;let tt;
     if(t<P1)tt=END-t;else{const u=Math.min(1,(t-P1)/DV);tt=380*(1-(u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2))}
     S.stateAt(tt);if(!opened&&tt<780){opened=true;try{sfxPage()}catch(e){}}
-    sp.style.opacity=String(tt>760?0:tt>380?(760-tt)/380:tt/380);if(tt<300)f.classList.remove('done');
+    if(tt<300)f.classList.remove('done');
     if(tt<260){const A=Math.max(0,tt-10)/250;f.style.background=`radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`}
     tt>0?requestAnimationFrame(tick):res()};requestAnimationFrame(tick)});
-  card.style.visibility='';f.style.transition='opacity .2s';f.style.opacity='0';await wait(210);f.remove();S.dispose();
+  card.style.visibility='';f.style.transition='opacity .35s';f.style.opacity='0';await wait(360);f.remove();S.dispose();
 }
 function sfxPage(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime,n=A.createBuffer(1,A.sampleRate*.35,A.sampleRate),dd=n.getChannelData(0);for(let i=0;i<dd.length;i++){const u=i/dd.length;dd[i]=(Math.random()*2-1)*Math.sin(Math.PI*u)*(.6+.4*Math.sin(u*40))}
   const s=A.createBufferSource();s.buffer=n;const bp=A.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=.7;const g=A.createGain();g.gain.value=.22;s.connect(bp).connect(g).connect(A.destination);s.start(t)}
