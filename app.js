@@ -1006,7 +1006,7 @@ function drawDiary(){
    ${st.k==='transit'&&!st.mine&&last?`<p class="empty">あと${esc(left(last.deliverAt-now))}で届きます。</p>`:''}`;
   app.classList.toggle('fit',!!page);
   const goP=i=>{const n=Math.max(0,Math.min(i,sheets.length-1));if(n===cur.pi)return;const d=n>cur.pi?'n':'p';cur.pi=n;drawDiary();const v=$('#vw');if(v){v.classList.add('sl-'+d)}};
-  const openP=n=>{const o=ls.get('opened-'+code,{});o[n]=1;ls.set('opened-'+code,o);if(info[code])info[code].unread=false;drawDiary()};
+  const openP=n=>{const o=ls.get('opened-'+code,{});o[n]=1;ls.set('opened-'+code,o);if(info[code])info[code].unread=false;const fromE=cu;drawDiary();openNoteFx(n,fromE?fromE.author:null,d).catch(()=>{const c=$('#vw .paper');if(c)c.style.visibility=''})};
   $('#pv')&&($('#pv').onclick=()=>goP(pi-1));$('#nx')&&($('#nx').onclick=()=>goP(pi+1));
   app.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>goP(+x.dataset.go));
   const vw=$('#vw');if(vw){let sx=null;vw.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});vw.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50)goP(pi+(dx<0?1:-1))})}
@@ -1211,7 +1211,7 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797840079').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797840375').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1259,6 +1259,42 @@ async function noteFx3d(M,card,text,o){
   if(target){const dx=target.x-(bx.x+bx.w/2),dy=target.y-(bx.y+bx.h/2);nb.style.transition='transform .75s cubic-bezier(.5,0,.3,1),opacity .3s .6s';nb.style.transform=`translate(${dx}px,${dy}px) scale(.14) rotate(8deg)`;nb.style.opacity='0'}
   await wait(700);if(tv){wv&&wv.classList.remove('on');tv.classList.add('on','got')}f.classList.add('done');
   await wait(1100);f.classList.add('out');await wait(450);S.dispose();f.remove();card.style.visibility=''}
+// 届いたノートをひらく（2026-12-21）：書き終えたときの逆。黒い本が届いて、横たわり、ひらいて、しおりが上がり、ページに近づく
+function paintCard(M,card,gutter){
+  const r=card.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.round(r.width*2);c.height=Math.round(r.height*2);const x=c.getContext('2d');
+  const cs=getComputedStyle(card),g=parseFloat(cs.getPropertyValue('--g'))||28,rt=parseFloat(cs.getPropertyValue('--rt'))||10;
+  M.drawPaper(c,x,{g,rb:RB||24,rt,scale:2,gutter});x.save();x.scale(2,2);
+  card.querySelectorAll('.av').forEach(a=>{const q=a.getBoundingClientRect(),cx=q.left-r.left+q.width/2,cy=q.top-r.top+q.height/2,rr=q.width/2;x.save();x.beginPath();x.arc(cx,cy,rr,0,7);x.clip();
+    if(a.tagName==='IMG'&&a.complete){try{x.drawImage(a,cx-rr,cy-rr,rr*2,rr*2)}catch(e){}}else{const st=getComputedStyle(a);x.fillStyle=st.backgroundColor;x.fillRect(cx-rr,cy-rr,rr*2,rr*2);x.fillStyle=st.color;x.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;x.textAlign='center';x.textBaseline='middle';x.fillText(a.textContent||'',cx,cy+1)}x.restore()});
+  x.textAlign='left';x.textBaseline='middle';
+  const tw=document.createTreeWalker(card,NodeFilter.SHOW_TEXT);const rg=document.createRange();let nd;
+  while(nd=tw.nextNode()){const pe=nd.parentElement;if(!pe||pe.closest('.av')||!nd.nodeValue.trim())continue;const st=getComputedStyle(pe);if(st.visibility==='hidden'||st.display==='none')continue;
+    const clip=pe.closest('.ptx')?.getBoundingClientRect();x.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;x.fillStyle=st.color;const v=nd.nodeValue;
+    for(let i=0;i<v.length;i++){if(v[i]===' '||v[i]==='\n')continue;rg.setStart(nd,i);rg.setEnd(nd,i+1);const q=rg.getClientRects()[0];if(!q||!q.width)continue;if(clip&&q.bottom>clip.bottom+1)continue;x.fillText(v[i],q.left-r.left,q.top-r.top+q.height/2+.5)}}
+  x.restore();return c}
+async function openNoteFx(n,from,d){
+  const card=$('#vw .paper');if(RM||!card)return;
+  let M;try{M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 0})])}catch(e){return}
+  const W=innerWidth,H=innerHeight,r=card.getBoundingClientRect();
+  const right=paintCard(M,card,'left');const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;M.drawPaper(lc,lc.getContext('2d'),{g:28,rb:RB||24,rt:10,scale:2,gutter:'right'});
+  const nm=from?(from===me?'あなた':nameOf(from,d)+'さん'):'';
+  const f=fxLayer(`<div class="stg3"></div><p class="fxt fxtop">${nm?`<b>${esc(nm)}から届きました</b>`:''}</p>`,'fxnote fxopen');
+  let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:r,right,left:lc})}catch(e){f.remove();return}
+  card.style.visibility='hidden';f.style.background='#0a0909';S.canvas.style.opacity='0';
+  S.stateAt(S.END);const bx=S.bookBox(),cv=S.canvas;cv.style.transformOrigin=`${bx.x+bx.w/2}px ${bx.y+bx.h/2}px`;
+  cv.style.transition='none';cv.style.transform=`translate(0,${-(bx.y+bx.h)}px) scale(.25) rotate(-12deg)`;
+  await wait(30);f.classList.add('done');cv.style.transition='transform .95s cubic-bezier(.2,1.2,.35,1),opacity .3s';cv.style.opacity='1';cv.style.transform='none';
+  await wait(980);try{sfxPatan()}catch(e){}
+  await wait(500);f.classList.remove('done');await wait(200);cv.style.transition='none';
+  // 書き終えたときの動きを逆に再生
+  const T0=performance.now(),END=S.END;let opened=false;
+  await new Promise(res=>{const tick=()=>{const t=performance.now()-T0,tt=Math.max(0,END-t);S.stateAt(tt);if(!opened&&tt<3300){opened=true;try{sfxPage()}catch(e){}}
+    if(tt<700)f.style.background=`rgba(10,9,9,${Math.max(0,tt-60)/640})`;t<END?requestAnimationFrame(tick):res()};requestAnimationFrame(tick)});
+  card.style.visibility='';await wait(30);f.remove();S.dispose();
+  const en=card.querySelector(`.ent[data-en="${n}"]`);if(en){en.classList.add('inkin');setTimeout(()=>en.classList.remove('inkin'),2000)}
+}
+function sfxPage(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime,n=A.createBuffer(1,A.sampleRate*.35,A.sampleRate),dd=n.getChannelData(0);for(let i=0;i<dd.length;i++){const u=i/dd.length;dd[i]=(Math.random()*2-1)*Math.sin(Math.PI*u)*(.6+.4*Math.sin(u*40))}
+  const s=A.createBufferSource();s.buffer=n;const bp=A.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=.7;const g=A.createGain();g.gain.value=.22;s.connect(bp).connect(g).connect(A.destination);s.start(t)}
 window.DuariFx={sealFx:(t,o)=>sealFx(t,o),sendFx:t=>sendFx(t)};
 async function openBook(btn,items,label,md){
   const img=btn.querySelector('img'),r=img.getBoundingClientRect(),m=+btn.dataset.k.split('-')[1];
