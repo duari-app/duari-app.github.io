@@ -27,7 +27,7 @@ export function drawPaper(c, x, { g = 28, rb = 24, rt = 84, scale = 2, gutter = 
   x.restore();
 }
 
-export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target }) {
+export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target, shine: useShine = true }) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h);
   r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = .95; r.outputColorSpace = T.SRGBColorSpace;
@@ -218,7 +218,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     book.position.set(-BW / 2 * cz, 0, -HP * (1 - a)); book.rotation.set(0, 0, 0); book.scale.setScalar(1);
     book.position.z += Math.sin(Math.PI * ss(740, 900, t)) * .035 + turn * .25;
     pivot.rotation.set(.10 * turn, -.56 * turn, 0); pL.intensity = 5 * turn; pL2.intensity = 1.5 * turn; key.intensity = 40 * (1 - .75 * turn);
-    const gl = eio(seg(t, 800, 1220)); shT.offset.set(lerp(.5, 0, gl), 0); shine.material.opacity = cz > .98 ? Math.min(1, Math.sin(Math.PI * gl) * 1.6) * .42 : 0;
+    const gl = eio(seg(t, 800, 1220)); shT.offset.set(lerp(.5, 0, gl), 0); shine.material.opacity = useShine && cz > .98 ? Math.min(1, Math.sin(Math.PI * gl) * 1.6) * .42 : 0;
     rib.material.opacity = 1; rib.visible = true; ribApply(ribPose(1, cz, k));
     stamp.visible = false; ring.visible = false;
     r.render(sc, cam);
