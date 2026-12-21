@@ -46,12 +46,12 @@ function envTexture(w, h, kind) {
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
   const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, c.height);
-  if (kind === 'front') { gr.addColorStop(0, '#701a2b'); gr.addColorStop(1, '#5a1321'); }
-  else if (kind === 'flap') { gr.addColorStop(0, '#7d1e30'); gr.addColorStop(1, '#651727'); }
-  else { gr.addColorStop(0, '#3e0d17'); gr.addColorStop(1, '#330a12'); }
+  if (kind === 'front') { gr.addColorStop(0, '#efe7d8'); gr.addColorStop(1, '#e3d9c6'); }
+  else if (kind === 'flap') { gr.addColorStop(0, '#f3ecdf'); gr.addColorStop(1, '#e8dfcd'); }
+  else { gr.addColorStop(0, '#d8cdb8'); gr.addColorStop(1, '#cbbfa8'); }
   g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
   for (let i = 0; i < 1800; i++) {
-    g.fillStyle = `rgba(255,255,255,${Math.random() * .025})`;
+    g.fillStyle = `rgba(120,95,60,${Math.random() * .04})`;
     g.fillRect(Math.random() * c.width, Math.random() * c.height, 1 + Math.random() * 2, 1 + Math.random() * 2);
   }
   if (kind === 'front') {
@@ -148,23 +148,23 @@ export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx 
     fold(Math.PI * f1, Math.PI * f2, lift);
     letter.position.z = 1 + 6 * Math.sin(Math.PI * seg(t, 380, 1800));
     const e1 = easeOut(seg(t, 1760, 2320)), e2 = ease(seg(t, 2380, 3000));
-    env.visible = false; // 2026-12-21 ユーザー決定: 封筒はやめ、三つ折りの手紙にそのまま封ろうを押す
+    env.visible = t > 1760;
     env.position.y = -cy - h * .9 + (h * .9 - D) * e1 + D * e2;
     const c = ease(seg(t, 3000, 3560));
     hinge.rotation.x = Math.PI * c;
     // 封筒が上がるとき、手紙がわずかに押されて沈む
-    letter.position.y = -cy;
-    camAt(TILT * (inplace ? Math.min(ease(seg(t, 300, 1200)), 1 - ease(seg(t, 1700, 2350))) : 1 - ease(seg(t, 1700, 2350))));
+    letter.position.y = -cy - 4 * Math.sin(Math.PI * seg(t, 2380, 3000));
+    camAt(TILT * (inplace ? Math.min(ease(seg(t, 300, 1200)), 1 - ease(seg(t, 2900, 3600))) : 1 - ease(seg(t, 2900, 3600))));
     r.render(sc, cam);
   };
-  const END = inplace ? 2200 : 2400;
+  const END = inplace ? 3400 : 3600;
   const run = () => new Promise(res => {
     const t0 = performance.now();
     const tick = () => { const t = performance.now() - t0; stateAt(Math.min(t, END)); t < END ? requestAnimationFrame(tick) : res(); };
     requestAnimationFrame(tick);
   });
   // 封ろうを置く位置（ステージ中心からのpx、下が正）
-  const tip = { x: cx, y: cy };
+  const tip = { x: cx, y: cy - (EH / 2 - FL + 12) };
   const dispose = () => { r.dispose(); r.domElement.remove(); };
   stateAt(0);
   return { run, tip, stateAt, END, dispose };
