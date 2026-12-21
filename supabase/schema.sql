@@ -2650,8 +2650,7 @@ grant execute on function public.invitable_friends(uuid) to authenticated;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-21-fof','友だちの友だちのおすすめと、ノートへの招待','プロフィールの「友だち」に、友だちの友だちが「おすすめ」として出るようになりました。2人やグループのノートに空きがあれば、ノートの「…」から友だちを招待できます。招待はホームの案内から参加できます。',now(),false) on conflict (key) do nothing;
 
 -- ===== デイリーレター：封筒をやめ、長押しで封ろうを押して送る（2026-12-21）=====
-<<<<<<< Updated upstream
-insert into announcements(key,title,body) values('2026-12-21-seal','デイリーレターの封のしかたが変わりました','封筒はなくなり、三つ折りにした手紙に、長押しでスタンプを押して封をします。押し終えると、そのまま送り出されます。') on conflict (key) do nothing;
+insert into announcements(key,title,body) values('2026-12-21-seal','デイリーレターの封のしかたが変わりました','クリーム色の封筒に入れて、閉じ口に垂らしたロウへ、長押しでスタンプを押して封をします。押し終えると、そのまま送り出されます。') on conflict (key) do nothing;
 
 -- ===== テストモードで書いたデイリーレターを本物と分ける（2026-12-21）=====
 -- 管理人がテストモード中に「書く」から出したデイリーレターに is_test の印をつけ、
@@ -2771,6 +2770,3 @@ begin
   delete from admin_test where user_id = me;
   return json_build_object('diaries', nd, 'pages', np, 'memos', nm, 'reactions', nr);
 end $$;
-=======
-insert into announcements(key,title,body) values('2026-12-21-seal','デイリーレターの封のしかたが変わりました','クリーム色の封筒に入れて、閉じ口に垂らしたロウへ、長押しでスタンプを押して封をします。押し終えると、そのまま送り出されます。') on conflict (key) do nothing;
->>>>>>> Stashed changes
