@@ -852,6 +852,12 @@ body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 
 .fxnote .nfv.got{animation:nfGot .55s cubic-bezier(.3,1.6,.5,1)}
 @keyframes nfGot{0%{transform:scale(1)}35%{transform:scale(1.28)}65%{transform:scale(.98)}100%{transform:scale(1.08)}}
+
+/* 届いたノートをひらく */
+.fxnote .fxtop{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 18%);bottom:auto;opacity:0;transform:translateY(-8px);transition:opacity .45s,transform .45s;z-index:2}
+.fxnote.done .fxtop{opacity:1;transform:none}
+.ent.inkin .ptx,.ent.inkin .ph{-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent 55%);mask-image:linear-gradient(180deg,#000 45%,transparent 55%);-webkit-mask-size:100% 300%;mask-size:100% 300%;animation:inkIn 1.4s ease-out both}
+@keyframes inkIn{from{-webkit-mask-position:0 100%;mask-position:0 100%}to{-webkit-mask-position:0 0;mask-position:0 0}}
 </style>
 </head>
 <body>
@@ -863,7 +869,7 @@ body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797840079"></script>
+<script src="app.js?v=1797840375"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
