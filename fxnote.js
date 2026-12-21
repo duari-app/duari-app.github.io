@@ -69,22 +69,22 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   }
   const grainT = tex(gc, false); grainT.wrapS = grainT.wrapT = T.RepeatWrapping; grainT.repeat.set(2, 2);
   const leather = new T.MeshPhysicalMaterial({ color: 0x070607, roughness: .64, bumpMap: grainT, bumpScale: 3, sheen: .18, sheenColor: new T.Color(0x2a2628), sheenRoughness: .55, specularIntensity: .8 });
-  // 表紙：思い出の本と同じ（黒地に輪の型押し、左下に DUARI）
-  const [fc, fx] = cv(1024, Math.round(1024 * (BH + .09) / (BW + .07))); {
-    const FH = fc.height;
-    fx.fillStyle = 'rgba(205,198,192,.9)'; fx.font = '800 30px "Hiragino Sans","Noto Sans JP",sans-serif'; try { fx.letterSpacing = '9px'; } catch (_) {} fx.fillText('DUARI', 92, FH - 120);
+  // 表紙：プロフィールの思い出の本と同じ（黒い革に輪の空押し＝凹みだけで色はつけない、左下に D U A R I）
+  const FW = 1024, FH = Math.round(1024 * (BH + .09) / (BW + .07));
+  const [fc, fx] = cv(FW, FH), [bc, bx] = cv(FW, FH); {
+    fx.fillStyle = '#fff'; fx.fillRect(0, 0, FW, FH);
+    bx.fillStyle = '#808080'; bx.fillRect(0, 0, FW, FH); bx.globalAlpha = .55; for (let yy = 0; yy < FH; yy += 256) for (let xx = 0; xx < FW; xx += 256) bx.drawImage(gc, xx, yy, 256, 256); bx.globalAlpha = 1;
+    const [ec, ex] = cv(FW, FH); ex.fillStyle = '#000'; ex.fillRect(0, 0, FW, FH);
+    ex.fillStyle = '#7d7a78'; ex.font = '600 26px "Helvetica Neue",Arial,sans-serif'; try { ex.letterSpacing = '6px'; } catch (_) {} ex.fillText('DUARI', 96, FH - 118);
+    var emT = tex(ec);
     const im = new Image(); im.onload = () => {
-      const rw = 1024 * .56, rh = rw * im.height / im.width, x0 = (1024 - rw) / 2, y0 = FH * .43 - rh / 2;
-      const [mc, mx] = cv(1024, FH); mx.drawImage(im, x0, y0, rw, rh);
-      // 黒い輪：元の輪の明るさを、黒い革の上のつやのある型押しに置きかえる
-      const id = mx.getImageData(0, 0, 1024, FH), D = id.data;
-      for (let q = 0; q < D.length; q += 4) { if (!D[q + 3]) continue; const L = (.3 * D[q] + .59 * D[q + 1] + .11 * D[q + 2]) / 255, v = 3 + Math.pow(L, 2.2) * 60; D[q] = v; D[q + 1] = v * .97; D[q + 2] = v * .96; }
-      mx.putImageData(id, 0, 0);
-      fx.save(); fx.filter = 'blur(5px)'; fx.globalAlpha = .85; fx.drawImage(mc, 4, 7); fx.restore();
-      fx.save(); fx.globalCompositeOperation = 'source-over'; fx.drawImage(mc, 0, 0); fx.restore();
-      fT.needsUpdate = true;
+      const rw = FW * .6, rh = rw * im.height / im.width, x0 = (FW - rw) / 2, y0 = FH * .44 - rh / 2;
+      bx.save(); bx.globalCompositeOperation = 'multiply'; bx.filter = 'grayscale(1) brightness(.5) blur(2.5px)'; bx.drawImage(im, x0, y0, rw, rh); bx.restore();
+      fx.save(); fx.globalAlpha = .35; fx.filter = 'grayscale(1) brightness(.35) blur(1px)'; fx.drawImage(im, x0, y0, rw, rh); fx.restore();
+      fT.needsUpdate = true; bT.needsUpdate = true;
     }; im.src = ringUrl;
   }
+  const bT = tex(bc, false);
   const fT = tex(fc);
 
   const book = new T.Group(); sc.add(book);
@@ -117,7 +117,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   }
   const LH = makeHalf(-1, lT), RH = makeHalf(1, rT);
   LH.g.position.z = HP; RH.g.position.z = HP; book.add(LH.g, RH.g);
-  const decal = new T.Mesh(new T.PlaneGeometry(BW + .05, BH + .07), new T.MeshLambertMaterial({ map: fT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const decal = new T.Mesh(new T.PlaneGeometry(BW + .05, BH + .07), new T.MeshPhysicalMaterial({ map: fT, color: 0x0d0c0d, roughness: .62, bumpMap: bT, bumpScale: 4, sheen: .18, sheenColor: new T.Color(0x2a2628), sheenRoughness: .55, specularIntensity: .8, emissive: 0xffffff, emissiveMap: emT, emissiveIntensity: .55, polygonOffset: true, polygonOffsetFactor: -2 }));
   decal.position.set(BW / 2 + .03, 0, -HP - .0015); decal.rotation.y = Math.PI; RH.g.add(decal);
   const ringT = new T.TextureLoader().load(ringUrl, t => { t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; }); const RA = 403 / 296, ringW = .7;
   const ring = new T.Mesh(new T.PlaneGeometry(ringW, ringW / RA), new T.MeshBasicMaterial({ map: ringT, transparent: true, toneMapped: false, color: 0xb3b3b3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
@@ -128,10 +128,10 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const spine = mk(spG, new T.MeshPhysicalMaterial({ color: 0x070607, roughness: .6, bumpMap: grainT, bumpScale: 2, sheen: .25, side: T.DoubleSide })); book.add(spine);
   const spineShape = cz => { const A = cz * Math.PI; for (let i = 0; i < spP.count; i++) { const [u, y] = spY[i], a = u * A; spP.setXYZ(i, HP * Math.sin(a), y, HP - HP * Math.cos(a)); } spP.needsUpdate = true; spG.computeVertexNormals(); spine.visible = cz > .02; };
   // しおり
-  const RN = 60, RL = BH + .62, RWD = .095;
+  const RN = 60, RL = BH + .62, RWD = .07;
   const [ac, ax] = cv(32, 256); ax.fillStyle = '#fff'; ax.fillRect(0, 0, 32, 256); ax.fillStyle = '#000'; ax.beginPath(); ax.moveTo(0, 256); ax.lineTo(16, 232); ax.lineTo(32, 256); ax.fill();
   const ribG = new T.PlaneGeometry(RWD, 1, 1, RN), ribP = ribG.attributes.position;
-  const rib = mk(ribG, new T.MeshPhysicalMaterial({ color: 0x9a1f30, roughness: .38, sheen: .5, sheenColor: new T.Color(0xd2475a), emissive: 0x2a0509, side: T.DoubleSide, alphaMap: tex(ac, false), alphaTest: .5 })); book.add(rib);
+  const rib = mk(ribG, new T.MeshPhysicalMaterial({ color: 0xc99a2e, metalness: .35, roughness: .34, sheen: .6, sheenColor: new T.Color(0xffe08a), emissive: 0x2a1a02, transparent: true, side: T.DoubleSide, alphaMap: tex(ac, false), alphaTest: .5 })); book.add(rib);
   const anchor = [.02, BH / 2 - .02];
   const ribPose = (b, cz, k) => {
     const pts = [], d0 = [-.42, -1], n0 = Math.hypot(...d0);
@@ -182,7 +182,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     book.position.set(BW / 2 * cz, 0, -HP * (1 - a)); book.rotation.set(0, 0, 0); book.scale.setScalar(1);
     // 閉じた瞬間に小さく弾む
     book.position.z += Math.sin(Math.PI * ss(3200, 3450, t)) * .03;
-    rib.visible = t > 1150; ribApply(ribPose(ss(1300, 2400, t), cz, k));
+    rib.material.opacity = ss(150, 500, t); rib.visible = t > 150; ribApply(ribPose(ss(1300, 2400, t), cz, k));
     stamp.visible = false; ring.visible = false;
     // 次の人へ
     const dp = eio(ss(3700, 4500, t));
