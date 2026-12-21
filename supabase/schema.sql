@@ -2515,3 +2515,6 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.ask_bios() from public, anon;
 grant execute on function public.ask_bios() to authenticated;
+
+-- ===== 書くタブ＝デイリーレター（2026-12-21）=====
+insert into announcements(key,title,body,at,pushed) values ('2026-12-21-write','「書く」はデイリーレター専用になりました','下のまん中の「書く」を押すと、今日のデイリーレターの便せんがすぐ開きます。ホームのカードは読む専用です。ノートは「ノート」タブから書けます。',now(),false) on conflict (key) do nothing;

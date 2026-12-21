@@ -141,7 +141,7 @@ window.addEventListener('popstate',e=>{
 function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
 const TN='ホーム';
 function tabs(on){
-  const t=[['home',TN,IC.home],['shelf','ノート',IC.note],['write','書く','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z" fill="currentColor"/><path d="M13.6 5.9l4.5 4.5" stroke="var(--bg)" stroke-width="1.6"/></svg>'],['places','みんなの日記','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>'],['me','プロフィール',IC.user]];
+  const t=[['home',TN,IC.home],['shelf','ノート',IC.note],['today','書く','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z" fill="currentColor"/><path d="M13.6 5.9l4.5 4.5" stroke="var(--bg)" stroke-width="1.6"/></svg>'],['places','みんなの日記','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>'],['me','プロフィール',IC.user]];
   const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
   $('#tabbar').innerHTML=t.map(([k,l,ic])=>`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places')?'<span class="bd"></span>':''}</a>`).join('');
   $('#tabbar').hidden=!on;
@@ -306,7 +306,7 @@ async function openHome(){
   const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     const late=new Date().getHours()>=20;
-    $('#hm').innerHTML=`<div class="cdn"><div class="k">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}<div class="d">${late&&tw?'今日の封はひらきました':late?'書いて封をすると、すぐに読めます':tw?'封をしました。20:00にみんなでひらきます':'デイリーレターを書くと、20:00に読めます'}</div>${tw?'':'<a class="btn" href="#today" style="margin-top:12px;text-decoration:none">デイリーレターを書く</a>'}<div class="cdx">デイリーレター＝友だち全員への、1日1通の手紙</div></div>
+    $('#hm').innerHTML=`<div class="cdn"><div class="k">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}<div class="d">${late&&tw?'今日の封はひらきました':late?'書いて封をすると、すぐに読めます':tw?'封をしました。20:00にみんなでひらきます':'まん中の「書く」から、今日のデイリーレターを'}</div><div class="cdx">デイリーレター＝友だち全員への、1日1通の手紙</div></div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">交換日記の申しこみが${asksN}件あります</a>`:''}
       ${ln.length?`<div class="sec">昨夜ひらいた分<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
       <div class="sec">今日のみんな${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
@@ -640,8 +640,9 @@ async function openLetter(x,onClose){
   draw();requestAnimationFrame(()=>el.classList.add('on'));await load();
 }
 if(location.hostname==='localhost')window.__dbg={openLetter,setRpc:f=>{rpc=f}};
-function openToday(){loadFx3d().catch(()=>{});
-  view='today';stopSubs();let photo=null,blob=null;
+async function openToday(){loadFx3d().catch(()=>{});
+  view='today';try{const L=await rpc('tonight')||[];if(view!=='today')return;if(L.some(x=>x.mine)){location.replace('#home');toast(new Date().getHours()>=20?'今日のデイリーレターは、もうひらいています':'今日のデイリーレターは書きました。20:00にひらきます');return}}catch(e){}
+  if(view!=='today')return;stopSubs();let photo=null,blob=null;
   const n0=new Date(),dl=`${n0.getMonth()+1}月${n0.getDate()}日`;
   const draw=()=>{const v=$('#tdB')?.value||'';
    const LW=Math.round(Math.min(innerWidth-48,(innerHeight-290)/1.32,340)),LH=Math.round(LW*1.32);
@@ -1550,7 +1551,7 @@ function showHowto(){
   if(!acctOK){howtoLater=true;return}
   if(document.getElementById('howto'))return;
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
-  const rows=[...(STANDALONE?[]:[[IC.add,'まず、ホーム画面へ',ios?'Safariの共有ボタン →「ホーム画面に追加」。':'メニュー →「ホーム画面に追加」。']]),[IC.env,'デイリーレター','友だち全員への、1日1通の手紙。封をして、20時にいっせいにひらく。'],
+  const rows=[...(STANDALONE?[]:[[IC.add,'まず、ホーム画面へ',ios?'Safariの共有ボタン →「ホーム画面に追加」。':'メニュー →「ホーム画面に追加」。']]),[IC.env,'デイリーレター','まん中の「書く」から、友だち全員へ1日1通。封をして、20時にいっせいにひらく。'],
     [IC.note,'ノート','「ノート」の＋でつくって、リンクを友だちに。番が来たら書く。'],
     [IC.place,'みんなの日記','地図の場所に200m以内まで行くと、書いて読める。']];
   const el=document.createElement('div');el.id='howto';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','使い方');
