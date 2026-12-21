@@ -1211,7 +1211,7 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797881606').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797881923').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1275,10 +1275,14 @@ function paintCard(M,card,gutter){
 async function openNoteFx(n,from,d){
   const card=$('#vw .paper');if(RM||!card)return;
   let M;try{M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 0})])}catch(e){return}
-  const W=innerWidth,H=innerHeight,r=card.getBoundingClientRect();
+  const W=innerWidth,H=innerHeight;let r=card.getBoundingClientRect();
   // 本の形は思い出の本と同じ縦横（約1:1.48）。読む画面が縦に長いときは、上の部分だけを本のページにする
-  // 読む画面はスクロールしていることがあるので、いま画面に見えている部分を本のページにする
-  const vb=($('#vw')||card).getBoundingClientRect(),vt=Math.max(r.top,vb.top),vbt=Math.min(r.bottom,vb.bottom);
+  // ページは上から書かれて見えるように：新しい日記まで紙の上の部分に入るなら一番上へ、入らなければ新しい日記が上に来るようにスクロールしてから、見えている部分を本のページにする
+  const vw=$('#vw'),en=card.querySelector(`.ent[data-en="${n}"]`);
+  if(vw){const c0=card.getBoundingClientRect(),v0=vw.getBoundingClientRect(),cap=Math.min(v0.height,c0.width*1.48);
+    if(!en||en.getBoundingClientRect().bottom-c0.top<=cap)vw.scrollTop=0;else vw.scrollTop+=en.getBoundingClientRect().top-v0.top-12}
+  r=card.getBoundingClientRect();
+  const vb=(vw||card).getBoundingClientRect(),vt=Math.max(r.top,vb.top),vbt=Math.min(r.bottom,vb.bottom);
   const full=paintCard(M,card,'left'),rh=Math.max(40,Math.min(vbt-vt,r.width*1.48)),rr={left:r.left,top:vt,width:r.width,height:rh,right:r.right,bottom:vt+rh};
   const right=document.createElement('canvas');right.width=full.width;right.height=Math.round(rh*2);right.getContext('2d').drawImage(full,0,-Math.round((vt-r.top)*2));
   const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;M.drawPaper(lc,lc.getContext('2d'),{g:28,rb:RB||24,rt:10,scale:2,gutter:'right'});
