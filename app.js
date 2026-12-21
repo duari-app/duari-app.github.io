@@ -1211,7 +1211,7 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797840375').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797880216').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1250,15 +1250,15 @@ async function noteFx3d(M,card,text,o){
   const wv=f.querySelector(`.nfv[data-id="${CSS.escape(o.writer)}"]`);let hit=false;
   S.stateAt(0);card.style.visibility='hidden';
   f.classList.add('on');
-  const nb=new Image();nb.className='nbk';nb.alt='';nb.src='notebook-1.webp';nb.decode&&nb.decode().catch(()=>{});
-  await S.run(t=>{f.style.background=`rgba(10,9,9,${Math.min(1,Math.max(0,(t-60)/590))})`;f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-2300)/500)));if(t>3270&&!hit){hit=true;try{sfxPatan()}catch(e){}}});
-  // 閉じた本を、プロフィールの思い出の本と同じ絵（notebook-1.webp）にそのまま切りかえて、次の人へ
-  const bx=S.bookBox();Object.assign(nb.style,{left:bx.x+'px',top:bx.y+'px',width:bx.w+'px',height:bx.h+'px'});f.appendChild(nb);
-  await wait(30);nb.classList.add('on');await wait(220);S.canvas.style.opacity='0';
-  await wait(200);
-  if(target){const dx=target.x-(bx.x+bx.w/2),dy=target.y-(bx.y+bx.h/2);nb.style.transition='transform .75s cubic-bezier(.5,0,.3,1),opacity .3s .6s';nb.style.transform=`translate(${dx}px,${dy}px) scale(.14) rotate(8deg)`;nb.style.opacity='0'}
-  await wait(700);if(tv){wv&&wv.classList.remove('on');tv.classList.add('on','got')}f.classList.add('done');
-  await wait(1100);f.classList.add('out');await wait(450);S.dispose();f.remove();card.style.visibility=''}
+  await S.run(t=>{{const A=Math.min(1,Math.max(0,t/300));f.style.background=`radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`}f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-700)/400)));if(t>740&&!hit){hit=true;try{sfxPatan()}catch(e){}}});
+  // 閉じた本がそのまま、光の筋を引いて次の人のアイコンへ一気に飛ぶ
+  const bx=S.bookBox(),cv=S.canvas;
+  if(target){const cx=bx.x+bx.w/2,cy=bx.y+bx.h/2,dx=target.x-cx,dy=target.y-cy,L=Math.hypot(dx,dy);
+    const st=document.createElement('i');st.className='streak';Object.assign(st.style,{left:cx+'px',top:cy+'px',width:L+'px',transform:`rotate(${Math.atan2(dy,dx)}rad)`});f.appendChild(st);
+    cv.style.transformOrigin=`${cx}px ${cy}px`;cv.classList.add('fly');await wait(20);st.classList.add('go');
+    cv.style.transition='transform .52s cubic-bezier(.7,0,.25,1),opacity .16s .4s';cv.style.transform=`translate(${dx}px,${dy}px) scale(.1) rotate(10deg)`;cv.style.opacity='0'}
+  await wait(500);if(tv){wv&&wv.classList.remove('on');tv.classList.add('on','got')}f.classList.add('done');
+  await wait(850);f.classList.add('out');await wait(380);S.dispose();f.remove();card.style.visibility=''}
 // 届いたノートをひらく（2026-12-21）：書き終えたときの逆。黒い本が届いて、横たわり、ひらいて、しおりが上がり、ページに近づく
 function paintCard(M,card,gutter){
   const r=card.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.round(r.width*2);c.height=Math.round(r.height*2);const x=c.getContext('2d');
@@ -1276,21 +1276,27 @@ async function openNoteFx(n,from,d){
   const card=$('#vw .paper');if(RM||!card)return;
   let M;try{M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 0})])}catch(e){return}
   const W=innerWidth,H=innerHeight,r=card.getBoundingClientRect();
-  const right=paintCard(M,card,'left');const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;M.drawPaper(lc,lc.getContext('2d'),{g:28,rb:RB||24,rt:10,scale:2,gutter:'right'});
+  // 本の形は思い出の本と同じ縦横（約1:1.48）。読む画面が縦に長いときは、上の部分だけを本のページにする
+  const full=paintCard(M,card,'left'),rh=Math.min(r.height,r.width*1.48),rr={left:r.left,top:r.top,width:r.width,height:rh,right:r.right,bottom:r.top+rh};
+  const right=document.createElement('canvas');right.width=full.width;right.height=Math.round(rh*2);right.getContext('2d').drawImage(full,0,0);
+  const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;M.drawPaper(lc,lc.getContext('2d'),{g:28,rb:RB||24,rt:10,scale:2,gutter:'right'});
   const nm=from?(from===me?'あなた':nameOf(from,d)+'さん'):'';
   const f=fxLayer(`<div class="stg3"></div><p class="fxt fxtop">${nm?`<b>${esc(nm)}から届きました</b>`:''}</p>`,'fxnote fxopen');
-  let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:r,right,left:lc})}catch(e){f.remove();return}
-  card.style.visibility='hidden';f.style.background='#0a0909';S.canvas.style.opacity='0';
+  let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:rr,right,left:lc})}catch(e){f.remove();return}
+  card.style.visibility='hidden';f.style.background='radial-gradient(120% 70% at 50% 40%,#34261e,#0a0909 62%)';S.canvas.style.opacity='0';
   S.stateAt(S.END);const bx=S.bookBox(),cv=S.canvas;cv.style.transformOrigin=`${bx.x+bx.w/2}px ${bx.y+bx.h/2}px`;
   cv.style.transition='none';cv.style.transform=`translate(0,${-(bx.y+bx.h)}px) scale(.25) rotate(-12deg)`;
-  await wait(30);f.classList.add('done');cv.style.transition='transform .95s cubic-bezier(.2,1.2,.35,1),opacity .3s';cv.style.opacity='1';cv.style.transform='none';
-  await wait(980);try{sfxPatan()}catch(e){}
-  await wait(500);f.classList.remove('done');await wait(200);cv.style.transition='none';
+  const sp=document.createElement('i');sp.className='spill';Object.assign(sp.style,{left:(bx.x+bx.w/2)+'px',top:(bx.y+bx.h/2)+'px'});f.appendChild(sp);
+  await wait(30);f.classList.add('done');cv.style.transition='transform .5s cubic-bezier(.3,1.25,.4,1),opacity .15s';cv.style.opacity='1';cv.style.transform='none';
+  await wait(470);try{sfxPatan()}catch(e){}cv.classList.add('land');
+  await wait(180);cv.style.transition='none';
   // 書き終えたときの動きを逆に再生
   const T0=performance.now(),END=S.END;let opened=false;
-  await new Promise(res=>{const tick=()=>{const t=performance.now()-T0,tt=Math.max(0,END-t);S.stateAt(tt);if(!opened&&tt<3300){opened=true;try{sfxPage()}catch(e){}}
-    if(tt<700)f.style.background=`rgba(10,9,9,${Math.max(0,tt-60)/640})`;t<END?requestAnimationFrame(tick):res()};requestAnimationFrame(tick)});
-  card.style.visibility='';await wait(30);f.remove();S.dispose();
+  // ひらく瞬間、ページのあいだから金色の光がこぼれる
+  await new Promise(res=>{const tick=()=>{const t=performance.now()-T0,tt=Math.max(0,END-t);S.stateAt(tt);if(!opened&&tt<780){opened=true;try{sfxPage()}catch(e){}}
+    const lo=tt>760?0:tt>330?(760-tt)/430:Math.max(0,(tt-60)/270);sp.style.opacity=String(lo);if(tt<330)f.classList.remove('done');
+    if(tt<300){const A=Math.max(0,tt-20)/280;f.style.background=`radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`}t<END?requestAnimationFrame(tick):res()};requestAnimationFrame(tick)});
+  card.style.visibility='';f.style.transition='opacity .22s';f.style.opacity='0';await wait(230);f.remove();S.dispose();
   const en=card.querySelector(`.ent[data-en="${n}"]`);if(en){en.classList.add('inkin');setTimeout(()=>en.classList.remove('inkin'),2000)}
 }
 function sfxPage(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime,n=A.createBuffer(1,A.sampleRate*.35,A.sampleRate),dd=n.getChannelData(0);for(let i=0;i<dd.length;i++){const u=i/dd.length;dd[i]=(Math.random()*2-1)*Math.sin(Math.PI*u)*(.6+.4*Math.sin(u*40))}

@@ -2527,3 +2527,6 @@ update announcements set body='交換日記のノートを「届ける」と、�
 
 -- ===== 届いたノートをひらく動き（2026-12-21）=====
 insert into announcements(key,title,body,at,pushed) values ('2026-12-21-open','届いたノートをひらく動きがつきました','友だちから返ってきたノートを開くと、金色のしおりの黒い本が届いてひらき、ページに近づいて文字が浮かびあがります。',now(),false) on conflict (key) do nothing;
+
+-- ===== 送る・ひらく動きを短く・光つきに（2026-12-21）=====
+update announcements set title='ノートを送る・ひらく動きを作り直しました', body='ノートを届けると、パタンと閉じた表紙に金の光が走り、光の筋を引いて次の人へ飛びます。届いたノートは、ひらくとページから金の光がこぼれます。どちらも約2秒にしました。' where key='2026-12-21-open';
