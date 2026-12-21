@@ -68,7 +68,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     gx.putImageData(id, 0, 0); gx.filter = 'blur(1.2px)'; gx.drawImage(gc, 0, 0); gx.filter = 'none';
   }
   const grainT = tex(gc, false); grainT.wrapS = grainT.wrapT = T.RepeatWrapping; grainT.repeat.set(2, 2);
-  const leather = new T.MeshPhysicalMaterial({ color: 0x070607, roughness: .64, bumpMap: grainT, bumpScale: 3, sheen: .18, sheenColor: new T.Color(0x2a2628), sheenRoughness: .55, specularIntensity: .8 });
+  const leather = new T.MeshPhysicalMaterial({ color: 0x141415, roughness: .64, bumpMap: grainT, bumpScale: 3, sheen: .18, sheenColor: new T.Color(0x2c2c2e), sheenRoughness: .55, specularIntensity: .8 });
   // 表紙：プロフィールの思い出の本と同じ（黒い革に輪の空押し＝凹みだけで色はつけない、左下に D U A R I）
   const FW = 1024, FH = Math.round(1024 * (BH + .09) / (BW + .07));
   const [fc, fx] = cv(FW, FH), [bc, bx] = cv(FW, FH); {
@@ -117,7 +117,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   }
   const LH = makeHalf(-1, lT), RH = makeHalf(1, rT);
   LH.g.position.z = HP; RH.g.position.z = HP; book.add(LH.g, RH.g);
-  const decal = new T.Mesh(new T.PlaneGeometry(BW + .05, BH + .07), new T.MeshPhysicalMaterial({ map: fT, color: 0x0d0c0d, roughness: .62, bumpMap: bT, bumpScale: 4, sheen: .18, sheenColor: new T.Color(0x2a2628), sheenRoughness: .55, specularIntensity: .8, emissive: 0xffffff, emissiveMap: emT, emissiveIntensity: .55, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const decal = new T.Mesh(new T.PlaneGeometry(BW + .05, BH + .07), new T.MeshPhysicalMaterial({ map: fT, color: 0x161617, roughness: .62, bumpMap: bT, bumpScale: 2.6, sheen: .18, sheenColor: new T.Color(0x2c2c2e), sheenRoughness: .55, specularIntensity: .8, emissive: 0xffffff, emissiveMap: emT, emissiveIntensity: .55, polygonOffset: true, polygonOffsetFactor: -2 }));
   decal.position.set(-(BW / 2 + .03), 0, -HP - .0015); decal.rotation.y = Math.PI; LH.g.add(decal);
   const ringT = new T.TextureLoader().load(ringUrl, t => { t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; }); const RA = 403 / 296, ringW = .7;
   const ring = new T.Mesh(new T.PlaneGeometry(ringW, ringW / RA), new T.MeshBasicMaterial({ map: ringT, transparent: true, toneMapped: false, color: 0xb3b3b3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
@@ -125,7 +125,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   // 背
   const SN = 24, spG = new T.PlaneGeometry(1, BH + .09, SN, 1), spP = spG.attributes.position, spY = [];
   for (let i = 0; i < spP.count; i++) spY.push([spP.getX(i) + .5, spP.getY(i)]);
-  const spine = mk(spG, new T.MeshPhysicalMaterial({ color: 0x070607, roughness: .6, bumpMap: grainT, bumpScale: 2, sheen: .25, side: T.DoubleSide })); book.add(spine);
+  const spine = mk(spG, new T.MeshPhysicalMaterial({ color: 0x141415, roughness: .6, bumpMap: grainT, bumpScale: 2, sheen: .25, side: T.DoubleSide })); book.add(spine);
   const spineShape = cz => { const A = cz * Math.PI; for (let i = 0; i < spP.count; i++) { const [u, y] = spY[i], a = u * A; spP.setXYZ(i, HP * Math.sin(a), y, HP - HP * Math.cos(a)); } spP.needsUpdate = true; spG.computeVertexNormals(); spine.visible = cz > .02; };
   // しおり
   const RN = 60, RL = BH + .62, RWD = .07;
@@ -213,7 +213,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     LH.shape(k); RH.shape(k); LH.g.rotation.y = cz * Math.PI; spineShape(cz); spine.scale.x = -1;
     book.position.set(-BW / 2 * cz, 0, -HP * (1 - a)); book.rotation.set(0, 0, 0); book.scale.setScalar(1);
     book.position.z += Math.sin(Math.PI * ss(3200, 3450, t)) * .03 + turn * .25;
-    pivot.rotation.set(.10 * turn, -.56 * turn, 0); pL.intensity = 4 * turn; pL2.intensity = 1.2 * turn; key.intensity = 40 * (1 - .75 * turn);
+    pivot.rotation.set(.10 * turn, -.56 * turn, 0); pL.intensity = 5 * turn; pL2.intensity = 1.5 * turn; key.intensity = 40 * (1 - .75 * turn);
     rib.material.opacity = ss(150, 500, t); rib.visible = t > 150; { let pts; if (t < 1300) pts = ribPose(0, cz, k); else { const sp = simTo(Math.min(t, 2700), k); const bl = eio(ss(2250, 2650, t)); if (bl > 0) { const rp = ribPose(1, cz, k); pts = sp.map((q, i) => q.map((v, j) => lerp(v, rp[i][j], bl))); } else pts = sp; } ribApply(pts); }
     stamp.visible = false; ring.visible = false;
     r.render(sc, cam);
