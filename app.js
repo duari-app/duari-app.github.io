@@ -1128,12 +1128,12 @@ function startWriting(){
   const {code,pages,d}=cur;if(!isHere(d)){enterPlace();return}cur.writing=true;app.classList.remove('fit');
   const today=dayOf(d,pages,bymd(d));const key='draft-'+code;let wx=ls.get('wx-'+code+'-'+ymd(),'');
   app.innerHTML=`<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="nbtn r" id="ws">届ける</button></div>
-   <div class="page"><div class="ph"><span>${esc(flag(baseCc(d)))} ${esc(jd(bymd(d)))}のページ</span><span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX).map(([k,v])=>`<button type="button" data-wx="${k}" aria-pressed="${wx===k}" aria-label="${v[0]}">${v[1]}</button>`).join('')}</span><span class="sp"></span><span id="cnt" style="font-weight:400;color:var(--sub)"></span></div>
-    <div class="ptopic">今日のお題：${esc(topicFor(code,today))}　<label style="white-space:nowrap"><input type="checkbox" id="ut" ${d.mode==='random'&&today===1?'checked':''}> このお題で書く</label></div>
-    ${TEST&&d.test?`<div class="tsel">テスト：<select id="asw">${(d.members||[]).map(id=>`<option value="${esc(id)}" ${id===(holderOf(d,pages[pages.length-1])||me)?'selected':''}>${esc(nameOf(id,d))}${id===me?'（あなた）':''}として書く</option>`).join('')}</select></div>`:''}<textarea class="ta" id="ta" maxlength="${LIMIT}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div class="phx" id="phx"></div></div>
+   <div class="page paper wpaper"><div class="ph"><span class="pd">${esc(jd(bymd(d)))}</span><span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX).map(([k,v])=>`<button type="button" data-wx="${k}" aria-pressed="${wx===k}" aria-label="${v[0]}">${v[1]}</button>`).join('')}</span><span class="sp"></span><span id="cnt" style="font-weight:400;color:var(--sub)"></span></div>
+    <div class="ptopic"><span class="tp">今日のお題：${esc(topicFor(code,today))}</span><label style="white-space:nowrap"><input type="checkbox" id="ut" ${d.mode==='random'&&today===1?'checked':''}> このお題で書く</label></div>
+    ${TEST&&d.test?`<div class="tsel">テスト<select id="asw">${(d.members||[]).map(id=>`<option value="${esc(id)}" ${id===(holderOf(d,pages[pages.length-1])||me)?'selected':''}>${esc(nameOf(id,d))}${id===me?'（あなた）':''}として書く</option>`).join('')}</select></div>`:''}<textarea class="ta" id="ta" maxlength="${LIMIT}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div class="phx" id="phx"></div></div>
    <p class="empty" style="padding:12px 4px;text-align:left;font-size:14px">${d.mode==='random'?'相手':'このノートの人'}にだけ${d.delivery==='slow'?'、8時間後に届きます。':'、すぐに届きます。'}届けたページは書き直せません。</p>
    <button class="btn" id="sd">書いて届ける</button>`;
-  const ta=$('#ta');ta.value=ls.get(key,'');
+  snapPaper(app);  const ta=$('#ta');ta.value=ls.get(key,'');
   cur.ph=cur.ph&&cur.ph.code===code?cur.ph:{code,back:null};
   const drawPh=()=>{const x=$('#phx');if(!x)return;const ph=cur.ph;
     if(ph.back){x.innerHTML=duo({back:ph.back},b=>URL.createObjectURL(b))+'<div class="phrow"><p>この写真も一緒に届きます。</p><button type="button" class="btn sub" id="ph1" style="width:auto;padding:0 14px">撮り直す</button><button type="button" class="btn sub" id="ph0" style="width:auto;padding:0 14px">やめる</button></div>'}
@@ -1151,7 +1151,7 @@ function startWriting(){
       let photo=null;if(cur.ph&&cur.ph.back){toast('写真を送っています…');photo=await upload(`pages/${cur.d.id}/${me}`,cur.ph.back)}
       const T=TEST&&cur.d.test;
       await rpc('write_page',{p_diary:cur.d.id,p_body:text.slice(0,LIMIT),p_weather:wx||null,p_topic:$('#ut')?.checked?topicFor(code,today):null,p_photo:photo,p_tz:myTz||null,p_cc:myCc||null,p_as:T?($('#asw')?.value||null):null,p_offset:TEST?TOFF:0});
-      ls.set(key,'');cur.ph=null;cur.writing=false;cur.pi=null;await sendFx(text);await cur.reload();
+      ls.set(key,'');cur.ph=null;cur.writing=false;cur.pi=null;await noteFx(text,{d:cur.d,writer:T?($('#asw')?.value||me):me,pages:cur.pages});await cur.reload();
     },e?.currentTarget);
   };
   $('#sd').onclick=send;$('#ws').onclick=send;
@@ -1204,6 +1204,49 @@ async function sealFxCss(text){
 async function sendFx(text){if(RM)return;
   const d=fxLayer(`<div class="fxc"><div class="fxp"><p>${esc(text.slice(0,120))}</p><i class="ink"></i></div></div><p class="fxt"><b>届けました</b><span>次の人の番です</span></p>`,'fxsend');
   await wait(30);d.classList.add('on');await wait(2350);d.classList.add('out');await wait(480);d.remove()}
+// ノートを書き終えたとき：書く画面の紙がそのままノートになり、しおりを挟んで閉じ、輪の印を押して次の人へ（2026-12-21 ユーザー決定 C）
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797838288').catch(e=>{fxn=null;throw e}));
+async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
+  try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
+  return sendFx(text)}
+function notePageCanvas(M,card,{gutter='left',head=null,lines=null,font=null}={}){
+  const r=card.getBoundingClientRect(),S=2,c=document.createElement('canvas');c.width=Math.round(r.width*S);c.height=Math.round(r.height*S);const x=c.getContext('2d');
+  const cs=getComputedStyle(card),g=parseFloat(cs.getPropertyValue('--g'))||28,rb=parseFloat(card.style.getPropertyValue('--rb'))||RB||24;
+  M.drawPaper(c,x,{g,rb,rt:g*3,scale:S,gutter});x.save();x.scale(S,S);
+  const pl=gutter==='left'?42:14,fam=getComputedStyle(document.body).fontFamily;
+  const hd=card.querySelector('.ph');const hy=hd?hd.offsetTop+hd.offsetHeight:g*3;
+  x.fillStyle='#2a2238';x.fillRect(pl,hy-2,r.width-pl-14,2);
+  x.textBaseline='alphabetic';
+  if(head){x.fillStyle='#7d1e2b';x.font=`700 14px ${fam}`;x.fillText(head,pl,hy-g/2+2)}
+  const tp=card.querySelector('.ptopic .tp');
+  if(!head&&hd){const pd=card.querySelector('.pd');if(pd){const q=pd.getBoundingClientRect();x.fillStyle='#7d1e2b';x.font=`700 14px ${fam}`;x.fillText(pd.textContent,q.left-r.left,q.top-r.top+q.height*.72)}
+    if(tp){const q=tp.getBoundingClientRect();x.fillStyle='#7a6a58';x.font=`400 13px ${fam}`;x.fillText(tp.textContent,q.left-r.left,q.top-r.top+q.height*.75)}}
+  if(lines){const ta=card.querySelector('textarea');const top=ta?ta.getBoundingClientRect().top-r.top:hy+g*(head?0:2);
+    x.fillStyle='#2a2238';x.font=font||`500 15px ${fam}`;const max=Math.floor((r.height-top)/g);
+    lines.slice(0,max).forEach((l,i)=>x.fillText(l,pl,top+i*g+rb-3));}
+  const im=card.querySelector('#phx img');if(im&&im.complete){const q=im.getBoundingClientRect();try{x.drawImage(im,q.left-r.left,q.top-r.top,q.width,q.height)}catch(e){}}
+  x.restore();return c}
+async function noteFx3d(M,card,text,o){
+  const W=innerWidth,H=innerHeight,r=card.getBoundingClientRect(),d=o.d;
+  const F=letterFonts(card);const lines=F?F.lines:[text];
+  const right=notePageCanvas(M,card,{lines,font:F&&F.body?F.body.font:null});
+  // 左のページ：前に書いた人の日記（読めるものだけ）
+  const op=ls.get('opened-'+(cur&&cur.code),{});const prev=(o.pages||[]).filter(p=>p.author!==o.writer&&!p.hidden&&(p.author===me||op[p.n]||cur.admin)).slice(-1)[0];
+  const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;const lx=lc.getContext('2d');M.drawPaper(lc,lx,{g:parseFloat(getComputedStyle(card).getPropertyValue('--g'))||28,rb:RB||24,rt:84,scale:2,gutter:'right'});
+  if(prev){lx.save();lx.scale(2,2);const fam=getComputedStyle(document.body).fontFamily;lx.fillStyle='#2a2238';lx.fillRect(14,82,r.width-56,2);lx.fillStyle='#7d1e2b';lx.font=`700 14px ${fam}`;lx.fillText(nameOf(prev.author,d),14,66);
+    lx.fillStyle='#2a2238';lx.font=(F&&F.body?F.body.font:`500 15px ${fam}`);const mw=r.width-56;const out=[];for(const para of String(prev.body||'').split('\n')){let l='';for(const ch of [...para]){if(lx.measureText(l+ch).width>mw&&l){out.push(l);l=ch}else l+=ch}out.push(l)}
+    out.slice(0,Math.floor((r.height-84)/28)).forEach((l,i)=>lx.fillText(l,14,84+i*28+(RB||24)-3));lx.restore()}
+  const next=holderOf(d,{author:o.writer})||o.writer;const mem=(d.members||[]).slice(0,6);
+  const f=fxLayer(`<div class="stg3"></div><div class="nfa">${mem.map(id=>`<span class="nfv${id===o.writer?' on':''}" data-id="${esc(id)}">${av(id,d)}<small>${esc(id===me?'あなた':nameOf(id,d))}</small></span>`).join('')}</div>
+    <p class="fxt"><b>${esc(next===me?'あなた':nameOf(next,d)+'さん')}に渡しました</b><span>次は、${esc(next===me?'あなた':nameOf(next,d)+'さん')}の番です</span></p>`,'fxnote fx3');
+  const tv=f.querySelector(`.nfv[data-id="${CSS.escape(next)}"]`);let target=null;if(tv){const q=tv.getBoundingClientRect();target={x:q.left+q.width/2,y:q.top+q.height/2-8}}
+  let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:r,right,left:lc,target})}catch(e){f.remove();throw e}
+  const wv=f.querySelector(`.nfv[data-id="${CSS.escape(o.writer)}"]`);let hit=false;
+  S.stateAt(0);card.style.visibility='hidden';
+  f.classList.add('on');
+  await S.run(t=>{f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-2400)/500)));if(t>3500&&!hit){hit=true;try{hap(2)}catch(e){}}
+    if(t>5200&&tv&&!tv.classList.contains('on')){wv&&wv.classList.remove('on');tv.classList.add('on');f.classList.add('done')}});
+  await wait(900);f.classList.add('out');await wait(450);S.dispose();f.remove();card.style.visibility=''}
 window.DuariFx={sealFx:(t,o)=>sealFx(t,o),sendFx:t=>sendFx(t)};
 async function openBook(btn,items,label,md){
   const img=btn.querySelector('img'),r=img.getBoundingClientRect(),m=+btn.dataset.k.split('-')[1];

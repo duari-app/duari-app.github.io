@@ -2518,3 +2518,6 @@ grant execute on function public.ask_bios() to authenticated;
 
 -- ===== 書くタブ＝デイリーレター（2026-12-21）=====
 insert into announcements(key,title,body,at,pushed) values ('2026-12-21-write','「書く」はデイリーレター専用になりました','下のまん中の「書く」を押すと、今日のデイリーレターの便せんがすぐ開きます。ホームのカードは読む専用です。ノートは「ノート」タブから書けます。',now(),false) on conflict (key) do nothing;
+
+-- ===== ノートの紙をそろえる・書き終えたときの動き（2026-12-21）=====
+insert into announcements(key,title,body,at,pushed) values ('2026-12-21-note','ノートを書き終えると、しおりを挟んで閉じるようになりました','交換日記のノートを「届ける」と、ページがそのまま革のノートになり、しおりを挟んで閉じ、Duariの輪の印を押して次の人に渡ります。読む画面と書く画面のノートも、同じクリーム色の紙と黒い革にそろえました。',now(),false) on conflict (key) do nothing;
