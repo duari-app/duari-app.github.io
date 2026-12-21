@@ -1186,7 +1186,7 @@ function startWriting(){
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
-let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797812000').catch(e=>{fx3d=null;throw e}));
+let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797885950').catch(e=>{fx3d=null;throw e}));
 async function sealFx(text,o={}){if(RM)return;
   try{const M=await Promise.race([loadFx3d(),wait(2500).then(()=>{throw 'slow'})]);return await sealFx3d(M,text,o)}catch(e){console.warn('fx3d',e)}
   if(o.card)o.card.style.visibility='hidden';
@@ -1201,17 +1201,32 @@ function letterFonts(card){if(!card)return null;const ta=card.querySelector('tex
   for(const ch of chs){if(ch==='\n'){lines.push(cur);cur='';top=null;continue}const sp=m.querySelectorAll('span')[k++];const t=sp.offsetTop;if(top!==null&&t>top+2){lines.push(cur);cur=''}top=t;cur+=ch}
   lines.push(cur);m.remove();return {date:dt?f(dt):null,body:f(ta),lines}}
 async function sealFx3d(M,text,o={}){
+  // 2026-12-21 ユーザー決定: 赤い封筒はやめ、三つ折りにした手紙へ、長押しでスタンプを押して封をして送る
   const W=innerWidth,H=innerHeight,n=new Date(),rc=o.card&&o.card.getBoundingClientRect();const LW=rc?rc.width:Math.min(W*.68,280);
-  const d=fxLayer(`<div class="stg3"></div><div class="wxb3"><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div>
+  const d=fxLayer(`<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div>
+   <p class="lhint">長押しで、封をする</p>
    <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal fx3'+(rc?' inpl':''));
-  const stg=d.querySelector('.stg3');let S;
+  const stg=d.querySelector('.stg3'),mv=d.querySelector('.lmv'),hint=d.querySelector('.lhint');let S;
   try{S=M.makeLetterScene(stg,{w:W,h:H,LW,LH:rc?rc.height:0,cx:rc?rc.left+rc.width/2-W/2:0,cy:rc?rc.top+rc.height/2-H/2:0,inplace:!!rc,fonts:rc?letterFonts(o.card):null,text:text.slice(0,200),dateLabel:o.date||`${n.getMonth()+1}月${n.getDate()}日`})}catch(e){d.remove();throw e}
   const wb=d.querySelector('.wxb3');wb.style.left=(W/2+S.tip.x)+'px';wb.style.top=(H/2+S.tip.y)+'px';
   const sp=d.querySelector('.stp2'),f=k=>{sp.style.setProperty('--fx',k%6);sp.style.setProperty('--fy',(k/6)|0)};f(0);
-  const play=(a,b,ms)=>new Promise(r=>{const t0=performance.now();const st=()=>{const u=Math.min(1,(performance.now()-t0)/ms);f(Math.round(a+(b-a)*u));u<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)});
-  d.classList.add('on');if(rc)requestAnimationFrame(()=>{o.card.style.visibility='hidden'});await S.run();await wait(120);
-  d.classList.add('stmp');await play(0,29,420);d.classList.add('hit');try{hap(2)}catch(e){}await wait(420);
-  await play(29,0,380);d.classList.add('done');await wait(1300);d.classList.add('out');await wait(520);S.dispose();d.remove()}
+  let fr=0,gen=0;const play=(b,ms)=>new Promise(r=>{const a=fr,t0=performance.now(),g=++gen;const st=()=>{if(g!==gen)return r();const u=Math.min(1,(performance.now()-t0)/ms);fr=Math.round(a+(b-a)*u);f(fr);u<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)});
+  d.classList.add('on');if(rc)requestAnimationFrame(()=>{o.card.style.visibility='hidden'});await S.run();
+  // 長押し：押すとスタンプが下り、ろうに当たったら押している間ぐっと沈む。途中で離すと持ち上がってやり直し
+  d.classList.add('stmp','ask');
+  await new Promise(res=>{let hold=false,hit=false,raf=0,t1=0,done=false;const HOLD=900;
+    const sink=now=>{if(!hold||done)return;const p=Math.min(1,(now-t1)/HOLD);d.style.setProperty('--p',p);
+      if(p>=1){done=true;res();return}raf=requestAnimationFrame(sink)};
+    const down=async e=>{if(done||hold)return;e.preventDefault();hold=true;hint.classList.add('off');d.style.setProperty('--p',0);
+      await play(29,Math.max(140,(29-fr)*14));if(!hold||done)return;
+      hit=true;d.classList.add('hit');try{hap(2)}catch(_){}sfxPatan();t1=performance.now();raf=requestAnimationFrame(sink)};
+    const up=async()=>{if(done||!hold)return;hold=false;cancelAnimationFrame(raf);d.style.setProperty('--p',0);
+      if(hit){hit=false;d.classList.remove('hit')}hint.classList.remove('off');await play(0,260)};
+    d.onpointerdown=down;d.onpointerup=up;d.onpointercancel=up;d.onpointerleave=up;d.oncontextmenu=e=>e.preventDefault()});
+  d.onpointerdown=d.onpointerup=d.onpointercancel=d.onpointerleave=null;
+  try{hap(3)}catch(_){}d.classList.remove('ask');d.classList.add('sealed');await play(0,380);d.classList.add('lift');await wait(380);
+  // 封をした手紙を、上へ送り出す
+  d.classList.add('send');await wait(620);d.classList.add('done');await wait(1300);d.classList.add('out');await wait(520);S.dispose();d.remove()}
 async function sealFxCss(text){
   const LW=Math.min(innerWidth*.7,260),LH=Math.round(LW*1.32),h=LH/3,t=esc(text.slice(0,200));
   const tx=o=>`<div class="tx" style="top:${-o}px;height:${LH}px"><span class="dt">${new Date().getMonth()+1}月${new Date().getDate()}日</span><p>${t}</p></div>`;
