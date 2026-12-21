@@ -1286,12 +1286,15 @@ async function noteFx3d(M,card,text,o){
 // 届いたノートをひらく（2026-12-21）：書き終えたときの逆。黒い本が届いて、横たわり、ひらいて、しおりが上がり、ページに近づく
 // よその場所の写真をそのまま描くと、canvas が「汚れて」3D のページが真っ黒になる（iPhoneで確認）。描いてよい写真か先に確かめる
 function imgSafe(im){try{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(im,0,0,1,1);x.getImageData(0,0,1,1);return true}catch(e){return false}}
-function paintCard(M,card,gutter){
+// 写真は crossOrigin で読み直して描く（Supabase の写真は CORS で読める）。読めなければ灰色の丸
+const corsImg=src=>new Promise(res=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;setTimeout(()=>res(null),1200)});
+async function paintCard(M,card,gutter){
+  const alt=new Map();await Promise.all([...card.querySelectorAll('img.av')].filter(a=>a.complete&&!imgSafe(a)).map(async a=>{const i=await corsImg(a.currentSrc||a.src);if(i&&imgSafe(i))alt.set(a,i)}));
   const r=card.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.round(r.width*2);c.height=Math.round(r.height*2);const x=c.getContext('2d');
   const cs=getComputedStyle(card),g=parseFloat(cs.getPropertyValue('--g'))||28,rt=parseFloat(cs.getPropertyValue('--rt'))||10;
   M.drawPaper(c,x,{g,rb:RB||24,rt,scale:2,gutter});x.save();x.scale(2,2);
   card.querySelectorAll('.av').forEach(a=>{const q=a.getBoundingClientRect(),cx=q.left-r.left+q.width/2,cy=q.top-r.top+q.height/2,rr=q.width/2;x.save();x.beginPath();x.arc(cx,cy,rr,0,7);x.clip();
-    if(a.tagName==='IMG'&&a.complete){if(imgSafe(a))try{x.drawImage(a,cx-rr,cy-rr,rr*2,rr*2)}catch(e){}else{x.fillStyle='#5a5560';x.fillRect(cx-rr,cy-rr,rr*2,rr*2)}}else{const st=getComputedStyle(a);x.fillStyle=st.backgroundColor;x.fillRect(cx-rr,cy-rr,rr*2,rr*2);x.fillStyle=st.color;x.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;x.textAlign='center';x.textBaseline='middle';x.fillText(a.textContent||'',cx,cy+1)}x.restore()});
+    if(a.tagName==='IMG'&&a.complete){const im=alt.get(a)||(imgSafe(a)?a:null);if(im)try{x.drawImage(im,cx-rr,cy-rr,rr*2,rr*2)}catch(e){}else{x.fillStyle='#5a5560';x.fillRect(cx-rr,cy-rr,rr*2,rr*2)}}else{const st=getComputedStyle(a);x.fillStyle=st.backgroundColor;x.fillRect(cx-rr,cy-rr,rr*2,rr*2);x.fillStyle=st.color;x.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;x.textAlign='center';x.textBaseline='middle';x.fillText(a.textContent||'',cx,cy+1)}x.restore()});
   x.textAlign='left';x.textBaseline='middle';
   const tw=document.createTreeWalker(card,NodeFilter.SHOW_TEXT);const rg=document.createRange();let nd;
   while(nd=tw.nextNode()){const pe=nd.parentElement;if(!pe||pe.closest('.av')||!nd.nodeValue.trim())continue;const st=getComputedStyle(pe);if(st.visibility==='hidden'||st.display==='none')continue;
@@ -1309,7 +1312,7 @@ async function openNoteFx(n,from,d){
     if(!en||en.getBoundingClientRect().bottom-c0.top<=cap)vw.scrollTop=0;else vw.scrollTop+=en.getBoundingClientRect().top-v0.top-12}
   r=card.getBoundingClientRect();
   const vb=(vw||card).getBoundingClientRect(),vt=Math.max(r.top,vb.top),vbt=Math.min(r.bottom,vb.bottom);
-  const full=paintCard(M,card,'left'),rh=Math.max(40,Math.min(vbt-vt,r.width*1.48)),rr={left:r.left,top:vt,width:r.width,height:rh,right:r.right,bottom:vt+rh};
+  const full=await paintCard(M,card,'left'),rh=Math.max(40,Math.min(vbt-vt,r.width*1.48)),rr={left:r.left,top:vt,width:r.width,height:rh,right:r.right,bottom:vt+rh};
   const right=document.createElement('canvas');right.width=full.width;right.height=Math.round(rh*2);right.getContext('2d').drawImage(full,0,-Math.round((vt-r.top)*2));
   const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;M.drawPaper(lc,lc.getContext('2d'),{g:28,rb:RB||24,rt:10,scale:2,gutter:'right'});
   const nm=from?(from===me?'あなた':nameOf(from,d)+'さん'):'';
