@@ -1211,7 +1211,7 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797880216').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797880691').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1290,14 +1290,17 @@ async function openNoteFx(n,from,d){
   await wait(30);f.classList.add('done');cv.style.transition='transform .5s cubic-bezier(.3,1.25,.4,1),opacity .15s';cv.style.opacity='1';cv.style.transform='none';
   await wait(470);try{sfxPatan()}catch(e){}cv.classList.add('land');
   await wait(180);cv.style.transition='none';
-  // 書き終えたときの動きを逆に再生
-  const T0=performance.now(),END=S.END;let opened=false;
-  // ひらく瞬間、ページのあいだから金色の光がこぼれる
-  await new Promise(res=>{const tick=()=>{const t=performance.now()-T0,tt=Math.max(0,END-t);S.stateAt(tt);if(!opened&&tt<780){opened=true;try{sfxPage()}catch(e){}}
-    const lo=tt>760?0:tt>330?(760-tt)/430:Math.max(0,(tt-60)/270);sp.style.opacity=String(lo);if(tt<330)f.classList.remove('done');
-    if(tt<300){const A=Math.max(0,tt-20)/280;f.style.background=`radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`}t<END?requestAnimationFrame(tick):res()};requestAnimationFrame(tick)});
-  card.style.visibility='';f.style.transition='opacity .22s';f.style.opacity='0';await wait(230);f.remove();S.dispose();
-  const en=card.querySelector(`.ent[data-en="${n}"]`);if(en){en.classList.add('inkin');setTimeout(()=>en.classList.remove('inkin'),2000)}
+  // 書き終えたときの動きを逆に再生して、本がひらいたところで止める
+  const T0=performance.now(),END=S.END,STOP=380;let opened=false;
+  await new Promise(res=>{const tick=()=>{const t=performance.now()-T0,tt=Math.max(STOP,END-t);S.stateAt(tt);if(!opened&&tt<780){opened=true;try{sfxPage()}catch(e){}}
+    sp.style.opacity=String(tt>760?0:(760-tt)/380);tt>STOP?requestAnimationFrame(tick):res()};requestAnimationFrame(tick)});
+  // 相手が書いた右のページが、そのまま本から浮かびあがって読む画面になる
+  const pb=S.pageBox(),sc=pb.w/rr.width;
+  Object.assign(card.style,{transformOrigin:'0 0',transition:'none',transform:`translate(${pb.x-rr.left}px,${pb.y-rr.top}px) scale(${sc})`,clipPath:`inset(0 0 ${r.height-rh}px 0 round 4px)`,visibility:'',position:'relative',zIndex:'9999',boxShadow:'0 20px 50px rgba(0,0,0,.6)'});
+  await wait(60);f.classList.remove('done');
+  card.style.transition='transform .55s cubic-bezier(.3,.9,.3,1),clip-path .55s cubic-bezier(.3,.9,.3,1),box-shadow .55s';card.style.transform='none';card.style.clipPath=`inset(0 0 0 0 round 4px)`;card.style.boxShadow='0 0 0 rgba(0,0,0,0)';
+  f.style.transition='opacity .45s';f.style.opacity='0';sp.style.opacity='0';
+  await wait(560);f.remove();S.dispose();Object.assign(card.style,{transform:'',transition:'',clipPath:'',position:'',zIndex:'',boxShadow:'',transformOrigin:''});
 }
 function sfxPage(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime,n=A.createBuffer(1,A.sampleRate*.35,A.sampleRate),dd=n.getChannelData(0);for(let i=0;i<dd.length;i++){const u=i/dd.length;dd[i]=(Math.random()*2-1)*Math.sin(Math.PI*u)*(.6+.4*Math.sin(u*40))}
   const s=A.createBufferSource();s.buffer=n;const bp=A.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=.7;const g=A.createGain();g.gain.value=.22;s.connect(bp).connect(g).connect(A.destination);s.start(t)}

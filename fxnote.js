@@ -233,5 +233,8 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const bookBox = () => { pivot.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(book), xs = [], ys = [];
     for (const X of [bb.min.x, bb.max.x]) for (const Y of [bb.min.y, bb.max.y]) for (const Z of [bb.min.z, bb.max.z]) { const v = new T.Vector3(X, Y, Z).project(cam); xs.push((v.x + 1) / 2 * w); ys.push((1 - v.y) / 2 * h); }
     return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
-  return { run, stateAt, END, dispose, bookBox, canvas: r.domElement };
+  const pageBox = () => { pivot.updateMatrixWorld(true); const pw = BW - .03, ph = BH - .05, xs = [], ys = [];
+    for (const X of [0, pw]) for (const Y of [-ph / 2, ph / 2]) { const v = RH.g.localToWorld(new T.Vector3(X, Y, 0)).project(cam); xs.push((v.x + 1) / 2 * w); ys.push((1 - v.y) / 2 * h); }
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+  return { run, stateAt, END, dispose, bookBox, pageBox, canvas: r.domElement };
 }
