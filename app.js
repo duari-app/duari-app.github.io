@@ -269,19 +269,23 @@ function rowOf(code){
 function drawShelf(){
   if(view!=='shelf')return;
   const pins=ls.get('pins',[]);
-  let codes=Object.keys(info).filter(c=>!info[c].d.place);
+  // まだ相手がいないノートは一覧に並べず、下に1行でまとめる（2026-12-21 ユーザー「邪魔」）
+  const waitC=Object.keys(info).filter(c=>{const d=info[c].d;return !d.place&&!d.closed&&d.mode!=='solo'&&(d.members||[]).length<2});
+  let codes=Object.keys(info).filter(c=>!info[c].d.place&&!waitC.includes(c));
   const cnt=k=>codes.filter(c=>info[c].d.mode===k).length;
   if(filter!=='all')codes=codes.filter(c=>info[c].d.mode===filter);
   if(query){const qq=query.toLowerCase();codes=codes.filter(c=>{const d=info[c].d;return [d.gname,...(d.members||[]).map(id=>nameOf(id,d))].some(s=>String(s||'').toLowerCase().includes(qq))})}
   const t=c=>info[c].last?.at||info[c].d.created||0;
   codes.sort((a,b)=>(pins.includes(b)-pins.includes(a))||(t(b)-t(a)));
   const gos=codes.filter(c=>info[c].go),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),sol=codes.filter(c=>info[c].d.mode==='solo'&&!gos.includes(c)&&!done.includes(c)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c)&&!sol.includes(c));
-  const all=Object.keys(info).filter(c=>!info[c].d.place).length;
+  const all=Object.keys(info).filter(c=>!info[c].d.place&&!waitC.includes(c)).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
   $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
    <div class="card"><h3>合言葉をもらった人</h3><p>6文字の合言葉で参加します。</p><input type="text" id="jc2" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin2">参加する</button></div>`
    :(all>3?`<div class="chips" role="tablist">${[['all','すべて',all],['pair','2人',cnt('pair')],['group','グループ',cnt('group')],['random','知らない人',cnt('random')],...(cnt('solo')?[['solo','1人',cnt('solo')]]:[])].map(([k,l,n])=>`<button role="tab" data-f="${k}" class="${filter===k?'on':''}" aria-selected="${filter===k}">${l} ${n}</button>`).join('')}</div>`:'')
-   +(grp('あなたの番',gos)+grp('相手の番',rest)+grp('今日は書きました',sol)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>');
+   +(all?(grp('あなたの番',gos)+grp('相手の番',rest)+grp('今日は書きました',sol)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>'):'')
+   +(waitC.length?`<button class="hmore" id="bWait" style="display:block;width:100%;margin-top:14px;border:0;background:none;color:var(--sub);font:inherit;text-align:center">相手を待っているノート ${waitC.length}冊</button>`:'');
+  $('#bWait')&&($('#bWait').onclick=()=>sheet([{hint:'まだ相手が参加していないノートです。合言葉を相手に送ると参加できます'},...waitC.map(c=>{const d=info[c].d;return {label:d.mode==='random'?'知らない人：相手を探しています':`${d.mode==='group'?'グループ「'+(d.gname||'グループ')+'」':'2人'}・合言葉 ${d.code||c}`,go:()=>location.hash='d-'+c}})]));
   $('#list').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;drawShelf()});
   $('#bJoin2')&&($('#bJoin2').onclick=e=>joinByCode($('#jc2').value,e.currentTarget));
   tabs('shelf');
