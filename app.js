@@ -1254,7 +1254,7 @@ function notePageCanvas(M,card,{gutter='left',head=null,lines=null,font=null}={}
   if(lines){const ta=card.querySelector('textarea');const top=ta?ta.getBoundingClientRect().top-r.top:hy+g*(head?0:2);
     x.fillStyle='#2a2238';x.font=font||`500 15px ${fam}`;const max=Math.floor((r.height-top)/g);
     lines.slice(0,max).forEach((l,i)=>x.fillText(l,pl,top+i*g+rb-3));}
-  const im=card.querySelector('#phx img');if(im&&im.complete){const q=im.getBoundingClientRect();try{x.drawImage(im,q.left-r.left,q.top-r.top,q.width,q.height)}catch(e){}}
+  const im=card.querySelector('#phx img');if(im&&im.complete&&imgSafe(im)){const q=im.getBoundingClientRect();try{x.drawImage(im,q.left-r.left,q.top-r.top,q.width,q.height)}catch(e){}}
   x.restore();return c}
 async function noteFx3d(M,card,text,o){
   const W=innerWidth,H=innerHeight,r=card.getBoundingClientRect(),d=o.d;
@@ -1284,12 +1284,14 @@ async function noteFx3d(M,card,text,o){
   await wait(500);if(tv){wv&&wv.classList.remove('on');tv.classList.add('on','got')}f.classList.add('done');
   await wait(850);f.classList.add('out');await wait(380);S.dispose();f.remove();card.style.visibility=''}
 // 届いたノートをひらく（2026-12-21）：書き終えたときの逆。黒い本が届いて、横たわり、ひらいて、しおりが上がり、ページに近づく
+// よその場所の写真をそのまま描くと、canvas が「汚れて」3D のページが真っ黒になる（iPhoneで確認）。描いてよい写真か先に確かめる
+function imgSafe(im){try{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(im,0,0,1,1);x.getImageData(0,0,1,1);return true}catch(e){return false}}
 function paintCard(M,card,gutter){
   const r=card.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.round(r.width*2);c.height=Math.round(r.height*2);const x=c.getContext('2d');
   const cs=getComputedStyle(card),g=parseFloat(cs.getPropertyValue('--g'))||28,rt=parseFloat(cs.getPropertyValue('--rt'))||10;
   M.drawPaper(c,x,{g,rb:RB||24,rt,scale:2,gutter});x.save();x.scale(2,2);
   card.querySelectorAll('.av').forEach(a=>{const q=a.getBoundingClientRect(),cx=q.left-r.left+q.width/2,cy=q.top-r.top+q.height/2,rr=q.width/2;x.save();x.beginPath();x.arc(cx,cy,rr,0,7);x.clip();
-    if(a.tagName==='IMG'&&a.complete){try{x.drawImage(a,cx-rr,cy-rr,rr*2,rr*2)}catch(e){}}else{const st=getComputedStyle(a);x.fillStyle=st.backgroundColor;x.fillRect(cx-rr,cy-rr,rr*2,rr*2);x.fillStyle=st.color;x.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;x.textAlign='center';x.textBaseline='middle';x.fillText(a.textContent||'',cx,cy+1)}x.restore()});
+    if(a.tagName==='IMG'&&a.complete){if(imgSafe(a))try{x.drawImage(a,cx-rr,cy-rr,rr*2,rr*2)}catch(e){}else{x.fillStyle='#5a5560';x.fillRect(cx-rr,cy-rr,rr*2,rr*2)}}else{const st=getComputedStyle(a);x.fillStyle=st.backgroundColor;x.fillRect(cx-rr,cy-rr,rr*2,rr*2);x.fillStyle=st.color;x.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;x.textAlign='center';x.textBaseline='middle';x.fillText(a.textContent||'',cx,cy+1)}x.restore()});
   x.textAlign='left';x.textBaseline='middle';
   const tw=document.createTreeWalker(card,NodeFilter.SHOW_TEXT);const rg=document.createRange();let nd;
   while(nd=tw.nextNode()){const pe=nd.parentElement;if(!pe||pe.closest('.av')||!nd.nodeValue.trim())continue;const st=getComputedStyle(pe);if(st.visibility==='hidden'||st.display==='none')continue;
