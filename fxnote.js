@@ -69,11 +69,21 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   }
   const grainT = tex(gc, false); grainT.wrapS = grainT.wrapT = T.RepeatWrapping; grainT.repeat.set(2, 2);
   const leather = new T.MeshPhysicalMaterial({ color: 0x070607, roughness: .64, bumpMap: grainT, bumpScale: 3, sheen: .18, sheenColor: new T.Color(0x2a2628), sheenRoughness: .55, specularIntensity: .8 });
-  // 表紙の縫い目と DUARI
+  // 表紙：思い出の本と同じ（黒地に輪の型押し、左下に DUARI）
   const [fc, fx] = cv(1024, Math.round(1024 * (BH + .09) / (BW + .07))); {
-    const FH = fc.height; fx.strokeStyle = 'rgba(0,0,0,.55)'; fx.lineWidth = 5; fx.strokeRect(34, 34, 1024 - 68, FH - 68);
-    fx.strokeStyle = 'rgba(110,100,96,.55)'; fx.setLineDash([16, 10]); fx.lineWidth = 3.5; fx.strokeRect(50, 50, 1024 - 100, FH - 100); fx.setLineDash([]);
-    fx.fillStyle = 'rgba(120,112,108,.55)'; fx.font = '800 34px "Hiragino Sans","Noto Sans JP",sans-serif'; try { fx.letterSpacing = '10px'; } catch (_) {} fx.fillText('DUARI', 96, FH - 104);
+    const FH = fc.height;
+    fx.fillStyle = 'rgba(205,198,192,.9)'; fx.font = '800 30px "Hiragino Sans","Noto Sans JP",sans-serif'; try { fx.letterSpacing = '9px'; } catch (_) {} fx.fillText('DUARI', 92, FH - 120);
+    const im = new Image(); im.onload = () => {
+      const rw = 1024 * .56, rh = rw * im.height / im.width, x0 = (1024 - rw) / 2, y0 = FH * .43 - rh / 2;
+      const [mc, mx] = cv(1024, FH); mx.drawImage(im, x0, y0, rw, rh);
+      // 黒い輪：元の輪の明るさを、黒い革の上のつやのある型押しに置きかえる
+      const id = mx.getImageData(0, 0, 1024, FH), D = id.data;
+      for (let q = 0; q < D.length; q += 4) { if (!D[q + 3]) continue; const L = (.3 * D[q] + .59 * D[q + 1] + .11 * D[q + 2]) / 255, v = 3 + Math.pow(L, 2.2) * 60; D[q] = v; D[q + 1] = v * .97; D[q + 2] = v * .96; }
+      mx.putImageData(id, 0, 0);
+      fx.save(); fx.filter = 'blur(5px)'; fx.globalAlpha = .85; fx.drawImage(mc, 4, 7); fx.restore();
+      fx.save(); fx.globalCompositeOperation = 'source-over'; fx.drawImage(mc, 0, 0); fx.restore();
+      fT.needsUpdate = true;
+    }; im.src = ringUrl;
   }
   const fT = tex(fc);
 
@@ -107,7 +117,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   }
   const LH = makeHalf(-1, lT), RH = makeHalf(1, rT);
   LH.g.position.z = HP; RH.g.position.z = HP; book.add(LH.g, RH.g);
-  const decal = new T.Mesh(new T.PlaneGeometry(BW + .05, BH + .07), new T.MeshStandardMaterial({ map: fT, transparent: true, roughness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const decal = new T.Mesh(new T.PlaneGeometry(BW + .05, BH + .07), new T.MeshLambertMaterial({ map: fT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   decal.position.set(BW / 2 + .03, 0, -HP - .0015); decal.rotation.y = Math.PI; RH.g.add(decal);
   const ringT = new T.TextureLoader().load(ringUrl, t => { t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; }); const RA = 403 / 296, ringW = .7;
   const ring = new T.Mesh(new T.PlaneGeometry(ringW, ringW / RA), new T.MeshBasicMaterial({ map: ringT, transparent: true, toneMapped: false, color: 0xb3b3b3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
@@ -118,10 +128,10 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const spine = mk(spG, new T.MeshPhysicalMaterial({ color: 0x070607, roughness: .6, bumpMap: grainT, bumpScale: 2, sheen: .25, side: T.DoubleSide })); book.add(spine);
   const spineShape = cz => { const A = cz * Math.PI; for (let i = 0; i < spP.count; i++) { const [u, y] = spY[i], a = u * A; spP.setXYZ(i, HP * Math.sin(a), y, HP - HP * Math.cos(a)); } spP.needsUpdate = true; spG.computeVertexNormals(); spine.visible = cz > .02; };
   // しおり
-  const RN = 60, RL = BH + .5, RWD = .058;
+  const RN = 60, RL = BH + .62, RWD = .095;
   const [ac, ax] = cv(32, 256); ax.fillStyle = '#fff'; ax.fillRect(0, 0, 32, 256); ax.fillStyle = '#000'; ax.beginPath(); ax.moveTo(0, 256); ax.lineTo(16, 232); ax.lineTo(32, 256); ax.fill();
   const ribG = new T.PlaneGeometry(RWD, 1, 1, RN), ribP = ribG.attributes.position;
-  const rib = mk(ribG, new T.MeshPhysicalMaterial({ color: 0x4e0f1b, roughness: .4, sheen: .2, sheenColor: new T.Color(0x7a2a36), side: T.DoubleSide, alphaMap: tex(ac, false), alphaTest: .5 })); book.add(rib);
+  const rib = mk(ribG, new T.MeshPhysicalMaterial({ color: 0x9a1f30, roughness: .38, sheen: .5, sheenColor: new T.Color(0xd2475a), emissive: 0x2a0509, side: T.DoubleSide, alphaMap: tex(ac, false), alphaTest: .5 })); book.add(rib);
   const anchor = [.02, BH / 2 - .02];
   const ribPose = (b, cz, k) => {
     const pts = [], d0 = [-.42, -1], n0 = Math.hypot(...d0);
@@ -129,7 +139,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
       const s = i / RN * RL; let x = lerp(anchor[0] + d0[0] / n0 * s, anchor[0] + .03 + Math.sin(s * 3) * .006, eio(b)), y = lerp(anchor[1] + d0[1] / n0 * s, anchor[1] - s, eio(b)), z;
       if (y > -BH / 2 + .02 && Math.abs(x) < BW) z = ptop(Math.min(1, Math.abs(x) / (BW - .03)), k) + .004;
       else { const o = Math.max(0, -BH / 2 + .02 - y); z = cz < .01 ? Math.max(.004, ptop(Math.min(1, Math.abs(x) / (BW - .03)), k) - o * 1.7) : Math.max(.004, HP - o * 1.7); y = -BH / 2 + .02 - o * .62; }
-      z += Math.sin(Math.PI * cl(b)) * .38 * Math.pow(s / RL, .8); pts.push([x, y, z]);
+      z += Math.sin(Math.PI * cl(b)) * .62 * Math.pow(s / RL, .8); pts.push([x, y, z]);
     }
     return pts;
   };
@@ -158,26 +168,24 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const D1 = dist * Math.max(1.05, (2 * BW + .4) / (w * U * .94)), TILT = .42;
   const setCam = (look, D, tilt) => { cam.position.set(look.x, look.y - D * Math.sin(tilt), look.z + D * Math.cos(tilt)); cam.up.set(0, 1, 0); cam.lookAt(look); cam.updateMatrixWorld(); };
   const toWorld = (px, py, along) => { const v = new T.Vector3((px / w) * 2 - 1, -(py / h) * 2 + 1, .5).unproject(cam); const d = v.sub(cam.position).normalize(); return cam.position.clone().add(d.multiplyScalar(along)); };
-  const END = 5600;
+  const END = 4900;
   const stateAt = t => {
-    const a = eio(seg(t, 120, 1150)), push = ss(2750, 3300, t) * (1 - ss(4000, 4600, t));
-    const look = P0.clone().lerp(P1, a), D = lerp(dist, D1, a) * (1 - .16 * push);
-    setCam(look, D, TILT * a);
+    // 0-1150 引く／1300-2400 しおりを高く持ち上げて挟む／2500-3300 パタンと閉じる／3700-4500 次の人へ
+    const a = eio(seg(t, 120, 1150));
+    const ribZ = ss(1250, 1700, t) * (1 - ss(2300, 2800, t)), hold = ss(3150, 3500, t) * (1 - ss(3800, 4200, t));
+    const look = P0.clone().lerp(P1, a); look.y -= ribZ * BH * .04;
+    const D = lerp(dist, D1, a) * (1 - .12 * hold);
+    setCam(look, D, TILT * a + .12 * ribZ);
     tableM.opacity = ss(60, 650, t);
-    const cz = eio(ss(1900, 2700, t)), k = cz > 0 ? 1 - Math.pow(cz, .6) : ss(150, 1000, t);
+    const cz = eio(ss(2500, 3300, t)), k = cz > 0 ? 1 - Math.pow(cz, .6) : ss(150, 1000, t);
     LH.shape(k); RH.shape(k); RH.g.rotation.y = -cz * Math.PI; spineShape(cz);
     book.position.set(BW / 2 * cz, 0, -HP * (1 - a)); book.rotation.set(0, 0, 0); book.scale.setScalar(1);
-    rib.visible = t > 900; ribApply(ribPose(ss(1150, 1850, t), cz, k));
-    // スタンプ
-    const top = 2 * HP + book.position.z, cxw = 0, cyw = BH * .06;
-    const far = new T.Vector3(2.9, .9, 1.2), hov = new T.Vector3(cxw, cyw, top + .35), dn = new T.Vector3(cxw, cyw, top - .012);
-    const sIn = eio(ss(2800, 3450, t)), sOut = eio(ss(3870, 4500, t)); let sp;
-    if (t < 3450) sp = far.clone().lerp(hov, sIn); else if (t < 3750) sp = hov.clone().lerp(dn, eio(ss(3450, 3550, t))); else if (t < 3870) sp = dn.clone().lerp(hov, eio(ss(3750, 3870, t))); else sp = hov.clone().lerp(far, sOut);
-    stamp.visible = t > 2750 && sOut < .999; stamp.position.copy(sp); const tl = (1 - sIn) * .5 + sOut * .5; stamp.rotation.set(-tl * .15, tl * .75, 0);
-    const press = ss(3450, 3570, t) - ss(3750, 3870, t); book.position.z -= press * .018;
-    ring.visible = t > 3850; ring.material.color.setScalar(.7 + .3 * ss(3850, 4100, t) * (1 - ss(4100, 4700, t)));
+    // 閉じた瞬間に小さく弾む
+    book.position.z += Math.sin(Math.PI * ss(3200, 3450, t)) * .03;
+    rib.visible = t > 1150; ribApply(ribPose(ss(1300, 2400, t), cz, k));
+    stamp.visible = false; ring.visible = false;
     // 次の人へ
-    const dp = eio(ss(4650, 5400, t));
+    const dp = eio(ss(3700, 4500, t));
     if (dp > 0 && target) { const tg = toWorld(target.x, target.y, D * .78); book.position.lerp(tg, dp); book.position.z += Math.sin(Math.PI * dp) * .6; book.scale.setScalar(Math.max(.0001, 1 - dp * .9)); book.rotation.z = dp * .35; book.rotation.x = -dp * .25; }
     const cs = dp < .12; if (book.__cs !== cs) { book.__cs = cs; book.traverse(o => { if (o.isMesh) o.castShadow = cs; }); }
     if (dp >= .985) book.scale.setScalar(.0001);
