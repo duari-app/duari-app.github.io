@@ -1194,7 +1194,7 @@ function startWriting(){
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
-let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797885950').catch(e=>{fx3d=null;throw e}));
+let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797886683').catch(e=>{fx3d=null;throw e}));
 async function sealFx(text,o={}){if(RM)return;
   try{const M=await Promise.race([loadFx3d(),wait(2500).then(()=>{throw 'slow'})]);return await sealFx3d(M,text,o)}catch(e){console.warn('fx3d',e)}
   if(o.card)o.card.style.visibility='hidden';
@@ -1209,9 +1209,9 @@ function letterFonts(card){if(!card)return null;const ta=card.querySelector('tex
   for(const ch of chs){if(ch==='\n'){lines.push(cur);cur='';top=null;continue}const sp=m.querySelectorAll('span')[k++];const t=sp.offsetTop;if(top!==null&&t>top+2){lines.push(cur);cur=''}top=t;cur+=ch}
   lines.push(cur);m.remove();return {date:dt?f(dt):null,body:f(ta),lines}}
 async function sealFx3d(M,text,o={}){
-  // 2026-12-21 ユーザー決定: 赤い封筒はやめ、三つ折りにした手紙へ、長押しでスタンプを押して封をして送る
+  // 2026-12-21 ユーザー決定: 封筒は赤をやめクリーム色の紙。閉じ口に先にロウを垂らしておき、長押しでスタンプを押して封をして送る
   const W=innerWidth,H=innerHeight,n=new Date(),rc=o.card&&o.card.getBoundingClientRect();const LW=rc?rc.width:Math.min(W*.68,280);
-  const d=fxLayer(`<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div>
+  const d=fxLayer(`<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="wax-m.webp" alt=""><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div>
    <p class="lhint">長押しで、封をする</p>
    <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal fx3'+(rc?' inpl':''));
   const stg=d.querySelector('.stg3'),mv=d.querySelector('.lmv'),hint=d.querySelector('.lhint');let S;
@@ -1219,7 +1219,7 @@ async function sealFx3d(M,text,o={}){
   const wb=d.querySelector('.wxb3');wb.style.left=(W/2+S.tip.x)+'px';wb.style.top=(H/2+S.tip.y)+'px';
   const sp=d.querySelector('.stp2'),f=k=>{sp.style.setProperty('--fx',k%6);sp.style.setProperty('--fy',(k/6)|0)};f(0);
   let fr=0,gen=0;const play=(b,ms)=>new Promise(r=>{const a=fr,t0=performance.now(),g=++gen;const st=()=>{if(g!==gen)return r();const u=Math.min(1,(performance.now()-t0)/ms);fr=Math.round(a+(b-a)*u);f(fr);u<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)});
-  d.classList.add('on');if(rc)requestAnimationFrame(()=>{o.card.style.visibility='hidden'});await S.run();
+  d.classList.add('on');if(rc)requestAnimationFrame(()=>{o.card.style.visibility='hidden'});await S.run();d.classList.add('drip');await wait(380);
   // 長押し：押すとスタンプが下り、ろうに当たったら押している間ぐっと沈む。途中で離すと持ち上がってやり直し
   d.classList.add('stmp','ask');
   await new Promise(res=>{let hold=false,hit=false,raf=0,t1=0,done=false;const HOLD=900;
