@@ -112,31 +112,36 @@ function live(specs,cb){
 
 /* ---------- small ui ---------- */
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
-function ask(html,yes='はい',o={}){return new Promise(r=>{$('#dlgMsg').innerHTML=html;$('#dlgOpts').innerHTML=o.opts||'';$('#dlgYes').textContent=yes;$('#dlgYes').className=o.red?'red':'';$('#dlgNo').hidden=!!o.single;$('#dlg').classList.add('on');$('#dlgYes').focus();
+function ask(html,yes='はい',o={}){return new Promise(r=>{$('#dlgMsg').innerHTML=html;$('#dlgOpts').innerHTML=o.opts||'';$('#dlgYes').textContent=yes;$('#dlgYes').className=o.red?'red':'';$('#dlgNo').hidden=!!o.single;$('#dlg').classList.add('on');$('#dlgYes').focus();layer($('#dlg'),()=>done(o.single?true:false),()=>$('#dlg').classList.contains('on'));
   const done=v=>{$('#dlg').classList.remove('on');r(v)};$('#dlgYes').onclick=()=>{if(o.check&&!o.check())return;done(true)};$('#dlgNo').onclick=()=>done(false)})}
 const explain=html=>ask(html,'わかった',{single:true});
 function sheet(items){
   $('#sheetBox').innerHTML=`<div class="grp">${items.map((x,i)=>x.html?`<div class="shd">${x.html}</div>`:x.hint?`<div class="hint">${esc(x.hint)}</div>`:`<button data-i="${i}" class="${x.red?'red':''}">${esc(x.label)}</button>`).join('')}</div><button id="shNo">とじる</button>`;
   $('#sheet').classList.add('on');
-  const close=()=>$('#sheet').classList.remove('on');
+  const close=()=>$('#sheet').classList.remove('on');layer($('#sheet'),close,()=>$('#sheet').classList.contains('on'));
   $('#shNo').onclick=close;$('#sheet').onclick=e=>{if(e.target.id==='sheet')close()};
   $('#sheetBox').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{close();items[+b.dataset.i].go()});
 }
 // 重ねて開く画面（2026-12-21）：iPhoneの「左端から右へスワイプ」（戻る）で、アプリ全体を戻さずにその画面だけを閉じる。
 // 開くときに同じURLの履歴を1つ足し、戻る操作が来たら画面を閉じる。ボタンなどで閉じたときは、足した履歴を戻しておく。
-const LAYERS=[];let layerSelfBack=0;
-function layer(el,close){
+const LAYERS=[];let layerSelfBack=0,layerSeq=0;
+// 下からのメニュー（#sheet）と確認の小窓（#dlg）は、消さずに .on を付け外しする画面なので、on() で開いているかを見る（2026-12-21）
+function layer(el,close,on){
   const old=el.id&&LAYERS.find(x=>x.el.id===el.id);
-  if(old){old.el=el;old.close=close;return}
-  const id='L'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  LAYERS.push({id,el,close});
-  try{history.pushState({layer:id},'',location.href)}catch(e){}
+  if(old){old.el=el;old.close=close;old.on=on;return}
+  const id='L'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),seq=++layerSeq;
+  LAYERS.push({id,seq,el,close,on});
+  if(on&&!el._lo){el._lo=1;new MutationObserver(layerGone).observe(el,{attributes:true,attributeFilter:['class']})}
+  try{history.pushState({layer:id,seq},'',location.href)}catch(e){}
 }
-new MutationObserver(()=>{for(let i=LAYERS.length-1;i>=0;i--){const L=LAYERS[i];if(L.el.isConnected)continue;LAYERS.splice(i,1);if(history.state&&history.state.layer===L.id){layerSelfBack++;history.back()}}}).observe(document.body,{childList:true});
+function layerGone(){for(let i=LAYERS.length-1;i>=0;i--){const L=LAYERS[i];if(L.on?L.on():L.el.isConnected)continue;LAYERS.splice(i,1);if(history.state&&history.state.layer===L.id){layerSelfBack++;history.back()}}}
+new MutationObserver(layerGone).observe(document.body,{childList:true});
 window.addEventListener('popstate',e=>{
   if(layerSelfBack){layerSelfBack--;return}
-  const want=e.state&&e.state.layer;
-  for(let i=LAYERS.length-1;i>=0;i--){const L=LAYERS[i];if(L.id===want)break;LAYERS.splice(i,1);if(L.el.isConnected)L.close()}
+  const st=e.state||{},seq=st.seq||0;
+  for(let i=LAYERS.length-1;i>=0;i--){const L=LAYERS[i];if(L.seq<=seq)continue;LAYERS.splice(i,1);if(L.on?L.on():L.el.isConnected)L.close()}
+  // 閉じたあとに残った古い履歴（もう開いていない画面のもの）に戻ったときは、もう1つ戻して空振りをなくす
+  if(st.layer&&!LAYERS.some(L=>L.id===st.layer)){layerSelfBack++;history.back()}
 });
 function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
 const TN='ホーム';
@@ -626,7 +631,10 @@ async function openLetter(x,onClose){
   document.getElementById('lt')?.remove();
   const el=document.createElement('div');el.id='lt';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','デイリーレター');
   let th={reactions:[],comments:[]},changed=false;
-  const close=()=>{el.classList.remove('on');setTimeout(()=>el.remove(),300);if(changed&&onClose)onClose()};
+  // iPhoneでキーボードが出たら、見えている範囲に画面を合わせて、下のコメント欄が隠れないようにする（2026-12-21）
+  const vv=window.visualViewport;const fit=()=>{if(!vv)return;el.style.top=vv.offsetTop+'px';el.style.bottom=Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px'};
+  if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
+  const close=()=>{if(vv){vv.removeEventListener('resize',fit);vv.removeEventListener('scroll',fit)}el.classList.remove('on');setTimeout(()=>el.remove(),300);if(changed&&onClose)onClose()};
   layer(el,close);document.body.appendChild(el);
   const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>cnt[r.kind]=(cnt[r.kind]||0)+1);
     const keepV=el.querySelector('#ltIn')?.value||'';
@@ -794,7 +802,7 @@ function authGate(sess){
        <input type="text" inputmode="email" autocomplete="${mode==='new'?'email':'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
        <input type="password" autocomplete="${mode==='new'?'new-password':'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
        ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p><button class="btn" id="gGo">つくる</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div>'}
-       ${IOS_BROWSER?'<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>':''}</div>`;
+       ${!had&&mode==='new'?'<p class="gn">前からDuariを使っている人へ：前に使っていたのと同じところ（ホーム画面のアイコンなど）から開いて「アカウントをつくる」を押すと、それまでの記録がそのまま引き継がれます。</p>':''}${IOS_BROWSER?'<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>':''}</div>`;
       el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{em0=$('#gEm').value.trim();mode=b.dataset.m;draw()});
       const busy=async(btn,fn)=>{btn.disabled=true;try{await fn()}catch(e){toast(typeof e==='string'?e:'うまくいきませんでした。少し待ってもう一度どうぞ')}btn.disabled=false};
       $('#gGo').onclick=e=>busy(e.currentTarget,async()=>{
