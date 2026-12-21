@@ -38,7 +38,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
 
   // 単位：ページの幅を 1.55 とする。画面の px は U をかけて変換する
   const BW = 1.55, U = (BW - .03) / rect.width, BH = rect.height * U + .05, CT = .05, PD = .12, HP = CT + PD;
-  const fov = 30, dist = (h / 2) * U / Math.tan(fov * Math.PI / 360);
+  const fov = 30; let dist = (h / 2) * U / Math.tan(fov * Math.PI / 360);
   const cam = new T.PerspectiveCamera(fov, w / h, .05, 100);
   const key = new T.SpotLight(0xfff6ee, 40, 0, .72, 1, 1.5); key.position.set(-2.4, 2.6, 7.4); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0003; key.shadow.normalBias = .01; key.shadow.radius = 5; sc.add(key, key.target);
@@ -136,7 +136,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const RN = 60, RL = BH + .62, RWD = .07;
   const [ac, ax] = cv(32, 256); ax.fillStyle = '#fff'; ax.fillRect(0, 0, 32, 256); ax.fillStyle = '#000'; ax.beginPath(); ax.moveTo(0, 256); ax.lineTo(16, 232); ax.lineTo(32, 256); ax.fill();
   const ribG = new T.PlaneGeometry(RWD, 1, 1, RN), ribP = ribG.attributes.position;
-  const rib = mk(ribG, new T.MeshPhysicalMaterial({ color: 0xc99a2e, metalness: .35, roughness: .34, sheen: .6, sheenColor: new T.Color(0xffe08a), emissive: 0x2a1a02, transparent: true, side: T.DoubleSide, alphaMap: tex(ac, false), alphaTest: .5 })); book.add(rib);
+  const rib = mk(ribG, new T.MeshPhysicalMaterial({ color: 0xc99a2e, metalness: .35, roughness: .34, sheen: .6, sheenColor: new T.Color(0xffe08a), emissive: 0x2a1a02, transparent: true, side: T.DoubleSide, alphaMap: tex(ac, false), alphaTest: .02, depthWrite: false })); book.add(rib);
   const anchor = [.02, BH / 2 - .02];
   const ribPose = (b, cz, k) => {
     const pts = [], d0 = [-.42, -1], n0 = Math.hypot(...d0);
@@ -203,7 +203,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   // カメラ：最初は書く画面の紙とぴったり重なる真上から、ノート全体が見える斜めへ
   const sx = (rect.left + rect.width / 2 - w / 2) * U, sy = -(rect.top + rect.height / 2 - h / 2) * U;
   const P0 = new T.Vector3((BW - .03) / 2 - sx, -sy, -HP), P1 = new T.Vector3(0, BH * .04, 0);
-  const D1 = dist * Math.max(1.05, (2 * BW + .4) / (w * U * .94)), TILT = .42;
+  let D1 = dist * Math.max(1.05, (2 * BW + .4) / (w * U * .94)), TILT = .42;
   const setCam = (look, D, tilt) => { cam.position.set(look.x, look.y - D * Math.sin(tilt), look.z + D * Math.cos(tilt)); cam.up.set(0, 1, 0); cam.lookAt(look); cam.updateMatrixWorld(); };
   const toWorld = (px, py, along) => { const v = new T.Vector3((px / w) * 2 - 1, -(py / h) * 2 + 1, .5).unproject(cam); const d = v.sub(cam.position).normalize(); return cam.position.clone().add(d.multiplyScalar(along)); };
   const END = 1250;
@@ -219,7 +219,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     book.position.z += Math.sin(Math.PI * ss(740, 900, t)) * .035 + turn * .25;
     pivot.rotation.set(.10 * turn, -.56 * turn, 0); pL.intensity = 5 * turn; pL2.intensity = 1.5 * turn; key.intensity = 40 * (1 - .75 * turn);
     const gl = eio(seg(t, 800, 1220)); shT.offset.set(lerp(.5, 0, gl), 0); shine.material.opacity = useShine && cz > .98 ? Math.min(1, Math.sin(Math.PI * gl) * 1.6) * .42 : 0;
-    rib.material.opacity = 1; rib.visible = true; ribApply(ribPose(1, cz, k));
+    rib.material.opacity = ss(60, 320, t); rib.visible = t > 60; ribApply(ribPose(1, cz, k));
     stamp.visible = false; ring.visible = false;
     r.render(sc, cam);
   };
@@ -236,5 +236,14 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const pageBox = () => { pivot.updateMatrixWorld(true); const pw = BW - .03, ph = BH - .05, xs = [], ys = [];
     for (const X of [0, pw]) for (const Y of [-ph / 2, ph / 2]) { const v = RH.g.localToWorld(new T.Vector3(X, Y, 0)).project(cam); xs.push((v.x + 1) / 2 * w); ys.push((1 - v.y) / 2 * h); }
     return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+  // 最初の1コマのページを、画面の紙とぴったり同じ位置・大きさに合わせる（ページの厚みや丸みのぶんのずれを測って直す）
+  for (let i = 0; i < 3; i++) {
+    stateAt(0); let pb = pageBox();
+    const sc = pb.w / rect.width; dist += dist * (1 - 1 / sc);
+    stateAt(0); pb = pageBox();
+    P0.x -= ((rect.left + rect.width / 2) - (pb.x + pb.w / 2)) * U;
+    P0.y += ((rect.top + rect.height / 2) - (pb.y + pb.h / 2)) * U;
+  }
+  D1 = dist * Math.max(1.05, (2 * BW + .4) / (w * U * .94)); stateAt(0);
   return { run, stateAt, END, dispose, bookBox, pageBox, canvas: r.domElement };
 }

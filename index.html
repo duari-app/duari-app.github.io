@@ -862,6 +862,8 @@ body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 @keyframes nfRing{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.2);opacity:0}}
 .fxnote .spill{position:fixed;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,222,160,.75),rgba(255,176,80,.28) 45%,rgba(255,150,50,0));mix-blend-mode:screen;opacity:0;pointer-events:none;z-index:2}
 .fxnote canvas.land{animation:fxLand .35s ease-out}
+/* 読む画面の紙は、思い出の本のページと同じ形（2026-12-21 ユーザー決定）。長い日記は紙の中でスクロール */
+main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 @keyframes fxLand{0%{filter:drop-shadow(0 0 0 rgba(255,200,120,0))}30%{filter:drop-shadow(0 0 22px rgba(255,200,120,.6))}100%{filter:drop-shadow(0 0 0 rgba(255,200,120,0))}}
 
 /* 届いたノートをひらく */
@@ -880,7 +882,7 @@ body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797884636"></script>
+<script src="app.js?v=1797885310"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
