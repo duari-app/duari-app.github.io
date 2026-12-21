@@ -122,6 +122,22 @@ function sheet(items){
   $('#shNo').onclick=close;$('#sheet').onclick=e=>{if(e.target.id==='sheet')close()};
   $('#sheetBox').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{close();items[+b.dataset.i].go()});
 }
+// 重ねて開く画面（2026-12-21）：iPhoneの「左端から右へスワイプ」（戻る）で、アプリ全体を戻さずにその画面だけを閉じる。
+// 開くときに同じURLの履歴を1つ足し、戻る操作が来たら画面を閉じる。ボタンなどで閉じたときは、足した履歴を戻しておく。
+const LAYERS=[];let layerSelfBack=0;
+function layer(el,close){
+  const old=el.id&&LAYERS.find(x=>x.el.id===el.id);
+  if(old){old.el=el;old.close=close;return}
+  const id='L'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  LAYERS.push({id,el,close});
+  try{history.pushState({layer:id},'',location.href)}catch(e){}
+}
+new MutationObserver(()=>{for(let i=LAYERS.length-1;i>=0;i--){const L=LAYERS[i];if(L.el.isConnected)continue;LAYERS.splice(i,1);if(history.state&&history.state.layer===L.id){layerSelfBack++;history.back()}}}).observe(document.body,{childList:true});
+window.addEventListener('popstate',e=>{
+  if(layerSelfBack){layerSelfBack--;return}
+  const want=e.state&&e.state.layer;
+  for(let i=LAYERS.length-1;i>=0;i--){const L=LAYERS[i];if(L.id===want)break;LAYERS.splice(i,1);if(L.el.isConnected)L.close()}
+});
 function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
 const TN='ホーム';
 function tabs(on){
@@ -600,9 +616,10 @@ function openFx(tn){
 // デイリーレターをひらいた画面：リアクションとコメント（2026-12-20）
 async function openLetter(x,onClose){
   document.getElementById('lt')?.remove();
-  const el=document.createElement('div');el.id='lt';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','デイリーレター');document.body.appendChild(el);
+  const el=document.createElement('div');el.id='lt';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','デイリーレター');
   let th={reactions:[],comments:[]},changed=false;
   const close=()=>{el.classList.remove('on');setTimeout(()=>el.remove(),300);if(changed&&onClose)onClose()};
+  layer(el,close);document.body.appendChild(el);
   const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>cnt[r.kind]=(cnt[r.kind]||0)+1);
     const keepV=el.querySelector('#ltIn')?.value||'';
     el.innerHTML=`<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><span class="nbtn"></span></div>
@@ -936,12 +953,12 @@ function snapPaper(root){
 function viewPhoto(f){
   const im=f.querySelector('img.bk');if(!im)return;$('#pview')?.remove();
   const v=document.createElement('div');v.id='pview';v.innerHTML=`<img class="${im.classList.contains('ns')?'ns':''}" src="${esc(im.src)}" alt="写真" draggable="false"><button class="nbtn" id="pvx" aria-label="とじる">${IC.close}</button>`;
-  document.body.appendChild(v);v.onclick=()=>v.remove();
+  layer(v,()=>v.remove());document.body.appendChild(v);v.onclick=()=>v.remove();
 }
 function openFull(e,d){
   $('#full')?.remove();const o=document.createElement('div');o.id='full';
   o.innerHTML=`<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button><span class="t">${esc(nameOf(e.author,d))}</span><span class="nbtn"></span></div><div class="fbody paper">${entryHtml(e,d)}</div>`;
-  document.body.appendChild(o);const close=()=>{o.remove();if(view==='diary'&&cur.d)drawDiary()};
+  const close=()=>{o.remove();if(view==='diary'&&cur.d)drawDiary()};layer(o,close);document.body.appendChild(o);
   $('#fx').onclick=close;bindRx(o,()=>{o.remove();cur.reload()});snapPaper(o);o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
   o.querySelectorAll('.ph[data-pu]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();personSheet(x.dataset.pu,d)});
 }
@@ -1026,7 +1043,7 @@ function tzPicker(){
   o.innerHTML=`<div class="fnav"><button class="nbtn l" id="tzx" aria-label="とじる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
    <input type="search" id="tzq" placeholder="国や都市の名前でさがす" aria-label="国や都市の名前でさがす" autocomplete="off">
    <div class="tzl" id="tzl"></div>`;
-  document.body.appendChild(o);
+  layer(o,()=>o.remove());document.body.appendChild(o);
   const draw=()=>{const q=($('#tzq').value||'').trim().toLowerCase();
     const hit=x=>!q||x.name.toLowerCase().includes(q)||x.tz.toLowerCase().replace(/_/g,' ').includes(q);
     const t=top.filter(hit),r=all.filter(x=>hit(x)&&!seen.has(x.tz));
