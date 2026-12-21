@@ -1205,7 +1205,7 @@ async function sendFx(text){if(RM)return;
   const d=fxLayer(`<div class="fxc"><div class="fxp"><p>${esc(text.slice(0,120))}</p><i class="ink"></i></div></div><p class="fxt"><b>届けました</b><span>次の人の番です</span></p>`,'fxsend');
   await wait(30);d.classList.add('on');await wait(2350);d.classList.add('out');await wait(480);d.remove()}
 // ノートを書き終えたとき：書く画面の紙がそのままノートになり、しおりを挟んで閉じ、輪の印を押して次の人へ（2026-12-21 ユーザー決定 C）
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797838288').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797838767').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1244,8 +1244,8 @@ async function noteFx3d(M,card,text,o){
   const wv=f.querySelector(`.nfv[data-id="${CSS.escape(o.writer)}"]`);let hit=false;
   S.stateAt(0);card.style.visibility='hidden';
   f.classList.add('on');
-  await S.run(t=>{f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-2400)/500)));if(t>3500&&!hit){hit=true;try{hap(2)}catch(e){}}
-    if(t>5200&&tv&&!tv.classList.contains('on')){wv&&wv.classList.remove('on');tv.classList.add('on');f.classList.add('done')}});
+  await S.run(t=>{f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-2300)/500)));if(t>3250&&!hit){hit=true;try{hap(2)}catch(e){}}
+    if(t>4350&&tv&&!tv.classList.contains('on')){wv&&wv.classList.remove('on');tv.classList.add('on');f.classList.add('done')}});
   await wait(900);f.classList.add('out');await wait(450);S.dispose();f.remove();card.style.visibility=''}
 window.DuariFx={sealFx:(t,o)=>sealFx(t,o),sendFx:t=>sendFx(t)};
 async function openBook(btn,items,label,md){
