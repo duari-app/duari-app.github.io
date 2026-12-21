@@ -94,7 +94,7 @@ export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx 
   const base = geo.attributes.position.array.slice();
   const front = new T.Mesh(geo, new T.MeshStandardMaterial({ map: paperTexture(LW, LH, text, dateLabel, fonts), roughness: .92, side: T.FrontSide }));
   front.material.toneMapped = false; front.material.color.setRGB(1.16, 1.19, 1.24); // 画面の便せんと同じ明るさに
-  const back = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xf1f1f1, roughness: .95, side: T.BackSide }));
+  const back = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xfbf7ef, emissive: 0x4a463e, roughness: .92, side: T.BackSide }));
   front.castShadow = back.castShadow = true; front.receiveShadow = back.receiveShadow = true;
   const letter = new T.Group(); letter.add(front, back); letter.position.set(cx, -cy, 1); sc.add(letter);
   const y1 = -third / 2, y2 = third / 2, rA = 3, rB = 6.5;
@@ -148,23 +148,23 @@ export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx 
     fold(Math.PI * f1, Math.PI * f2, lift);
     letter.position.z = 1 + 6 * Math.sin(Math.PI * seg(t, 380, 1800));
     const e1 = easeOut(seg(t, 1760, 2320)), e2 = ease(seg(t, 2380, 3000));
-    env.visible = t > 1760;
+    env.visible = false; // 2026-12-21 ユーザー決定: 封筒はやめ、三つ折りの手紙にそのまま封ろうを押す
     env.position.y = -cy - h * .9 + (h * .9 - D) * e1 + D * e2;
     const c = ease(seg(t, 3000, 3560));
     hinge.rotation.x = Math.PI * c;
     // 封筒が上がるとき、手紙がわずかに押されて沈む
-    letter.position.y = -cy - 4 * Math.sin(Math.PI * seg(t, 2380, 3000));
-    camAt(TILT * (inplace ? Math.min(ease(seg(t, 300, 1200)), 1 - ease(seg(t, 2900, 3600))) : 1 - ease(seg(t, 2900, 3600))));
+    letter.position.y = -cy;
+    camAt(TILT * (inplace ? Math.min(ease(seg(t, 300, 1200)), 1 - ease(seg(t, 1700, 2350))) : 1 - ease(seg(t, 1700, 2350))));
     r.render(sc, cam);
   };
-  const END = inplace ? 3400 : 3600;
+  const END = inplace ? 2200 : 2400;
   const run = () => new Promise(res => {
     const t0 = performance.now();
     const tick = () => { const t = performance.now() - t0; stateAt(Math.min(t, END)); t < END ? requestAnimationFrame(tick) : res(); };
     requestAnimationFrame(tick);
   });
   // 封ろうを置く位置（ステージ中心からのpx、下が正）
-  const tip = { x: cx, y: cy - (EH / 2 - FL + 12) };
+  const tip = { x: cx, y: cy };
   const dispose = () => { r.dispose(); r.domElement.remove(); };
   stateAt(0);
   return { run, tip, stateAt, END, dispose };

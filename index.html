@@ -871,6 +871,20 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 .fxnote.done .fxtop{opacity:1;transform:none}
 .ent.inkin .ptx,.ent.inkin .ph{-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent 55%);mask-image:linear-gradient(180deg,#000 45%,transparent 55%);-webkit-mask-size:100% 300%;mask-size:100% 300%;animation:inkIn 1.4s ease-out both}
 @keyframes inkIn{from{-webkit-mask-position:0 100%;mask-position:0 100%}to{-webkit-mask-position:0 0;mask-position:0 0}}
+
+/* デイリーレター：三つ折りの手紙に長押しで封ろうを押して送る（2026-12-21 ユーザー決定、封筒なし） */
+.fx3 .lmv{position:fixed;inset:0;pointer-events:none}
+.fx3.send .lmv{transform:translateY(-115vh) rotate(-4deg);transition:transform .62s cubic-bezier(.55,0,.75,.2)}
+.fx3 .lhint{position:fixed;left:0;right:0;bottom:16%;margin:0;text-align:center;color:#fff;font-size:15px;font-weight:700;opacity:0;transition:opacity .3s}
+.fx3.ask .lhint{opacity:1}.fx3.ask .lhint.off{opacity:.35}
+.fx3.stmp .stp2{transform:translateY(calc(var(--p,0)*5px)) scale(calc(1 - var(--p,0)*.04))}
+.fx3.ask.hit .stp2 img{filter:brightness(calc(1 - var(--p,0)*.12))}
+.fx3 .wxb3 .wx2{transition:opacity .2s}
+.fx3.ask:not(.hit) .wxb3 .wx2{opacity:0!important;animation:none!important}
+.fx3.sealed .wxb3 .wx2{opacity:1;transform:none}
+.fx3.sealed .fxs{animation:stm 1.3s .05s ease-out forwards}
+.fx3.sealed .fxs:nth-of-type(2){animation-delay:.15s}
+.fx.fxseal.fx3.lift .stp2,.fx.fxseal.fx3.done .stp2{opacity:0;transition:opacity .25s}
 </style>
 </head>
 <body>
@@ -882,7 +896,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797885310"></script>
+<script src="app.js?v=1797885950"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>

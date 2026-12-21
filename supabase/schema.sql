@@ -2648,3 +2648,6 @@ grant execute on function public.answer_diary_invite(uuid, boolean) to authentic
 revoke execute on function public.invitable_friends(uuid) from anon, public;
 grant execute on function public.invitable_friends(uuid) to authenticated;
 insert into announcements(key,title,body,at,pushed) values ('2026-12-21-fof','友だちの友だちのおすすめと、ノートへの招待','プロフィールの「友だち」に、友だちの友だちが「おすすめ」として出るようになりました。2人やグループのノートに空きがあれば、ノートの「…」から友だちを招待できます。招待はホームの案内から参加できます。',now(),false) on conflict (key) do nothing;
+
+-- ===== デイリーレター：封筒をやめ、長押しで封ろうを押して送る（2026-12-21）=====
+insert into announcements(key,title,body) values('2026-12-21-seal','デイリーレターの封のしかたが変わりました','封筒はなくなり、三つ折りにした手紙に、長押しでスタンプを押して封をします。押し終えると、そのまま送り出されます。') on conflict (key) do nothing;
