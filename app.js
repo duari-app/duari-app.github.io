@@ -1205,7 +1205,7 @@ async function sendFx(text){if(RM)return;
   const d=fxLayer(`<div class="fxc"><div class="fxp"><p>${esc(text.slice(0,120))}</p><i class="ink"></i></div></div><p class="fxt"><b>届けました</b><span>次の人の番です</span></p>`,'fxsend');
   await wait(30);d.classList.add('on');await wait(2350);d.classList.add('out');await wait(480);d.remove()}
 // ノートを書き終えたとき：書く画面の紙がそのままノートになり、しおりを挟んで閉じ、輪の印を押して次の人へ（2026-12-21 ユーザー決定 C）
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797839108').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797839626').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1244,9 +1244,15 @@ async function noteFx3d(M,card,text,o){
   const wv=f.querySelector(`.nfv[data-id="${CSS.escape(o.writer)}"]`);let hit=false;
   S.stateAt(0);card.style.visibility='hidden';
   f.classList.add('on');
-  await S.run(t=>{f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-2300)/500)));if(t>3250&&!hit){hit=true;try{hap(2)}catch(e){}}
-    if(t>4350&&tv&&!tv.classList.contains('on')){wv&&wv.classList.remove('on');tv.classList.add('on');f.classList.add('done')}});
-  await wait(900);f.classList.add('out');await wait(450);S.dispose();f.remove();card.style.visibility=''}
+  const nb=new Image();nb.className='nbk';nb.alt='';nb.src='notebook-1.webp';nb.decode&&nb.decode().catch(()=>{});
+  await S.run(t=>{f.style.background=`rgba(10,9,9,${Math.min(1,Math.max(0,(t-60)/590))})`;f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-2300)/500)));if(t>3250&&!hit){hit=true;try{hap(2)}catch(e){}}});
+  // 閉じた本を、プロフィールの思い出の本と同じ絵（notebook-1.webp）にそのまま切りかえて、次の人へ
+  const bx=S.bookBox();Object.assign(nb.style,{left:bx.x+'px',top:bx.y+'px',width:bx.w+'px',height:bx.h+'px'});f.appendChild(nb);
+  await wait(30);nb.classList.add('on');await wait(220);S.canvas.style.opacity='0';
+  await wait(200);
+  if(target){const dx=target.x-(bx.x+bx.w/2),dy=target.y-(bx.y+bx.h/2);nb.style.transition='transform .75s cubic-bezier(.5,0,.3,1),opacity .3s .6s';nb.style.transform=`translate(${dx}px,${dy}px) scale(.14) rotate(8deg)`;nb.style.opacity='0'}
+  await wait(700);if(tv){wv&&wv.classList.remove('on');tv.classList.add('on')}f.classList.add('done');
+  await wait(1100);f.classList.add('out');await wait(450);S.dispose();f.remove();card.style.visibility=''}
 window.DuariFx={sealFx:(t,o)=>sealFx(t,o),sendFx:t=>sendFx(t)};
 async function openBook(btn,items,label,md){
   const img=btn.querySelector('img'),r=img.getBoundingClientRect(),m=+btn.dataset.k.split('-')[1];

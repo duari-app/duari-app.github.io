@@ -30,7 +30,7 @@ export function drawPaper(c, x, { g = 28, rb = 24, rt = 84, scale = 2, gutter = 
 export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target }) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h);
-  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = T.SRGBColorSpace;
+  r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = .95; r.outputColorSpace = T.SRGBColorSpace;
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setClearColor(0x000000, 0);
   r.domElement.className = 'gl'; stage.appendChild(r.domElement);
   const sc = new T.Scene(); const pm = new T.PMREMGenerator(r);
@@ -40,7 +40,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const BW = 1.55, U = (BW - .03) / rect.width, BH = rect.height * U + .05, CT = .05, PD = .12, HP = CT + PD;
   const fov = 30, dist = (h / 2) * U / Math.tan(fov * Math.PI / 360);
   const cam = new T.PerspectiveCamera(fov, w / h, .05, 100);
-  const key = new T.SpotLight(0xffe7c8, 46, 0, .72, 1, 1.5); key.position.set(-2.4, 2.6, 7.4); key.castShadow = true;
+  const key = new T.SpotLight(0xfff6ee, 40, 0, .72, 1, 1.5); key.position.set(-2.4, 2.6, 7.4); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0003; key.shadow.normalBias = .01; key.shadow.radius = 5; sc.add(key, key.target);
   sc.add(new T.HemisphereLight(0x8090b0, 0x1a120c, .18));
   const rim = new T.DirectionalLight(0xbfd0ff, .35); rim.position.set(4, 5, 2.5); sc.add(rim);
@@ -56,7 +56,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     tx.putImageData(id, 0, 0);
   }
   const tableM = new T.MeshPhysicalMaterial({ map: tex(tc), roughness: .6, clearcoat: .2, clearcoatRoughness: .6, transparent: true, opacity: 0 });
-  const table = new T.Mesh(new T.PlaneGeometry(16, 16), tableM); table.rotation.z = .08; table.position.z = -.002; table.receiveShadow = true; sc.add(table);
+  const table = new T.Mesh(new T.PlaneGeometry(16, 16), tableM); table.rotation.z = .08; table.position.z = -.002; table.receiveShadow = true; table.visible = false;
 
   // 紙
   const rT = tex(right), lT = tex(left);
@@ -78,7 +78,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     ex.fillStyle = '#7d7a78'; ex.font = '600 26px "Helvetica Neue",Arial,sans-serif'; try { ex.letterSpacing = '6px'; } catch (_) {} ex.fillText('DUARI', 96, FH - 118);
     var emT = tex(ec);
     const im = new Image(); im.onload = () => {
-      const rw = FW * .6, rh = rw * im.height / im.width, x0 = (FW - rw) / 2, y0 = FH * .44 - rh / 2;
+      const rw = FW * .5, rh = rw * im.height / im.width, x0 = (FW - rw) / 2 + 10, y0 = FH * .47 - rh / 2;
       bx.save(); bx.globalCompositeOperation = 'multiply'; bx.filter = 'grayscale(1) brightness(.5) blur(2.5px)'; bx.drawImage(im, x0, y0, rw, rh); bx.restore();
       fx.save(); fx.globalAlpha = .35; fx.filter = 'grayscale(1) brightness(.35) blur(1px)'; fx.drawImage(im, x0, y0, rw, rh); fx.restore();
       fT.needsUpdate = true; bT.needsUpdate = true;
@@ -87,7 +87,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const bT = tex(bc, false);
   const fT = tex(fc);
 
-  const book = new T.Group(); sc.add(book);
+  const pivot = new T.Group(); sc.add(pivot); const pL = new T.DirectionalLight(0xffffff, 0); pL.position.set(-3, 4, 6); sc.add(pL); const pL2 = new T.DirectionalLight(0xffe2c8, 0); pL2.position.set(5, -1, 2); sc.add(pL2); const book = new T.Group(); pivot.add(book);
   const mk = (g, m, cs = true) => { const o = new T.Mesh(g, m); o.castShadow = cs; o.receiveShadow = true; return o; };
   const covG = new RoundedBoxGeometry(BW + .07, BH + .09, CT, 4, .022);
   const ptop = (u, k) => HP + k * (-.07 * Math.exp(-u * 7.5) + .018 * Math.sin(Math.min(1, u * 1.25) * Math.PI) * (1 - u * .4));
@@ -118,7 +118,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const LH = makeHalf(-1, lT), RH = makeHalf(1, rT);
   LH.g.position.z = HP; RH.g.position.z = HP; book.add(LH.g, RH.g);
   const decal = new T.Mesh(new T.PlaneGeometry(BW + .05, BH + .07), new T.MeshPhysicalMaterial({ map: fT, color: 0x0d0c0d, roughness: .62, bumpMap: bT, bumpScale: 4, sheen: .18, sheenColor: new T.Color(0x2a2628), sheenRoughness: .55, specularIntensity: .8, emissive: 0xffffff, emissiveMap: emT, emissiveIntensity: .55, polygonOffset: true, polygonOffsetFactor: -2 }));
-  decal.position.set(BW / 2 + .03, 0, -HP - .0015); decal.rotation.y = Math.PI; RH.g.add(decal);
+  decal.position.set(-(BW / 2 + .03), 0, -HP - .0015); decal.rotation.y = Math.PI; LH.g.add(decal);
   const ringT = new T.TextureLoader().load(ringUrl, t => { t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; }); const RA = 403 / 296, ringW = .7;
   const ring = new T.Mesh(new T.PlaneGeometry(ringW, ringW / RA), new T.MeshBasicMaterial({ map: ringT, transparent: true, toneMapped: false, color: 0xb3b3b3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
   ring.renderOrder = 2; ring.position.set(BW / 2 + .03, BH * .06, -HP - .003); ring.rotation.y = Math.PI; ring.visible = false; RH.g.add(ring);
@@ -150,6 +150,32 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     }
     ribP.needsUpdate = true; ribG.computeVertexNormals();
   };
+  // しおりの動き：上の端は本の背に留まり、下の端を指でつまんで持ち上げ、ページの真ん中に下ろす。あいだはひもの重さで垂れる（やわらかいひもの計算）
+  const SURF = (x, y, k) => (y > -BH / 2 + .02 && y < BH / 2 && Math.abs(x) < BW - .03) ? ptop(Math.min(1, Math.abs(x) / (BW - .03)), k) + .004 : -9;
+  const SL = RL / RN; let sim = null;
+  const simReset = () => { const p0 = ribPose(0, 0, 1); sim = { t: 1300, p: p0.map(q => q.slice()), o: p0.map(q => q.slice()) }; };
+  const tailAt = (t, p0) => { // つまんだ先の通り道
+    const u = eio(ss(1300, 2150, t)), end = [anchor[0] + .02, -BH / 2 - .42, .02];
+    const x = lerp(p0[0], end[0], u), y = lerp(p0[1], end[1], u), z = lerp(p0[2], end[2], u) + Math.sin(Math.PI * u) * .7;
+    return [x, y, z];
+  };
+  const simTo = (t, k) => {
+    if (!sim || t < sim.t) simReset();
+    const P = sim.p, O = sim.o, tail0 = ribPose(0, 0, 1)[RN], dt = 1 / 240, g = 9.8 * .55;
+    while (sim.t < t) {
+      sim.t += dt * 1000; const held = sim.t < 2150;
+      for (let i = 1; i <= RN; i++) { if (i === RN && held) continue; const p = P[i], o = O[i]; const vx = (p[0] - o[0]) * .985, vy = (p[1] - o[1]) * .985, vz = (p[2] - o[2]) * .985; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; p[0] += vx; p[1] += vy; p[2] += vz - g * dt * dt; }
+      if (held) { const q = tailAt(sim.t, tail0); O[RN] = P[RN].slice(); P[RN][0] = q[0]; P[RN][1] = q[1]; P[RN][2] = q[2]; }
+      P[0][0] = anchor[0]; P[0][1] = anchor[1]; P[0][2] = SURF(anchor[0], anchor[1], k) > -9 ? SURF(anchor[0], anchor[1], k) : HP + .004;
+      for (let it = 0; it < 14; it++) {
+        for (let i = 0; i < RN; i++) { const a = P[i], b = P[i + 1]; const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || 1e-6, df = (d - SL) / d;
+          const wa = i === 0 ? 0 : .5, wb = (i + 1 === RN && held) ? 0 : .5, sm = wa + wb || 1;
+          a[0] += dx * df * wa / sm; a[1] += dy * df * wa / sm; a[2] += dz * df * wa / sm; b[0] -= dx * df * wb / sm; b[1] -= dy * df * wb / sm; b[2] -= dz * df * wb / sm; }
+        for (let i = 1; i <= RN; i++) { const p = P[i], sz = SURF(p[0], p[1], k); if (sz > -9 && p[2] < sz) { p[2] = sz; O[i][0] = lerp(O[i][0], p[0], .3); O[i][1] = lerp(O[i][1], p[1], .3); } }
+      }
+    }
+    return P.map(q => q.slice());
+  };
   // 真鍮のスタンプ
   const stamp = new T.Group(); sc.add(stamp); stamp.visible = false;
   const brass = new T.MeshPhysicalMaterial({ color: 0xa07a3a, metalness: 1, roughness: .28, envMapIntensity: 2.4, clearcoat: .4, clearcoatRoughness: .2 });
@@ -168,27 +194,21 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const D1 = dist * Math.max(1.05, (2 * BW + .4) / (w * U * .94)), TILT = .42;
   const setCam = (look, D, tilt) => { cam.position.set(look.x, look.y - D * Math.sin(tilt), look.z + D * Math.cos(tilt)); cam.up.set(0, 1, 0); cam.lookAt(look); cam.updateMatrixWorld(); };
   const toWorld = (px, py, along) => { const v = new T.Vector3((px / w) * 2 - 1, -(py / h) * 2 + 1, .5).unproject(cam); const d = v.sub(cam.position).normalize(); return cam.position.clone().add(d.multiplyScalar(along)); };
-  const END = 4900;
+  const END = 3950;
   const stateAt = t => {
-    // 0-1150 引く／1300-2400 しおりを高く持ち上げて挟む／2500-3300 パタンと閉じる／3700-4500 次の人へ
-    const a = eio(seg(t, 120, 1150));
-    const ribZ = ss(1250, 1700, t) * (1 - ss(2300, 2800, t)), hold = ss(3150, 3500, t) * (1 - ss(3800, 4200, t));
-    const look = P0.clone().lerp(P1, a); look.y -= ribZ * BH * .04;
-    const D = lerp(dist, D1, a) * (1 - .12 * hold);
-    setCam(look, D, TILT * a + .12 * ribZ);
-    tableM.opacity = ss(60, 650, t);
+    // 0-1150 引く／1300-2400 しおり／2500-3300 パタンと閉じる／3300-3900 本が起きあがって、プロフィールの思い出の本と同じ向きに
+    const a = eio(seg(t, 120, 1150)), turn = eio(ss(3300, 3900, t));
+    const ribZ = ss(1250, 1700, t) * (1 - ss(2300, 2800, t));
+    const look = P0.clone().lerp(P1, a); look.y -= ribZ * BH * .04; look.y = lerp(look.y, 0, turn);
+    const D = lerp(dist, D1, a) * (1 + .1 * turn);
+    setCam(look, D, (TILT * a + .12 * ribZ) * (1 - turn));
     const cz = eio(ss(2500, 3300, t)), k = cz > 0 ? 1 - Math.pow(cz, .6) : ss(150, 1000, t);
-    LH.shape(k); RH.shape(k); RH.g.rotation.y = -cz * Math.PI; spineShape(cz);
-    book.position.set(BW / 2 * cz, 0, -HP * (1 - a)); book.rotation.set(0, 0, 0); book.scale.setScalar(1);
-    // 閉じた瞬間に小さく弾む
-    book.position.z += Math.sin(Math.PI * ss(3200, 3450, t)) * .03;
-    rib.material.opacity = ss(150, 500, t); rib.visible = t > 150; ribApply(ribPose(ss(1300, 2400, t), cz, k));
+    LH.shape(k); RH.shape(k); LH.g.rotation.y = cz * Math.PI; spineShape(cz); spine.scale.x = -1;
+    book.position.set(-BW / 2 * cz, 0, -HP * (1 - a)); book.rotation.set(0, 0, 0); book.scale.setScalar(1);
+    book.position.z += Math.sin(Math.PI * ss(3200, 3450, t)) * .03 + turn * .25;
+    pivot.rotation.set(.10 * turn, -.56 * turn, 0); pL.intensity = 4 * turn; pL2.intensity = 1.2 * turn; key.intensity = 40 * (1 - .75 * turn);
+    rib.material.opacity = ss(150, 500, t); rib.visible = t > 150; { let pts; if (t < 1300) pts = ribPose(0, cz, k); else { const sp = simTo(Math.min(t, 2700), k); const bl = eio(ss(2350, 2600, t)); if (bl > 0) { const rp = ribPose(1, cz, k); pts = sp.map((q, i) => q.map((v, j) => lerp(v, rp[i][j], bl))); } else pts = sp; } ribApply(pts); }
     stamp.visible = false; ring.visible = false;
-    // 次の人へ
-    const dp = eio(ss(3700, 4500, t));
-    if (dp > 0 && target) { const tg = toWorld(target.x, target.y, D * .78); book.position.lerp(tg, dp); book.position.z += Math.sin(Math.PI * dp) * .6; book.scale.setScalar(Math.max(.0001, 1 - dp * .9)); book.rotation.z = dp * .35; book.rotation.x = -dp * .25; }
-    const cs = dp < .12; if (book.__cs !== cs) { book.__cs = cs; book.traverse(o => { if (o.isMesh) o.castShadow = cs; }); }
-    if (dp >= .985) book.scale.setScalar(.0001);
     r.render(sc, cam);
   };
   const run = (on) => new Promise(res => {
@@ -198,5 +218,8 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   });
   const dispose = () => { r.dispose(); pm.dispose(); r.domElement.remove(); };
   stateAt(0);
-  return { run, stateAt, END, dispose };
+  const bookBox = () => { pivot.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(book), xs = [], ys = [];
+    for (const X of [bb.min.x, bb.max.x]) for (const Y of [bb.min.y, bb.max.y]) for (const Z of [bb.min.z, bb.max.z]) { const v = new T.Vector3(X, Y, Z).project(cam); xs.push((v.x + 1) / 2 * w); ys.push((1 - v.y) / 2 * h); }
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; };
+  return { run, stateAt, END, dispose, bookBox, canvas: r.domElement };
 }
