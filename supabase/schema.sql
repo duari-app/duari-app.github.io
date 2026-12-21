@@ -2530,3 +2530,121 @@ insert into announcements(key,title,body,at,pushed) values ('2026-12-21-open','�
 
 -- ===== 送る・ひらく動きを短く・光つきに（2026-12-21）=====
 update announcements set title='ノートを送る・ひらく動きを作り直しました', body='ノートを届けると、パタンと閉じた表紙に金の光が走り、光の筋を引いて次の人へ飛びます。届いたノートは、ひらくとページから金の光がこぼれます。どちらも約2秒にしました。' where key='2026-12-21-open';
+
+-- ===== 友だちの友だちのおすすめ・ノートに友だちを招待（2026-12-21）=====
+create table if not exists public.suggest_hides(
+  owner uuid not null, target uuid not null, at timestamptz not null default now(), primary key(owner, target));
+alter table public.suggest_hides enable row level security;
+
+-- おすすめ：おたがいにフォローしている友だちの、そのまた友だち（おたがいフォロー）。共通の友だちの数が多い順
+create or replace function public.friend_suggestions()
+returns table(id uuid, name text, mutual int, via text[])
+language sql stable security definer set search_path = public as $$
+  with fr as (select a.followee u from follows a join follows b on b.follower = a.followee and b.followee = a.follower where a.follower = auth.uid()),
+  fof as (select a.followee v, a.follower w from follows a join follows b on b.follower = a.followee and b.followee = a.follower
+          where a.follower in (select u from fr) and a.followee <> auth.uid())
+  select f.v, coalesce(p.name, 'だれか'), count(distinct f.w)::int,
+    (array_agg(distinct coalesce(pw.name, 'だれか')))[1:2]
+  from fof f left join profiles p on p.id = f.v left join profiles pw on pw.id = f.w
+  where not exists(select 1 from follows x where x.follower = auth.uid() and x.followee = f.v)
+    and not exists(select 1 from suggest_hides h where h.owner = auth.uid() and h.target = f.v)
+    and not exists(select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = f.v) or (b.blocker = f.v and b.blocked = auth.uid()))
+    and not public.is_banned(f.v)
+  group by f.v, p.name order by 3 desc, 2 limit 12
+$$;
+create or replace function public.hide_suggestion(p_user uuid) returns void
+language sql security definer set search_path = public as $$
+  insert into suggest_hides(owner, target) values (auth.uid(), p_user) on conflict do nothing
+$$;
+
+-- ノートへの招待：空きのある友だちとのノート（2人・グループ）に、おたがいにフォローしている友だちを誘う
+create table if not exists public.diary_invites(
+  id uuid primary key default gen_random_uuid(),
+  diary_id uuid not null, from_user uuid not null, to_user uuid not null,
+  status text not null default 'wait', at timestamptz not null default now(), answered_at timestamptz);
+alter table public.diary_invites enable row level security;
+create unique index if not exists diary_invites_wait on public.diary_invites(diary_id, to_user) where status = 'wait';
+
+create or replace function public.invite_to_diary(p_diary uuid, p_user uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nick text := _need_profile(); d diaries; cnt int; gn text;
+begin
+  perform _need_approved();
+  select * into d from diaries where id = p_diary;
+  if not found or not exists(select 1 from diary_members where diary_id = d.id and user_id = me) then raise exception 'このノートは見つかりませんでした'; end if;
+  if d.mode not in ('pair', 'group') then raise exception 'このノートには招待できません'; end if;
+  if d.closed then raise exception 'このノートは終わっています'; end if;
+  select count(*) into cnt from diary_members where diary_id = d.id;
+  if cnt + (select count(*) from diary_invites where diary_id = d.id and status = 'wait') >= d.max_members then raise exception 'このノートはもう席がいっぱいです'; end if;
+  if exists(select 1 from diary_members where diary_id = d.id and user_id = p_user) then raise exception 'この人はもうこのノートにいます'; end if;
+  if not (exists(select 1 from follows where follower = me and followee = p_user) and exists(select 1 from follows where follower = p_user and followee = me)) then
+    raise exception 'おたがいにフォローしている友だちだけ招待できます'; end if;
+  if exists(select 1 from blocks b where (b.blocker = me and b.blocked = p_user) or (b.blocker = p_user and b.blocked = me)) or is_banned(p_user) then
+    raise exception 'この人は招待できません'; end if;
+  if exists(select 1 from diary_invites where diary_id = d.id and to_user = p_user and status = 'wait') then raise exception 'もう招待しています'; end if;
+  if (select count(*) from diary_invites where from_user = me and at > now() - interval '1 day') >= 20 then raise exception '今日はたくさん招待しました。また明日どうぞ'; end if;
+  insert into diary_invites(diary_id, from_user, to_user) values (d.id, me, p_user);
+  gn := case when d.mode = 'group' then '「' || coalesce(d.gname, 'グループ') || '」の' else '' end;
+  if not d.is_test then
+    insert into notices(user_id, kind, body) values (p_user, 'nudge', nick || 'さんから、' || gn || '交換日記ノートに招待が届きました');
+  end if;
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public.my_diary_invites()
+returns table(id uuid, from_name text, gname text, mode text, members text[], at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select i.id, coalesce(p.name, 'だれか'), d.gname, d.mode,
+    (select array_agg(coalesce(pm.name, m.nick) order by m.pos) from diary_members m left join profiles pm on pm.id = m.user_id where m.diary_id = d.id),
+    i.at
+  from diary_invites i join diaries d on d.id = i.diary_id left join profiles p on p.id = i.from_user
+  where i.to_user = auth.uid() and i.status = 'wait' and not d.closed
+    and not exists(select 1 from blocks b where b.blocker = auth.uid() and b.blocked = i.from_user)
+  order by i.at
+$$;
+
+create or replace function public.answer_diary_invite(p_id uuid, p_ok boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nick text := _need_profile(); i diary_invites; d diaries; cnt int;
+begin
+  select * into i from diary_invites where id = p_id and to_user = me and status = 'wait' for update;
+  if not found then raise exception 'この招待はもうありません'; end if;
+  if not coalesce(p_ok, false) then update diary_invites set status = 'no', answered_at = now() where id = i.id; return json_build_object('ok', false); end if;
+  select * into d from diaries where id = i.diary_id for update;
+  if not found or d.closed then update diary_invites set status = 'gone' where id = i.id; raise exception 'このノートは終わっています'; end if;
+  if exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
+    update diary_invites set status = 'ok', answered_at = now() where id = i.id; return json_build_object('id', d.id, 'code', d.code); end if;
+  select count(*) into cnt from diary_members where diary_id = d.id;
+  if cnt >= d.max_members then update diary_invites set status = 'gone' where id = i.id; raise exception 'このノートはもう全員そろっています'; end if;
+  insert into diary_members(diary_id, user_id, nick, pos) values (d.id, me, nick, (select coalesce(max(pos), -1) + 1 from diary_members where diary_id = d.id));
+  insert into app_members(user_id, via) values (me, 'invite-diary:' || d.code) on conflict do nothing;
+  update diary_invites set status = 'ok', answered_at = now() where id = i.id;
+  return json_build_object('id', d.id, 'code', d.code);
+end $$;
+
+-- 招待できる友だち（このノートにいない、おたがいフォローの人。まだ招待していない）
+create or replace function public.invitable_friends(p_diary uuid)
+returns table(id uuid, name text, photo text, invited boolean)
+language sql stable security definer set search_path = public as $$
+  select a.followee, coalesce(p.name, 'だれか'), case when public.can_see_photo(a.followee) then p.photo end,
+    exists(select 1 from diary_invites i where i.diary_id = p_diary and i.to_user = a.followee and i.status = 'wait')
+  from follows a join follows b on b.follower = a.followee and b.followee = a.follower left join profiles p on p.id = a.followee
+  where a.follower = auth.uid() and exists(select 1 from diary_members where diary_id = p_diary and user_id = auth.uid())
+    and not exists(select 1 from diary_members where diary_id = p_diary and user_id = a.followee)
+    and not exists(select 1 from blocks x where (x.blocker = auth.uid() and x.blocked = a.followee) or (x.blocker = a.followee and x.blocked = auth.uid()))
+  order by 2
+$$;
+
+revoke execute on function public.friend_suggestions() from anon, public;
+grant execute on function public.friend_suggestions() to authenticated;
+revoke execute on function public.hide_suggestion(uuid) from anon, public;
+grant execute on function public.hide_suggestion(uuid) to authenticated;
+revoke execute on function public.invite_to_diary(uuid, uuid) from anon, public;
+grant execute on function public.invite_to_diary(uuid, uuid) to authenticated;
+revoke execute on function public.my_diary_invites() from anon, public;
+grant execute on function public.my_diary_invites() to authenticated;
+revoke execute on function public.answer_diary_invite(uuid, boolean) from anon, public;
+grant execute on function public.answer_diary_invite(uuid, boolean) to authenticated;
+revoke execute on function public.invitable_friends(uuid) from anon, public;
+grant execute on function public.invitable_friends(uuid) to authenticated;
+insert into announcements(key,title,body,at,pushed) values ('2026-12-21-fof','友だちの友だちのおすすめと、ノートへの招待','プロフィールの「友だち」に、友だちの友だちが「おすすめ」として出るようになりました。2人やグループのノートに空きがあれば、ノートの「…」から友だちを招待できます。招待はホームの案内から参加できます。',now(),false) on conflict (key) do nothing;
