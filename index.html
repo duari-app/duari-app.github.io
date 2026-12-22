@@ -652,13 +652,22 @@ h1.big{font-size:32px}
 #lt .ltc>div{flex:1;min-width:0}#lt .ltc b{font-size:14px}#lt .ltc small{margin-left:6px;opacity:.55;font-size:11px}#lt .ltc p{margin:3px 0 0;font-size:15px;line-height:1.55;word-break:break-word}#lt .ltd{font-size:12px;opacity:.6}
 #lt .ltf{display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid rgba(255,255,255,.08)}#lt .ltf input{flex:1;min-width:0;width:auto;height:44px;min-height:44px;border-radius:22px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--fill);color:var(--ink);padding:0 16px;font-size:16px}#lt .ltf input:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}#lt .ltf .btn{width:auto;padding:0 18px;height:44px;margin:0}
 /* 手紙の「未開封・開封済み」とアイコン・自撮りリアクション（2026-12-22） */
-/* まだ読んでいない手紙＝送り出すときと同じ封筒（env.webp、ひらく動きは env-open.webp） */
-.tne{position:relative;aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:center;gap:14px}.tne.go{cursor:pointer}.tne.op{z-index:6}
-.tne .evp{position:relative;aspect-ratio:2/1;filter:drop-shadow(0 8px 16px rgba(0,0,0,.5))}.tne .ec{display:block;width:100%;height:100%}
-.tne .eo{position:absolute;left:0;right:0;bottom:0;height:181.25%;background-size:400% 400%;background-repeat:no-repeat;pointer-events:none}
-.tne .wax{position:absolute;left:50%;top:57%;width:27%;height:auto;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
-.tne.go .wax{animation:waxb 2.4s ease-in-out infinite}.tne.op .wax{animation:none}@keyframes waxb{50%{transform:translate(-50%,-50%) scale(1.08)}}
+/* まだ読んでいない手紙＝送り出すときと同じ封筒（前・後ろ・ふたの表裏・封ろうを3Dで組む） */
+.tne{position:relative;aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:center;gap:14px;perspective:900px}.tne.go{cursor:pointer}.tne.op{z-index:6}
+.tne .evp{position:relative;z-index:1;aspect-ratio:2/1;transform-style:preserve-3d}
+.tne .eb,.tne .ef{position:absolute;inset:0;width:100%;height:100%;transform:translateZ(-14px)}.tne .eb{top:-3px;height:calc(100% + 2px)}.tne .ef{transform:translateZ(-6px)}
+.tne .fp{position:absolute;left:0;right:0;top:2.8%;height:62.5%;transform-origin:50% 0;transform:translateZ(-5px);transform-style:preserve-3d}
+.tne .fs{position:absolute;left:0;width:100%;top:2.8%;height:62.5%;filter:brightness(0) blur(1.6px);opacity:.5;transform:translateY(2px) translateZ(-5.6px)}
+.tne .fo,.tne .fi{position:absolute;inset:0;width:100%;height:100%;-webkit-backface-visibility:hidden;backface-visibility:hidden}.tne .fi{transform:rotateY(180deg)}
+.tne .wx{position:absolute;left:50%;top:86.7%;width:27%;height:auto;margin:-13.5% 0 0 -13.5%;transform:translateZ(.5px);-webkit-backface-visibility:hidden;backface-visibility:hidden}.tne .wx.r{transform:translateZ(.2px) rotateY(180deg);filter:brightness(.4)}
 .tne:not(.go) .evp{filter:brightness(.5) saturate(.8)}
+.tne>.ov{position:absolute;inset:0;z-index:3}
+.tne .sheet{position:absolute;left:0;transform-style:preserve-3d;will-change:transform}
+.tne .pn{position:absolute;left:0;right:0;transform-style:preserve-3d}.tne .p0{transform-origin:50% 100%}.tne .p2{transform-origin:50% 0}
+.tne .in{position:absolute;inset:0;overflow:hidden;-webkit-backface-visibility:hidden;backface-visibility:hidden}.tne .p0 .in{border-radius:18px 18px 0 0}.tne .p2 .in{border-radius:0 0 18px 18px}
+.tne .fl{position:absolute;inset:0;opacity:0;transform:translateZ(.3px)}.tne .fl>.tnc{width:100%;height:100%}
+.tne .cv{position:absolute;left:0}.tne .cv>.tnc{width:100%;height:100%;border-radius:0}.tne .dk{position:absolute;inset:0;background:#000;opacity:0}
+.tne .ou{position:absolute;inset:0;background:linear-gradient(#f4f1ea,#fffdf8);-webkit-backface-visibility:hidden;backface-visibility:hidden;transform:rotateX(180deg)}.tne .p0 .ou{border-radius:0 0 18px 18px}.tne .p2 .ou{border-radius:18px 18px 0 0}
 .tne .cap{flex:none;display:flex;align-items:center;gap:8px;padding:0 2px}.tne .cap>div{min-width:0}.tne .cap b{display:block;font-size:14px;line-height:1.3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tne .cap small{display:block;font-size:12px;color:var(--sub);line-height:1.3}.tne.go .cap small{color:var(--ink);font-weight:700}
 .tnc .opd{position:absolute;right:9px;top:9px;z-index:2;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:600}
 #lt .nav{margin:0}#lt .ltn{display:flex;align-items:center}#lt .ltn .ltca{margin-right:10px}
@@ -936,7 +945,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797970823"></script>
+<script src="app.js?v=1797971172"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
