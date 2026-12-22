@@ -889,6 +889,20 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 .fx3 .wxb3 .wxm{position:absolute;left:8%;top:8%;width:84%;height:84%;opacity:0;transform:scale(.55);filter:drop-shadow(1px 3px 2px rgba(60,30,20,.45));transition:opacity .3s,transform .45s cubic-bezier(.2,.8,.3,1.2)}
 .fx3.drip .wxb3 .wxm{opacity:1;transform:none}
 .fx3.hit .wxb3 .wxm,.fx.fx3.sealed .wxb3 .wxm{opacity:0;transform:scale(1.18,1.1);transition:opacity .14s,transform .14s}
+
+/* 封ろう：輪のロウがペタッと貼りつく／押しこんだ瞬間に風が吹き抜け、湯気がほやほや（ようこそ案内と同じ演出、2026-12-22 ユーザー） */
+.fx3.drip .wxb3 .wxm{animation:peta .46s cubic-bezier(.3,.7,.4,1) both}
+@keyframes peta{0%{opacity:0;transform:translateY(-26px) scale(1.35)}55%{opacity:1;transform:translateY(0) scale(1.06,.86)}75%{transform:scale(.97,1.04)}100%{opacity:1;transform:none}}
+.fx3.hit .wxb3 .wxm{animation:none}
+.fx3 .wxb3 .wnd,.fx.fx3 .wxb3 .stm{position:absolute;inset:0;pointer-events:none}
+.fx3 .wxb3 .wnd i{position:absolute;left:50%;top:50%;width:var(--l);height:3px;margin-top:-1.5px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff);filter:drop-shadow(0 0 3px rgba(255,255,255,.8)) drop-shadow(0 0 1.5px rgba(70,45,30,.45));transform-origin:0 50%;opacity:0}
+.fx3 .wxb3 .wnd b{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;border-radius:50%;border:3px solid rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(70,45,30,.18);filter:blur(2px);opacity:0}
+.fx3.hit .wxb3 .wnd i{animation:gust .42s cubic-bezier(.1,.7,.3,1) both}
+.fx3.hit .wxb3 .wnd b{animation:shock .45s cubic-bezier(.1,.7,.3,1) both}
+.fx3 .wxb3 .stm i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,240,240,.55),rgba(255,240,240,0));filter:blur(6px);opacity:0}
+.fx3.hit .wxb3 .stm i,.fx.fx3.sealed .wxb3 .stm i{animation:steam 1.5s var(--dl) ease-out infinite}
+.fx3.send .wxb3 .stm{opacity:0;transition:opacity .3s}
+.fx3 .wxb3 .fxs{display:none}
 </style>
 </head>
 <body>
@@ -900,7 +914,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797887460"></script>
+<script src="app.js?v=1797927254"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
