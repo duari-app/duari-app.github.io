@@ -77,7 +77,7 @@ const b64u=x=>{const b=atob((x+'='.repeat((4-x.length%4)%4)).replace(/-/g,'+').r
 const pushIsOn=()=>PUSH_OK&&Notification.permission==='granted'&&!!ls.get('push',0);
 async function pushSave(ask){
   if(!PUSH_OK)throw IS_IOS&&!STANDALONE?'ホーム画面のDuariからオンにできます':'このスマホのブラウザは通知に対応していません';
-  if(ask){const r=await Notification.requestPermission();if(r!=='granted')throw '「設定」でDuariの通知を許可してください'}
+  if(ask){const r=await Notification.requestPermission();if(r!=='granted')throw 'スマホの設定アプリで、Duariの通知を許可してください'}
   const reg=swReg||await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(CFG.vapid)});
   const j=sub.toJSON();await rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});ls.set('push',1);
@@ -752,51 +752,84 @@ async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.
 function calHtml(){const W='日月火水木金土',n=new Date();let c='',k7=0;for(let o=6;o>=0;o--){const d=new Date(n);d.setDate(n.getDate()-o);const k=ymdOf(d),y=myDays&&myDays.has(k);if(y)k7++;c+=`<span class="wd${y?' y':''}${o===0?' t':''}"><small>${W[d.getDay()]}</small><i></i></span>`}
   const ym=ymdOf(n).slice(0,7);const km=myDays?[...myDays].filter(x=>String(x).startsWith(ym)).length:0;
   return `<div class="wk"><div class="wn"><b>${streakN()}</b><small>日目</small></div><div class="ws">${c}</div></div><p class="wkm">今月は${km}日書きました</p>`}
-function openMe(st){
-  view='me';stopSubs();const setg=st==='settings';
-  const first=!myProf().name;let photo=myProf().photo||null;let editing=first,acct=false,bioV=null,idV=null;
-  const anon=!!user?.is_anonymous;const mail=user?.email||user?.new_email||'';
+/* ---------- プロフィール・設定・アカウント（2026-12-22 作り直し：「きまり」はなくして説明書に1つにまとめ、項目は1行ずつ、押したらその場で変えられる） ---------- */
+function openMe(){
+  if(!myProf().name)return openFirst();
+  view='me';stopSubs();
   const draw=()=>{
-    app.innerHTML=`${first?'<div class="nav"><span class="nbtn"></span><span class="t"></span><span class="nbtn"></span></div>':editing?`<div class="nav"><button class="nbtn l" id="bBk" aria-label="もどる">${IC.back}</button><span class="t">${acct?'アカウント':'名前と写真'}</span><span class="nbtn"></span></div>`:setg?`<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">設定</span><span class="nbtn"></span></div>`:''}
-${editing?'':!setg?`${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty">読みこんでいます…</p></div>`:`
-     <div class="grp mel">${1?`<button class="nr" id="bPush2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg></span><div class="nm"><b>通知</b><span class="sub">${!PUSH_OK?(IS_IOS&&!STANDALONE?'ホーム画面のDuariから設定できます':'この端末では使えません'):pushIsOn()?'オン':'オフ（押すとオン）'}</span></div><span class="chev">›</span></button>`:''}<button class="nr" id="bEdit2" style="width:100%;border:0;background:none;text-align:left;color:inherit;font:inherit"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span><div class="nm"><b>アカウント</b><span class="sub">ペンネーム・写真・紹介${mail?'・'+esc(mail):'・メール'}</span></div><span class="chev">›</span></button><a class="nr" href="#about"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/></svg></span><div class="nm"><b>きまり・使い方</b><span class="sub">こまったときに</span></div><span class="chev">›</span></a>${isOwner?'<a class="nr" href="#admin"><span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/></svg></span><div class="nm"><b>管理人</b><span class="sub">管理人だけに見えています</span></div><span class="chev">›</span></a>':''}</div>`}
-     ${editing?`     ${first?`<h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めよう。</p>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}`:''}
-     ${1?`<div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(($('#pn')?.value||myProf().name||'？').slice(0,1))}</span>`}<span class="cam">${IC.cam}</span></button>
-      <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
-     <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}"><p>${first?'本名でなくて大丈夫。':'ノートの相手とみんなの日記で見えます。知らない人とのノートでは、写真のアイコンは見えません。'}</p></div>
-      <div class="card"><h3>ユーザーID</h3>${idField('uidA',idV??ids[me]??'')}<p>友だちが、このIDであなたをさがせます。</p></div>
-     ${first?'':`<div class="card"><h3>ひとこと紹介</h3>${bioField('bioA',bioV??bios[me]??'')}<p>ノートの相手に見えます。知らない人とのノートでは、相手があなたを知る手がかりになります。</p></div>`}
-     <button class="btn" id="save">${first?'はじめる':'保存する'}</button>`:''}
-
-${acct?`     <div class="sec">ほかの端末でも使う</div>
-     <div class="card">${anon?`<p>メールとパスワードを決めると、ほかの端末や機種変更でも続けられます。</p>
-       <input type="text" inputmode="email" autocomplete="email" id="em" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(mail)}">
-       <input type="password" autocomplete="new-password" id="pw" placeholder="パスワード（大文字・小文字・数字・記号で10文字以上）" aria-label="パスワード">
-       <button class="btn sub" id="bEm">アカウントをつくる</button>`:`<p>アカウント：<b>${esc(mail)}</b><br>ほかの端末では「ログイン」から。</p>`}
-       ${first||!anon?'':''}<button class="linkbtn" id="bLogin" style="align-self:flex-start">${anon?'アカウントがある人は、ログイン':'別のアカウントでログインする'}</button>${anon?'':'<button class="linkbtn" id="bOut" style="align-self:flex-start;color:var(--sub)">ログアウト</button>'}</div>`:''}
-     ${!isOwner&&acct&&!anon?`<div class="sec">管理人</div><div class="card">${noAdminYet?`<p>管理人の合言葉を入れてください。</p><button class="btn sub" id="bAdm">管理人の合言葉を入れる</button>`:`<p>管理人に招待されたときは、ここで管理人の招待の合言葉を入れます。</p><button class="btn sub" id="bAdm">管理人の招待の合言葉を入れる</button>`}</div>`:''}`:''}`;
-    if(!editing){if(!setg){const fill=v=>{const e=$('#myBio'),h=$('#bBioH');if(e){e.textContent=v;e.hidden=!v}if(h)h.hidden=!!v};getBio(me,true).then(fill);const fid=()=>{const e=$('#myId'),h=$('#bId');if(e){e.textContent=ids[me]?'@'+ids[me]:'';e.hidden=!ids[me]}if(h)h.hidden=ids[me]!==''};getIds([me],true).then(fid);$('#bId')&&($('#bId').onclick=()=>editId(fid));$('#myId')&&($('#myId').onclick=async()=>{try{await navigator.clipboard.writeText(ids[me]);toast('IDをコピーしました')}catch(e){}});const eb=()=>editBio(fill);$('#myBio')&&($('#myBio').onclick=eb);$('#bBioH')&&($('#bBioH').onclick=eb)}rpc('my_follows').then(L=>{const e=$('#mutN');if(e)e.textContent=(L||[]).filter(x=>x.i_follow&&x.follows_me).length}).catch(()=>{});$('#bEdit')&&($('#bEdit').onclick=()=>{editing=true;acct=false;draw()});$('#bEdit2')&&($('#bEdit2').onclick=()=>{editing=true;acct=true;draw()});if(!setg){loadMems();(Object.keys(info).length?Promise.resolve():refreshInfo()).then(()=>{const e=$('#nbN');if(e)e.textContent=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length}).catch(()=>{})}$('#bPush2')&&($('#bPush2').onclick=e=>guardLite(async()=>{if(!PUSH_OK)throw (IS_IOS&&!STANDALONE?'ホーム画面のDuariから設定できます':'この端末では通知を使えません');if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}draw()},e.currentTarget));return}
-    const pk=()=>guardLite(async()=>{if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return;toast('写真を読みこんでいます…');const b=await shrinkSquare(f,720);photo=await upload('avatars/'+me,b);const n=$('#pn').value;draw();$('#pn').value=n});
-    $('#bBk')&&($('#bBk').onclick=()=>{editing=false;bioV=null;idV=null;draw()});
-    if($('#uidA')){$('#uidA').addEventListener('input',()=>{idV=$('#uidA').value});if(!first&&!(me in ids))getIds([me]).then(()=>{const t=$('#uidA');if(t&&idV==null)t.value=ids[me]||''})}
-    if($('#bioA')){bindBio('bioA',v=>{bioV=v});if(bioV==null)getBio(me,true).then(v=>{if(bioV!=null)return;const t=$('#bioA');if(t){t.value=v;bindBio('bioA',x=>{bioV=x})}})}$('#pick')&&($('#pick').onclick=pk);$('#pick2')&&($('#pick2').onclick=pk);
-    $('#bPush')&&($('#bPush').onclick=e=>guardLite(async()=>{if(pushIsOn()){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}const n=$('#pn').value;draw();$('#pn').value=n},e.currentTarget));
-    if($('#pn'))$('#pn').oninput=()=>{const v=document.querySelector('.prof span.av.xl');if(v)v.textContent=[...$('#pn').value.trim()][0]||'？'};
-    $('#rmph')&&($('#rmph').onclick=()=>{const n=$('#pn').value;photo=null;draw();$('#pn').value=n});
-    if($('#save'))$('#save').onclick=e=>guardLite(async()=>{const name=$('#pn').value.trim().slice(0,16);if(!name)throw 'ペンネームを書いてください';const nid=normId($('#uidA')?.value);if(nid||first||ids[me]){const w=badId(nid);if(w)throw w}
-      await rpc('save_profile',{p_name:name,p_photo:photo||null,p_tz:myTz||null,p_cc:myCc||null});if(nid)await saveId(nid);idV=null;prof[me]={name,photo,tz:myTz,cc:myCc};if(bioV!=null&&bioV.trim()!==(bios[me]||'').trim())await saveBio(bioV);bioV=null;if(first&&!ls.get('tourSeen',0)){ls.set('intro',1);ls.set('myname',name);startStory();return}toast('保存しました');
-      const back=ls.get('after','');ls.set('after','');if(first||back)location.hash=back||'shelf';else{editing=false;draw()}},e.currentTarget);
-    $('#bEm')&&($('#bEm').onclick=e=>guardLite(async()=>{const em=$('#em').value.trim();if(!/^\S+@\S+\.\S+$/.test(em))throw 'メールアドレスを確かめてください';
-      const pw=$('#pw').value;{const w=pwWeak(pw,em);if(w)throw w}
-      const {error}=await sb.auth.updateUser({email:em});if(error){console.error(error);throw /already|registered|exists/i.test(error.message)?'そのメールはもう使われています。「ログイン」をどうぞ':/rate|seconds/i.test(error.message)?'少し待ってからもう一度どうぞ':'メールを送れませんでした。少し待ってもう一度どうぞ'}
-      const code=await askCode(em);if(!code)return;
-      const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:'email_change'});if(e2){console.error(e2);throw '数字がちがうか、時間が切れました。もう一度どうぞ'}
-      const {error:e3}=await sb.auth.updateUser({password:pw});if(e3){console.error(e3);throw 'パスワードを決められませんでした。もう一度どうぞ'}
-      {const r=await sb.auth.getUser();if(r.data?.user)user=r.data.user}toast('アカウントをつくりました');editing=false;openMe()},e.currentTarget));
-    if($('#bLogin'))$('#bLogin').onclick=emailLogin;if($('#bOut'))$('#bOut').onclick=async()=>{if(!await ask('<b>ログアウトしますか？</b>もう一度使うときは、メールとパスワードでログインします。','ログアウト'))return;try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
-    $('#bAdm')&&($('#bAdm').onclick=e=>guardLite(async()=>{const L=noAdminYet?'管理人の合言葉':'管理人の招待の合言葉';if(!await ask(noAdminYet?'<b>管理人の合言葉</b>':'<b>管理人の招待の合言葉</b>管理人になると、ノートの中身や通報を読んだり、利用を止めたりできるようになります。','管理人になる',{opts:`<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`}))return;await rpc('claim_admin',{p_secret:($('#adS')?.value||'').trim()});isOwner=true;approved=true;noAdminYet=false;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}toast('管理人になりました');location.hash='admin'},e.currentTarget));
+    app.innerHTML=`${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty">読みこんでいます…</p></div>`;
+    const fill=v=>{const e=$('#myBio'),h=$('#bBioH');if(e){e.textContent=v;e.hidden=!v}if(h)h.hidden=!!v};getBio(me,true).then(fill);
+    const fid=()=>{const e=$('#myId'),h=$('#bId');if(e){e.textContent=ids[me]?'@'+ids[me]:'';e.hidden=!ids[me]}if(h)h.hidden=ids[me]!==''};getIds([me],true).then(fid);
+    $('#bId').onclick=()=>editId(fid);$('#myId').onclick=async()=>{try{await navigator.clipboard.writeText(ids[me]);toast('IDをコピーしました')}catch(e){}};
+    $('#myBio').onclick=$('#bBioH').onclick=()=>editBio(fill);
+    rpc('my_follows').then(L=>{const e=$('#mutN');if(e)e.textContent=(L||[]).filter(x=>x.i_follow&&x.follows_me).length}).catch(()=>{});
+    loadMems();(Object.keys(info).length?Promise.resolve():refreshInfo()).then(()=>{const e=$('#nbN');if(e)e.textContent=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length}).catch(()=>{});
   };
-  draw();tabs(first?'':'me');if(!first&&!myDays)loadDays().then(()=>{if(view==='me'&&!$('#pn'))draw()});
+  draw();tabs('me');if(!myDays)loadDays().then(()=>{if(view==='me')draw()});
+}
+// はじめての人：ペンネームとIDを決める
+function openFirst(){
+  view='first';stopSubs();let photo=null,idV=null;
+  const draw=()=>{
+    const n0=$('#pn')?.value||'';
+    app.innerHTML=`<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めよう。</p>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}
+     <div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc([...n0][0]||'？')}</span>`}<span class="cam">${IC.cam}</span></button>
+      <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
+     <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(n0)}"><p>本名でなくて大丈夫。</p></div>
+     <div class="card"><h3>ユーザーID</h3>${idField('uidA',idV??ids[me]??'')}<p>友だちが、このIDであなたをさがせます。</p></div>
+     <button class="btn" id="save">はじめる</button>`;
+    $('#uidA').addEventListener('input',()=>{idV=$('#uidA').value});
+    $('#pn').oninput=()=>{const v=document.querySelector('.prof span.av.xl');if(v)v.textContent=[...$('#pn').value.trim()][0]||'？'};
+    $('#pick').onclick=$('#pick2').onclick=()=>guardLite(async()=>{const p=await pickAvatar();if(p){photo=p;draw()}});
+    $('#rmph')&&($('#rmph').onclick=()=>{photo=null;draw()});
+    $('#save').onclick=e=>guardLite(async()=>{const name=$('#pn').value.trim().slice(0,16);if(!name)throw 'ペンネームを書いてください';const nid=normId($('#uidA').value);const w=badId(nid);if(w)throw w;
+      await saveMe({name,photo});await saveId(nid);
+      if(!ls.get('tourSeen',0)){ls.set('intro',1);ls.set('myname',name);startStory();return}
+      toast('保存しました');const back=ls.get('after','');ls.set('after','');location.hash=back||'shelf'},e.currentTarget);
+  };
+  draw();tabs('');if(!(me in ids))getIds([me]).then(()=>{const t=$('#uidA');if(t&&idV==null)t.value=ids[me]||''});
+}
+async function pickAvatar(){if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return null;toast('写真を読みこんでいます…');return upload('avatars/'+me,await shrinkSquare(f,720))}
+async function saveMe(o){const p={name:myProf().name,photo:myProf().photo||null,...o};await rpc('save_profile',{p_name:p.name,p_photo:p.photo||null,p_tz:myTz||null,p_cc:myCc||null});prof[me]={...prof[me],...p,tz:myTz,cc:myCc}}
+const SI=d=>`<span class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></span>`;
+function openSettings(){
+  view='settings';stopSubs();
+  const draw=()=>{
+    const on=pushIsOn(),no=PUSH_OK?'':IS_IOS&&!STANDALONE?'ホーム画面のDuariでオンにできます':'この端末では使えません';
+    app.innerHTML=`<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">設定</span><span class="nbtn"></span></div>
+    <div class="grp mel set"><a class="nr top" href="#account">${av(me,null,'l')}<span class="nm"><b>${esc(myProf().name||'')}</b><span class="sub">アカウント</span></span><span class="chev">${IC.chev}</span></a></div>
+    <div class="grp mel set"><button class="nr" id="bPush2" role="switch" aria-checked="${on}"${no?' disabled':''}>${SI('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/>')}<span class="nm"><b>通知</b>${no?`<span class="sub">${no}</span>`:''}</span>${no?'':'<i class="tgl"></i>'}</button></div>
+    <div class="grp mel set"><a class="nr" href="guide.html">${SI('<path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/>')}<span class="nm"><b>説明書</b></span><span class="chev">${IC.chev}</span></a>
+     <button class="nr" id="bTour">${SI('<circle cx="12" cy="12" r="9"/><path d="M10 8.6v6.8l5.4-3.4z"/>')}<span class="nm"><b>物語をもう一度見る</b></span><span class="chev">${IC.chev}</span></button></div>
+    ${isOwner?`<div class="grp mel set"><a class="nr" href="#admin">${SI('<path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/>')}<span class="nm"><b>管理人</b></span><span class="chev">${IC.chev}</span></a></div>`:''}`;
+    $('#bTour').onclick=()=>showTour();
+    $('#bPush2').onclick=e=>{const b=e.currentTarget;const was=pushIsOn();b.setAttribute('aria-checked',!was);guardLite(async()=>{if(was){await pushOff();toast('通知をオフにしました')}else{await pushSave(true);toast('通知をオンにしました')}},b).then(()=>b.setAttribute('aria-checked',pushIsOn()))};
+  };
+  draw();tabs('me');
+}
+function openAccount(){
+  view='account';stopSubs();const mail=user?.email||'';
+  const row=(id,l,v)=>`<button class="nr" id="${id}"><b>${l}</b><span class="val">${v}</span><span class="chev">${IC.chev}</span></button>`;
+  const draw=()=>{if(view!=='account')return;const p=myProf(),has=!!(p.photo&&src(p.photo));
+    app.innerHTML=`<div class="nav"><a class="nbtn l" href="#settings" aria-label="もどる">${IC.back}</a><span class="t">アカウント</span><span class="nbtn"></span></div>
+    <div class="prof"><button class="wrap" id="pick" aria-label="${has?'写真を変える':'写真を選ぶ'}" style="border:0;background:none;padding:0">${av(me,null,'xl')}<span class="cam">${IC.cam}</span></button></div>
+    <div class="grp set kv">${row('aNm','ペンネーム',esc(p.name||''))}${row('aId','ユーザーID',ids[me]?'@'+esc(ids[me]):me in ids?'決める':'')}${row('aBio','ひとこと紹介',bios[me]?esc(bios[me]):me in bios?'書く':'')}</div>
+    <div class="grp set kv"><div class="nr"><b>メール</b><span class="val">${esc(mail)}</span></div>${row('aPw','パスワードを変える','')}${isOwner?'':row('bAdm',noAdminYet?'管理人になる':'管理人の招待を受ける','')}</div>
+    <div class="grp set kv">${row('bLogin','別のアカウントでログイン','')}<button class="nr out" id="bOut"><b>ログアウト</b></button></div>`;
+    const pick=()=>guardLite(async()=>{const x=await pickAvatar();if(!x)return;await saveMe({photo:x});toast('写真を変えました');draw()});
+    $('#pick').onclick=()=>has?sheet([{label:'写真を変える',go:pick},{label:'写真を外す',red:true,go:()=>guardLite(async()=>{await saveMe({photo:null});toast('写真を外しました');draw()})}]):pick();
+    $('#aNm').onclick=async()=>{let v='';if(!await ask('<b>ペンネーム</b>ノートの相手と、みんなの日記で見えます。','保存する',{opts:`<input type="text" id="pnE" maxlength="16" autocomplete="off" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}">`,check:()=>{v=$('#pnE').value.trim().slice(0,16);if(!v)toast('ペンネームを書いてください');return !!v}}))return;guardLite(async()=>{await saveMe({name:v});toast('ペンネームを変えました');draw()})};
+    $('#aId').onclick=()=>editId(draw);$('#aBio').onclick=()=>editBio(draw);
+    $('#aPw').onclick=async()=>{if(!await ask(`<b>パスワードを変える</b>${esc(mail)} に、6けたの数字を送ります。`,'送る'))return;guardLite(async()=>{
+      const {error}=await sb.auth.resetPasswordForEmail(mail);if(error){console.error(error);throw /rate|seconds/i.test(error.message)?'少し待ってからもう一度どうぞ':'送れませんでした。少し待ってもう一度どうぞ'}
+      const code=await askCode(mail);if(!code)return;
+      const {error:e2}=await sb.auth.verifyOtp({email:mail,token:code,type:'recovery'});if(e2){console.error(e2);throw '数字がちがうか、時間が切れました。もう一度どうぞ'}
+      window._pwEm=mail;if(await newPassword())toast('パスワードを変えました')})};
+    $('#bLogin').onclick=emailLogin;
+    $('#bOut').onclick=async()=>{if(!await ask('<b>ログアウトしますか？</b>もう一度使うときは、メールとパスワードでログインします。','ログアウト',{red:true}))return;try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
+    $('#bAdm')&&($('#bAdm').onclick=async()=>{const L=noAdminYet?'管理人の合言葉':'管理人の招待の合言葉';let v='';if(!await ask(`<b>${L}</b>管理人になると、ノートの中身や通報を読んだり、利用を止めたりできるようになります。`,'管理人になる',{opts:`<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`,check:()=>{v=$('#adS').value.trim();if(!v)toast('合言葉を入れてください');return !!v}}))return;guardLite(async()=>{await rpc('claim_admin',{p_secret:v});isOwner=true;approved=true;noAdminYet=false;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}toast('管理人になりました');location.hash='admin'})});
+  };
+  draw();tabs('me');Promise.all([getIds([me],true),getBio(me,true)]).then(draw);
 }
 const EM_RE=/^\S+@\S+\.\S+$/;
 async function askCode(em){
@@ -884,24 +917,6 @@ function authGate(sess){
     };
     document.body.appendChild(el);draw();requestAnimationFrame(()=>el.classList.add('on'));
   });
-}
-
-/* ---------- about ---------- */
-function openAbout(){
-  view='about';stopSubs();
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">きまり</span><span class="nbtn"></span></div>
-   <a class="btn" href="guide.html" style="margin:4px 16px 10px;width:calc(100% - 32px);text-align:center;text-decoration:none">説明書をひらく</a>
-   <button class="btn sub" id="bTour" style="margin:0 16px 14px;width:calc(100% - 32px)">物語をもう一度見る</button>
-   <div class="grp"><ul class="rules">
-    <li>番が来たら書く<span>友だちとのノートは、番が来たら何回でも。知らない人とは1日1回。</span></li>
-    <li>書けない日が続いたら、次の人へ<span>次の日までに書かないと回ります。</span></li>
-    <li>届けた日記は書き直せない<span>400字まで。写真は1枚。</span></li>
-    <li>開封は20時<span>「デイリーレター」を1日1回書くと、友だちのデイリーレターが20時（自分の国の時刻）にひらきます。見えるのは、おたがいにフォローしている人だけ。「制限」した人には見えません。</span></li>
-    <li>つづけた日数<span>右上の数字。書いた日が続くと増えます。</span></li>
-    <li>1冊は1か月</li>
-    <li>管理人がいます<span>安全のため、ノートを読めます。</span></li>
-   </ul></div>`;
-  tabs('');$('#bTour').onclick=()=>showTour();
 }
 
 /* ---------- notebook ---------- */
@@ -1713,7 +1728,7 @@ function route0(){
   const h=location.hash.slice(1);const m=h.match(/^d-([A-Za-z0-9]{6})$/);
   if(/access_token=|error_description=/.test(h))return;
   window.scrollTo(0,0);
-  if(ready&&me&&!myProf().name&&h!=='about'&&h!=='me'){if(m)ls.set('after',h);location.hash='me';return}
+  if(ready&&me&&!myProf().name&&h!=='me'){if(m)ls.set('after',h);location.hash='me';return}
   if(m&&ready&&me)return openDiary(m[1].toUpperCase());
   const lm=h.match(/^lm-([0-9a-f-]{36})$/);if(lm&&ready&&me)return openLandmark(lm[1]);
   if(h==='news'&&ready&&me)return openNews();
@@ -1726,8 +1741,9 @@ function route0(){
   if(h==='follows'&&ready&&me)return openFollows();
   if(h==='stranger')return openStranger();
   if(h==='me'&&ready&&me)return openMe();
-  if(h==='settings'&&ready&&me)return openMe('settings');
-  if(h==='about')return openAbout();
+  if(h==='about'){location.replace('#settings');return}
+  if(h==='settings'&&ready&&me)return openSettings();
+  if(h==='account'&&ready&&me)return openAccount();
   if(/^admin(-[a-z]+)?$/.test(h)&&isOwner)return openAdmin(h.slice(6));
   openHome();
 }
