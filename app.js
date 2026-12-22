@@ -340,6 +340,7 @@ async function openHome(){
         if(!document.querySelector('.tne.op')){if(late0){late0=false;draw()}else if(!tn.some(sealed)){const d=$('#cdD'),f=$('#tnF');if(d&&tn.some(y=>y.mine)&&new Date().getHours()>=20)d.textContent='今日の封はひらきました';if(f&&tn[0]?.opened)f.textContent='今日の封は、ぜんぶひらきました'}}};
       el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}};
     $('#hm').querySelectorAll('[data-lt]').forEach(bind);
+    $('#hm').querySelectorAll('.tne:not(.go)').forEach(e=>e.onclick=()=>toast(e.closest('#tnToday')?(tw?'20:00にひらきます':'今日のデイリーレターを書くと、読めます'):'書かなかった日の手紙は、ひらけません'));
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1200)}},1000);
     [...tn,...ln].filter(x=>sealed(x)&&x.photo&&src(x.photo)).slice(0,8).forEach(x=>{new Image().src=src(x.photo)});
     tabs('home')};
@@ -704,7 +705,7 @@ function ltView(r,del){
   const b=o.querySelector('.linkb');if(b)b.onclick=()=>guardLite(async()=>{await del();close()},b);
 }
 if(location.hostname==='localhost')window.__dbg={openLetter,setRpc:f=>{rpc=f}};
-async function openToday(){loadFx3d().catch(()=>{});
+async function openToday(){if(!approved){location.replace('#start');toast('先に、合言葉でノートに参加してください');return}loadFx3d().catch(()=>{});
   view='today';try{const L=await rpc('tonight',{p_tz:myTz||null})||[];if(view!=='today')return;if(L.some(x=>x.mine)){location.replace('#home');toast(new Date().getHours()>=20?'今日のデイリーレターは、もうひらいています':'今日のデイリーレターは書きました。20:00にひらきます');return}}catch(e){}
   if(view!=='today')return;stopSubs();let photo=null,blob=null;
   const n0=new Date(),dl=`${n0.getMonth()+1}月${n0.getDate()}日`;
@@ -795,44 +796,34 @@ async function saveMe(o){const p={name:myProf().name,photo:myProf().photo||null,
 const SI=(d,n=34)=>`<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const SD={bell:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z"/><path d="M10 20.8a2.2 2.2 0 0 0 4 0"/><path class="cut" pathLength="1" d="M4 3.5 20 20.5"/>',
  book:'<path d="M4 4.5h6a2 2 0 0 1 2 2V20a1.6 1.6 0 0 0-1.6-1.6H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a1.6 1.6 0 0 1 1.6-1.6H20z"/>',
- play:'<circle cx="12" cy="12" r="9"/><path d="M10 8.6v6.8l5.4-3.4z"/>',shield:'<path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/>',
- key:'<circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3M16 7.5l3 3M13.5 10l2 2"/>',swap:'<circle cx="7.5" cy="8" r="3"/><path d="M2.5 18.5c.5-3.3 2.3-5 5-5s4.5 1.7 5 5"/><path d="M14.5 6.5H21l-2.3-2.3M21 11.5h-6.5l2.3 2.3"/>',
+ shield:'<path d="M12 2.8 4.5 5.6v5.6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10V5.6z"/>',
  out:'<path d="M10 3.5H5v17h5M15.5 7.5 20 12l-4.5 4.5M20 12H9.5"/>',pen:'<path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z"/>',mail:'<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>'};
 function openSettings(){
   view='settings';stopSubs();
   const on=pushIsOn(),no=PUSH_OK?'':IS_IOS&&!STANDALONE?'ホーム画面のDuariでオンにできます':'この端末では使えません';
   const lab=()=>{const b=$('#bPush2');if(b)b.querySelector('b').textContent=b.getAttribute('aria-checked')==='true'?'通知オン':'通知オフ'};
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">設定</span><span class="nbtn"></span></div>
-   <div class="icg"><a class="ict wide" href="#account" aria-label="アカウント">${av(me,null,'l')}<b>${esc(myProf().name||'')}</b><span class="chev">${IC.chev}</span></a>
-   <button class="ict${isOwner?'':' wide2'}" id="bPush2" role="switch" aria-label="通知" aria-checked="${on}">${SI(SD.bell)}<b>${on?'通知オン':'通知オフ'}</b></button>
+   <div class="icg${isOwner?' c3':''}"><a class="ict wide" href="#account" aria-label="アカウント">${av(me,null,'l')}<b>${esc(myProf().name||'')}</b><span class="chev">${IC.chev}</span></a>
+   <button class="ict" id="bPush2" role="switch" aria-label="通知" aria-checked="${on}">${SI(SD.bell)}<b>${on?'通知オン':'通知オフ'}</b></button>
    <a class="ict" href="guide.html">${SI(SD.book)}<b>説明書</b></a>
-   <button class="ict" id="bTour" aria-label="物語をもう一度見る">${SI(SD.play)}<b>物語</b></button>
    ${isOwner?`<a class="ict" href="#admin">${SI(SD.shield)}<b>管理人</b></a>`:''}</div>`;
-  $('#bTour').onclick=()=>showTour();
   $('#bPush2').onclick=e=>{const b=e.currentTarget;if(no){toast(no);return}const was=pushIsOn(),set=v=>{b.setAttribute('aria-checked',v);lab()};set(!was);guardLite(async()=>{if(was)await pushOff();else await pushSave(true)},b).then(()=>set(pushIsOn()))};
   tabs('me');
 }
 function openAccount(){
   view='account';stopSubs();const mail=user?.email||'';
   const ed=(id,l,v,c)=>`<button class="aed ${c}" id="${id}" aria-label="${l}を変える"><span>${v}</span>${SI(SD.pen,17)}</button>`;
-  const ti=(id,ic,l,a)=>`<button class="ict" id="${id}" aria-label="${a}">${SI(ic)}<b>${l}</b></button>`;
   const draw=()=>{if(view!=='account')return;const p=myProf(),has=!!(p.photo&&src(p.photo));
     app.innerHTML=`<div class="nav"><a class="nbtn l" href="#settings" aria-label="もどる">${IC.back}</a><span class="t">アカウント</span><span class="nbtn"></span></div>
     <div class="prof"><button class="wrap" id="pick" aria-label="${has?'写真を変える':'写真を選ぶ'}" style="border:0;background:none;padding:0">${av(me,null,'xl')}<span class="cam">${IC.cam}</span></button>
      ${ed('aNm','ペンネーム',esc(p.name||''),'n')}${ed('aId','ユーザーID',ids[me]?'@'+esc(ids[me]):'@','i')}${ed('aBio','ひとこと紹介',bios[me]?esc(bios[me]):me in bios?'ひとこと':'','')}</div>
-    <div class="icg${isOwner?' c3':''}">${ti('aPw',SD.key,'パスワード','パスワードを変える')}${ti('bLogin',SD.swap,'切りかえ','別のアカウントでログイン')}${isOwner?'':ti('bAdm',SD.shield,'管理人になる',noAdminYet?'管理人になる':'管理人の招待を受ける')}${ti('bOut',SD.out,'ログアウト','ログアウト')}</div>
-    <p class="aml">${SI(SD.mail,18)}<span>${esc(mail)}</span></p>`;
+    <button class="ict wide" id="bOut">${SI(SD.out,28)}<b>ログアウト</b></button>
+    <p class="aml">${SI(SD.mail,18)}<span>${esc(mail)}</span></p>${isOwner?'':`<button class="adl" id="bAdm">${noAdminYet?'管理人になる':'管理人の招待を受けた人'}</button>`}`;
     const pick=()=>guardLite(async()=>{const x=await pickAvatar();if(!x)return;await saveMe({photo:x});toast('写真を変えました');draw()});
     $('#pick').onclick=()=>has?sheet([{label:'写真を変える',go:pick},{label:'写真を外す',red:true,go:()=>guardLite(async()=>{await saveMe({photo:null});toast('写真を外しました');draw()})}]):pick();
     $('#aNm').onclick=async()=>{let v='';if(!await ask('<b>ペンネーム</b>ノートの相手と、みんなの日記で見えます。','保存する',{opts:`<input type="text" id="pnE" maxlength="16" autocomplete="off" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}">`,check:()=>{v=$('#pnE').value.trim().slice(0,16);if(!v)toast('ペンネームを書いてください');return !!v}}))return;guardLite(async()=>{await saveMe({name:v});toast('ペンネームを変えました');draw()})};
     $('#aId').onclick=()=>editId(draw);$('#aBio').onclick=()=>editBio(draw);
-    $('#aPw').onclick=async()=>{if(!await ask(`<b>パスワードを変える</b>${esc(mail)} に、6けたの数字を送ります。`,'送る'))return;guardLite(async()=>{
-      const {error}=await sb.auth.resetPasswordForEmail(mail);if(error){console.error(error);throw /rate|seconds/i.test(error.message)?'少し待ってからもう一度どうぞ':'送れませんでした。少し待ってもう一度どうぞ'}
-      const code=await askCode(mail);if(!code)return;
-      const {error:e2}=await sb.auth.verifyOtp({email:mail,token:code,type:'recovery'});if(e2){console.error(e2);throw '数字がちがうか、時間が切れました。もう一度どうぞ'}
-      window._pwEm=mail;if(await newPassword())toast('パスワードを変えました')})};
-    $('#bLogin').onclick=emailLogin;
-    $('#bOut').onclick=async()=>{if(!await ask('<b>ログアウトしますか？</b>もう一度使うときは、メールとパスワードでログインします。','ログアウト',{red:true}))return;try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
+    $('#bOut').onclick=async()=>{if(!await ask('<b>ログアウトしますか？</b>別のアカウントにも、ここから切りかえられます。','ログアウト',{red:true}))return;ls.set('hadAcct',1);try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
     $('#bAdm')&&($('#bAdm').onclick=async()=>{const L=noAdminYet?'管理人の合言葉':'管理人の招待の合言葉';let v='';if(!await ask(`<b>${L}</b>管理人になると、ノートの中身や通報を読んだり、利用を止めたりできるようになります。`,'管理人になる',{opts:`<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`,check:()=>{v=$('#adS').value.trim();if(!v)toast('合言葉を入れてください');return !!v}}))return;guardLite(async()=>{await rpc('claim_admin',{p_secret:v});isOwner=true;approved=true;noAdminYet=false;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}toast('管理人になりました');location.hash='admin'})});
   };
   draw();tabs('me');Promise.all([getIds([me],true),getBio(me,true)]).then(draw);
@@ -854,38 +845,17 @@ async function newPassword(){
     const {error}=await sb.auth.updateUser({password:pw});if(error){console.error(error);toast('決められませんでした。もう一度どうぞ');continue}
     return true}
 }
-async function emailLogin(){
-  window._lm='';
-  const ok=await ask('<b>ログイン</b>この端末の今の記録は、ログインした先のアカウントに切りかわります。','ログイン',{opts:'<div style="display:flex;flex-direction:column;gap:8px;width:100%;text-align:left"><input type="text" inputmode="email" autocomplete="username" id="lem" placeholder="メールアドレス" aria-label="メールアドレス" style="width:100%;box-sizing:border-box"><input type="password" autocomplete="current-password" id="lpw" placeholder="パスワード" aria-label="パスワード" style="width:100%;box-sizing:border-box"><div style="display:flex;justify-content:space-between"><button type="button" class="linkbtn" onclick="window._lm=\'code\';window._lem=document.getElementById(\'lem\').value;document.getElementById(\'dlgNo\').click()">メールのコードで</button><button type="button" class="linkbtn" onclick="window._lm=\'reset\';window._lem=document.getElementById(\'lem\').value;document.getElementById(\'dlgNo\').click()">パスワードを忘れた</button></div></div>'});
-  const mode=window._lm;let em=(ok?($('#lem')?.value||''):(window._lem||'')).trim();
-  if(!ok&&!mode)return;
-  if(mode){
-    if(!EM_RE.test(em)){const o2=await ask(mode==='reset'?'<b>パスワードを忘れた</b>登録したメールに、6けたの数字を送ります。':'<b>メールのコードでログイン</b>登録したメールに、6けたの数字を送ります。','送る',{opts:'<input type="text" inputmode="email" autocomplete="email" id="lem2" placeholder="メールアドレス" aria-label="メールアドレス" style="width:100%;box-sizing:border-box">'});if(!o2)return;em=($('#lem2')?.value||'').trim();if(!EM_RE.test(em)){toast('メールアドレスを確かめてください');return}}
-    const {error}=mode==='reset'?await sb.auth.resetPasswordForEmail(em):await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:false}});
-    if(error){console.error(error);toast(/not found|signups not allowed/i.test(error.message)?'そのメールは登録されていません':/rate|seconds/i.test(error.message)?'少し待ってからもう一度どうぞ':'送れませんでした。少し待ってもう一度どうぞ');return}
-    const code=await askCode(em);if(!code)return;
-    const {error:e2}=await sb.auth.verifyOtp({email:em,token:code,type:mode==='reset'?'recovery':'email'});
-    if(e2){console.error(e2);toast('数字がちがうか、時間が切れました');return}
-    window._pwEm=em;if(mode==='reset'&&!await newPassword())return;
-    location.hash='home';location.reload();return;
-  }
-  const pw=$('#lpw')?.value||'';if(!EM_RE.test(em)||!pw){toast('メールとパスワードを入れてください');return}
-  const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
-  if(error){console.error(error);toast(/invalid/i.test(error.message)?'メールかパスワードがちがいます':/confirm/i.test(error.message)?'メールの確認が終わっていません':'ログインできませんでした。少し待ってもう一度どうぞ');return}
-  location.hash='home';location.reload();
-}
-
 /* ---------- アカウントをつくるまで使えない（2026-12-20 ユーザー決定） ---------- */
 let acctOK=false;
 function authGate(sess){
   return new Promise(res=>{
-    const had=!!sess;let mode='new',em0='';
+    const had=!!sess;let mode=!had&&ls.get('hadAcct',0)?'in':'new',em0='';
     const el=document.createElement('div');el.id='gate';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','アカウント');
     const done=async()=>{const {data:{session:s}}=await sb.auth.getSession();if(!s||s.user?.is_anonymous)return false;el.classList.remove('on');setTimeout(()=>el.remove(),350);res(s);return true};
     const err=(e,fb)=>{console.error(e);const m=String(e?.message||e||'');return /rate|seconds|security purposes/i.test(m)?'少し待ってからもう一度どうぞ':fb};
     const draw=()=>{
       el.innerHTML=`<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1>
-       <p class="gl">${!had?'はじめに、アカウントをつくります。':mode==='new'?'いまの記録は、そのまま引き継がれます。':'ログインすると、そのアカウントの記録に切りかわります。'}</p>
+       <p class="gl">${!had?(mode==='new'?'はじめに、アカウントをつくります。':'おかえりなさい。'):mode==='new'?'いまの記録は、そのまま引き継がれます。':'ログインすると、そのアカウントの記録に切りかわります。'}</p>
        <div class="gseg"><button type="button" data-m="new" class="${mode==='new'?'on':''}">アカウントをつくる</button><button type="button" data-m="in" class="${mode==='in'?'on':''}">ログイン</button></div>
        <input type="text" inputmode="email" autocomplete="${mode==='new'?'email':'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
        <input type="password" autocomplete="${mode==='new'?'new-password':'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
@@ -1069,7 +1039,10 @@ function drawDiary(){
   if(cu)dock=`<button class="btn" id="dk" data-a="open">ひらいて読む</button>`;
   else if(fu>=0)dock=`<button class="btn" id="dk" data-a="jump">届いたページを読む</button>`;
   else if(st.k==='mine'||st.k==='wait'&&st.canFirst)dock=`<button class="btn" id="dk" data-a="write">今日の日記を書く</button>`;
+  else if(st.k==='theirs'&&!cur.admin&&last)dock=`<button class="btn sub" id="dk" data-a="nudge">${esc(nameOf(st.holder,d))} さんの番・そっと知らせる</button>`;
   else if(st.k==='full'&&!cur.admin)dock=d.next?`<a class="btn" href="#d-${esc(d.next)}">次の月のノートをひらく</a>`:`<button class="btn" id="dk" data-a="next">次の月のノートへ</button>`;
+  // いつまでに書けば番が回らないか（holderOf と同じ数え方）
+  if(st.k==='mine'&&!cu&&fu<0&&last&&!d.test&&d.skipDays>0&&ms.length>1){const e=dnum(bymd(d))-dnum(last.date),n=e<1?d.skipDays:d.skipDays-1-((e-1)%d.skipDays);dock+=`<p class="dn">${n?n===1?'明日中':n+'日後まで':'今日中'}に書かないと、${grp?'次の人':'相手'}の番</p>`}
   if(st.k==='full'&&!cur.admin&&!d.next&&!cur.autoNext){cur.autoNext=true;setTimeout(()=>{if(view==='diary'&&cur.code===code)nextVolume().catch(()=>{})},50)}
   const dots=Array.from({length:totalOf(d,pages)},(_,i)=>{const si=i;const sh=sheets[si];if(!sh)return '<i class="b"></i>';const whoW=new Set(sh.es.map(e=>e.author));return `<i class="${whoW.size>=Math.min(P,(d.members||[]).length)?'me':''}${sh.es.some(unread)?' new':''}${si===pi?' on':''}" data-go="${si}"></i>`}).join('');
   const isToday=cs&&cs.g===(st.today||0);
@@ -1100,7 +1073,7 @@ function drawDiary(){
   $('#sh')&&($('#sh').onclick=async()=>{const t=`Duariで交換日記しよう！\n${link}\n（開いて「参加する」を押してね。合言葉：${code}）`;try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e?.name==='AbortError')return}try{await navigator.clipboard.writeText(t);toast('案内文をコピーしました。LINEなどに貼って送ってください')}catch(e){explain(esc(t).replace(/\n/g,'<br>'))}});
   $('#cp')&&($('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('リンクをコピーしました')}catch(e){explain(esc(link))}});
   $('#bHere')&&($('#bHere').onclick=e=>enterPlace(e.currentTarget));
-  $('#dk')&&($('#dk').onclick=e=>{const a=e.currentTarget.dataset.a;if(a==='open')openP(cu.n);else if(a==='jump')goP(fu);else if(a==='write')startWriting();else if(a==='next')guard(nextVolume,e.currentTarget)});
+  $('#dk')&&($('#dk').onclick=e=>{const a=e.currentTarget.dataset.a;if(a==='open')openP(cu.n);else if(a==='jump')goP(fu);else if(a==='write')startWriting();else if(a==='nudge')guard(async()=>{await rpc('nudge',{p_diary:d.id});toast('知らせました')},e.currentTarget);else if(a==='next')guard(nextVolume,e.currentTarget)});
   app.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(+b.dataset.rep));
   bindRx(app,()=>cur.reload());
   app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>viewPhoto(f));
@@ -1162,7 +1135,7 @@ async function openFollows(){
   box.insertAdjacentHTML('beforebegin',`<form class="uidq" id="idF">${idField('idQ','')}<button class="btn sub" type="submit">さがす</button></form><div id="idR"></div>`);$('#idQ').placeholder='友だちのユーザーID';$('#idQ').setAttribute('enterkeyhint','search');
   $('#idF').onsubmit=e=>{e.preventDefault();const b=e.submitter||e.target.querySelector('button');guardLite(async()=>{const v=normId($('#idQ').value),w=v?badId(v):'IDを入れてください';if(w)throw w;$('#idQ').blur();
     const x=(await rpc('find_handle',{p_handle:v})||[])[0],o=$('#idR');if(!o)return;
-    if(!x){o.innerHTML='<p class="empty">このIDの人は見つかりませんでした。</p>';return}
+    if(!x){o.innerHTML='<p class="empty">見つかりませんでした。<br>1文字でもちがうと出ません。</p>';return}
     o.innerHTML=`<div class="grp"><div class="nr"><span class="av" style="--c:${COLORS[hue(x.id)%COLORS.length]}">${esc(x.name.slice(0,1))}</span><div class="nm"><div><b>${esc(x.name)}</b></div><div class="sub">@${esc(x.handle)}${x.is_me?'・あなたです':x.i_follow?'・'+(x.follows_me?'おたがい':'フォロー中'):x.follows_me?'・フォローされています':''}</div></div>${x.is_me||x.i_follow?'':'<button class="btn sml" id="idGo" style="width:auto;flex:none;padding:6px 14px">フォロー</button>'}</div></div>`;
     $('#idGo')&&($('#idGo').onclick=ev=>guardLite(async()=>{await rpc('follow_user',{p_user:x.id,p_on:true});toast(x.follows_me?`${x.name}さんと友だちになりました`:`${x.name}さんをフォローしました。相手もフォローすると友だちになります`);if(view==='follows')openFollows()},ev.currentTarget))},b)};
   // おすすめ：友だちの友だち（2026-12-21）
@@ -1185,7 +1158,6 @@ async function inviteSheet(d){
 function moreMenu(st,cp){
   const {d,code,pages}=cur;const grp=d.mode==='group';const pid=(d.members||[]).find(v=>v!==me);const items=[];
   const sub=xs=>()=>setTimeout(()=>sheet(xs),260);
-  if(st.k==='theirs'&&!d.closed)items.push({label:`${nameOf(st.holder,d)} さんにそっと知らせる`,go:()=>guard(async()=>{await rpc('nudge',{p_diary:d.id});toast('知らせました。Duariを開いたときに表示されます')})});
   const pins=ls.get('pins',[]);const pinned=pins.includes(code);const set=[];
   if(grp)set.push({label:'グループの名前と写真',go:()=>setTimeout(groupSettings,260)});
   set.push({label:`日付の基準（${flag(baseCc(d))} ${tzName(baseTz(d))}）`,go:tzPicker});
