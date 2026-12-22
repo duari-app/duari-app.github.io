@@ -50,6 +50,8 @@ const IC={
  shield:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="m12 2.5 8 3.2v6c0 4.9-3.4 8.8-8 10.1-4.6-1.3-8-5.2-8-10.1v-6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
  bell:'<svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  rxcam:'<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13.3" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+ talk:'<svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 5h16v11.5h-8.5L7 20.2v-3.7H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+ opened:'<svg viewBox="0 0 24 24" width="13" height="13"><path d="M3.5 10 12 3.8l8.5 6.2v10h-17zM3.8 10.4 12 15.6l8.2-5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
  rxface:'<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><path d="M8.3 14.2c1 1.4 2.2 2 3.7 2s2.7-.6 3.7-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
  cam:'<svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="#fff" stroke-width="1.9"/></svg>',
  env:'<svg viewBox="0 0 48 36" width="56" height="42"><rect x="2" y="2" width="44" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m3 4 21 16L45 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>',
@@ -312,19 +314,20 @@ async function openHome(){
   tabs('home');
   if(!ready||!me)return;
   let tn=[],ln=[];
-  const tcard=x=>`<div class="tnc${x.mine?' me':''}"${(x.opened||x.mine)&&x.id?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''}>${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax"><img src="wax-a.webp" alt=""></span>`}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}${(x.rx||x.cm)&&(x.opened||x.mine)?`<span class="tcm">${x.rx?`♡ ${x.rx}`:''}${x.rx&&x.cm?'　':''}${x.cm?`💬 ${x.cm}`:''}</span>`:''}</div></div>`;
+  // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
+  const sealed=x=>x.opened&&!x.mine&&!!x.id&&!ltRead(x.id);
+  const tcard=x=>sealed(x)?`<div class="tnc sl" data-lt="${esc(x.id)}" role="button" tabindex="0" aria-label="${esc(x.name)}の手紙、未開封。押すとひらきます">${x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}<span class="wax"><img src="wax-a.webp" alt=""></span><div class="who"><b>${esc(x.name)}</b><span class="tap">押してひらく</span></div></div>`:`<div class="tnc${x.mine?' me':''}"${(x.opened||x.mine)&&x.id?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''}>${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax"><img src="wax-a.webp" alt=""></span>`}${x.opened&&!x.mine?`<span class="opd">${IC.opened}開封済み</span>`:''}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}${x.opened||x.mine?'':'・まだひらけません'}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}${(x.rx||x.cm)&&(x.opened||x.mine)?`<span class="tcm">${x.rx?`♡ ${x.rx}`:''}${x.rx&&x.cm?'　':''}${x.cm?`💬 ${x.cm}`:''}</span>`:''}</div></div>`;
   const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     const late=new Date().getHours()>=20;
-    $('#hm').innerHTML=`<div class="cdn"><div class="k">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}<div class="d">${late&&tw?'今日の封はひらきました':late?'書いて封をすると、すぐに読めます':tw?'封をしました。20:00にみんなでひらきます':'まん中の「書く」から、今日のデイリーレターを'}</div><div class="cdx">デイリーレター＝友だち全員への、1日1通の手紙</div></div>
+    $('#hm').innerHTML=`<div class="cdn"><div class="k">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}<div class="d">${late&&tw?(tn.some(sealed)?'開封の時間です。手紙を押すとひらきます':'今日の封はひらきました'):late?'書いて封をすると、すぐに読めます':tw?'封をしました。20:00にみんなでひらきます':'まん中の「書く」から、今日のデイリーレターを'}</div><div class="cdx">デイリーレター＝友だち全員への、1日1通の手紙</div></div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${invs.length&&asksN===invs.length?'ノートへの招待':invs.length?'申しこみと招待':'交換日記の申しこみ'}が${asksN}件あります</a>`:''}
-      ${ln.length?`<div class="sec">昨夜ひらいた分<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
+      ${ln.length?`<div class="sec">昨夜のデイリーレター<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
       <div class="sec">今日のみんな${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
       ${tn.length?`<div class="tng${tn[0].opened?' op':''}" id="tnToday">${tn.slice(0,4).map(tcard).join('')}</div>
-      ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}<p class="tnn">${tn[0].opened?'今日の封がひらきました':tw?'20:00に、いっせいにひらきます':'友だちの今日は、あなたも書くと読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
+      ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}<p class="tnn">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):tw?'20:00に、いっせいにひらきます':'友だちの今日は、あなたも書くと読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
-    openFx(tn);
-    $('#hm').querySelectorAll('[data-lt]').forEach(el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;const go=()=>openLetter(x,()=>{if(view==='home')route()});el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}});
+    $('#hm').querySelectorAll('[data-lt]').forEach(el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;const go=async()=>{if(sealed(x)){if(el._op)return;el._op=1;await sealBurst(el);ltRead(x.id,true);if(view!=='home')return;draw()}openLetter(x,()=>{if(view==='home')route()})};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}});
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1200)}},1000);
     tabs('home')};
   draw();
@@ -615,19 +618,18 @@ function shrink(file,max=1080){return new Promise((ok,ng)=>{const u=URL.createOb
 function shoot(face){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture',face);i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
 const duo=(ph,s=src,ns=false)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img class="bk${ns?' ns':''}" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front&&s(ph.front)?`<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">`:''}</figure>`:'';
 function pickFile(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
-// 20時の開封の瞬間：封ろうがはじけて、手紙がひらく（その日1回だけ）（2026-12-20）
-function openFx(tn){
-  if(!tn.length||!tn[0].opened)return;const day=new Date().toDateString();if(ls.get('openSeen','')===day)return;ls.set('openSeen',day);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const cards=[...document.querySelectorAll('#tnToday .tnc:not(.me)')];
-  cards.forEach((c,i)=>{const w=document.createElement('span');w.className='wax';w.innerHTML='<img src="wax-a.webp" alt="">';c.appendChild(w);
-    const who=c.querySelector('.who p'),bg=c.querySelector('.bg');const d=350+i*180;
-    who&&who.animate([{opacity:0,filter:'blur(6px)'},{opacity:0,filter:'blur(6px)',offset:.4},{opacity:1,filter:'blur(0)'}],{duration:900+d,easing:'ease-out'});
-    bg&&bg.animate([{filter:'brightness(.45) blur(4px)'},{filter:'brightness(.45) blur(4px)',offset:.35},{filter:'brightness(1.25)',offset:.7},{filter:'none'}],{duration:1100+d,easing:'ease-out'});
-    w.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(-50%,-50%) scale(1)',opacity:1,offset:Math.min(.6,d/(d+700))},{transform:'translate(-50%,-50%) scale(1.18) rotate(-6deg)',opacity:1,offset:Math.min(.75,(d+180)/(d+700))},{transform:'translate(-50%,-62%) scale(.2) rotate(24deg)',opacity:0}],{duration:d+700,easing:'cubic-bezier(.3,.6,.2,1)',fill:'forwards'}).onfinish=()=>w.remove();
-    c.animate([{boxShadow:'0 0 0 0 rgba(255,214,170,0)'},{boxShadow:'0 0 0 0 rgba(255,214,170,0)',offset:.5},{boxShadow:'0 0 28px 4px rgba(255,214,170,.55)',offset:.7},{boxShadow:'0 0 0 0 rgba(255,214,170,0)'}],{duration:d+1100})});
+// 読んだ手紙の印（この端末に、新しい200通ぶんだけ残す）（2026-12-22）
+function ltRead(id,set){const L=ls.get('ltRead',[]);if(set&&!L.includes(id))ls.set('ltRead',[...L,id].slice(-200));return L.includes(id)}
+// 封をひらく瞬間：押した手紙の封ろうがはじける（2026-12-20 の動きを、1通ずつに 2026-12-22）
+function sealBurst(c){
+  const w=c.querySelector('.wax');if(!w||matchMedia('(prefers-reduced-motion: reduce)').matches)return Promise.resolve();
+  const bg=c.querySelector('.bg');
+  bg&&bg.animate([{filter:'blur(14px) saturate(.6)'},{filter:'blur(8px) brightness(1.5)',offset:.6},{filter:'blur(14px) brightness(1)'}],{duration:620,easing:'ease-out'});
+  c.animate([{boxShadow:'0 0 0 0 rgba(255,214,170,0)'},{boxShadow:'0 0 28px 4px rgba(255,214,170,.55)',offset:.5},{boxShadow:'0 0 0 0 rgba(255,214,170,0)'}],{duration:620});
+  return w.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(-50%,-50%) scale(.92)',opacity:1,offset:.2},{transform:'translate(-50%,-50%) scale(1.22) rotate(-6deg)',opacity:1,offset:.5},{transform:'translate(-50%,-62%) scale(.2) rotate(24deg)',opacity:0}],{duration:560,easing:'cubic-bezier(.3,.6,.2,1)',fill:'forwards'}).finished.catch(()=>{});
 }
-// デイリーレターをひらいた画面：リアクションとコメント（2026-12-20）
+// デイリーレターをひらいた画面：リアクション（絵文字・自撮り）とコメント（2026-12-20、自撮りとアイコンは 2026-12-22）
+const ltAv=(id,name,ph,c='')=>`<span class="ltca ${c}" style="background:${COLORS[hue(id)%COLORS.length]}">${ph&&src(ph)?`<img src="${esc(src(ph))}" alt="">`:esc([...(name||'?')][0])}</span>`;
 async function openLetter(x,onClose){
   document.getElementById('lt')?.remove();
   const el=document.createElement('div');el.id='lt';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','デイリーレター');
@@ -637,24 +639,33 @@ async function openLetter(x,onClose){
   if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
   const close=()=>{if(vv){vv.removeEventListener('resize',fit);vv.removeEventListener('scroll',fit)}el.classList.remove('on');setTimeout(()=>el.remove(),300);if(changed&&onClose)onClose()};
   layer(el,close);document.body.appendChild(el);
-  const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>cnt[r.kind]=(cnt[r.kind]||0)+1);
+  const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>{if(r.kind)cnt[r.kind]=(cnt[r.kind]||0)+1});const cam=th.selfie&&!x.mine;
     const keepV=el.querySelector('#ltIn')?.value||'';
     el.innerHTML=`<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-    <div class="ltb"><div class="ltl">${x.photo&&src(x.photo)?`<img class="ltp" src="${esc(src(x.photo))}" alt="">`:''}<div class="ltn"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small></div><p>${esc(x.body||'')}</p></div>
-    <div class="ltr" role="group" aria-label="リアクション">${Object.entries(RX).map(([k,v])=>`<button data-rk="${k}" aria-pressed="${mine?.kind===k}" class="${mine?.kind===k?'on':''}">${v}${cnt[k]?`<i>${cnt[k]}</i>`:''}</button>`).join('')}</div>
-    ${th.reactions.length?`<p class="ltrn">${th.reactions.map(r=>esc(r.user_id===me?'あなた':r.name)+' '+(RX[r.kind]||'')).join('、')}</p>`:''}
-    <div class="sec" style="margin-top:14px">コメント${th.comments.length?` ${th.comments.length}`:''}</div>
-    ${th.comments.length?th.comments.map(c=>`<div class="ltc"><span class="ltca" style="background:${COLORS[hue(c.user_id)%COLORS.length]}">${c.photo_av&&src(c.photo_av)?`<img src="${esc(src(c.photo_av))}" alt="">`:esc([...(c.name||'?')][0])}</span><div><b>${esc(c.user_id===me?'あなた':c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id===me||x.mine?`<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>`:''}</div>`).join(''):'<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}
-    </div><div class="ltf"><input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
+    <div class="ltb"><div class="ltl">${x.photo&&src(x.photo)?`<img class="ltp" src="${esc(src(x.photo))}" alt="">`:''}<div class="ltn">${ltAv(x.author,x.name,x.photo_av)}<b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small></div><p>${esc(x.body||'')}</p></div>
+    <div class="ltr" role="group" aria-label="リアクション">${cam?`<button id="ltCam" class="cam${mine?.photo?' on':''}" aria-label="${mine?.photo?'自撮りを撮りなおす':'自撮りでリアクション'}">${IC.rxcam}</button>`:''}${Object.entries(RX).map(([k,v])=>`<button data-rk="${k}" aria-pressed="${mine?.kind===k}" class="${mine?.kind===k?'on':''}">${v}${cnt[k]?`<i>${cnt[k]}</i>`:''}</button>`).join('')}</div>
+    ${th.reactions.length?`<div class="ltx">${th.reactions.map((r,i)=>`<button data-rv="${i}"><span class="ltxi${r.photo&&src(r.photo)?' ph':''}">${r.photo&&src(r.photo)?`<img src="${esc(src(r.photo))}" alt="自撮り">`:ltAv(r.user_id,r.name,r.photo_av)+`<i>${r.kind?RX[r.kind]||'':''}</i>`}</span><small>${esc(r.user_id===me?'あなた':r.name)}</small></button>`).join('')}</div>`:''}
+    <div class="sec lts">${IC.talk}コメント${th.comments.length?` ${th.comments.length}`:''}</div>
+    ${th.comments.length?th.comments.map(c=>`<div class="ltc">${ltAv(c.user_id,c.name,c.photo_av)}<div><b>${esc(c.user_id===me?'あなた':c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id===me||x.mine?`<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>`:''}</div>`).join(''):'<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}
+    </div><div class="ltf">${ltAv(me,myProf().name,myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
     const inp=el.querySelector('#ltIn');inp.value=keepV;
     el.querySelector('#ltX').onclick=close;
     el.querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>guardLite(async()=>{const k=b.dataset.rk;await rpc('daily_react',{p_post:x.id,p_kind:mine?.kind===k?null:k});changed=true;await load()}));
+    const cb=el.querySelector('#ltCam');if(cb)cb.onclick=async()=>{const f=await shoot('user');if(!f)return;guardLite(async()=>{toast('写真を送っています…');const b=await shrinkSquare(f,480);const path=await upload(`daily/${me}`,b);await rpc('daily_react',{p_post:x.id,p_kind:null,p_photo:path});changed=true;toast('自撮りでリアクションしました');await load()},cb)};
+    el.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>ltView(th.reactions[+b.dataset.rv],async()=>{await rpc('daily_react',{p_post:x.id,p_kind:null});changed=true;await load()}));
     el.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>guardLite(async()=>{if(!await ask('このコメントを消しますか？','消す'))return;await rpc('daily_comment_delete',{p_id:b.dataset.cd});changed=true;await load()}));
     const send=()=>guardLite(async()=>{const v=inp.value.trim();if(!v)return;await rpc('daily_comment',{p_post:x.id,p_body:v});inp.value='';changed=true;await load();const b=el.querySelector('.ltb');b&&(b.scrollTop=b.scrollHeight)},el.querySelector('#ltS'));
     el.querySelector('#ltS').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send()}};
   };
-  const load=async()=>{try{th=await rpc('daily_thread',{p_post:x.id})||th;await sign(th.comments.map(c=>c.photo_av))}catch(e){toast(e)}draw()};
+  const load=async()=>{try{th=await rpc('daily_thread',{p_post:x.id})||th;await sign([...th.comments,...th.reactions].flatMap(c=>[c.photo_av,c.photo]).concat(x.photo_av,myProf().photo))}catch(e){toast(e)}draw()};
   draw();requestAnimationFrame(()=>el.classList.add('on'));await load();
+}
+// リアクションを大きく見る。自分の分はここで取り消せる（2026-12-22）
+function ltView(r,del){
+  $('#rxs')?.remove();const o=document.createElement('div');o.id='rxs';o.className='top';const my=r.user_id===me,u=r.photo&&src(r.photo);
+  o.innerHTML=`<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i><div class="bigc${u?' ph':''}" style="--rc:${COLORS[hue(r.user_id)%COLORS.length]}">${u?`<img src="${esc(u)}" alt="自撮り" draggable="false">`:`<span class="em">${RX[r.kind]||''}</span>`}</div><b class="nm">${my?'あなた':esc(r.name)}</b><span class="tm">${r.at?esc(dt(Date.parse(r.at))):''}</span>${my?'<button class="linkb" style="color:var(--red)">取り消す</button>':''}</div>`;
+  const close=()=>o.remove();layer(o,close);document.body.appendChild(o);o.onclick=close;o.querySelector('.sh').onclick=e=>e.stopPropagation();
+  const b=o.querySelector('.linkb');if(b)b.onclick=()=>guardLite(async()=>{await del();close()},b);
 }
 if(location.hostname==='localhost')window.__dbg={openLetter,setRpc:f=>{rpc=f}};
 async function openToday(){loadFx3d().catch(()=>{});

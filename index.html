@@ -648,10 +648,19 @@ h1.big{font-size:32px}
 #lt .ltl{background:#fff;color:#2a2622;border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}#lt .ltp{width:100%;border-radius:12px;display:block;margin-bottom:12px;max-height:46vh;object-fit:cover}
 #lt .ltn b{font-size:15px}#lt .ltn small{margin-left:8px;opacity:.6;font-size:12px}#lt .ltl p{margin:8px 0 0;font-size:16px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
 #lt .ltr{display:flex;gap:8px;margin-top:14px}#lt .ltr button{flex:1;height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:20px;position:relative;color:#fff}#lt .ltr button.on{border-color:#c4283f;background:rgba(196,40,63,.18)}#lt .ltr i{font-style:normal;font-size:11px;font-weight:700;margin-left:3px;vertical-align:middle}
-#lt .ltrn{font-size:12px;opacity:.7;margin:8px 2px 0}
 #lt .ltc{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}#lt .ltca{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}#lt .ltca img{width:100%;height:100%;object-fit:cover}
 #lt .ltc>div{flex:1;min-width:0}#lt .ltc b{font-size:14px}#lt .ltc small{margin-left:6px;opacity:.55;font-size:11px}#lt .ltc p{margin:3px 0 0;font-size:15px;line-height:1.55;word-break:break-word}#lt .ltd{font-size:12px;opacity:.6}
 #lt .ltf{display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid rgba(255,255,255,.08)}#lt .ltf input{flex:1;min-width:0;width:auto;height:44px;min-height:44px;border-radius:22px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--fill);color:var(--ink);padding:0 16px;font-size:16px}#lt .ltf input:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}#lt .ltf .btn{width:auto;padding:0 18px;height:44px;margin:0}
+/* 手紙の「未開封・開封済み」とアイコン・自撮りリアクション（2026-12-22） */
+.tng.op .tnc.sl .bg{filter:blur(14px) saturate(.6);transform:scale(1.2)}.tnc.sl .wax{top:40%;animation:waxb 2.4s ease-in-out infinite}@keyframes waxb{50%{transform:translate(-50%,-50%) scale(1.07)}}
+.tnc.sl .tap{display:inline-block;margin-top:5px;padding:4px 10px;border-radius:99px;background:#f5f3ef;color:#0a0909;font-size:12px;font-weight:700}
+.tnc .opd{position:absolute;right:9px;top:9px;z-index:2;display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:600}
+#lt .nav{margin:0}#lt .ltn{display:flex;align-items:center}#lt .ltn .ltca{margin-right:10px}
+#lt .ltr button{min-width:0;padding:0}#lt .ltr .cam{display:grid;place-items:center;background:#f5f3ef;color:#0a0909;border-color:#f5f3ef}#lt .ltr .cam svg{width:24px;height:24px}#lt .ltr .cam.on{background:#f5f3ef;border-color:#f5f3ef;box-shadow:0 0 0 2px var(--bg),0 0 0 4px #c4283f}
+#lt .ltx{display:flex;gap:12px;overflow-x:auto;margin:14px -16px 0;padding:2px 16px;scrollbar-width:none}#lt .ltx button{flex:none;width:58px;border:0;background:none;padding:0;color:inherit;display:flex;flex-direction:column;align-items:center;gap:5px}#lt .ltx small{max-width:58px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:var(--sub)}
+#lt .ltxi{position:relative;width:56px;height:56px;display:grid;place-items:center}#lt .ltxi.ph img{width:56px;height:56px;border-radius:50%;object-fit:cover}#lt .ltxi .ltca{width:48px;height:48px;font-size:18px}#lt .ltxi i{position:absolute;right:-2px;bottom:-2px;font-style:normal;font-size:22px;line-height:1}
+#lt .lts{display:flex;align-items:center;gap:6px;margin-top:16px}#lt .ltf{align-items:center}
+#rxs.top{z-index:820}#rxs .bigc.ph{width:min(300px,76vw)}
 /* 物語のあとの「輪を長押し」（2026-12-22 作りかえ） */
 #wel{position:fixed;inset:0;z-index:9999;overflow:hidden;background:radial-gradient(120% 80% at 50% 46%,#2a0e13,#080808 70%);color:#fff;text-align:center;opacity:0;transition:opacity .7s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}#wel.on{opacity:1}
 #wel>*{position:absolute}
@@ -921,7 +930,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797968844"></script>
+<script src="app.js?v=1797970250"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
