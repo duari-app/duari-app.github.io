@@ -315,6 +315,7 @@ async function openHome(){
   if(!ready||!me)return;
   let tn=[],ln=[];
   // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
+  // 封をひらいただけでは手紙の画面に進まない。その場で開封済みのカードになり、もう一度押すと手紙の画面（2026-12-22 ユーザー決定）
   const sealed=x=>x.opened&&!x.mine&&!!x.id&&!ltRead(x.id);
   // まだ読んでいない手紙は、封をして送り出すときと同じ封筒で見せる（2026-12-22 ユーザー決定）。go=いま押してひらける
   const envCard=(x,go)=>`<div class="tne${go?' go':''}"${go?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''} aria-label="${esc(x.name)}の手紙、${go?'未開封。押すとひらきます':'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="ec" src="env.webp" alt=""><i class="eo"></i><img class="wax" src="wax-a.webp" alt=""></div><div class="cap">${ltAv(x.author,x.name,x.photo_av)}<div><b>${esc(x.name)}</b><small>${go?'押してひらく':'まだひらけません'}</small></div></div></div>`;
@@ -329,7 +330,7 @@ async function openHome(){
       ${tn.length?`<div class="tng${tn[0].opened?' op':''}" id="tnToday">${tn.slice(0,4).map(tcard).join('')}</div>
       ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}<p class="tnn">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):tw?'20:00に、いっせいにひらきます':'友だちの今日は、あなたも書くと読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
-    $('#hm').querySelectorAll('[data-lt]').forEach(el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;const go=async()=>{if(sealed(x)){if(el._op)return;el._op=1;await sealBurst(el);ltRead(x.id,true);if(view!=='home')return;draw()}openLetter(x,()=>{if(view==='home')route()})};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}});
+    $('#hm').querySelectorAll('[data-lt]').forEach(el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;const go=async()=>{if(sealed(x)){if(el._op)return;el._op=1;await sealBurst(el);ltRead(x.id,true);if(view!=='home')return;draw();const n=[...document.querySelectorAll('#hm [data-lt]')].find(e=>e.dataset.lt===x.id);if(n&&!matchMedia('(prefers-reduced-motion: reduce)').matches)n.animate([{opacity:0,transform:'translateY(-14px) scale(.94)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});return}openLetter(x,()=>{if(view==='home')route()})};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}});
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1200)}},1000);
     if([...tn,...ln].some(sealed))envLoad();
     tabs('home')};
