@@ -10,7 +10,8 @@ canvas{position:fixed;inset:0}
 .cap small{display:block;font-size:14px;font-weight:400;opacity:.9;margin-top:6px;text-shadow:0 1px 8px rgba(20,20,40,.45)}
 #fin{transition:opacity .4s;position:fixed;left:0;right:0;top:9%;text-align:center;color:#fff;opacity:0;display:flex;flex-direction:column;align-items:center;gap:10px}
 #fin img{width:132px;height:132px;object-fit:contain}#fin b{display:block;font-size:30px;font-weight:900;letter-spacing:.02em;margin-top:6px}#fin span{display:block;font-size:14px;color:rgba(255,255,255,.75);letter-spacing:.12em}#fin span.l{color:#fff;font-size:17px;letter-spacing:.06em;margin-top:8px}
-</style></head><body><canvas id="c"></canvas><div id="ld"><img src="mark.png" alt=""></div><button id="snd" aria-label="音">♪</button><button id="skip">スキップ</button><div id="hint"><svg viewBox="0 0 64 64"><circle class="rb" cx="32" cy="32" r="26"/><circle class="rf" id="rf" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"/><circle class="dot" cx="32" cy="32" r="7"/></svg><span id="ht">長押しで、次へ</span></div>
+#intro{position:fixed;left:0;right:0;top:15%;z-index:7;text-align:center;color:#fff;pointer-events:none;text-shadow:0 2px 18px rgba(20,16,50,.55);animation:inI .9s .5s ease-out both;transition:opacity .5s}#intro.out{opacity:0;animation:none}#intro p{margin:0 0 8px;font-size:16px;font-weight:600;padding:0 20px}#intro h1{margin:0;font-size:29px;font-weight:800;line-height:1.45;letter-spacing:.02em}@keyframes inI{from{opacity:0;transform:translateY(10px)}}
+</style></head><body><canvas id="c"></canvas><div id="ld"><img src="mark.png" alt=""></div><div id="intro" hidden><p></p><h1>Duariのある1日を、<br>見てみよう。</h1></div><button id="snd" aria-label="音">♪</button><button id="skip">スキップ</button><div id="hint"><svg viewBox="0 0 64 64"><circle class="rb" cx="32" cy="32" r="26"/><circle class="rf" id="rf" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"/><circle class="dot" cx="32" cy="32" r="7"/></svg><span id="ht">長押しで、次へ</span></div>
 <div class="cap" id="k0">今日も、歩いていく。<small>見たこと、思ったことを連れて。</small></div>
 <div class="cap" id="k1">すれちがう街の人と、<br>交換日記。<small>知らない誰かの一日に、ふれる。</small></div>
 <div class="cap" id="k2">学校の前で、<br>友だちと。<small>話しきれなかったことは、ノートで。</small></div>
@@ -702,7 +703,9 @@ function sfxPage(){if(!AC||muted)return;noise(AC.currentTime,.28,.14,2400)}
 function sfxOpen(){if(!AC||muted)return;const t0=AC.currentTime;[72,76,79,84,88].forEach((m,i)=>tone(mtof(m),t0+i*.07,1.4,.05,'sine',AC.destination))}
 const SFX=[[4.0,sfxPage],[5.3,sfxPage],[10.5,sfxPage],[11.4,sfxPage],[12.1,sfxPage],[17.2,sfxPage],[18.5,sfxPage],[23.2,sfxStamp],[28.5,sfxOpen]];let sfxI=0;
 document.getElementById('snd').onclick=e=>{e.stopPropagation();muted=!muted;e.currentTarget.classList.toggle('off',muted);if(AC){MG.gain.cancelScheduledValues(AC.currentTime);MG.gain.linearRampToValueAtTime(muted?0:.55,AC.currentTime+.3)}};
-const finish=()=>{if(doneF)return;doneF=true;if(AC){MG.gain.linearRampToValueAtTime(0,AC.currentTime+.4)}if(window.parent!==window){try{parent.postMessage({duariStory:'done'},'*')}catch(_){}}else{try{localStorage.setItem('duari:tourSeen','1')}catch(_){}setTimeout(()=>location.replace('./#storydone'),450)}};
+const FIRST=new URLSearchParams(location.search).get('first')==='1',IN=document.getElementById('intro');
+if(FIRST){let n='';try{n=JSON.parse(localStorage.getItem('duari:myname')||'""')}catch(_){}IN.querySelector('p').textContent=(n?n+'さん、':'')+'ようこそ。';IN.hidden=false;STOPP[STOPP.length-1][1]='長押しで、次へ'}
+const finish=()=>{if(doneF)return;doneF=true;if(AC){MG.gain.linearRampToValueAtTime(0,AC.currentTime+.4)}if(window.parent!==window){try{parent.postMessage({duariStory:'done'},'*')}catch(_){}}else{setTimeout(()=>location.replace(FIRST?'./#storydone':'./#about'),450)}};
 document.getElementById('skip').onclick=e=>{e.stopPropagation();finish()};
 const down=e=>{const t=e.target&&e.target.closest&&e.target.closest('#skip,#snd');if(t)return;if(e.cancelable)e.preventDefault();startAudio();if(AC&&AC.state==='suspended')AC.resume();if(holding)return;holding=true;h0=performance.now()};
 const up=()=>{holding=false;rf.style.strokeDashoffset=RC};
@@ -719,7 +722,7 @@ addEventListener('error',e=>showErr((e.message||'')+' '+(e.lineno||'')));addEven
 function loop(now){requestAnimationFrame(loop);try{loop1(now)}catch(err){showErr(err.message+' '+((err.stack||'').split('\n')[0]))}}
 function loop1(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;AT+=dt;
  if(!paused){T+=dt;const p=STOPP[pi];if(p&&T>=p[0]){T=p[0];paused=true;pauseAt=now;ht.textContent=p[1];hint.classList.add('on')}}
- else if(holding){if(h0<pauseAt)h0=pauseAt;const k=Math.min(1,(now-h0)/HOLD);rf.style.strokeDashoffset=RC*(1-k);if(k>=1){holding=false;rf.style.strokeDashoffset=RC;hint.classList.remove('on');if(pi===STOPP.length-1){finish()}else{paused=false;pi++}}}
+ else if(holding){if(h0<pauseAt)h0=pauseAt;const k=Math.min(1,(now-h0)/HOLD);rf.style.strokeDashoffset=RC*(1-k);if(k>=1){holding=false;rf.style.strokeDashoffset=RC;hint.classList.remove('on');if(pi===STOPP.length-1){finish()}else{paused=false;pi++;IN.classList.add('out')}}}
  const stillTarget=paused&&stopAt(T)<.5&&T<TEND?1:0;STILL+=(stillTarget-STILL)*Math.min(1,dt*6);
  while(sfxI<SFX.length&&T>=SFX[sfxI][0]){SFX[sfxI][1]();sfxI++}schedule();
  render(T)}

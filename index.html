@@ -652,24 +652,27 @@ h1.big{font-size:32px}
 #lt .ltc{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}#lt .ltca{flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}#lt .ltca img{width:100%;height:100%;object-fit:cover}
 #lt .ltc>div{flex:1;min-width:0}#lt .ltc b{font-size:14px}#lt .ltc small{margin-left:6px;opacity:.55;font-size:11px}#lt .ltc p{margin:3px 0 0;font-size:15px;line-height:1.55;word-break:break-word}#lt .ltd{font-size:12px;opacity:.6}
 #lt .ltf{display:flex;gap:8px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid rgba(255,255,255,.08)}#lt .ltf input{flex:1;min-width:0;width:auto;height:44px;min-height:44px;border-radius:22px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--fill);color:var(--ink);padding:0 16px;font-size:16px}#lt .ltf input:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}#lt .ltf .btn{width:auto;padding:0 18px;height:44px;margin:0}
-#wel{position:fixed;inset:0;z-index:9999;background:#0b0b0c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .6s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;--k:0}#wel.on{opacity:1}
-#wel .wsk{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;background:rgba(255,255,255,.08);color:#fff;border:0;border-radius:999px;padding:8px 14px;font:600 13px/1 inherit;font-family:inherit;transition:opacity .4s}
-#wel .wc{display:flex;flex-direction:column;align-items:center;text-align:center}#wel .wlk{margin:0 0 26px;font-size:15px;letter-spacing:.5em;opacity:.7;padding-left:.5em;transition:opacity .5s}
-#wel .wr{position:relative;width:190px;height:190px;display:grid;place-items:center}#wel .wr svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}#wel .wb{fill:none;stroke:rgba(255,255,255,.12);stroke-width:2}#wel .wf{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round}
-#wel #welM{width:150px;height:150px;animation:wfl 4s ease-in-out infinite;transform:scale(calc(1 - var(--k)*.12));transition:transform .2s}@keyframes wfl{50%{translate:0 -6px;rotate:4deg}}
-#wel.hold #welM{animation-play-state:paused;filter:drop-shadow(0 0 calc(var(--k)*30px) rgba(255,90,110,.65))}
-#wel h1{margin:22px 0 8px;font-size:34px;letter-spacing:.02em;transition:opacity .5s}#wel .wt{margin:0;font-size:15px;line-height:1.8;opacity:.75;transition:opacity .5s}
-#wel .wh{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 40px);margin:0;font-size:14px;font-weight:600;letter-spacing:.08em;opacity:.85;animation:wbl 2.4s ease-in-out infinite;transition:opacity .4s}@keyframes wbl{50%{opacity:.4}}
-#wel.go .wlk,#wel.go h1,#wel.go .wt,#wel.go .wh,#wel.go .wsk,#wel.go svg{opacity:0;transition:opacity .35s}#wel.go #welM{animation:none;transform:scale(.64);transition:transform .8s cubic-bezier(.4,0,.2,1)}#wel.go .wc{transform:translateY(var(--dy,0));transition:transform .8s cubic-bezier(.4,0,.2,1)}
+/* 物語のあとの「輪を長押し」（2026-12-22 作りかえ） */
+#wel{position:fixed;inset:0;z-index:9999;background:radial-gradient(90% 60% at 50% 52%,#2a0e13,#0a0909 72%);color:#fff;display:grid;place-items:center;text-align:center;opacity:0;transition:opacity .7s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;--k:0}#wel.on{opacity:1}
+#wel::before{content:"";position:absolute;inset:0;background:#0a0909;opacity:calc(var(--k)*.55)}
+#wel>*{position:absolute}
+#wel .w1{top:13%;left:0;right:0;margin:0;font-size:30px;font-weight:800;line-height:1.45;letter-spacing:.02em;opacity:calc(1 - var(--k)*.7);transition:opacity .3s}
+#wel .wr{width:min(64vw,264px,40vh);aspect-ratio:1;top:50%;left:50%;transform:translate(-50%,-44%);display:grid;place-items:center;outline:0;transition:transform .7s cubic-bezier(.3,0,.1,1)}
+#wel .wr svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);transition:opacity .3s}#wel .wb{fill:none;stroke:rgba(255,255,255,.14);stroke-width:1.5}#wel .wf{fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round}
+#wel .wr:focus-visible .wb{stroke:#fff}
+#wel #welM{width:76%;transform:scale(calc(1 - var(--k)*.14)) rotate(calc(var(--k)*180deg));filter:drop-shadow(0 calc(22px - var(--k)*18px) calc(20px - var(--k)*14px) rgba(0,0,0,.6));animation:wfl 4s ease-in-out infinite}@keyframes wfl{50%{translate:0 -7px}}
+#wel.hold #welM,#wel.go #welM{animation:none}
+#wel .wh{bottom:calc(env(safe-area-inset-bottom) + 13%);left:0;right:0;margin:0;font-size:16px;font-weight:700;letter-spacing:.06em;transition:opacity .3s}
+#wel .w2{top:58%;left:0;right:0;margin:0;font-size:24px;font-weight:800;opacity:0;transform:translateY(10px);transition:opacity .45s,transform .45s}
+#wel.hold .wh,#wel.go .wh,#wel.go .w1,#wel.go .wr svg{opacity:0}
+#wel.go .wr{transform:translate(-50%,-72%) scale(.72)}#wel.go::before{opacity:0;transition:opacity .5s}
+#wel.say .w2{opacity:1;transform:none}#wel.bye .wr,#wel.bye .w2{opacity:0;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){#wel #welM{animation:none;transform:none}#wel .wr{transition:none}}
 #gate{position:fixed;inset:0;z-index:25;background:radial-gradient(120% 80% at 50% 18%,#2a0e13,#080808 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 20px);opacity:0;transition:opacity .35s;overflow-y:auto}#gate.on{opacity:1}
 #gate .gw{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:center}#gate .gm{width:76px;height:76px;align-self:center}#gate h1{margin:2px 0 0;font-size:30px;letter-spacing:.02em}#gate .gl{margin:0 0 8px;font-size:15px;opacity:.8}
 #gate .gseg{display:flex;background:rgba(255,255,255,.08);border-radius:99px;padding:3px;margin-bottom:4px}#gate .gseg button{flex:1;border:0;background:none;color:rgba(255,255,255,.7);font:600 14px/1 inherit;font-family:inherit;padding:10px 6px;border-radius:99px;min-height:38px}#gate .gseg button.on{background:#fff;color:#000}
 #gate input{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.14)}#gate input::placeholder{color:rgba(255,255,255,.45)}#gate .gh{margin:-2px 0 4px;font-size:12px;opacity:.6;text-align:left}#gate .btn{margin-top:4px}
 #gate .glk{display:flex;justify-content:space-between}#gate .linkbtn{color:rgba(255,255,255,.8);font-size:14px;font-weight:500}#gate .gn{margin:8px 0 0;font-size:13px;line-height:1.6;opacity:.7}
-#howto{position:fixed;inset:0;z-index:9999;background:radial-gradient(120% 80% at 50% 20%,#2a0e13,#080808 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 20px);opacity:0;transition:opacity .4s}#howto.on{opacity:1}
-#howto .hw{width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center}#howto .hwm{width:72px;height:72px;margin-bottom:8px}#howto h2{font-size:22px;margin:0 0 18px;letter-spacing:.04em}
-#howto .hwr{display:flex;gap:14px;align-items:flex-start;width:100%;padding:13px 2px;border-top:1px solid rgba(255,255,255,.1);text-align:left}#howto .hwi{flex:none;width:36px;height:36px;border-radius:11px;background:rgba(255,255,255,.08);display:grid;place-items:center}#howto .hwi svg{width:20px;height:20px}
-#howto .hwr b{display:block;font-size:16px}#howto .hwr p{margin:3px 0 0;font-size:14px;line-height:1.55;opacity:.78}#howto .btn{margin-top:22px;width:100%}
 
 /* 2026-12-20 友だちとのノート画面を「紙のノート」に（A）。
    罫線は28pxのます目。紙の中の行・名前・写真・リアクションはすべてこのます目にそろえ、
@@ -914,7 +917,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797927254"></script>
+<script src="app.js?v=1798000000"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
