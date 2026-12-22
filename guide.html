@@ -49,7 +49,10 @@ h2{flex:none;font-size:24px;font-weight:800;line-height:1.35;margin:0;padding:18
 .rows>div{padding:16px;border-top:1px solid var(--line)}.rows>div:first-child{border-top:0}
 .rows b{display:block;font-size:17px;line-height:1.45}.rows span{display:block;font-size:15px;line-height:1.5;color:var(--sub)}
 .two>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.two b{flex:none;font-size:16px}.two span{text-align:right}
-.qa>div{padding:12px 16px}.qa b{font-size:16px}
+.qa details{border-top:1px solid var(--line)}.qa details:first-child{border-top:0}
+.qa summary{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;cursor:pointer;list-style:none}.qa summary::-webkit-details-marker{display:none}
+.qa summary b{flex:1;font-size:16px}.qa summary svg{flex:none;color:var(--sub);transform:rotate(90deg);transition:transform .2s}.qa details[open] summary svg{transform:rotate(-90deg)}
+.qa details>span{padding:0 16px 14px}
 .how>div{display:flex;align-items:center;gap:18px;padding:16px 8px;font-size:18px}.how span{flex:none;width:64px;height:64px;border-radius:18px;background:var(--card);display:grid;place-items:center}.how img{border-radius:9px}
 .seg{display:flex;background:var(--fill);border-radius:99px;padding:3px;margin:4px 0 12px}
 .seg button{flex:1;border:0;background:none;border-radius:99px;min-height:40px;font-weight:700;font-size:15px;color:var(--sub)}.seg button.on{background:var(--ink);color:#0a0909}
@@ -68,7 +71,7 @@ h2{flex:none;font-size:24px;font-weight:800;line-height:1.35;margin:0;padding:18
 <div id="g"><noscript>説明書を見るには、JavaScriptをオンにしてください。</noscript></div>
 <script>
 {
-const MK={"name":{"h":585,"b":[6.7,45.5,86.7,37.9]},"today":{"h":540,"b":[23.5,17.7,53.1,44.8]},"letter":{"h":460,"b":[2.6,41.4,94.9,57.3]},"shelf":{"h":560,"b":[2.6,35.5,94.9,14.6]},"join":{"h":420,"b":[2.6,65.7,94.9,14.5]},"more":{"h":420,"b":[83.1,0.7,14.4,12.6]},"stranger":{"h":570,"b":[2.6,83.8,94.9,10.5]},"acct":{"h":560},"home":{"h":505,"b":[2.6,38.7,94.9,36.8]},"push":{"h":270,"b":[2.6,18.5,94.9,30]},"seal":{"h":480},"follow":{"h":530,"b":[2.6,0.8,94.9,11.5]},"start":{"h":430,"b":[6.7,82.6,86.7,14]},"read":{"h":600,"b":[24.5,96.8,51,2.7]},"map":{"h":530,"b":[42.1,40.5,12.8,9.4]},"me":{"h":620,"b":[0.8,65.4,98.5,34.2]},"mutual":{"h":365,"b":[2.6,41.4,94.9,22.9]},"gate":{"h":480,"b":[4.6,53.5,90.8,45]},"open":{"h":421,"b":[49.7,7.3,47.7,44.2]},"fsheet":{"h":330,"b":[1,57.1,97.9,21.6]},"invite":{"h":420,"b":[6.7,41.5,86.7,14.3]},"write":{"h":600,"b":[82,0.5,15.4,8.8]},"spot":{"h":575,"b":[6.7,30.2,86.7,18.8]},"book":{"h":500},"ask":{"h":360,"b":[1,60.6,97.9,19.8]},"report":{"h":360,"b":[1,44.4,97.9,19.5]}};
+const MK={"name":{"h":585,"b":[6.7,45.5,86.7,37.9]},"today":{"h":540,"b":[23.5,17.7,53.1,44.8]},"letter":{"h":460,"b":[2.6,41.4,94.9,57.3]},"shelf":{"h":560,"b":[2.6,35.5,94.9,14.6]},"join":{"h":420,"b":[2.6,65.7,94.9,14.5]},"more":{"h":420,"b":[83.1,0.7,14.4,12.6]},"stranger":{"h":570,"b":[2.6,83.8,94.9,10.5]},"acct":{"h":560,"b":[2.6,31.8,94.9,30]},"home":{"h":505,"b":[2.6,38.7,94.9,36.8]},"push":{"h":330,"b":[2.6,43.6,94.9,20.6]},"seal":{"h":480},"follow":{"h":530,"b":[2.6,0.8,94.9,11.5]},"start":{"h":430,"b":[6.7,82.6,86.7,14]},"read":{"h":600,"b":[24.5,96.8,51,2.7]},"map":{"h":530,"b":[42.1,40.5,12.8,9.4]},"me":{"h":620,"b":[0.8,65.4,98.5,34.2]},"mutual":{"h":365,"b":[2.6,41.4,94.9,22.9]},"gate":{"h":480,"b":[4.6,53.5,90.8,45]},"open":{"h":421,"b":[49.7,7.3,47.7,44.2]},"fsheet":{"h":330,"b":[1,57.1,97.9,21.6]},"invite":{"h":420,"b":[6.7,41.5,86.7,14.3]},"write":{"h":600,"b":[82,0.5,15.4,8.8]},"spot":{"h":575,"b":[6.7,30.2,86.7,18.8]},"book":{"h":500},"ask":{"h":360,"b":[1,60.6,97.9,19.8]},"report":{"h":360,"b":[1,44.4,97.9,19.5]}};
 const $=s=>document.querySelector(s),g=$('#g');
 const UA=navigator.userAgent,AND=/Android/i.test(UA);
 const HOMEAPP=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
@@ -102,7 +105,7 @@ const C=[
  {i:'write',h:'書いて届けると、次の人の番'},
  {i:'read',h:'左右にめくって、読み返す'},
  {i:'more',h:'設定や困ったときは、右上の「…」'},
- {h:'ノートのきまり',r:[['届けたら、書き直せない',''],['次の日までに書かないと、番が回る',''],['1冊は1か月。月が変わると次の1冊へ','']]}]},
+ {h:'ノートのきまり',r:[['番が来たら、何回でも書ける',''],['400字まで。写真は1枚',''],['届けたら、書き直せない',''],['次の日までに書かないと、番が回る',''],['1冊は1か月。月が変わると次の1冊へ','']]}]},
 {id:'place',t:'みんなの日記',ic:'<path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/>',pg:[
  {i:'map',h:'その場所に行くと、読める日記'},
  {i:'spot',h:'読んだら、ひとこと残す'},
@@ -140,14 +143,14 @@ const ADD={ios:[[SH,'Safariの「共有」'],[PL,'「ホーム画面に追加」
 const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
 const rows=r=>`<div class="rows${r[0][1]?' two':''}">${r.map(([b,s])=>`<div><b>${b}</b>${s?`<span>${s}</span>`:''}</div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
- return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=6" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>`:''}</section>`};
-const faq=L=>`<div class="rows qa">${L.map(([q,a])=>`<div><b>${q}</b><span>${a}</span></div>`).join('')}</div>`;
+ return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=7" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>`:''}</section>`};
+const faq=(L,o)=>`<div class="rows qa">${L.map(([q,a])=>`<details${o?' open':''}><summary><b>${q}</b>${CH}</summary><span>${a}</span></details>`).join('')}</div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-os]');if(b){b.closest('[data-add]').innerHTML=addHtml(b.dataset.os)}});
-const leave=()=>{location.href=FIRST?'./#guidedone':'./#about'};
+const leave=()=>{location.href=FIRST?'./#guidedone':'./#settings'};
 
 /* はじめての人には、基本だけを順番に */
 const P=(c,i)=>C.find(x=>x.id===c).pg[i];
-const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP?[]:[P('start',0)]),P('letter',0),P('letter',1),P('letter',3),P('friend',0),P('make',0),P('write',0),P('place',0),P('start',3)]};
+const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP?[]:[P('start',0)]),P('letter',0),P('letter',1),P('letter',3),P('friend',0),P('make',0),P('write',0),P('place',0),P('safe',0),P('start',3)]};
 
 function contents(q=''){
  document.title='Duariの説明書';
@@ -161,7 +164,7 @@ function contents(q=''){
   const has=(...a)=>v.split(/[\s　]+/).every(w=>a.flat(3).join(' ').replace(/<[^>]+>/g,'').toLowerCase().includes(w));
   const hp=C.flatMap(c=>(c.pg||[]).map((p,i)=>({c,p,i}))).filter(({c,p})=>has(c.t,p.h,p.r||[]));
   const hf=F.filter(x=>has(x));
-  b.innerHTML=(hf.length?`<div class="sec">こまったとき</div>${faq(hf)}`:'')+(hp.length?`<div class="sec">説明</div><div class="rows">${hp.map(({c,p,i})=>`<button class="hit" data-h="${c.id}-${i+1}"><div><b>${p.h}</b><span>${c.t}</span></div>${CH}</button>`).join('')}</div>`:'')||'<p class="empty">見つかりませんでした</p>';
+  b.innerHTML=(hf.length?`<div class="sec">こまったとき</div>${faq(hf,hf.length<4)}`:'')+(hp.length?`<div class="sec">説明</div><div class="rows">${hp.map(({c,p,i})=>`<button class="hit" data-h="${c.id}-${i+1}"><div><b>${p.h}</b><span>${c.t}</span></div>${CH}</button>`).join('')}</div>`:'')||'<p class="empty">見つかりませんでした</p>';
   b.querySelectorAll('[data-h]').forEach(t=>t.onclick=()=>{history.replaceState({q:inp.value},'');location.hash=t.dataset.h})};
  inp.oninput=draw;draw();
 }
@@ -171,7 +174,7 @@ function chapter(c,i=0){
  const n=c.pg.length+(basic?1:0);
  g.innerHTML=`<div class="nav">${basic?'<span class="nb"></span>':`<button class="nb" id="x" aria-label="もくじへ">${BK}</button>`}<span class="t">${c.t}</span>${basic?'<button class="nb r" id="sk">スキップ</button>':'<span class="nb"></span>'}</div>
  <div class="bar" aria-hidden="true">${'<i></i>'.repeat(n)}</div>
- <div class="rail" id="r">${c.pg.map(page).join('')}${basic?`<section class="pg" aria-label="おわり"><div class="end"><img src="mark.png" alt=""><h2>これで、はじめられます。</h2><p>いつでも、設定の「きまり・使い方」から。</p></div></section>`:''}</div>
+ <div class="rail" id="r">${c.pg.map(page).join('')}${basic?`<section class="pg" aria-label="おわり"><div class="end"><img src="mark.png" alt=""><h2>これで、はじめられます。</h2><p>いつでも、設定の「説明書」から。</p></div></section>`:''}</div>
  <div class="ft"><button class="btn sub" id="pv" aria-label="前へ">${BK}</button><button class="btn" id="nx"></button></div>`;
  const r=$('#r'),bars=[...g.querySelectorAll('.bar i')];let at=-1;
  const set=k=>{if(k===at)return;at=k;bars.forEach((b,j)=>b.classList.toggle('on',j<=k));$('#pv').style.display=k?'':'none';$('#nx').textContent=k<n-1?'次へ':basic?'はじめる':next?`次は「${next.t}」`:'もくじへ';
