@@ -269,7 +269,7 @@ function rowOf(code){
   const who=grp?others.map(id=>nameOf(id,d)).join('・'):'';
   const done=st.k==='full'||st.k==='closed';
   const pinned=(ls.get('pins',[])).includes(code);
-  return `<a class="nr ${i.go?'go':''} ${done?'done':''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b><span class="md">${d.test?'テスト・':''}${MODE[d.mode]||''}${d.vol>1?`・${d.vol}冊目`:''}</span></div><p>${esc(msg||'')}</p>${grp&&who?`<p style="font-weight:400;color:var(--sub)">${esc(who)}</p>`:''}</div><span class="rt">${pinned?`<span class="pin">${IC.pin}</span>`:''}<small>${esc(when(l?.at||d.created))}</small>${i.go?'<span class="bdg">1</span>':''}</span></a>`;
+  return `<a class="nr ${i.go?'go':''} ${done?'done':''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b><span class="md">${d.test?'テスト・':''}${MODE[d.mode]||''}${d.vol>1?`・${d.vol}冊目`:''}</span></div><p>${esc(msg||'')}</p>${grp&&who?`<p style="font-weight:400;color:var(--sub)">${esc(who)}</p>`:''}</div><span class="rt">${pinned?`<span class="pin">${IC.pin}</span>`:''}<small>${esc(when(l?.at||d.created))}</small>${i.go?'<span class="dot"></span>':''}</span></a>`;
 }
 function drawShelf(){
   if(view!=='shelf')return;
@@ -483,7 +483,7 @@ async function openPlaces(){
     const row=c=>{const i=info[c],d=i.d,ms=(d.members||[]).filter(v=>v!==me);const m=dist(c);
       const near=m!=null&&m<=d.place.radius;
       const sub=i.unread?'ページが届きました':i.st.k==='mine'?'あなたの番です':i.st.k==='theirs'?`${nameOf(i.st.holder,d)} さんの番`:i.st.k==='wait'?(d.mode==='group'?'仲間を待っています':'相手を待っています'):i.st.k==='closed'?'終わりました':'';
-      return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#8e2430'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここでひらけます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="bd n">1</span>':''}</a>`};
+      return `<a class="nr ${i.go?'go':''}" href="#d-${esc(c)}"><span class="av pav" style="--c:${d.mode==='group'?(d.gcolor||'#2f2f2f'):'#8e2430'}">${IC.place}</span><div class="nm"><div><b>${esc(d.place.name)}</b><span class="md">${d.mode==='group'?esc(d.gname||'グループ'):ms.length?esc(nameOf(ms[0],d))+' さんと':'2人'}</span></div><p>${m==null?esc(sub):near?'いまここでひらけます'+(sub?'・'+esc(sub):''):'あと約'+distTxt(m)+(sub?'・'+esc(sub):'')}</p></div>${i.unread||i.st.k==='mine'?'<span class="dot"></span>':''}</a>`};
     app.innerHTML=`${topNav()}
      <h1 class="big">みんなの日記</h1>
      <div class="joinrow" style="margin-bottom:12px"><input type="text" id="lmQ" maxlength="40" placeholder="駅や名所の名前でさがす" aria-label="さがす場所の名前"><button class="btn sub" id="lmS">さがす</button></div>
