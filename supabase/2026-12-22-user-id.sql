@@ -68,7 +68,7 @@ language sql stable security definer set search_path = public as $$
       and not exists(select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = p.id) or (b.blocker = p.id and b.blocked = auth.uid()))))
 $$;
 
-revoke execute on function public._norm_handle(text) from public, anon;
+revoke execute on function public._norm_handle(text) from public, anon, authenticated;
 revoke execute on function public.save_handle(text) from public, anon;
 revoke execute on function public.find_handle(text) from public, anon;
 revoke execute on function public.get_handles(uuid[]) from public, anon;
