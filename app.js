@@ -699,7 +699,7 @@ async function openLetter(x,onClose){
 // リアクションを大きく見る。自分の分はここで取り消せる（2026-12-22）
 function ltView(r,del){
   $('#rxs')?.remove();const o=document.createElement('div');o.id='rxs';o.className='top';const my=r.user_id===me,u=r.photo&&src(r.photo);
-  o.innerHTML=`<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i><div class="bigc${u?' ph':''}" style="--rc:${COLORS[hue(r.user_id)%COLORS.length]}">${u?`<img src="${esc(u)}" alt="自撮り" draggable="false">`:`<span class="em">${RX[r.kind]||''}</span>`}</div><b class="nm">${my?'あなた':esc(r.name)}</b><span class="tm">${r.at?esc(dt(Date.parse(r.at))):''}</span>${my?'<button class="linkb" style="color:var(--red)">取り消す</button>':''}</div>`;
+  o.innerHTML=`<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i><div class="bigc${u?' ph':''}">${u?`<img src="${esc(u)}" alt="自撮り" draggable="false">`:`<span class="em">${RX[r.kind]||''}</span>`}</div><b class="nm">${my?'あなた':esc(r.name)}</b><span class="tm">${r.at?esc(dt(Date.parse(r.at))):''}</span>${my?'<button class="linkb" style="color:var(--red)">取り消す</button>':''}</div>`;
   const close=()=>o.remove();layer(o,close);document.body.appendChild(o);o.onclick=close;o.querySelector('.sh').onclick=e=>e.stopPropagation();
   const b=o.querySelector('.linkb');if(b)b.onclick=()=>guardLite(async()=>{await del();close()},b);
 }
@@ -959,9 +959,9 @@ async function askFollow(d){
 const RX={heart:'❤️',good:'👍',laugh:'😂',wow:'😮',sad:'😢'};
 function rxHtml(t,id,list,canAdd,photoOk,nameFn){
   const mine=(list||[]).find(r=>r.user_id===me);
-  const items=(list||[]).map(r=>{const nm=isMeName(r.user_id,nameFn);const isMe=r.user_id===me;const col=COLORS[hue(r.user_id)%COLORS.length];
+  const items=(list||[]).map(r=>{const nm=isMeName(r.user_id,nameFn);const isMe=r.user_id===me;
     const inner=r.photo&&src(r.photo)?`<img class="${isMe?'':'ns'}" src="${esc(src(r.photo))}" alt="" draggable="false">`:r.kind?(RX[r.kind]||''):'';if(!inner)return '';
-    return `<button class="rxw" data-rxinfo="${t}|${esc(id)}|${esc(r.user_id)}|${esc(nm)}|${esc(r.at||'')}|${r.kind&&!r.photo?esc(r.kind):''}" data-rxsrc="${r.photo?esc(src(r.photo)):''}"><span class="rxi ${r.photo?'':'e'}" style="--rc:${col}">${inner}</span><span class="rxn">${esc([...nm].slice(0,5).join(''))}</span></button>`}).join('');
+    return `<button class="rxw" data-rxinfo="${t}|${esc(id)}|${esc(r.user_id)}|${esc(nm)}|${esc(r.at||'')}|${r.kind&&!r.photo?esc(r.kind):''}" data-rxsrc="${r.photo?esc(src(r.photo)):''}"><span class="rxi ${r.photo?'':'e'}">${inner}</span><span class="rxn">${esc([...nm].slice(0,5).join(''))}</span></button>`}).join('');
   const add=canAdd&&!mine?`<button class="rxw" data-rxadd="${t}|${esc(id)}|${photoOk?1:0}" aria-label="${photoOk?'自撮りでリアクション':'リアクション'}"><span class="rxa">${photoOk?IC.rxcam:IC.rxface}</span><span class="rxn">${photoOk?'自撮り':'リアクション'}</span></button>`:'';
   return items||add?`<div class="rx">${items}${add}</div>`:'';
 }
@@ -983,7 +983,7 @@ function rxSheet(b,reload){
   const show=()=>{const x=all[k];const [t,id,uid,nm,at,kd]=x.dataset.rxinfo.split('|');const u=x.dataset.rxsrc;const isMe=uid===me;
    const big=u?`<img class="${isMe?'':'ns'}" src="${esc(u)}" alt="" draggable="false">`:`<span class="em">${kd?(RX[kd]||''):''}</span>`;
    o.innerHTML=`<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i>
-    <div class="bigc" style="--rc:${COLORS[hue(uid)%COLORS.length]}">${big}${u&&kd&&RX[kd]?`<span class="bdge">${RX[kd]}</span>`:''}</div>
+    <div class="bigc">${big}${u&&kd&&RX[kd]?`<span class="bdge">${RX[kd]}</span>`:''}</div>
     <b class="nm">${isMe?'あなた':esc(nm)}</b><span class="tm">${at?esc(dt(Date.parse(at))):''}</span>
     ${isMe?'<button class="linkb" id="rxDel" style="color:var(--red)">取り消す</button>':''}
     ${all.length>1?`<div class="row2">${all.map((y,i)=>`<button data-i="${i}" class="${i===k?'on':''}" aria-label="${esc(y.dataset.rxinfo.split('|')[3])}">${y.querySelector('.rxi').outerHTML}</button>`).join('')}</div>`:''}</div>`;
