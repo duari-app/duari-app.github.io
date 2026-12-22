@@ -324,11 +324,11 @@ async function openHome(){
   const draw=()=>{if(view!=='home')return;if(document.querySelector('.tne.op')){late0=true;return}const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     const late=new Date().getHours()>=20;
-    $('#hm').innerHTML=`<div class="cdn"><div class="k${late&&!tw?' now':''}">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}<div class="d" id="cdD">${late&&tw?(tn.some(sealed)?'開封の時間です':'今日の封はひらきました'):late?'書いて封をすると、すぐに読めます':tw?'封をしました。20:00にみんなでひらきます':'まん中の「書く」から、今日のデイリーレターを'}</div><div class="cdx">デイリーレター＝友だち全員への、1日1通の手紙</div></div>
+    $('#hm').innerHTML=`<div class="cdn"><div class="k${late&&!tw?' now':''}">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}${late||!tw?`<div class="d" id="cdD">${late&&tw?(tn.some(sealed)?'開封の時間です':'今日の封はひらきました'):late?'書いて封をすると、すぐに読めます':'まん中の「書く」から、今日のデイリーレターを'}</div>`:''}</div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${invs.length&&asksN===invs.length?'ノートへの招待':invs.length?'申しこみと招待':'交換日記の申しこみ'}が${asksN}件あります</a>`:''}
       <div class="sec">Today${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
       ${tn.length?`<div class="tng${tn[0].opened?' op':''}" id="tnToday">${tn.slice(0,4).map(tcard).join('')}</div>
-      ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):tw?'20:00に、いっせいにひらきます':'友だちの今日は、あなたも書くと読めます'}</p>`:'<p class="empty">まだ誰も書いていません</p>'}
+      ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:'<p class="empty">まだ誰も書いていません</p>'}
       ${ln.length?`<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     const bind=el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;
