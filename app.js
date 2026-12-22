@@ -825,12 +825,16 @@ function openAccount(){
     <div class="prof"><button class="wrap" id="pick" aria-label="${has?'写真を変える':'写真を選ぶ'}" style="border:0;background:none;padding:0">${av(me,null,'xl')}<span class="cam">${IC.cam}</span></button>
      ${ed('aNm','ペンネーム',esc(p.name||''),'n')}${ed('aId','ユーザーID',ids[me]?'@'+esc(ids[me]):'@','i')}${ed('aBio','ひとこと紹介',bios[me]?esc(bios[me]):me in bios?'ひとこと':'','')}</div>
     <button class="ict wide" id="bOut">${SI(SD.out,28)}<b>ログアウト</b></button>
-    <p class="aml">${SI(SD.mail,18)}<span>${esc(mail)}</span></p>${isOwner?'':`<button class="adl" id="bAdm">${noAdminYet?'管理人になる':'管理人の招待を受けた人'}</button>`}`;
+    <p class="aml">${SI(SD.mail,18)}<span>${esc(mail)}</span></p>${isOwner?'':`<button class="adl" id="bAdm">${noAdminYet?'管理人になる':'管理人の招待を受けた人'}</button><button class="adl" id="bDel" style="color:#c0392b">アカウントを消す</button>`}`;
     const pick=()=>guardLite(async()=>{const x=await pickAvatar();if(!x)return;await saveMe({photo:x});toast('写真を変えました');draw()});
     $('#pick').onclick=()=>has?sheet([{label:'写真を変える',go:pick},{label:'写真を外す',red:true,go:()=>guardLite(async()=>{await saveMe({photo:null});toast('写真を外しました');draw()})}]):pick();
     $('#aNm').onclick=async()=>{let v='';if(!await ask('<b>ペンネーム</b>ノートの相手と、みんなの日記で見えます。','保存する',{opts:`<input type="text" id="pnE" maxlength="16" autocomplete="off" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}">`,check:()=>{v=$('#pnE').value.trim().slice(0,16);if(!v)toast('ペンネームを書いてください');return !!v}}))return;guardLite(async()=>{await saveMe({name:v});toast('ペンネームを変えました');draw()})};
     $('#aId').onclick=()=>editId(draw);$('#aBio').onclick=()=>editBio(draw);
     $('#bOut').onclick=async()=>{if(!await ask('<b>ログアウトしますか？</b>別のアカウントにも、ここから切りかえられます。','ログアウト',{red:true}))return;ls.set('hadAcct',1);try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
+    // 自分でアカウントを消す（2026-12-22 ユーザー「1 日記は残す」）：ノートの日記は「退会した人」の名前で残り、ほかは消える
+    $('#bDel')&&($('#bDel').onclick=async()=>{if(!await ask('<b>アカウントを消しますか？</b>ノートに書いた日記は「退会した人」の名前で残ります（写真は外れます）。グループからはぬけ、2人や知らない人とのノートは終わりになります。デイリーレター、みんなの日記、フォロー、写真、紹介、ペンネームは消えます。','つぎへ',{red:true}))return;
+     if(!await ask('<b>本当に消しますか？</b>元には戻せません。同じメールアドレスで、あとから新しくアカウントをつくることはできます。','アカウントを消す',{red:true}))return;
+     guardLite(async()=>{await rpc('delete_my_account');await explain('<b>アカウントを消しました</b>今までありがとうございました。');try{Object.keys(localStorage).filter(k=>k.startsWith('duari:')).forEach(k=>localStorage.removeItem(k))}catch(e){}try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)})});
     $('#bAdm')&&($('#bAdm').onclick=async()=>{const L=noAdminYet?'管理人の合言葉':'管理人の招待の合言葉';let v='';if(!await ask(`<b>${L}</b>管理人になると、ノートの中身や通報を読んだり、利用を止めたりできるようになります。`,'管理人になる',{opts:`<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`,check:()=>{v=$('#adS').value.trim();if(!v)toast('合言葉を入れてください');return !!v}}))return;guardLite(async()=>{await rpc('claim_admin',{p_secret:v});isOwner=true;approved=true;noAdminYet=false;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}toast('管理人になりました');location.hash='admin'})});
   };
   draw();tabs('me');Promise.all([getIds([me],true),getBio(me,true)]).then(draw);
