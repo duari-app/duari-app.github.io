@@ -1709,22 +1709,27 @@ const intro={ring:false};
 const introOn=()=>!!ls.get('intro',0)&&!ls.get('tourSeen',0);
 function startStory(){location.href='story.html?first=1&v='+Date.now()}
 function showRing(){
+  // 最初のようこそ案内と同じ、封ろうにスタンプを押しこむ動き（見た目は #tour .seal の決まりをそのまま使う。2026-12-22 ユーザー決定）
   intro.ring=true;const el=document.createElement('div');el.id='wel';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','はじめる');
-  el.innerHTML=`<h1 class="w1">ここからは、<br>あなたの番。</h1><div class="wr" id="welR" role="button" tabindex="0" aria-label="長押しして、はじめる"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="57" class="wb"/><circle cx="60" cy="60" r="57" class="wf" id="welF"/></svg><img src="mark.png" alt="" id="welM"></div><p class="wh">輪を長押し</p><p class="w2" role="status"></p>`;
+  el.innerHTML=`<h1 class="w1">ここからは、<br>あなたの番。</h1><div id="tour" class="inw"><div class="seal" role="button" tabindex="0" aria-label="長押しして、はじめる"><div class="core"><img class="rk" src="mark.png" alt=""><img class="wx" src="wax-a.webp" alt=""><div class="stp"><img src="stamp-g2.webp" alt=""></div><div class="wnd"><b></b>${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14+(k%2)*9}deg;--l:${22+(k%3)*12}px"></i>`).join('')}</div><div class="stm">${Array.from({length:9},(_,k)=>`<i style="--a:${k*40+12}deg;--dl:${(k%3)*.35+k*.05}s"></i>`).join('')}</div></div></div></div><p class="wh">長押し</p><p class="w2" role="status"></p>`;
   document.body.appendChild(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
-  const F=el.querySelector('#welF'),C=2*Math.PI*57;F.style.strokeDasharray=C;F.style.strokeDashoffset=C;
-  let h0=0,raf=0,done=false,p=0;
-  const put=k=>{p=k;F.style.strokeDashoffset=C*(1-k);el.style.setProperty('--k',k)};
-  const tick=now=>{const k=Math.min(1,(now-h0)/1100);put(k);if(k>=1){fin();return}raf=requestAnimationFrame(tick)};
-  const down=e=>{if(done)return;if(e.cancelable)e.preventDefault();cancelAnimationFrame(raf);h0=performance.now()-p*1100;el.classList.add('hold');hap(1);raf=requestAnimationFrame(tick)};
-  const up=()=>{if(done)return;cancelAnimationFrame(raf);el.classList.remove('hold');const a=p,t0=performance.now();const back=n=>{const u=Math.min(1,(n-t0)/280);put(a*(1-u));if(u<1)raf=requestAnimationFrame(back)};raf=requestAnimationFrame(back)};
+  const seal=el.querySelector('.seal'),DROP=420,DUR=1150;let t0=0,raf=0,hit=false,done=false,held=false,lastTick=0;
+  const setF=f=>{seal.style.setProperty('--fx',f%6);seal.style.setProperty('--fy',(f/6)|0)};
+  const tick=now=>{if(!hit)setF(Math.max(0,Math.min(29,Math.floor((now-t0)/DROP*30))));if(!hit&&now-t0>=DROP){hit=true;hap(2);seal.classList.add('hit')}
+    const p=Math.max(0,Math.min(1,(now-t0-DROP)/DUR));seal.style.setProperty('--p',p);
+    if(navigator.vibrate&&hit&&now-lastTick>150-110*p){lastTick=now;navigator.vibrate(8)}
+    if(p>=1){fin();return}raf=requestAnimationFrame(tick)};
+  const down=e=>{if(done||held)return;if(e.cancelable)e.preventDefault();held=true;hit=false;setF(0);seal.classList.remove('hit');seal.classList.add('hold');el.classList.add('hold');t0=performance.now();raf=requestAnimationFrame(tick)};
+  const up=()=>{if(done||!held)return;held=false;cancelAnimationFrame(raf);hit=false;seal.classList.remove('hold','hit');el.classList.remove('hold');seal.style.setProperty('--p',0)};
   const fin=()=>{done=true;hap(3);ls.set('tourSeen',1);ls.set('intro',0);el.classList.remove('hold');el.classList.add('go');
-    setTimeout(()=>{el.querySelector('.w2').textContent='使い方を説明するね！';el.classList.add('say')},RM?0:520);
-    setTimeout(()=>el.classList.add('bye'),2300);setTimeout(()=>{location.href='guide.html?first=1'},2650)};
+    const t1=performance.now()+80,lift=n=>{const u=Math.max(0,(n-t1)/380);setF(Math.max(0,29-Math.floor(u*u*30)));if(u<1)requestAnimationFrame(lift)};requestAnimationFrame(lift);
+    seal.classList.add('pop');
+    setTimeout(()=>{el.querySelector('.w2').textContent='使い方を説明するね！';el.classList.add('say')},RM?0:640);
+    setTimeout(()=>el.classList.add('bye'),2500);setTimeout(()=>{location.href='guide.html?first=1'},2850)};
   el.addEventListener('touchstart',down,{passive:false});el.addEventListener('touchend',up);el.addEventListener('touchcancel',up);
   el.addEventListener('mousedown',e=>{if(!('ontouchstart' in window))down(e)});addEventListener('mouseup',()=>{if(!('ontouchstart' in window))up()});
   el.addEventListener('contextmenu',e=>e.preventDefault());
-  el.querySelector('#welR').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&!done){e.preventDefault();put(1);fin()}};
+  seal.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&!done){e.preventDefault();cancelAnimationFrame(raf);seal.classList.add('hit');fin()}};
 }
 function tourPages(){
   // 使い方は物語（story.html）に移した。ここは「ホーム画面に追加」の案内だけ（2026-12-20）
