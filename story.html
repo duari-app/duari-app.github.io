@@ -717,7 +717,7 @@ addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 addEventListener('pointerdown',e=>{if(touchMode||e.pointerType==='touch')return;down(e)},{passive:false});
 addEventListener('pointerup',e=>{if(touchMode||e.pointerType==='touch')return;up()});
 addEventListener('mouseup',()=>{if(!touchMode)up()});addEventListener('contextmenu',e=>e.preventDefault());
-let pauseAt=0,errShown=false;function showErr(m){if(errShown)return;errShown=true;const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:20;color:#fff;background:rgba(160,20,40,.85);font:12px/1.4 -apple-system,sans-serif;padding:6px 8px;border-radius:8px';d.textContent='エラー: '+m;document.body.appendChild(d)}
+let pauseAt=0,errShown=false;function showErr(m){console.error(m);if(errShown||!/[?&]debug/.test(location.search))return;errShown=true;const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:20;color:#fff;background:rgba(160,20,40,.85);font:12px/1.4 -apple-system,sans-serif;padding:6px 8px;border-radius:8px';d.textContent='エラー: '+m;document.body.appendChild(d)}
 addEventListener('error',e=>showErr((e.message||'')+' '+(e.lineno||'')));addEventListener('unhandledrejection',e=>showErr(String(e.reason)));
 function loop(now){requestAnimationFrame(loop);try{loop1(now)}catch(err){showErr(err.message+' '+((err.stack||'').split('\n')[0]))}}
 function loop1(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;AT+=dt;

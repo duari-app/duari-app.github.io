@@ -42,26 +42,20 @@ h1{font-size:28px;font-weight:800;letter-spacing:.01em;line-height:1.2;margin:0}
 .shot{flex:1 1 0;min-height:210px;display:grid;place-items:center;container-type:size}
 .im{position:relative;aspect-ratio:var(--a);width:min(100cqw,calc(100cqh*var(--a)));border-radius:18px;box-shadow:0 0 0 1px #37312f}
 .im img{display:block;width:100%;height:100%;border-radius:18px}
-.no{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--acc);color:#fff;font:800 13px/20px -apple-system,"Hiragino Sans",sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 2px 8px #000a}
-.tx{flex:none;padding:14px 0 2px}
-h2{font-size:22px;font-weight:800;line-height:1.35;margin:0 0 6px}
-.tx>p{margin:0 0 6px;font-size:15px;color:var(--sub)}
-ol{list-style:none;margin:4px 0 0;padding:0}
-ol li{position:relative;padding:3px 0 3px 32px;font-size:15px;line-height:1.55}
-ol li i{position:absolute;left:0;top:4px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font:800 12px/22px -apple-system,"Hiragino Sans",sans-serif;text-align:center}
-.rows{margin:6px 0 12px;background:var(--card);border-radius:16px;overflow:hidden}
-.rows>div{padding:11px 16px;border-top:1px solid var(--line)}.rows>div:first-child{border-top:0}
-.rows b{display:block;font-size:15px}.rows>div>p{margin:0}.rows>div>p,.rows span{display:block;font-size:14px;line-height:1.55;color:var(--sub)}
+.im{overflow:hidden}.spot{position:absolute;border:3px solid var(--acc);border-radius:14px;box-shadow:0 0 0 999px #0007}
+h2{flex:none;font-size:24px;font-weight:800;line-height:1.35;margin:0;padding:18px 0 8px;text-align:center;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+.mid h2{padding:0 0 22px}.mid{flex:1;display:flex;flex-direction:column;justify-content:center}
+.rows{background:var(--card);border-radius:16px;overflow:hidden}
+.rows>div{padding:16px;border-top:1px solid var(--line)}.rows>div:first-child{border-top:0}
+.rows b{display:block;font-size:17px;line-height:1.45}.rows span{display:block;font-size:15px;line-height:1.5;color:var(--sub)}
+.two>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.two b{flex:none;font-size:16px}.two span{text-align:right}
+.qa>div{padding:12px 16px}.qa b{font-size:16px}
+.how>div{display:flex;align-items:center;gap:18px;padding:16px 8px;font-size:18px}.how span{flex:none;width:64px;height:64px;border-radius:18px;background:var(--card);display:grid;place-items:center}.how img{border-radius:9px}
 .seg{display:flex;background:var(--fill);border-radius:99px;padding:3px;margin:4px 0 12px}
 .seg button{flex:1;border:0;background:none;border-radius:99px;min-height:40px;font-weight:700;font-size:15px;color:var(--sub)}.seg button.on{background:var(--ink);color:#0a0909}
-.big li{padding:9px 0 9px 40px;font-size:16px}.big li i{top:9px;width:26px;height:26px;line-height:26px;font-size:13px}
 .ft{flex:none;display:flex;gap:10px;padding:8px 20px 14px}
 .ft .btn.sub{width:52px;flex:none}
 /* こまったとき・さがす */
-details{border-top:1px solid var(--line)}details:first-child{border-top:0}
-summary{list-style:none;display:flex;align-items:center;gap:10px;padding:13px 16px;font-size:15px;font-weight:700;cursor:pointer}summary::-webkit-details-marker{display:none}
-summary span{flex:1;font-size:15px;color:var(--ink)}summary svg{flex:none;color:var(--sub);transition:transform .2s}details[open] summary svg{transform:rotate(90deg)}
-details p{margin:0;padding:0 16px 14px;font-size:15px;color:#cfcbcc}
 .sec{font-size:13px;font-weight:600;color:var(--sub);margin:18px 4px 6px}
 .hit{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 16px}.hit:first-child{border-top:0}
 .hit div{flex:1}.hit svg{color:var(--sub)}
@@ -74,7 +68,7 @@ details p{margin:0;padding:0 16px 14px;font-size:15px;color:#cfcbcc}
 <div id="g"><noscript>説明書を見るには、JavaScriptをオンにしてください。</noscript></div>
 <script>
 {
-const MK={"gate":{"h":480,"m":[[93.8,54.7],[93.8,67.4],[87.7,87.2]]},"name":{"h":440,"m":[[62,23.6],[91.8,61.9],[89.5,86.6]]},"push":{"h":270,"m":[[86.7,33.5]]},"home":{"h":505,"m":[[97.9,15.3],[48.7,43.1],[50,88.7]]},"today":{"h":540,"m":[[73,21.3],[8.6,78.7],[91.4,78.7]]},"seal":{"h":480,"m":[]},"open":{"h":475,"m":[[95.9,17.4]]},"letter":{"h":460,"m":[[40.8,41.1],[40.1,87.4]]},"follow":{"h":470,"m":[[55.9,17.9],[46,92]]},"fsheet":{"h":330,"m":[]},"shelf":{"h":560,"m":[[81.5,15.1],[82.6,44.8]]},"start":{"h":430,"m":[[88.6,4.2],[90.1,60.9],[90.1,73.4],[85.9,84]]},"invite":{"h":420,"m":[[83.4,25.8],[79.3,42.9]]},"join":{"h":420,"m":[[48.1,67.1],[94,66.6]]},"read":{"h":600,"m":[[12.2,6.3],[86.7,88.8],[76.9,98.4]]},"write":{"h":600,"m":[[77.4,15.8],[14.4,25.7],[86.3,79.3],[84.8,8]]},"more":{"h":320,"m":[]},"map":{"h":530,"m":[[64.1,13.7],[55.8,43.1],[89.5,91.4]]},"spot":{"h":575,"m":[[88.5,31.2],[22.8,78.7],[30.2,94.5]]},"stranger":{"h":520,"m":[[89.3,47.9],[86.7,88.8]]},"me":{"h":560,"m":[[81.8,4.6],[58.6,44.5],[25.4,83]]},"book":{"h":500,"m":[]},"acct":{"h":560,"m":[]}};
+const MK={"name":{"h":585,"b":[6.7,45.5,86.7,37.9]},"today":{"h":540,"b":[23.5,17.7,53.1,44.8]},"letter":{"h":460,"b":[1.5,39.8,95.9,58.4]},"shelf":{"h":560,"b":[2.6,35.5,94.9,14.6]},"join":{"h":420,"b":[2.6,65.7,94.9,14.5]},"more":{"h":420,"b":[83.1,0.7,14.4,12.6]},"stranger":{"h":570,"b":[2.6,83.8,94.9,10.5]},"acct":{"h":560},"home":{"h":505,"b":[2.6,41.9,94.9,36.8]},"push":{"h":270,"b":[2.6,18.5,94.9,30]},"seal":{"h":480},"follow":{"h":530,"b":[2.6,0.8,94.9,11.5]},"start":{"h":430,"b":[6.7,82.6,86.7,14]},"read":{"h":600,"b":[24.5,96.8,51,2.7]},"map":{"h":530,"b":[42.1,40.5,12.8,9.4]},"me":{"h":620,"b":[0.8,65.4,98.5,34.2]},"mutual":{"h":365,"b":[2.6,41.4,94.9,22.9]},"gate":{"h":480,"b":[4.6,53.5,90.8,45]},"open":{"h":475,"b":[49.7,16.1,47.7,39.2]},"fsheet":{"h":330,"b":[1,57.1,97.9,21.6]},"invite":{"h":420,"b":[6.7,41.5,86.7,14.3]},"write":{"h":600,"b":[82,0.5,15.4,8.8]},"spot":{"h":575,"b":[6.7,30.2,86.7,18.8]},"book":{"h":500},"ask":{"h":360,"b":[1,60.6,97.9,19.8]},"report":{"h":360,"b":[1,44.4,97.9,19.5]}};
 const $=s=>document.querySelector(s),g=$('#g');
 const UA=navigator.userAgent,AND=/Android/i.test(UA);
 const HOMEAPP=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
@@ -82,77 +76,78 @@ const FIRST=new URLSearchParams(location.search).get('first')==='1';
 const sv=(d,s=26)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const CH='<svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const BK='<svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10.5 1.5 2 10l8.5 8.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-/* ページ：i=図（guide/◯.webp）、h=見出し、p=ひとこと、s=番号の説明（図の番号と同じ順）、r=表 */
+/* ページ：i=図（guide/◯.webp。押す所は MK の b＝左・上・幅・高さ％）、h=一言、r=表。番号と長い文は使わない（2026-12-22 ユーザー決定） */
 const C=[
 {id:'start',t:'はじめる準備',ic:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 8v6M9 11h6"/>',pg:[
- {k:'add',h:'ホーム画面に置く',p:'アプリと同じように開けて、通知も届きます。'},
- {i:'gate',h:'アカウントをつくる',s:['メールアドレスを入れる','パスワードを決める。英大文字・小文字・数字・記号をまぜて10文字以上','「つくる」を押して、メールに届く6けたの数字を入れる']},
- {i:'name',h:'ペンネームを決める',p:'あとから、いつでも変えられます。',s:['写真は、ノートに参加したあとに選べます','本名でなくて大丈夫。16文字まで','「はじめる」で完了']},
- {i:'push',h:'通知をオンにする',p:'プロフィールの右上の歯車を押すと、設定がひらきます。',s:['押すとオン。手紙がひらく20時や、あなたの番を知らせます']}]},
+ {k:'add',h:'ホーム画面に置く'},
+ {i:'gate',h:'メールとパスワードで、アカウントをつくる'},
+ {i:'name',h:'ペンネームとIDを決める'},
+ {i:'push',h:'設定で、通知をオンにする'}]},
 {id:'letter',t:'デイリーレター',ic:'<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',pg:[
- {i:'home',h:'友だち全員へ、1日1通',p:'今日のことを書いて封をすると、20時にいっせいにひらきます。',s:['開封までの時間','友だちの手紙。20時までは封がしてあります','書くときは、まん中の「書く」']},
- {i:'today',h:'今日のことを書く',s:['200字まで。ひとことで大丈夫','写真を1枚つけられます','「封をする」へ。封をしたら、書き直せません']},
- {i:'seal',h:'長押しで、封をする',p:'スタンプを押しこむまで、指を離さないでください。封ができると、手紙が飛んでいきます。'},
- {i:'open',h:'20時に、ひらく',p:'自分も書いた日だけ、友だちの手紙を読めます。20時をすぎてから書いた日は、封をするとすぐ読めます。',s:['押すと、手紙がひらきます。次の日の20時まで読めます']},
- {i:'letter',h:'ひとこと返す',s:['リアクションは1人1つ。もう一度押すと取り消し','コメントは200字まで。相手に通知が届きます']}]},
+ {i:'home',h:'友だちみんなへ、1日1通の手紙'},
+ {i:'today',h:'今日のことを、ひとこと書く'},
+ {i:'seal',h:'長押しで、封をする'},
+ {i:'open',h:'書いた人だけ、20時に読める'},
+ {i:'letter',h:'絵文字やコメントで返す'}]},
 {id:'friend',t:'友だち',ic:'<circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/>',pg:[
- {i:'follow',h:'おたがいにフォローで、友だち',p:'プロフィールの「友だち」の数字を押すと、ひらきます。',s:['おすすめは、友だちの友だち。押すとフォロー','「おたがい」になった人と、デイリーレターを読み合えます']},
- {i:'fsheet',h:'見せたくない人がいるとき',p:'名前を押して「制限する」を選ぶと、その人にはあなたのデイリーレターが見えなくなります。相手には知らされません。'}]},
+ {i:'follow',h:'IDで、友だちをさがす'},
+ {i:'mutual',h:'おたがいにフォローで、友だち'},
+ {i:'fsheet',h:'手紙を見せたくない人は、制限する'}]},
 {id:'make',t:'ノートをはじめる',ic:'<path d="M6 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17"/><path d="M12 9v6M9 12h6"/>',pg:[
- {i:'start',h:'ノートをつくる',p:'「ノート」の右上の＋から。1冊を2〜6人で回します。',s:['「友だちと」を押す','人数を選ぶ。3人からはグループ','すぐ届くか、8時間後に届くか','「ノートをつくる」']},
- {i:'invite',h:'友だちを呼ぶ',s:['合言葉。口で伝えてもOK','「リンクを送る」で、LINEなどから送れます'],p:'もう友だちなら、右上の「…」→「友だちをこのノートに招待」でも呼べます。'},
- {i:'join',h:'呼ばれたとき',p:'リンクなら、開いて「参加する」を押すだけ。合言葉なら、「ノート」の＋から入れます。',s:['6文字の合言葉を入れる','「参加」を押す']}]},
+ {i:'start',h:'人数を選んで、ノートをつくる'},
+ {i:'invite',h:'リンクを送って、友だちを呼ぶ'},
+ {i:'join',h:'呼ばれたら、合言葉で参加'}]},
 {id:'write',t:'ノートを書く・読む',ic:'<path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z"/>',pg:[
- {i:'shelf',h:'番が来たら、書く',p:'ノートは順番に回ります。相手が書くまで、次は書けません。',s:['新しいノートをつくる','赤い印は、あなたの番か、届いたページ']},
- {i:'read',h:'ひらいて、読む',s:['いま誰の番か','あなたの番なら、ここから書けます','点は1日1ページ。左右にめくると前の日へ'],p:'日記の下のカメラを押すと、自撮りでリアクションできます。'},
- {i:'write',h:'書いて、届ける',s:['天気をえらぶ','書くことに迷ったら、お題をチェック','その場で撮った写真を1枚','400字まで。「届ける」を押すと、書き直せません']},
- {h:'ノートのきまり',r:[['友だちとは、何回でも','番が回ってきたら、同じ日でも書けます。'],['書かないと、次の人へ','番が来た次の日いっぱいまでに書かないと、番が回ります。'],['1冊は1か月','月が変わると、同じメンバーで次のノートに進みます。前の月も読めます。'],['日付は、ノートの国で変わる','海外の人とも使えるように、基準の国を選べます。']]},
- {i:'more',h:'右上の「…」でできること',r:[['そっと知らせる','相手の番のとき、1日1回だけ。'],['ノートの設定','名前と写真（グループ）・日付の基準・一番上に固定・前の月。'],['メンバー','紹介を読む・フォローする。'],['困ったとき','管理人に知らせる・終わりにする・ぬける。']]}]},
+ {i:'shelf',h:'赤い印は、あなたの番'},
+ {i:'write',h:'書いて届けると、次の人の番'},
+ {i:'read',h:'左右にめくって、読み返す'},
+ {i:'more',h:'設定や困ったときは、右上の「…」'},
+ {h:'ノートのきまり',r:[['届けたら、書き直せない',''],['次の日までに書かないと、番が回る',''],['1冊は1か月。月が変わると次の1冊へ','']]}]},
 {id:'place',t:'みんなの日記',ic:'<path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/>',pg:[
- {i:'map',h:'その場所に行くと、読める日記',p:'駅や名所に置かれた、みんなで書く日記です。',s:['場所の名前でさがす','緑の印は、日記がある場所。数字は件数','近い場所。200m以内に入ると開けます']},
- {i:'spot',h:'読んで、ひとこと置いていく',p:'「いまの場所で開く」を押すと、30分ひらきます。右上の☆でお気に入りに。',s:['1つの場所に1日1回、200字まで','名前を押すと、フォローや交換日記の申しこみ','絵文字でリアクション']},
- {h:'交換日記を申しこむ',r:[['申しこむ','気になった人の名前を押して「交換日記を申しこむ」。1日3回まで。'],['相手が「はじめる」を押したら','ふたりのノートが始まります。居場所は伝わりません。'],['申しこまれたら','ホームに出ます。ことわっても、相手には伝わりません。']]}]},
+ {i:'map',h:'その場所に行くと、読める日記'},
+ {i:'spot',h:'読んだら、ひとこと残す'},
+ {i:'ask',h:'名前を押して、交換日記を申しこむ'}]},
 {id:'stranger',t:'知らない誰かと',ic:'<circle cx="12" cy="12" r="9"/><path d="M9.4 9.4a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.1-2.6 3.8"/><path d="M12 17.2v.1"/>',pg:[
- {i:'stranger',h:'ペンネームだけの文通',p:'「ノート」の＋→「知らない誰かと」。同じボタンを押した誰かと、2人で1冊。',s:['ひとこと紹介が、相手への手がかりになります','押したら、つながるまで待つだけ。閉じても大丈夫']},
- {h:'友だちとのノートとの違い',r:[['1日1回','同じ日に、2回は書けません。'],['8時間後に届く','手紙のように、時間をおいて届きます。'],['写真のアイコンは出ない','相手に見えるのは、ペンネーム・国旗と時刻・ひとこと紹介です。'],['いやな相手は、ブロック','ノートの「…」→「困ったとき」から。二度とつながりません。']]}]},
+ {i:'stranger',h:'ペンネームだけで、文通する'},
+ {h:'友だちとのノートとの違い',r:[['書けるのは、1日1回',''],['8時間後に届く',''],['写真は送れない',''],['いやな相手は、ブロック','']]}]},
 {id:'me',t:'プロフィールと思い出',l:'プロフィールと<wbr>思い出',ic:'<circle cx="12" cy="8" r="4"/><path d="M4 20.5a8 8 0 0 1 16 0"/>',pg:[
- {i:'me',h:'あなたのページ',s:['設定。通知やアカウントはここ','友だちの数。押すと一覧','書いたデイリーレターが、月ごとに1冊の本になります'],p:'連続日数は、手紙・ノート・みんなの日記のどれかを書いた日が続くと増えます。'},
- {i:'book',h:'思い出を、めくる',p:'本を押すと、ひらきます。1日が1ページ。左右にめくってください。'},
- {i:'acct',h:'名前や写真を変える',p:'設定の「アカウント」から。ペンネームは、すべてのノートで変わります。ひとこと紹介は100字まで。'}]},
+ {i:'me',h:'書いた手紙が、月ごとの本になる'},
+ {i:'book',h:'本を押して、めくる'},
+ {i:'acct',h:'名前・ID・写真は、アカウントで変える'}]},
 {id:'safe',t:'見える範囲と安全',ic:'<path d="m12 2.8 7.5 3v5.7c0 4.6-3.1 8.2-7.5 9.7-4.4-1.5-7.5-5.1-7.5-9.7V5.8z"/><path d="m8.8 12.2 2.3 2.3 4.2-4.6"/>',pg:[
- {h:'だれに見える？',r:[['デイリーレター','おたがいにフォローしている人。その日に書いた人だけが読めます。'],['ノート','そのノートのメンバーだけ。'],['みんなの日記','その場所に来た人みんな。'],['アイコンの写真','いっしょにノートを書いている人だけ。知らない人とのノートでは出ません。'],['管理人','安全のため、ノートを読むことができます。名前の横に盾の印が出ます。']]},
- {h:'いやなことがあったら',r:[['管理人に知らせる','ノートは「…」→「困ったとき」。みんなの日記は、日記の下から。相手には伝わりません。'],['ブロック','知らない人とのノートと、みんなの日記でできます。'],['書かないで','本名・連絡先・住所・学校や職場。知らない人が読む場所では、とくに。']]}]},
+ {h:'だれに見える？',r:[['デイリーレター','おたがいにフォローした人'],['ノート','メンバーと管理人'],['みんなの日記','その場所に来た人'],['ユーザーID','フォローでつながる人']]},
+ {i:'report',h:'いやなことは、管理人に知らせる'},
+ {h:'書かないで',r:[['本名',''],['連絡先と住所',''],['学校や職場','']]}]},
 {id:'help',t:'こまったとき',ic:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h.1M12 10.5h.1M15 10.5h.1"/>',faq:1}];
 const F=[
-['はじめたばかりで、何も書けない','Duariは招待制です。届いたリンクか6文字の合言葉で、先にノートに参加してください。手紙も、参加すると書けるようになります。'],
-['友だちの手紙が見えない','おたがいにフォローしているか、確かめてください。その日の手紙を自分も書いていないと、20時をすぎても封のままです。'],
-['ノートに書けない','相手の番のあいだは書けません。知らない人とのノートは、1日1回です。右上の「…」から「そっと知らせる」で、相手に1日1回だけ知らせられます。'],
-['届けた日記を直したい・消したい','届けた日記と、封をした手紙は直せません。手書きの日記と同じです。届ける前に読み返してください。'],
-['通知が来ない','設定の「通知」がオンか確かめてください。iPhoneは、ホーム画面に置いたDuariからだけ、オンにできます（iOS 16.4以降）。スマホ本体の設定で、Duariの通知が許可されているかも見てください。'],
-['どんな通知が来る？','手紙をまだ書いていない日の19時、手紙がひらく20時、日記やコメントが届いたとき、番なのにまだ書いていない日の20時などです。時刻は、あなたの国の時刻です。'],
-['SafariとホームのDuariで、中身がちがう','iPhoneでは、ログインが別々です。ホーム画面のほうで「ログイン」して、いつもそちらから開いてください。'],
-['機種変更したい','新しいスマホで開いて「ログイン」。同じメールとパスワードで、ノートも手紙も引き継がれます。'],
-['パスワードを忘れた','ログインの画面の「パスワードを忘れた」から、メールに届く数字で決め直せます。「メールのコードで」なら、パスワードなしでも入れます。'],
-['確認のメールが来ない','迷惑メールに入っていないか見てください。メールアドレスのまちがいがなければ、少し待ってからもう一度どうぞ。'],
-['合言葉を入れても参加できない','6文字か、もう全員そろっていないかを確かめてください。何度もまちがえると、1時間ほど入れられなくなります。'],
-['みんなの日記がひらかない','200m以内に近づいて、位置情報を許可してください。建物の中や地下では、ずれることがあります。'],
-['連続日数が0にもどった','1日書かないと、もどります。デイリーレター・ノート・みんなの日記の、どれか1つを書けば続きます。'],
-['ノートをやめたい','ノートの「…」→「困ったとき」から。2人なら「終わりにする」、グループなら「ぬける」。読み返しはできます。2人のノートは、終わりにした人が再開できます。'],
-['新しい機能を知りたい','ホームの右上のベルに、お知らせがあります。'],
+['何も書けない','リンクか合言葉で、先にノートに参加してください。'],
+['IDで友だちが見つからない','1文字でもちがうと出ません。'],
+['友だちの手紙が見えない','自分も書いた日だけ、20時から読めます。'],
+['ノートに書けない','相手の番のあいだは、書けません。'],
+['届けた日記を直したい','直せません。届ける前に読み返してください。'],
+['通知が来ない','iPhoneは、ホーム画面のDuariでオンにしてください。'],
+['SafariとホームのDuariで中身がちがう','ログインが別々です。ホーム画面のほうでログインしてください。'],
+['機種変更したい','同じメールとパスワードでログインすれば、続きから使えます。'],
+['パスワードを忘れた','ログイン画面の「パスワードを忘れた」から決め直せます。'],
+['確認のメールが来ない','迷惑メールの中を見てください。'],
+['合言葉で参加できない','6文字か、もう全員そろっていないかを確かめてください。'],
+['みんなの日記がひらかない','200m以内で、位置情報を許可してください。'],
+['連続日数が0にもどった','1日書かないと、もどります。'],
+['ノートをやめたい','ノートの「…」→「困ったとき」から。'],
 ['お金はかかる？','かかりません。広告もありません。']];
-const ADD={ios:['届いたリンクを<b>Safari</b>でひらく','<b>共有</b>（四角に上向きの矢印）を押す。なければ、アドレスの横の「…」や三本線の中','<b>ホーム画面に追加</b>を選ぶ。なければ、下へずらすか、残りの項目をひらく','「追加」を押す。次からは、このアイコンでひらく'],
- and:['届いたリンクを<b>Chrome</b>でひらく','右上の<b>︙</b>を押す','<b>ホーム画面に追加</b>（またはインストール）を選ぶ','次からは、ホーム画面のアイコンでひらく']};
-const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><ol class="big">${ADD[os].map((x,i)=>`<li><i>${i+1}</i>${x}</li>`).join('')}</ol>${os==='ios'?'<p>LINEやInstagramの中でひらいたときは、メニューから「ブラウザで開く」を選んでください。</p>':''}`;
-const rows=r=>`<div class="rows">${r.map(([b,s])=>`<div><b>${b}</b><p>${s}</p></div>`).join('')}</div>`;
+const SH=sv('<path d="M12 15V3M8 6.5 12 2.8l4 3.7M7 10.5H5.5v10h13v-10H17"/>',34),PL=sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',34),DT=sv('<path d="M12 5.5v.1M12 12v.1M12 18.5v.1" stroke-width="3.2"/>',34),RG='<img src="icon-180.png" alt="" width="40" height="40">';
+const ADD={ios:[[SH,'Safariの「共有」'],[PL,'「ホーム画面に追加」'],[RG,'次からは、ここからひらく']],and:[[DT,'Chromeの「︙」'],[PL,'「ホーム画面に追加」'],[RG,'次からは、ここからひらく']]};
+const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
+const rows=r=>`<div class="rows${r[0][1]?' two':''}">${r.map(([b,s])=>`<div><b>${b}</b>${s?`<span>${s}</span>`:''}</div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
- return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=1" alt="${x.h}の画面" loading="lazy" decoding="async">${x.s?m.m.slice(0,x.s.length).map(([a,b],i)=>`<b class="no" style="left:${a}%;top:${b}%">${i+1}</b>`).join(''):''}</div></div>`:''}<div class="tx"><h2>${x.h}</h2>${x.p?`<p>${x.p}</p>`:''}${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:''}${x.s?`<ol>${x.s.map((t,i)=>`<li><i>${i+1}</i>${t}</li>`).join('')}</ol>`:''}${x.r?rows(x.r):''}</div></section>`};
-const faq=L=>`<div class="rows">${L.map(([q,a])=>`<details><summary><span>${q}</span>${CH}</summary><p>${a}</p></details>`).join('')}</div>`;
+ return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=2" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>`:''}</section>`};
+const faq=L=>`<div class="rows qa">${L.map(([q,a])=>`<div><b>${q}</b><span>${a}</span></div>`).join('')}</div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-os]');if(b){b.closest('[data-add]').innerHTML=addHtml(b.dataset.os)}});
 const leave=()=>{location.href=FIRST?'./#guidedone':'./#about'};
 
 /* はじめての人には、基本だけを順番に */
 const P=(c,i)=>C.find(x=>x.id===c).pg[i];
-const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP?[]:[P('start',0)]),P('letter',0),P('letter',1),P('friend',0),P('make',0),P('write',0),P('place',0),P('start',3)]};
+const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP?[]:[P('start',0)]),P('letter',0),P('letter',1),P('letter',3),P('friend',0),P('make',0),P('write',0),P('place',0),P('start',3)]};
 
 function contents(q=''){
  document.title='Duariの説明書';
@@ -164,7 +159,7 @@ function contents(q=''){
   if(!v){b.innerHTML=`<div class="tiles">${C.map(c=>`<button class="tile" data-c="${c.id}">${sv(c.ic)}<b>${c.l||c.t}</b></button>`).join('')}</div>`;
    b.querySelectorAll('[data-c]').forEach(t=>t.onclick=()=>{location.hash=t.dataset.c});return}
   const has=(...a)=>v.split(/[\s　]+/).every(w=>a.flat(3).join(' ').replace(/<[^>]+>/g,'').toLowerCase().includes(w));
-  const hp=C.flatMap(c=>(c.pg||[]).map((p,i)=>({c,p,i}))).filter(({c,p})=>has(c.t,p.h,p.p||'',p.s||[],p.r||[],p.k?[ADD.ios,ADD.and]:[]));
+  const hp=C.flatMap(c=>(c.pg||[]).map((p,i)=>({c,p,i}))).filter(({c,p})=>has(c.t,p.h,p.r||[]));
   const hf=F.filter(x=>has(x));
   b.innerHTML=(hf.length?`<div class="sec">こまったとき</div>${faq(hf)}`:'')+(hp.length?`<div class="sec">説明</div><div class="rows">${hp.map(({c,p,i})=>`<button class="hit" data-h="${c.id}-${i+1}"><div><b>${p.h}</b><span>${c.t}</span></div>${CH}</button>`).join('')}</div>`:'')||'<p class="empty">見つかりませんでした</p>';
   b.querySelectorAll('[data-h]').forEach(t=>t.onclick=()=>{history.replaceState({q:inp.value},'');location.hash=t.dataset.h})};
@@ -176,7 +171,7 @@ function chapter(c,i=0){
  const n=c.pg.length+(basic?1:0);
  g.innerHTML=`<div class="nav">${basic?'<span class="nb"></span>':`<button class="nb" id="x" aria-label="もくじへ">${BK}</button>`}<span class="t">${c.t}</span>${basic?'<button class="nb r" id="sk">スキップ</button>':'<span class="nb"></span>'}</div>
  <div class="bar" aria-hidden="true">${'<i></i>'.repeat(n)}</div>
- <div class="rail" id="r">${c.pg.map(page).join('')}${basic?`<section class="pg" aria-label="おわり"><div class="end"><img src="mark.png" alt=""><h2>これで、はじめられます。</h2><p>もっとくわしい説明書は、<br>設定の「きまり・使い方」にあります。</p></div></section>`:''}</div>
+ <div class="rail" id="r">${c.pg.map(page).join('')}${basic?`<section class="pg" aria-label="おわり"><div class="end"><img src="mark.png" alt=""><h2>これで、はじめられます。</h2><p>いつでも、設定の「きまり・使い方」から。</p></div></section>`:''}</div>
  <div class="ft"><button class="btn sub" id="pv" aria-label="前へ">${BK}</button><button class="btn" id="nx"></button></div>`;
  const r=$('#r'),bars=[...g.querySelectorAll('.bar i')];let at=-1;
  const set=k=>{if(k===at)return;at=k;bars.forEach((b,j)=>b.classList.toggle('on',j<=k));$('#pv').style.display=k?'':'none';$('#nx').textContent=k<n-1?'次へ':basic?'はじめる':next?`次は「${next.t}」`:'もくじへ';
@@ -188,7 +183,7 @@ function chapter(c,i=0){
  set(Math.min(i,n-1));if(i)r.scrollLeft=i*r.clientWidth;
  document.onkeydown=e=>{if(!r.isConnected||e.target.closest('input'))return;if(e.key==='ArrowRight')go(Math.min(n-1,at+1));if(e.key==='ArrowLeft')go(Math.max(0,at-1))};
 }
-const OLD={home:'start',join:'make-3',new:'make',shelf:'write',open:'letter',rules:'write-4',photo:'write-3',faq:'help'};
+const OLD={home:'start',join:'make-3',new:'make',shelf:'write',open:'letter',rules:'write-5',photo:'write-2',faq:'help'};
 function route(){let h=location.hash.slice(1);if(FIRST&&!h)return chapter(BASIC);h=OLD[h]||h;const m=h.match(/^([a-z]+)(?:-(\d+))?$/),c=m&&C.find(x=>x.id===m[1]);c?chapter(c,(+m[2]||1)-1):contents(history.state&&history.state.q||'')}
 addEventListener('hashchange',route);route();
 }
