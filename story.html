@@ -705,7 +705,7 @@ const SFX=[[4.0,sfxPage],[5.3,sfxPage],[10.5,sfxPage],[11.4,sfxPage],[12.1,sfxPa
 document.getElementById('snd').onclick=e=>{e.stopPropagation();muted=!muted;e.currentTarget.classList.toggle('off',muted);if(AC){MG.gain.cancelScheduledValues(AC.currentTime);MG.gain.linearRampToValueAtTime(muted?0:.55,AC.currentTime+.3)}};
 const FIRST=new URLSearchParams(location.search).get('first')==='1',IN=document.getElementById('intro');
 if(FIRST){let n='';try{n=JSON.parse(localStorage.getItem('duari:myname')||'""')}catch(_){}IN.querySelector('p').textContent=(n?n+'さん、':'')+'ようこそ。';IN.hidden=false;STOPP[STOPP.length-1][1]='長押しで、次へ'}
-const finish=()=>{if(doneF)return;doneF=true;if(AC){MG.gain.linearRampToValueAtTime(0,AC.currentTime+.4)}if(window.parent!==window){try{parent.postMessage({duariStory:'done'},'*')}catch(_){}}else{setTimeout(()=>location.replace(FIRST?'./#storydone':'./#about'),450)}};
+const finish=()=>{if(doneF)return;doneF=true;if(AC){MG.gain.linearRampToValueAtTime(0,AC.currentTime+.4)}if(window.parent!==window){try{parent.postMessage({duariStory:'done'},'*')}catch(_){}}else{setTimeout(()=>location.replace(FIRST?'./#storydone':'./#settings'),450)}};
 document.getElementById('skip').onclick=e=>{e.stopPropagation();finish()};
 const down=e=>{const t=e.target&&e.target.closest&&e.target.closest('#skip,#snd');if(t)return;if(e.cancelable)e.preventDefault();startAudio();if(AC&&AC.state==='suspended')AC.resume();if(holding)return;holding=true;h0=performance.now()};
 const up=()=>{holding=false;rf.style.strokeDashoffset=RC};

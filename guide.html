@@ -25,14 +25,10 @@ p,li,h1,h2,b,span{text-wrap:pretty;line-break:strict}
 .nb.r{justify-content:flex-end;color:var(--sub)}
 /* もくじ */
 .top{flex:1;overflow-y:auto;padding:0 16px 20px;-webkit-overflow-scrolling:touch}
-.hd{display:flex;align-items:center;gap:10px;margin:2px 2px 14px}.hd img{width:44px;height:44px}
-h1{font-size:28px;font-weight:800;letter-spacing:.01em;line-height:1.2;margin:0}
-#q{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:16px;-webkit-appearance:none;appearance:none}
-#q::placeholder{color:#8d898a}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
-.tile{display:flex;flex-direction:column;justify-content:space-between;gap:8px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;min-height:86px}
-.tile svg{display:block;color:var(--ink)}
-.tile b{font-size:15px;font-weight:700;line-height:1.35;display:block;word-break:keep-all}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0 12px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--card);border:0;border-radius:22px;padding:16px 8px;min-height:180px;transition:transform .12s}
+.tile:active{transform:scale(.97)}.tile svg{display:block}.tile b{font-size:17px;font-weight:700}
+.tile.w{flex-direction:row;width:100%;min-height:72px;gap:12px}.tile.w b{font-size:16px}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border:0;border-radius:99px;background:var(--ink);color:#0a0909;font-weight:700;font-size:16px;text-decoration:none}
 .btn.sub{background:var(--fill);color:var(--ink)}
 /* ページ */
@@ -45,22 +41,13 @@ h1{font-size:28px;font-weight:800;letter-spacing:.01em;line-height:1.2;margin:0}
 .im{overflow:hidden}.spot{position:absolute;border:3px solid var(--acc);border-radius:14px;box-shadow:0 0 0 999px #0007}
 h2{flex:none;font-size:24px;font-weight:800;line-height:1.35;margin:0;padding:18px 0 8px;text-align:center;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
 .mid h2{padding:0 0 22px}.mid{flex:1;display:flex;flex-direction:column;justify-content:center}
-.rows{background:var(--card);border-radius:16px;overflow:hidden}
-.rows>div{padding:16px;border-top:1px solid var(--line)}.rows>div:first-child{border-top:0}
-.rows b{display:block;font-size:17px;line-height:1.45}.rows span{display:block;font-size:15px;line-height:1.5;color:var(--sub)}
-.two>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.two b{flex:none;font-size:16px}.two span{text-align:right}
-.qa>div{padding:12px 16px}.qa b{font-size:16px}
+.see{display:grid;gap:12px}.see>div{display:flex;align-items:center;gap:20px;padding:20px 22px;border-radius:22px;background:var(--card)}.see svg{flex:none}
+.see p{margin:0}.see span{display:block;font-size:14px;color:var(--sub)}.see b{font-size:19px}
 .how>div{display:flex;align-items:center;gap:18px;padding:16px 8px;font-size:18px}.how span{flex:none;width:64px;height:64px;border-radius:18px;background:var(--card);display:grid;place-items:center}.how img{border-radius:9px}
 .seg{display:flex;background:var(--fill);border-radius:99px;padding:3px;margin:4px 0 12px}
 .seg button{flex:1;border:0;background:none;border-radius:99px;min-height:40px;font-weight:700;font-size:15px;color:var(--sub)}.seg button.on{background:var(--ink);color:#0a0909}
 .ft{flex:none;display:flex;gap:10px;padding:8px 20px 14px}
 .ft .btn.sub{width:52px;flex:none}
-/* こまったとき・さがす */
-.sec{font-size:13px;font-weight:600;color:var(--sub);margin:18px 4px 6px}
-.hit{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 16px}.hit:first-child{border-top:0}
-.hit div{flex:1}.hit svg{color:var(--sub)}
-.empty{text-align:center;color:var(--sub);padding:28px 0;margin:0}
-.end{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}.end img{width:110px;height:110px;margin-bottom:14px}.end p{margin:0;color:var(--sub);font-size:15px}
 @media (prefers-reduced-motion:reduce){#g{animation:none}}
 </style>
 </head>
@@ -68,123 +55,78 @@ h2{flex:none;font-size:24px;font-weight:800;line-height:1.35;margin:0;padding:18
 <div id="g"><noscript>説明書を見るには、JavaScriptをオンにしてください。</noscript></div>
 <script>
 {
-const MK={"name":{"h":585,"b":[6.7,45.5,86.7,37.9]},"today":{"h":540,"b":[23.5,17.7,53.1,44.8]},"letter":{"h":460,"b":[2.6,41.4,94.9,57.3]},"shelf":{"h":560,"b":[2.6,35.5,94.9,14.6]},"join":{"h":420,"b":[2.6,65.7,94.9,14.5]},"more":{"h":420,"b":[83.1,0.7,14.4,12.6]},"stranger":{"h":570,"b":[2.6,83.8,94.9,10.5]},"acct":{"h":560},"home":{"h":505,"b":[2.6,38.7,94.9,36.8]},"push":{"h":270,"b":[2.6,18.5,94.9,30]},"seal":{"h":480},"follow":{"h":530,"b":[2.6,0.8,94.9,11.5]},"start":{"h":430,"b":[6.7,82.6,86.7,14]},"read":{"h":600,"b":[24.5,96.8,51,2.7]},"map":{"h":530,"b":[42.1,40.5,12.8,9.4]},"me":{"h":620,"b":[0.8,65.4,98.5,34.2]},"mutual":{"h":365,"b":[2.6,41.4,94.9,22.9]},"gate":{"h":480,"b":[4.6,53.5,90.8,45]},"open":{"h":421,"b":[49.7,7.3,47.7,44.2]},"fsheet":{"h":330,"b":[1,57.1,97.9,21.6]},"invite":{"h":420,"b":[6.7,41.5,86.7,14.3]},"write":{"h":600,"b":[82,0.5,15.4,8.8]},"spot":{"h":575,"b":[6.7,30.2,86.7,18.8]},"book":{"h":500},"ask":{"h":360,"b":[1,60.6,97.9,19.8]},"report":{"h":360,"b":[1,44.4,97.9,19.5]}};
+const MK={"name":{"h":585,"b":[6.7,45.5,86.7,37.9]},"today":{"h":540,"b":[23.5,17.7,53.1,44.8]},"letter":{"h":460,"b":[2.6,41.4,94.9,57.3]},"shelf":{"h":560,"b":[2.6,35.5,94.9,14.6]},"join":{"h":420,"b":[2.6,65.7,94.9,14.5]},"more":{"h":420,"b":[83.1,0.7,14.4,12.6]},"stranger":{"h":570,"b":[2.6,83.8,94.9,10.5]},"acct":{"h":560,"b":[12.3,10.4,75.5,47.2]},"home":{"h":505,"b":[2.6,38.7,94.9,36.8]},"push":{"h":310,"b":[2.6,46.5,94.9,45.2]},"seal":{"h":480},"follow":{"h":530,"b":[2.6,0.8,94.9,11.5]},"start":{"h":430,"b":[6.7,82.6,86.7,14]},"read":{"h":600,"b":[24.5,96.8,51,2.7]},"map":{"h":530,"b":[42.1,40.5,12.8,9.4]},"me":{"h":620,"b":[0.8,65.4,98.5,34.2]},"mutual":{"h":365,"b":[2.6,41.4,94.9,22.9]},"gate":{"h":480,"b":[4.6,53.5,90.8,45]},"open":{"h":421,"b":[49.7,7.3,47.7,44.2]},"fsheet":{"h":330,"b":[1,57.1,97.9,21.6]},"invite":{"h":420,"b":[6.7,41.5,86.7,14.3]},"write":{"h":600,"b":[82,0.5,15.4,8.8]},"spot":{"h":575,"b":[6.7,30.2,86.7,18.8]},"book":{"h":500},"ask":{"h":360,"b":[1,60.6,97.9,19.8]},"report":{"h":360,"b":[1,44.4,97.9,19.5]}};
 const $=s=>document.querySelector(s),g=$('#g');
 const UA=navigator.userAgent,AND=/Android/i.test(UA);
 const HOMEAPP=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
 const FIRST=new URLSearchParams(location.search).get('first')==='1';
 const sv=(d,s=26)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const CH='<svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const BK='<svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10.5 1.5 2 10l8.5 8.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /* ページ：i=図（guide/◯.webp。押す所は MK の b＝左・上・幅・高さ％）、h=一言、r=表。番号と長い文は使わない（2026-12-22 ユーザー決定） */
+/* 章は、下のタブと同じ4つだけ。困ったときの答えは、アプリのその画面で出す（2026-12-22 ユーザー「3×5で並べて、全部見る人いる？」） */
+const MAIL='<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',NOTE='<path d="M6 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.500 1.500H6zM9 3.500v17"/>',PIN='<path d="M12 21.500s-7-6.200-7-11.600a7 7 0 0 1 14 0c0 5.400-7 11.600-7 11.600z"/><circle cx="12" cy="9.800" r="2.600"/>';
+const SEE={h:'だれに見える？',r:[[MAIL,'デイリーレター','友だち'],[NOTE,'ノート','メンバーと管理人'],[PIN,'みんなの日記','その場所に来た人']]};
 const C=[
-{id:'start',t:'はじめる準備',ic:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 8v6M9 11h6"/>',pg:[
- {k:'add',h:'ホーム画面に置く'},
- {i:'gate',h:'メールとパスワードで、アカウントをつくる'},
- {i:'name',h:'ペンネームとIDを決める'},
- {i:'push',h:'設定で、通知をオンにする'}]},
-{id:'letter',t:'デイリーレター',ic:'<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',pg:[
+{id:'letter',t:'デイリーレター',ic:MAIL,pg:[
  {i:'home',h:'友だちみんなへ、1日1通の手紙'},
- {i:'today',h:'今日のことを、ひとこと書く'},
- {i:'seal',h:'長押しで、封をする'},
+ {i:'seal',h:'書いて、長押しで封をする'},
  {i:'open',h:'書いた人だけ、20時からひらける'},
  {i:'letter',h:'絵文字・自撮り・コメントで返す'}]},
-{id:'friend',t:'友だち',ic:'<circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/>',pg:[
- {i:'follow',h:'IDで、友だちをさがす'},
- {i:'mutual',h:'おたがいにフォローで、友だち'},
- {i:'fsheet',h:'手紙を見せたくない人は、制限する'}]},
-{id:'make',t:'ノートをはじめる',ic:'<path d="M6 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6zM6 3.5v17"/><path d="M12 9v6M9 12h6"/>',pg:[
+{id:'note',t:'ノート',ic:NOTE,pg:[
  {i:'start',h:'人数を選んで、ノートをつくる'},
  {i:'invite',h:'リンクを送って、友だちを呼ぶ'},
- {i:'join',h:'呼ばれたら、合言葉で参加'}]},
-{id:'write',t:'ノートを書く・読む',ic:'<path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z"/>',pg:[
  {i:'shelf',h:'赤い印は、あなたの番'},
  {i:'write',h:'書いて届けると、次の人の番'},
- {i:'read',h:'左右にめくって、読み返す'},
- {i:'more',h:'設定や困ったときは、右上の「…」'},
- {h:'ノートのきまり',r:[['届けたら、書き直せない',''],['次の日までに書かないと、番が回る',''],['1冊は1か月。月が変わると次の1冊へ','']]}]},
-{id:'place',t:'みんなの日記',ic:'<path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/>',pg:[
+ {i:'more',h:'やめたいときは、右上の「…」'}]},
+{id:'place',t:'みんなの日記',ic:PIN,pg:[
  {i:'map',h:'その場所に行くと、読める日記'},
  {i:'spot',h:'読んだら、ひとこと残す'},
  {i:'ask',h:'名前を押して、交換日記を申しこむ'}]},
-{id:'stranger',t:'知らない誰かと',ic:'<circle cx="12" cy="12" r="9"/><path d="M9.4 9.4a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.1-2.6 3.8"/><path d="M12 17.2v.1"/>',pg:[
- {i:'stranger',h:'ペンネームだけで、文通する'},
- {h:'友だちとのノートとの違い',r:[['書けるのは、1日1回',''],['8時間後に届く',''],['写真は送れない',''],['いやな相手は、ブロック','']]}]},
-{id:'me',t:'プロフィールと思い出',l:'プロフィールと<wbr>思い出',ic:'<circle cx="12" cy="8" r="4"/><path d="M4 20.5a8 8 0 0 1 16 0"/>',pg:[
- {i:'me',h:'書いた手紙が、月ごとの本になる'},
- {i:'book',h:'本を押して、めくる'},
- {i:'acct',h:'名前・ID・写真は、アカウントで変える'}]},
-{id:'safe',t:'見える範囲と安全',ic:'<path d="m12 2.8 7.5 3v5.7c0 4.6-3.1 8.2-7.5 9.7-4.4-1.5-7.5-5.1-7.5-9.7V5.8z"/><path d="m8.8 12.2 2.3 2.3 4.2-4.6"/>',pg:[
- {h:'だれに見える？',r:[['デイリーレター','おたがいにフォローした人'],['ノート','メンバーと管理人'],['みんなの日記','その場所に来た人'],['ユーザーID','フォローでつながる人']]},
- {i:'report',h:'いやなことは、管理人に知らせる'},
- {h:'書かないで',r:[['本名',''],['連絡先と住所',''],['学校や職場','']]}]},
-{id:'help',t:'こまったとき',ic:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h.1M12 10.5h.1M15 10.5h.1"/>',faq:1}];
-const F=[
-['何も書けない','リンクか合言葉で、先にノートに参加してください。'],
-['IDで友だちが見つからない','1文字でもちがうと出ません。'],
-['友だちの手紙が見えない','自分も書いた日だけ、20時から読めます。'],
-['ノートに書けない','相手の番のあいだは、書けません。'],
-['届けた日記を直したい','直せません。届ける前に読み返してください。'],
-['通知が来ない','iPhoneは、ホーム画面のDuariでオンにしてください。'],
-['SafariとホームのDuariで中身がちがう','ログインが別々です。ホーム画面のほうでログインしてください。'],
-['機種変更したい','同じメールとパスワードでログインすれば、続きから使えます。'],
-['パスワードを忘れた','ログイン画面の「パスワードを忘れた」から決め直せます。'],
-['確認のメールが来ない','迷惑メールの中を見てください。'],
-['合言葉で参加できない','6文字か、もう全員そろっていないかを確かめてください。'],
-['みんなの日記がひらかない','200m以内で、位置情報を許可してください。'],
-['連続日数が0にもどった','1日書かないと、もどります。'],
-['ノートをやめたい','ノートの「…」→「困ったとき」から。'],
-['お金はかかる？','かかりません。広告もありません。']];
+{id:'friend',t:'友だち',ic:'<circle cx="8.500" cy="9" r="3.200"/><circle cx="15.500" cy="9" r="3.200"/><path d="M3 19c.8-3 2.900-4.600 5.500-4.600S13.200 16 14 19M10 19c.8-3 2.900-4.600 5.500-4.600S20.200 16 21 19"/>',pg:[
+ {i:'follow',h:'IDで、友だちをさがす'},
+ {i:'mutual',h:'おたがいにフォローで、友だち'},
+ {i:'fsheet',h:'手紙を見せたくない人は、制限する'},
+ SEE]}];
 const SH=sv('<path d="M12 15V3M8 6.5 12 2.8l4 3.7M7 10.5H5.5v10h13v-10H17"/>',34),PL=sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',34),DT=sv('<path d="M12 5.5v.1M12 12v.1M12 18.5v.1" stroke-width="3.2"/>',34),RG='<img src="icon-180.png" alt="" width="40" height="40">';
 const ADD={ios:[[SH,'Safariの「共有」'],[PL,'「ホーム画面に追加」'],[RG,'次からは、ここからひらく']],and:[[DT,'Chromeの「︙」'],[PL,'「ホーム画面に追加」'],[RG,'次からは、ここからひらく']]};
 const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
-const rows=r=>`<div class="rows${r[0][1]?' two':''}">${r.map(([b,s])=>`<div><b>${b}</b>${s?`<span>${s}</span>`:''}</div>`).join('')}</div>`;
+const rows=r=>`<div class="see">${r.map(([k,b,w])=>`<div>${sv(k,40)}<p><span>${b}</span><b>${w}</b></p></div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
- return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=6" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>`:''}</section>`};
-const faq=L=>`<div class="rows qa">${L.map(([q,a])=>`<div><b>${q}</b><span>${a}</span></div>`).join('')}</div>`;
+ return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=9" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>`:''}</section>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-os]');if(b){b.closest('[data-add]').innerHTML=addHtml(b.dataset.os)}});
-const leave=()=>{location.href=FIRST?'./#guidedone':'./#about'};
+const leave=()=>{location.href=FIRST?'./#guidedone':'./#settings'};
 
 /* はじめての人には、基本だけを順番に */
 const P=(c,i)=>C.find(x=>x.id===c).pg[i];
-const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP?[]:[P('start',0)]),P('letter',0),P('letter',1),P('letter',3),P('friend',0),P('make',0),P('write',0),P('place',0),P('start',3)]};
+const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP?[]:[{k:'add',h:'ホーム画面に置く'}]),P('letter',0),P('letter',2),P('friend',0),P('note',0),SEE]};
 
-function contents(q=''){
+function contents(){
  document.title='Duariの説明書';
- g.innerHTML=`<div class="nav"><button class="nb" id="x" aria-label="アプリにもどる">${BK}</button><span class="t"></span><span class="nb"></span></div>
- <div class="top"><div class="hd"><img src="mark.png" alt=""><h1>説明書</h1></div>
- <input type="search" id="q" placeholder="ことばでさがす（例：通知）" aria-label="説明書の中をさがす" autocomplete="off"><div id="b"></div></div>`;
- $('#x').onclick=leave;const inp=$('#q');inp.value=q;
- const draw=()=>{const v=inp.value.trim().toLowerCase(),b=$('#b');
-  if(!v){b.innerHTML=`<div class="tiles">${C.map(c=>`<button class="tile" data-c="${c.id}">${sv(c.ic)}<b>${c.l||c.t}</b></button>`).join('')}</div>`;
-   b.querySelectorAll('[data-c]').forEach(t=>t.onclick=()=>{location.hash=t.dataset.c});return}
-  const has=(...a)=>v.split(/[\s　]+/).every(w=>a.flat(3).join(' ').replace(/<[^>]+>/g,'').toLowerCase().includes(w));
-  const hp=C.flatMap(c=>(c.pg||[]).map((p,i)=>({c,p,i}))).filter(({c,p})=>has(c.t,p.h,p.r||[]));
-  const hf=F.filter(x=>has(x));
-  b.innerHTML=(hf.length?`<div class="sec">こまったとき</div>${faq(hf)}`:'')+(hp.length?`<div class="sec">説明</div><div class="rows">${hp.map(({c,p,i})=>`<button class="hit" data-h="${c.id}-${i+1}"><div><b>${p.h}</b><span>${c.t}</span></div>${CH}</button>`).join('')}</div>`:'')||'<p class="empty">見つかりませんでした</p>';
-  b.querySelectorAll('[data-h]').forEach(t=>t.onclick=()=>{history.replaceState({q:inp.value},'');location.hash=t.dataset.h})};
- inp.oninput=draw;draw();
+ g.innerHTML=`<div class="nav"><button class="nb" id="x" aria-label="アプリにもどる">${BK}</button><span class="t">説明書</span><span class="nb"></span></div>
+ <div class="top"><div class="tiles">${C.map(c=>`<button class="tile" data-c="${c.id}">${sv(c.ic,48)}<b>${c.t}</b></button>`).join('')}</div>
+ <button class="tile w" id="st">${sv('<circle cx="12" cy="12" r="9"/><path d="M10 8.600v6.800l5.400-3.400z"/>',28)}<b>物語をもう一度見る</b></button></div>`;
+ $('#x').onclick=leave;$('#st').onclick=()=>{location.href='story.html?v='+Date.now()};
+ g.querySelectorAll('[data-c]').forEach(t=>t.onclick=()=>{location.hash=t.dataset.c});
 }
 function chapter(c,i=0){
- document.title=c.t+'｜Duariの説明書';const basic=c===BASIC,ci=C.indexOf(c),next=!basic&&C[ci+1];
- if(c.faq){g.innerHTML=`<div class="nav"><button class="nb" id="x" aria-label="もくじへ">${BK}</button><span class="t">${c.t}</span><span class="nb"></span></div><div class="top">${faq(F)}</div>`;$('#x').onclick=()=>{location.hash=''};return}
- const n=c.pg.length+(basic?1:0);
+ document.title=c.t+'｜Duariの説明書';const basic=c===BASIC;
+ const n=c.pg.length;
  g.innerHTML=`<div class="nav">${basic?'<span class="nb"></span>':`<button class="nb" id="x" aria-label="もくじへ">${BK}</button>`}<span class="t">${c.t}</span>${basic?'<button class="nb r" id="sk">スキップ</button>':'<span class="nb"></span>'}</div>
  <div class="bar" aria-hidden="true">${'<i></i>'.repeat(n)}</div>
- <div class="rail" id="r">${c.pg.map(page).join('')}${basic?`<section class="pg" aria-label="おわり"><div class="end"><img src="mark.png" alt=""><h2>これで、はじめられます。</h2><p>いつでも、設定の「きまり・使い方」から。</p></div></section>`:''}</div>
+ <div class="rail" id="r">${c.pg.map(page).join('')}</div>
  <div class="ft"><button class="btn sub" id="pv" aria-label="前へ">${BK}</button><button class="btn" id="nx"></button></div>`;
  const r=$('#r'),bars=[...g.querySelectorAll('.bar i')];let at=-1;
- const set=k=>{if(k===at)return;at=k;bars.forEach((b,j)=>b.classList.toggle('on',j<=k));$('#pv').style.display=k?'':'none';$('#nx').textContent=k<n-1?'次へ':basic?'はじめる':next?`次は「${next.t}」`:'もくじへ';
+ const set=k=>{if(k===at)return;at=k;bars.forEach((b,j)=>b.classList.toggle('on',j<=k));$('#pv').style.display=k?'':'none';$('#nx').textContent=k<n-1?'次へ':basic?'はじめる':'わかった';
   if($('#sk'))$('#sk').style.visibility=k<n-1?'':'hidden';if(!basic)history.replaceState(null,'','#'+c.id+(k?'-'+(k+1):''))};
  const go=k=>r.scrollTo({left:k*r.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  r.onscroll=()=>set(Math.max(0,Math.min(n-1,Math.round(r.scrollLeft/r.clientWidth))));
- $('#pv').onclick=()=>go(at-1);$('#nx').onclick=()=>{if(at<n-1)go(at+1);else if(basic)leave();else location.hash=next?next.id:''};
+ $('#pv').onclick=()=>go(at-1);$('#nx').onclick=()=>{if(at<n-1)go(at+1);else if(basic)leave();else location.hash=''};
  $('#x')&&($('#x').onclick=()=>{location.hash=''});$('#sk')&&($('#sk').onclick=leave);
  set(Math.min(i,n-1));if(i)r.scrollLeft=i*r.clientWidth;
  document.onkeydown=e=>{if(!r.isConnected||e.target.closest('input'))return;if(e.key==='ArrowRight')go(Math.min(n-1,at+1));if(e.key==='ArrowLeft')go(Math.max(0,at-1))};
 }
-const OLD={home:'start',join:'make-3',new:'make',shelf:'write',open:'letter',rules:'write-5',photo:'write-2',faq:'help'};
-function route(){let h=location.hash.slice(1);if(FIRST&&!h)return chapter(BASIC);h=OLD[h]||h;const m=h.match(/^([a-z]+)(?:-(\d+))?$/),c=m&&C.find(x=>x.id===m[1]);c?chapter(c,(+m[2]||1)-1):contents(history.state&&history.state.q||'')}
+const OLD={open:'letter',home:'letter',new:'note',make:'note',join:'note',shelf:'note',write:'note',rules:'note',photo:'note',safe:'friend-4'};
+function route(){let h=location.hash.slice(1);if(FIRST&&!h)return chapter(BASIC);h=OLD[h]||h;const m=h.match(/^([a-z]+)(?:-(\d+))?$/),c=m&&C.find(x=>x.id===m[1]);c?chapter(c,(+m[2]||1)-1):contents()}
 addEventListener('hashchange',route);route();
 }
 </script>
