@@ -245,7 +245,16 @@ const go=code=>{if(location.hash==='#d-'+code)route();else location.hash='d-'+co
 function joinByCode(v,btn){guard(async()=>{const c=String(v||'').replace(/\s/g,'').toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))throw '6文字の合言葉を入れてください';const r=await rpc('join_diary',{p_code:c});approved=true;
   if(r.invite){toast('ようこそ。ノートをはじめられるようになりました');location.hash='start';return}go(r.code)},btn)}
 const INVITE_ONLY='<b>Duariは招待制です</b>届いたリンクか合言葉で参加すると使えます。';
-async function randomMatch(){if(!approved){explain(INVITE_ONLY);return}const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
+// 年齢の確認（2026-12-22 ユーザー「18歳以上だけにする」）：知らない人とつながる前に生まれた年と月を聞き、18歳未満は使えない。この端末にだけ残す
+function adultOk(){const b=ls.get('birth',null);if(!b||!b.y)return null;const n=new Date();const age=n.getFullYear()-b.y-((n.getMonth()+1)<b.m?1:0);return age>=18}
+async function ageGate(){let ok=adultOk();if(ok===null){const now=new Date().getFullYear();
+  const opts=`<div style="display:flex;gap:8px"><select id="byY" aria-label="生まれた年"><option value="">年</option>${Array.from({length:91},(_,i)=>now-5-i).map(y=>`<option value="${y}">${y}年</option>`).join('')}</select><select id="byM" aria-label="生まれた月"><option value="">月</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月</option>`).join('')}</select></div>`;
+  if(!await ask('<b>知らない人とつながる前に</b>生まれた年と月をえらんでください。知らない人とのノートは18歳からです。この端末にだけ残り、相手には見えません。','つぎへ',{opts}))return false;
+  const y=+($('#byY')?.value||0),m=+($('#byM')?.value||0);if(!y||!m){await explain('生まれた年と月をえらんでください。');return false}
+  ls.set('birth',{y,m});ok=adultOk()}
+ if(!ok){await explain('<b>知らない人とのノートは、18歳からです</b>友だちとのノートとデイリーレターは、今までどおり使えます。');return false}
+ return true}
+async function randomMatch(){if(!await ageGate())return;if(!approved){explain(INVITE_ONLY);return}const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
 
 /* ---------- shelf ---------- */
 async function refreshInfo(){
@@ -359,7 +368,7 @@ async function openAsks(){
   box.innerHTML=iv+(a.length&&invs.length?'<div class="sec">交換日記の申しこみ</div>':'')+(a.length?`<div class="grp">${a.map(x=>`<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${bm[x.id]?`<p class="abio">${esc(bm[x.id])}</p>`:''}${x.my_note?`<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length>=40?'…':''}」を読んで</span>`:''}<div class="row"><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button><button class="btn sml sub" data-an="${esc(x.id)}">ことわる</button></div></div>`).join('')}</div>`:invs.length?'':'<p class="empty">いまは申しこみはありません</p>');
   box.querySelectorAll('[data-iy]').forEach(b=>b.onclick=e=>guardLite(async()=>{const r=await rpc('answer_diary_invite',{p_id:b.dataset.iy,p_ok:true});await refreshInfo().catch(()=>{});location.hash='d-'+r.code},e.currentTarget));
   box.querySelectorAll('[data-in]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>ことわりますか？</b>相手には伝わりません。','ことわる'))return;guardLite(async()=>{await rpc('answer_diary_invite',{p_id:b.dataset.in,p_ok:false});openAsks()},b)});
-  box.querySelectorAll('[data-ay]').forEach(b=>b.onclick=e=>guardLite(async()=>{const r=await rpc('answer_ask',{p_id:b.dataset.ay,p_ok:true,p_tz:myTz||null,p_cc:myCc||null});location.hash='d-'+r.code},e.currentTarget));
+  box.querySelectorAll('[data-ay]').forEach(b=>b.onclick=e=>guardLite(async()=>{if(!await ageGate())return;const r=await rpc('answer_ask',{p_id:b.dataset.ay,p_ok:true,p_tz:myTz||null,p_cc:myCc||null});location.hash='d-'+r.code},e.currentTarget));
   box.querySelectorAll('[data-an]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>ことわりますか？</b>相手には伝わりません。','ことわる'))return;guardLite(async()=>{await rpc('answer_ask',{p_id:b.dataset.an,p_ok:false});openAsks()},b)});
 }
 async function openShelf(){
@@ -554,7 +563,7 @@ async function openLandmark(id){
     app.querySelectorAll('[data-lr]').forEach(b=>b.onclick=async()=>{const ok=await ask('<b>この日記を管理人に知らせますか？</b>理由を選んでください。書いた人には伝わりません。','知らせる',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
       const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:b.dataset.lr,p_reason:w});toast('管理人に知らせました')})});
     app.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{const nm=b.dataset.exn;const n=ns.find(x=>x.id===b.dataset.ex);if(!n)return;
-      followSheet(n.author,nm,[{label:`${nm}さんに交換日記を申しこむ`,go:async()=>{if(!await ask(`<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,'申しこむ'))return;guardLite(async()=>{await rpc('ask_exchange',{p_note:b.dataset.ex});toast('申しこみました')})}}])});
+      followSheet(n.author,nm,[{label:`${nm}さんに交換日記を申しこむ`,go:async()=>{if(!await ageGate())return;if(!await ask(`<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,'申しこむ'))return;guardLite(async()=>{await rpc('ask_exchange',{p_note:b.dataset.ex});toast('申しこみました')})}}])});
     app.querySelectorAll('[data-lb]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>この人をブロックしますか？</b>この人の日記が見えなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:b.dataset.lb});toast('ブロックしました');await load()})});
     app.querySelectorAll('[data-lh]').forEach(b=>b.onclick=()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:b.dataset.lh});await load()}));
   };
@@ -616,7 +625,7 @@ function openStart(){
 function openStranger(){
   view='stranger';stopSubs();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#start" aria-label="もどる">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
-   <div class="card"><p>誰かと2人で1冊。日記は8時間後に届きます。<br>写真は送れず、アイコンの写真も相手には見えません。いやな相手はブロックできます。</p></div>
+   <div class="card"><p>誰かと2人で1冊。日記は8時間後に届きます。<br>写真は送れず、アイコンの写真も相手には見えません。いやな相手はブロックできます。18歳から使えます。</p></div>
    <div class="card"><h3>あなたのひとこと紹介</h3><p id="bioSL">相手に見えるのは、ペンネーム・国旗と時刻・この紹介です。</p>${bioField('bioS',bios[me]||'',false)}</div>
    <div class="warn">本名・連絡先・住所は書かないでください。</div>
    <button class="btn" id="bRand">誰かとつながる</button>`;
