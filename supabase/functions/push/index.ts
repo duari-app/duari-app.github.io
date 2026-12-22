@@ -33,5 +33,15 @@ Deno.serve(async (req) => {
       } else failed++;
     }
   }));
-  return Response.json({ sent, gone, failed });
+  // 使われなくなった写真を少しずつ片づける（2026-12-22）
+  let cleaned = 0;
+  try {
+    const { data: names } = await sb.rpc("_orphan_photos", { p_limit: 50 });
+    const list = ((names ?? []) as unknown[]).map((x) => (typeof x === "string" ? x : (x as Record<string, string>)._orphan_photos)).filter(Boolean);
+    if (list.length) {
+      const { data: rm } = await sb.storage.from("photos").remove(list as string[]);
+      cleaned = rm?.length ?? 0;
+    }
+  } catch (_) { /* 片づけに失敗しても通知は送れているので、次の回にまた試す */ }
+  return Response.json({ sent, gone, failed, cleaned });
 });
