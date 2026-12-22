@@ -27,8 +27,11 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 main{max-width:600px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
 .i{display:block;flex:none}
+/* iOS 26〜のホーム画面アプリは、上端に不透明な固定の帯がないと、画面の上に自動でぼかしをかける（2026-12-22）。
+   iOSに背景色だけを伝える帯。background-clip:text なので、見た目には何も描かれない。高さは10pxより大きいこと、幅は画面いっぱいが条件 */
+#edge{position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:var(--bg);-webkit-background-clip:text;background-clip:text}
 /* nav */
-.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 0;margin:0 -16px;padding-inline:16px}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 0;margin:0 -16px;padding-inline:16px}
 .nav .t{flex:1;text-align:center;font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav .sp{flex:1}
 .nbtn{background:none;border:0;padding:0;min-width:44px;min-height:44px;display:grid;place-items:center;color:var(--acc);font-weight:500;font-size:16px}
@@ -125,6 +128,7 @@ textarea{resize:vertical}
 .duo.sw .bk{position:absolute;left:10px;top:10px;width:30%;height:auto;aspect-ratio:3/4;border:2px solid #fff;border-radius:10px;z-index:2}.duo.sw .fr{position:static;width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
 .phx{margin-top:12px}.phrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.phrow img{width:84px;aspect-ratio:3/4;object-fit:cover;border-radius:10px}.phrow p{margin:0;font-size:14px;color:#3c3c41;flex:1;min-width:160px}
 .testbar{position:sticky;top:0;z-index:50;background:#ffcc00;color:#1c1c1e;font-size:13px;font-weight:700;text-align:center;padding:4px}
+.testbar~main .nav{top:28px}
 .tsel{font-size:14px;margin:6px 0}.tsel select{display:inline-block;width:auto;min-height:36px;font-size:16px;padding:4px 30px 4px 10px;border-radius:8px}
 .ent{padding:10px 0 6px;display:flow-root}.ent:first-child{padding-top:0}.ent+.ent{border-top:1px dashed var(--line)}
 .ent.blank{color:#3c3c41;font-size:15px;display:flex;align-items:center;gap:8px;padding:16px 0}
@@ -336,7 +340,7 @@ h1.big{font-size:32px}
 .nav .stk{display:flex;flex-direction:column;align-items:flex-end;line-height:1;text-decoration:none;color:var(--ink);margin-left:6px;min-width:28px}
 .nav .stk b{font-size:22px;font-weight:800;letter-spacing:-.05em}.nav .stk small{font-size:11px;font-weight:600;color:var(--sub);letter-spacing:.08em;margin-top:2px}
 .nav .bell .bd{position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:var(--acc)}
-.tabbar{background:linear-gradient(transparent,var(--bg) 35%);border-top:0;backdrop-filter:none;-webkit-backdrop-filter:none;align-items:flex-end}
+.tabbar{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none;align-items:flex-end}
 .tabbar a{font-size:11px;color:var(--sub)}.tabbar a.on{color:var(--ink)}
 .tabbar a.wbtn{flex:0 0 76px}
 .tabbar a.wbtn span{width:62px;height:62px;border-radius:50%;background:var(--ink);display:grid;place-items:center;margin-top:-22px;box-shadow:0 0 0 5px var(--bg),0 8px 26px rgba(196,40,63,.35)}
@@ -945,6 +949,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 </style>
 </head>
 <body>
+<div id="edge" aria-hidden="true"></div>
 <div id="splash" aria-hidden="true"><img src="mark.png" alt=""><b>Duari</b><span>書くまで、ひらかない。</span></div>
 <main id="app"><p class="empty">読み込んでいます…</p></main>
 <nav class="tabbar" id="tabbar" aria-label="メニュー"></nav>
