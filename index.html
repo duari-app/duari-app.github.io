@@ -348,8 +348,9 @@ h1.big{font-size:32px}
 .bign{display:flex;align-items:baseline;gap:6px;margin:4px 2px 12px}.bign b{font-size:60px;font-weight:800;letter-spacing:-.06em;line-height:1}.bign small{font-size:14px;color:var(--sub);font-weight:600}
 .calm{background:var(--card);border-radius:18px;padding:12px 14px;margin-bottom:12px}.calm h3{margin:0;font-size:14px}
 .calm .g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.calm .g i{height:18px;border-radius:5px;background:var(--fill)}.calm .g i.y{background:var(--wine)}.calm .g i.t{outline:2px solid var(--acc);outline-offset:-2px}.calm .g i.y.t{background:var(--acc)}.calm .g i.n{background:none}
-.cdn{border-radius:22px;padding:16px 18px;margin-bottom:14px;background:radial-gradient(120% 140% at 0% 0%,#8e2430,#2a0b10 70%);color:#fff}
-.cdn .k{font-size:12px;font-weight:700;letter-spacing:.14em;opacity:.75}.cdn .t{font-size:42px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px}.cdn .d{font-size:13px;opacity:.8;margin-top:2px}
+/* 開封までの時間：箱もグラデーションもなし、数字を横幅いっぱいに（2026-12-22 ユーザー決定） */
+.cdn{padding:0 4px;margin-bottom:22px;color:var(--ink)}
+.cdn .k{font-size:14px;font-weight:700;letter-spacing:.04em;opacity:.75}.cdn .k.now{font-size:min(10vw,48px);font-weight:800;letter-spacing:-.03em;line-height:1.2;opacity:1;margin-bottom:6px}.cdn .t{font-size:min(21vw,104px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1;margin:4px 0 8px -.04em;white-space:nowrap}.cdn .d{font-size:13px;opacity:.8;margin-top:2px}
 
 /* 2026-12-16 赤を減らす（B）：文字やリンクは白、赤は要所だけ */
 .nbtn,.nr.go p,.tile2 svg,.linkb,.env svg,.flip button,.ptx.more::after,.tabbar a.on,.sheet .grp button,.sheet>button,.dlg .bt button,.linkbtn,.exn,.tile2.hot span,.nbtn.fav,.pmini button,.ai .row button,.ai .row a,.nav .bell{color:var(--ink)}
@@ -641,7 +642,7 @@ h1.big{font-size:32px}
 .tdw .nav{transition:opacity .3s}
 .tdw.sealing .tdn{opacity:0}
 .fx.fx3.inpl{background:transparent!important}
-.cdn .cdx{font-size:12px;opacity:.6;margin-top:12px}
+.cdn .cdx{font-size:12px;opacity:.6;margin-top:4px}
 .tnc[data-lt]{cursor:pointer}.tnc .tcm{display:block;font-size:11px;opacity:.85;margin-top:4px}
 #lt{position:fixed;inset:0;z-index:800;background:var(--bg,#0b0b0c);transform:translateY(16px);opacity:0;transition:opacity .25s,transform .25s;display:flex;flex-direction:column}#lt.on{opacity:1;transform:none}
 #lt .nav{padding:0 8px}#lt .ltw{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}#lt .ltb{flex:1;overflow:auto;padding:4px 16px 16px;-webkit-overflow-scrolling:touch}
@@ -942,7 +943,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1797972715"></script>
+<script src="app.js?v=1797973695"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
