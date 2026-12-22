@@ -17,7 +17,10 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
 p,li,h1,h2,b,span{text-wrap:pretty;line-break:strict}
-#g{position:fixed;inset:0;max-width:600px;margin:0 auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);animation:in .35s ease-out}
+/* iOS 26〜のホーム画面アプリは、上端に不透明な固定の帯がないと、画面の上に自動でぼかしをかける（2026-12-22）。
+   iOSに背景色だけを伝える帯。background-clip:text なので、見た目には何も描かれない。高さは10pxより大きいこと、幅は画面いっぱいが条件 */
+#edge{position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:var(--bg);-webkit-background-clip:text;background-clip:text}
+#g{position:fixed;background:var(--bg);inset:0;max-width:600px;margin:0 auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);animation:in .35s ease-out}
 @keyframes in{from{opacity:0}}
 .nav{flex:none;display:flex;align-items:center;min-height:50px;padding:0 16px}
 .nav .t{flex:1;text-align:center;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -52,6 +55,7 @@ h2{flex:none;font-size:24px;font-weight:800;line-height:1.35;margin:0;padding:18
 </style>
 </head>
 <body>
+<div id="edge" aria-hidden="true"></div>
 <div id="g"><noscript>説明書を見るには、JavaScriptをオンにしてください。</noscript></div>
 <script>
 {
@@ -92,7 +96,7 @@ const ADD={ios:[[SH,'Safariの「共有」'],[PL,'「ホーム画面に追加」
 const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
 const rows=r=>`<div class="see">${r.map(([k,b,w])=>`<div>${sv(k,40)}<p><span>${b}</span><b>${w}</b></p></div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
- return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=9" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>`:''}</section>`};
+ return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=10" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>`:''}</section>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-os]');if(b){b.closest('[data-add]').innerHTML=addHtml(b.dataset.os)}});
 const leave=()=>{location.href=FIRST?'./#guidedone':'./#settings'};
 
