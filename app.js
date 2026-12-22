@@ -245,13 +245,14 @@ const go=code=>{if(location.hash==='#d-'+code)route();else location.hash='d-'+co
 function joinByCode(v,btn){guard(async()=>{const c=String(v||'').replace(/\s/g,'').toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))throw '6文字の合言葉を入れてください';const r=await rpc('join_diary',{p_code:c});approved=true;
   if(r.invite){toast('ようこそ。ノートをはじめられるようになりました');location.hash='start';return}go(r.code)},btn)}
 const INVITE_ONLY='<b>Duariは招待制です</b>届いたリンクか合言葉で参加すると使えます。';
-// 年齢の確認（2026-12-22 ユーザー「18歳以上だけにする」）：知らない人とつながる前に生まれた年と月を聞き、18歳未満は使えない。この端末にだけ残す
-function adultOk(){const b=ls.get('birth',null);if(!b||!b.y)return null;const n=new Date();const age=n.getFullYear()-b.y-((n.getMonth()+1)<b.m?1:0);return age>=18}
-async function ageGate(){let ok=adultOk();if(ok===null){const now=new Date().getFullYear();
-  const opts=`<div style="display:flex;gap:8px"><select id="byY" aria-label="生まれた年"><option value="">年</option>${Array.from({length:91},(_,i)=>now-5-i).map(y=>`<option value="${y}">${y}年</option>`).join('')}</select><select id="byM" aria-label="生まれた月"><option value="">月</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月</option>`).join('')}</select></div>`;
-  if(!await ask('<b>知らない人とつながる前に</b>生まれた年と月をえらんでください。知らない人とのノートは18歳からです。この端末にだけ残り、相手には見えません。','つぎへ',{opts}))return false;
-  const y=+($('#byY')?.value||0),m=+($('#byM')?.value||0);if(!y||!m){await explain('生まれた年と月をえらんでください。');return false}
-  ls.set('birth',{y,m});ok=adultOk()}
+// 年齢の確認（2026-12-22 ユーザー「18歳以上だけにする」「アカウントごと」）：知らない人とつながる前に生まれた年と月を一度だけ聞き、18歳未満は使えない。答えはアカウントに残り、あとから変えられない
+async function ageGate(){let ok=await rpc('my_age_ok');
+ if(ok===null||ok===undefined){let b=ls.get('birth',null);
+  if(!b||!b.y){const now=new Date().getFullYear();
+   const opts=`<div style="display:flex;gap:8px"><select id="byY" aria-label="生まれた年"><option value="">年</option>${Array.from({length:91},(_,i)=>now-5-i).map(y=>`<option value="${y}">${y}年</option>`).join('')}</select><select id="byM" aria-label="生まれた月"><option value="">月</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月</option>`).join('')}</select></div>`;
+   if(!await ask('<b>知らない人とつながる前に</b>生まれた年と月をえらんでください。知らない人とのノートは18歳からです。相手には見えません。あとから変えられないので、正しく選んでください。','つぎへ',{opts}))return false;
+   b={y:+($('#byY')?.value||0),m:+($('#byM')?.value||0)};if(!b.y||!b.m){await explain('生まれた年と月をえらんでください。');return false}}
+  ok=await rpc('set_birth',{p_y:b.y,p_m:b.m});try{localStorage.removeItem('duari:birth')}catch(e){}}
  if(!ok){await explain('<b>知らない人とのノートは、18歳からです</b>友だちとのノートとデイリーレターは、今までどおり使えます。');return false}
  return true}
 async function randomMatch(){if(!await ageGate())return;if(!approved){explain(INVITE_ONLY);return}const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
