@@ -316,7 +316,9 @@ async function openHome(){
   let tn=[],ln=[];
   // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
   const sealed=x=>x.opened&&!x.mine&&!!x.id&&!ltRead(x.id);
-  const tcard=x=>sealed(x)?`<div class="tnc sl" data-lt="${esc(x.id)}" role="button" tabindex="0" aria-label="${esc(x.name)}の手紙、未開封。押すとひらきます">${x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}<span class="wax"><img src="wax-a.webp" alt=""></span><div class="who"><b>${esc(x.name)}</b><span class="tap">押してひらく</span></div></div>`:`<div class="tnc${x.mine?' me':''}"${(x.opened||x.mine)&&x.id?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''}>${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened||x.mine?'':`<span class="wax"><img src="wax-a.webp" alt=""></span>`}${x.opened&&!x.mine?`<span class="opd">${IC.opened}開封済み</span>`:''}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}${x.opened||x.mine?'':'・まだひらけません'}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}${(x.rx||x.cm)&&(x.opened||x.mine)?`<span class="tcm">${x.rx?`♡ ${x.rx}`:''}${x.rx&&x.cm?'　':''}${x.cm?`💬 ${x.cm}`:''}</span>`:''}</div></div>`;
+  // まだ読んでいない手紙は、封をして送り出すときと同じ封筒で見せる（2026-12-22 ユーザー決定）。go=いま押してひらける
+  const envCard=(x,go)=>`<div class="tne${go?' go':''}"${go?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''} aria-label="${esc(x.name)}の手紙、${go?'未開封。押すとひらきます':'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="ec" src="env.webp" alt=""><i class="eo"></i><img class="wax" src="wax-a.webp" alt=""></div><div class="cap">${ltAv(x.author,x.name,x.photo_av)}<div><b>${esc(x.name)}</b><small>${go?'押してひらく':'まだひらけません'}</small></div></div></div>`;
+  const tcard=x=>!x.mine&&(!x.opened||sealed(x))?envCard(x,x.opened):`<div class="tnc${x.mine?' me':''}"${(x.opened||x.mine)&&x.id?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''}>${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened&&!x.mine?`<span class="opd">${IC.opened}開封済み</span>`:''}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}${(x.rx||x.cm)&&(x.opened||x.mine)?`<span class="tcm">${x.rx?`♡ ${x.rx}`:''}${x.rx&&x.cm?'　':''}${x.cm?`💬 ${x.cm}`:''}</span>`:''}</div></div>`;
   const draw=()=>{if(view!=='home')return;const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     const late=new Date().getHours()>=20;
@@ -329,6 +331,7 @@ async function openHome(){
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     $('#hm').querySelectorAll('[data-lt]').forEach(el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;const go=async()=>{if(sealed(x)){if(el._op)return;el._op=1;await sealBurst(el);ltRead(x.id,true);if(view!=='home')return;draw()}openLetter(x,()=>{if(view==='home')route()})};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}});
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1200)}},1000);
+    if([...tn,...ln].some(sealed))envLoad();
     tabs('home')};
   draw();
   try{await Promise.all([refreshInfo(),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{}),rpc('last_night',{p_tz:myTz||null}).then(async r=>{ln=r||[];await sign(ln.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
@@ -620,13 +623,16 @@ const duo=(ph,s=src,ns=false)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img
 function pickFile(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
 // 読んだ手紙の印（この端末に、新しい200通ぶんだけ残す）（2026-12-22）
 function ltRead(id,set){const L=ls.get('ltRead',[]);if(set&&!L.includes(id))ls.set('ltRead',[...L,id].slice(-200));return L.includes(id)}
-// 封をひらく瞬間：押した手紙の封ろうがはじける（2026-12-20 の動きを、1通ずつに 2026-12-22）
-function sealBurst(c){
-  const w=c.querySelector('.wax');if(!w||matchMedia('(prefers-reduced-motion: reduce)').matches)return Promise.resolve();
-  const bg=c.querySelector('.bg');
-  bg&&bg.animate([{filter:'blur(14px) saturate(.6)'},{filter:'blur(8px) brightness(1.5)',offset:.6},{filter:'blur(14px) brightness(1)'}],{duration:620,easing:'ease-out'});
-  c.animate([{boxShadow:'0 0 0 0 rgba(255,214,170,0)'},{boxShadow:'0 0 28px 4px rgba(255,214,170,.55)',offset:.5},{boxShadow:'0 0 0 0 rgba(255,214,170,0)'}],{duration:620});
-  return w.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(-50%,-50%) scale(.92)',opacity:1,offset:.2},{transform:'translate(-50%,-50%) scale(1.22) rotate(-6deg)',opacity:1,offset:.5},{transform:'translate(-50%,-62%) scale(.2) rotate(24deg)',opacity:0}],{duration:560,easing:'cubic-bezier(.3,.6,.2,1)',fill:'forwards'}).finished.catch(()=>{});
+// 封をひらく動き：封ろうがはじけ、ふたが上がり、手紙が封筒から出てくる（2026-12-22）。封筒は fx3d.js の3Dを撮ったもの（env-open.webp＝4×4の16コマ）
+let envPre=null;const envLoad=()=>envPre||(envPre=(()=>{const i=new Image();i.src='env-open.webp';return i.decode().catch(()=>{envPre=null})})());
+async function sealBurst(c){
+  const w=c.querySelector('.wax'),ec=c.querySelector('.ec'),eo=c.querySelector('.eo');if(!w||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  c.classList.add('op');const ok=envLoad();
+  await w.animate([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(-50%,-50%) scale(.9)',opacity:1,offset:.25},{transform:'translate(-50%,-50%) scale(1.22) rotate(-6deg)',opacity:1,offset:.55},{transform:'translate(-50%,-70%) scale(.3) rotate(24deg)',opacity:0}],{duration:460,easing:'ease-out',fill:'forwards'}).finished.catch(()=>{});
+  await Promise.race([ok,wait(1200)]);if(!envPre)return;
+  const f=k=>{eo.style.backgroundPosition=`${k%4*100/3}% ${(k>>2)*100/3}%`};f(0);eo.style.backgroundImage='url(env-open.webp)';ec.style.visibility='hidden';
+  await new Promise(res=>{const t0=performance.now(),D=820;const st=()=>{const u=Math.min(1,(performance.now()-t0)/D);f(Math.round(u*15));u<1?requestAnimationFrame(st):res()};requestAnimationFrame(st);setTimeout(res,D+600)});
+  await wait(120);
 }
 // デイリーレターをひらいた画面：リアクション（絵文字・自撮り）とコメント（2026-12-20、自撮りとアイコンは 2026-12-22）
 const ltAv=(id,name,ph,c='')=>`<span class="ltca ${c}" style="background:${COLORS[hue(id)%COLORS.length]}">${ph&&src(ph)?`<img src="${esc(src(ph))}" alt="">`:esc([...(name||'?')][0])}</span>`;

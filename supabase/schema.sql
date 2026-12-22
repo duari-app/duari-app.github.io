@@ -3215,7 +3215,7 @@ $$;
 revoke execute on function public._orphan_photos(int) from public, anon, authenticated;
 grant execute on function public._orphan_photos(int) to service_role;
 
-insert into announcements(key,title,body) values('2026-12-22-selfie','デイリーレターに、自撮りで返せるようになりました','手紙の下のカメラを押すと、その場で自撮りしてリアクションできます。見られるのは、その手紙を読める人だけです。ホームの手紙は、押すまで封のまま。読んだものには「開封済み」と出ます。') on conflict (key) do nothing;
+insert into announcements(key,title,body) values('2026-12-22-selfie','デイリーレターに、自撮りで返せるようになりました','手紙の下のカメラを押すと、その場で自撮りしてリアクションできます。見られるのは、その手紙を読める人だけです。まだ読んでいない手紙は封筒に入っていて、押すと封がひらきます。') on conflict (key) do nothing;
 
 notify pgrst, 'reload schema';
 commit;
