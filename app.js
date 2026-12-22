@@ -61,7 +61,7 @@ const IC={
  chev:'<svg viewBox="0 0 8 14" width="8" height="14"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 const SPLASH_T0=performance.now();function hideSplash(){const e=document.getElementById('splash');if(!e||e._h)return;e._h=1;setTimeout(()=>{e.classList.add('out');setTimeout(()=>e.remove(),700)},Math.max(0,1400-(performance.now()-SPLASH_T0)))}setTimeout(hideSplash,7000);
-const logo=`<a class="logo" href="#home" aria-label="Duari ホームへ"><img class="lgm" src="mark.png" alt=""><span class="lgt">Duari</span></a>`;
+const logo=`<span class="logo"><img class="lgm" src="mark.png" alt=""><span class="lgt">Duari</span></span>`;
 
 const CFG=window.DUARI_CONFIG||{};
 const APP_URL=CFG.appUrl||(location.origin+location.pathname);
@@ -158,7 +158,7 @@ let myDays=null;
 async function loadDays(){if(!me)return;try{const r=await rpc('my_days',{p_tz:myTz||null})||[];myDays=new Set(r.map(x=>typeof x==='string'?x:x.my_days))}catch(e){}}
 function ymdOf(d){const t=new Date(d);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
 function streakN(){if(!myDays)return 0;let d=new Date(),n=0;if(!myDays.has(ymdOf(d)))d.setDate(d.getDate()-1);while(myDays.has(ymdOf(d))){n++;d.setDate(d.getDate()-1)}return n}
-function topNav(){const bd=asksN||unseenNews().length;return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd?'<span class="bd"></span>':''}</a><a class="stk" href="#me" aria-label="つづけた日数"><small>連続</small><b id="stkN">${streakN()}</b><small>日目</small></a></div>`}
+function topNav(){const bd=asksN||unseenNews().length;return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd?'<span class="bd"></span>':''}</a><span class="stk" aria-label="つづけた日数"><small>連続</small><b id="stkN">${streakN()}</b><small>日目</small></span></div>`}
 function refreshTop(){const e=$('#stkN');if(e)e.textContent=streakN()}
 
 /* ---------- people ---------- */
@@ -297,14 +297,12 @@ function drawShelf(){
   const gos=codes.filter(c=>info[c].go),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),sol=codes.filter(c=>info[c].d.mode==='solo'&&!gos.includes(c)&&!done.includes(c)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c)&&!sol.includes(c));
   const all=Object.keys(info).filter(c=>!info[c].d.place&&!waitC.includes(c)).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
-  $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>1冊目をはじめましょう。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>
-   <div class="card"><h3>合言葉をもらった人</h3><p>6文字の合言葉で参加します。</p><input type="text" id="jc2" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin2">参加する</button></div>`
+  $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>`
    :(all>3?`<div class="chips" role="tablist">${[['all','すべて',all],['pair','2人',cnt('pair')],['group','グループ',cnt('group')],['random','知らない人',cnt('random')],...(cnt('solo')?[['solo','1人',cnt('solo')]]:[])].map(([k,l,n])=>`<button role="tab" data-f="${k}" class="${filter===k?'on':''}" aria-selected="${filter===k}">${l} ${n}</button>`).join('')}</div>`:'')
    +(all?(grp('あなたの番',gos)+grp('相手の番',rest)+grp('今日は書きました',sol)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>'):'')
    +(waitC.length?`<button class="hmore" id="bWait" style="display:block;width:100%;margin-top:14px;border:0;background:none;color:var(--sub);font:inherit;text-align:center">相手を待っているノート ${waitC.length}冊</button>`:'');
   $('#bWait')&&($('#bWait').onclick=()=>sheet([{hint:'まだ相手が参加していないノートです。合言葉を相手に送ると参加できます'},...waitC.map(c=>{const d=info[c].d;return {label:d.mode==='random'?'知らない人：相手をさがしています':`${d.mode==='group'?'グループ「'+(d.gname||'グループ')+'」':'2人'}・合言葉 ${d.code||c}`,go:()=>location.hash='d-'+c}})]));
   $('#list').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;drawShelf()});
-  $('#bJoin2')&&($('#bJoin2').onclick=e=>joinByCode($('#jc2').value,e.currentTarget));
   tabs('shelf');
 }
 let asksN=0;
@@ -515,7 +513,7 @@ async function openPlaces(){
      <h1 class="big">みんなの日記</h1>
      <div class="joinrow" style="margin-bottom:12px"><input type="text" id="lmQ" maxlength="40" placeholder="駅や名所の名前でさがす" aria-label="さがす場所の名前"><button class="btn sub" id="lmS">さがす</button></div>
      ${favLms.length?`<div class="sec">お気に入り</div><div class="grp">${[...favLms].sort((a,b)=>here?distM(here,a)-distM(here,b):0).map(l=>`<a class="nr" href="#lm-${esc(l.id)}" data-fav="${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here?(distM(here,l)<=200?'いまここでひらけます':'いまの場所から 約'+distTxt(distM(here,l))):'押すと、ひらきます'}</p></div></a>`).join('')}</div>`:''}
-     <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:#3c3c41"></p><div id="pnear"></div>
+     <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:var(--sub)"></p><div id="pnear"></div>
 `;
     $('#pNear')&&($('#pNear').onclick=e=>guardLite(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();here={lat:c.latitude,lng:c.longitude};draw()},e.currentTarget));
     const mk=async(remote)=>{if(!approved)throw INVITE_ONLY;const name=$('#pN').value.trim();if(!name)throw '場所の名前を入れてください';
@@ -552,21 +550,22 @@ async function openLandmark(id){
     const fav=favSet.has(id);
     app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t">${esc(l.name)}</span><button class="nbtn r fav${fav?' on':''}" id="bFav" aria-pressed="${fav}" aria-label="${fav?'お気に入りから外す':'お気に入りに入れる'}">${fav?IC.starOn:IC.star}</button></div>
      <div class="turn"><div class="row" style="flex-wrap:nowrap"><span class="av pav s" style="--c:#3f8f6e">${IC.place}</span><b>みんなの日記</b></div><p>${l.radius_m}m以内で読み書きできます。ここに来た人みんなに見えます。</p>${open&&!isOwner?`<div class="lt">${hm(until)}まで開いています</div>`:''}</div>
-     ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>この場所の近くでひらけます</h3><p>${l.radius_m}m以内でひらけます。${here?`<br><b>いまの場所から 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</b>`:''}</p><button class="btn" id="lmIn">いまの場所でひらく</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
+     ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>この場所の近くでひらけます</h3>${here?`<p>いまの場所から 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</p>`:''}<button class="btn" id="lmIn">いまの場所でひらく</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
      ${until<=Date.now()?`<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所でひらく</button></div>`:`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="この場所に、ひとこと日記を書く（200字まで・1日1回）" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先は書かないでください。</p></div>`}
      <div class="sec">この場所の日記 ${ns.length?ns.length+'件':''}</div>
-     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h">${n.author!==me&&approved&&!n.hidden?`<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>`:`<b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b>`}<span style="color:var(--sub)">${cur.admin||isOwner?dt(Date.parse(n.at)):dday(Date.parse(n.at))}${n.hidden?'・非表示':''}</span></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}${n.author!==me?`<div class="row"><button data-lr="${esc(n.id)}">管理人に知らせる</button>${isOwner?`<button data-lh="${esc(n.id)}">${n.hidden?'表示にもどす':'非表示にする'}</button>`:`<button data-lb="${esc(n.author)}" style="color:#d70015">この人をブロック</button>`}</div>`:''}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
+     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h">${n.author!==me&&approved&&!n.hidden?`<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>`:`<b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b>`}<span style="color:var(--sub)">${cur.admin||isOwner?dt(Date.parse(n.at)):dday(Date.parse(n.at))}${n.hidden?'・非表示':''}</span>${n.author!==me?`<button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button>`:''}</div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
     bindRx(app,load);
      $('#bFav').onclick=e=>guardLite(async()=>{if(!approved)throw INVITE_ONLY;const on=await rpc('toggle_lm_fav',{p_lm:id});const b=$('#bFav');if(!b)return;if(on){favSet.add(id);favLms.unshift({id,name:l.name,lat:l.lat,lng:l.lng})}else{favSet.delete(id);favLms=favLms.filter(x=>x.id!==id)}b.classList.toggle('on',on);b.innerHTML=on?IC.starOn:IC.star;b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに入れる');toast(on?'お気に入りに入れました':'お気に入りから外しました')},e.currentTarget);
     $('#lmIn')&&($('#lmIn').onclick=e=>guard(async()=>{toast('いまの場所を確かめています…');const c=await whereAmI();const r=await rpc('enter_landmark',{p_id:id,p_lat:c.latitude,p_lng:c.longitude});
       if(r.ok){toast('ひらきました（30分）');await load()}else explain(`<b>まだ遠いようです</b>「${esc(l.name)}」まで あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくとひらけます。`)},e.currentTarget));
     $('#lmW')&&($('#lmW').onclick=e=>guard(async()=>{const t=$('#lmT').value.trim();if(!t)throw 'なにか書いてから置きましょう';await rpc('write_landmark_note',{p_id:id,p_body:t});toast('日記を書きました');await load()},e.currentTarget));
-    app.querySelectorAll('[data-lr]').forEach(b=>b.onclick=async()=>{const ok=await ask('<b>この日記を管理人に知らせますか？</b>理由を選んでください。書いた人には伝わりません。','知らせる',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
-      const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:b.dataset.lr,p_reason:w});toast('管理人に知らせました')})});
+    const tell=async nid=>{const ok=await ask('<b>この日記を管理人に知らせますか？</b>理由を選んでください。書いた人には伝わりません。','知らせる',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
+      const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:nid,p_reason:w});toast('管理人に知らせました')})};
     app.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{const nm=b.dataset.exn;const n=ns.find(x=>x.id===b.dataset.ex);if(!n)return;
       followSheet(n.author,nm,[{label:`${nm}さんに交換日記を申しこむ`,go:async()=>{if(!await ageGate())return;if(!await ask(`<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,'申しこむ'))return;guardLite(async()=>{await rpc('ask_exchange',{p_note:b.dataset.ex});toast('申しこみました')})}}])});
-    app.querySelectorAll('[data-lb]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>この人をブロックしますか？</b>この人の日記が見えなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:b.dataset.lb});toast('ブロックしました');await load()})});
-    app.querySelectorAll('[data-lh]').forEach(b=>b.onclick=()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:b.dataset.lh});await load()}));
+    const block=async uid=>{if(!await ask('<b>この人をブロックしますか？</b>この人の日記が見えなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:uid});toast('ブロックしました');await load()})};
+    app.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{const n=ns.find(x=>x.id===b.dataset.lo);if(!n)return;
+      sheet([{label:'この日記を管理人に知らせる',go:()=>tell(n.id)},isOwner?{label:n.hidden?'表示にもどす':'非表示にする',go:()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:n.id});await load()})}:{label:'この人をブロック',red:true,go:()=>block(n.author)}])});
   };
   load();
 }
@@ -604,10 +603,9 @@ function openStart(){
      <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
      <button class="btn" id="bJoin">参加する</button></div>`;tabs('shelf');$('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);return}
   const SIC={'solo':'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M9.5 8h5M9.5 11.5h5"/></svg>','pair': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/></svg>', 'grp': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="2.8"/><circle cx="5.5" cy="10" r="2.3"/><circle cx="18.5" cy="10" r="2.3"/><path d="M7.5 19c.6-3 2.3-4.6 4.5-4.6s3.9 1.6 4.5 4.6M2 18.5c.4-2.2 1.7-3.5 3.5-3.5M22 18.5c-.4-2.2-1.7-3.5-3.5-3.5"/></svg>', 'lm': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/></svg>', 'str': '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'};
-  app.innerHTML=`<div class="nav"><span class="t">はじめる</span></div>
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">はじめる</span><span class="nbtn"></span></div>
    <div class="stiles">
     <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜6人で</span></button>
-    <a class="tile2" href="#places">${SIC.lm}<b>みんなの日記</b><span>駅や名所で</span></a>
     <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
    </div>
    <div class="card" id="cfg" hidden></div>
@@ -736,20 +734,20 @@ async function openToday(){if(!approved){location.replace('#start');toast('先�
   };
   draw();tabs('');
 }
+// あなたの番のノートへ：1冊ならそのノート、2冊以上ならノートのタブ（「あなたの番」がいちばん上に並ぶ）
 async function openWrite(){
   view='write';stopSubs();
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">どこに書く？</span><span class="nbtn"></span></div><div id="wl"><p class="empty">読みこんでいます…</p></div>`;tabs('');
+  app.innerHTML='<p class="empty">読みこんでいます…</p>';tabs('');
   try{await refreshInfo()}catch(e){}
-  const gos=Object.keys(info).filter(c=>info[c].go);
-  if(gos.length===1){location.replace('#d-'+gos[0]);return}
-  const box=$('#wl');if(!box||view!=='write')return;
-  box.innerHTML=gos.length?`<div class="grp">${gos.map(rowOf).join('')}</div>`:`<p class="empty">いま、あなたの番のノートはありません</p><a class="btn" href="#start" style="text-align:center;text-decoration:none">ノートをつくる</a><a class="btn sub" href="#places" style="text-align:center;text-decoration:none;margin-top:8px">みんなの日記に書く</a>`;
+  if(view!=='write')return;
+  const gos=Object.keys(info).filter(c=>info[c].go&&!info[c].d.place);
+  location.replace(gos.length===1?'#d-'+gos[0]:'#shelf');
 }
 function heroHtml(){const p=myProf().photo,u=p&&src(p),n=myProf().name||'';const nb=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length;
   return `<div class="shero"><a class="pic r" href="#settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></a>
   <div class="mav">${u?`<img src="${esc(u)}" alt="">`:`<span style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(n.slice(0,1))}</span>`}</div>
   <b class="snm">${esc(n)}</b><button class="suid" id="myId"${ids[me]?'':' hidden'}>${ids[me]?'@'+esc(ids[me]):''}</button><button class="sed" id="bId"${ids[me]===''?'':' hidden'}>＋ ユーザーIDを決める</button>
-  <p class="sbio" id="myBio" role="button"${bios[me]?'':' hidden'}>${esc(bios[me]||'')}</p><button class="sed" id="bBioH"${me in bios&&!bios[me]?'':' hidden'}>＋ ひとこと紹介を書く</button>
+  <p class="sbio" id="myBio"${bios[me]?'':' hidden'}>${esc(bios[me]||'')}</p><button class="sed" id="bBioH"${me in bios&&!bios[me]?'':' hidden'}>＋ ひとこと紹介を書く</button>
   <div class="sct"><span><b>${streakN()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`}
 async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.map(x=>x.photo).filter(Boolean))}catch(e){}
   const box=$('#mems');if(!box||view!=='me')return;
@@ -772,7 +770,7 @@ function openMe(){
     const fill=v=>{const e=$('#myBio'),h=$('#bBioH');if(e){e.textContent=v;e.hidden=!v}if(h)h.hidden=!!v};getBio(me,true).then(fill);
     const fid=()=>{const e=$('#myId'),h=$('#bId');if(e){e.textContent=ids[me]?'@'+ids[me]:'';e.hidden=!ids[me]}if(h)h.hidden=ids[me]!==''};getIds([me],true).then(fid);
     $('#bId').onclick=()=>editId(fid);$('#myId').onclick=async()=>{try{await navigator.clipboard.writeText(ids[me]);toast('IDをコピーしました')}catch(e){}};
-    $('#myBio').onclick=$('#bBioH').onclick=()=>editBio(fill);
+    $('#bBioH').onclick=()=>editBio(fill);
     rpc('my_follows').then(L=>{const e=$('#mutN');if(e)e.textContent=(L||[]).filter(x=>x.i_follow&&x.follows_me).length}).catch(()=>{});
     loadMems();(Object.keys(info).length?Promise.resolve():refreshInfo()).then(()=>{const e=$('#nbN');if(e)e.textContent=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length}).catch(()=>{});
   };
@@ -784,15 +782,14 @@ function openFirst(){
   const draw=()=>{
     const n0=$('#pn')?.value||'';
     app.innerHTML=`<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めよう。</p>${IOS_BROWSER?'<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>':''}
-     <div class="prof"><button class="wrap" id="pick" aria-label="写真を選ぶ" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc([...n0][0]||'？')}</span>`}<span class="cam">${IC.cam}</span></button>
-      <button class="linkbtn" id="pick2">${photo?'写真を変える':'写真を選ぶ'}</button>${photo?'<button class="linkbtn" id="rmph" style="color:var(--sub);font-weight:400;min-height:28px">写真を外す</button>':''}</div>
+     <div class="prof"><button class="wrap" id="pick" aria-label="${photo?'写真を変える':'写真を選ぶ'}" style="border:0;background:none;padding:0">${photo&&src(photo)?`<img class="av xl" src="${esc(src(photo))}" alt="">`:`<span class="av xl" style="--c:${COLORS[hue(me)%COLORS.length]}">${esc([...n0][0]||'？')}</span>`}<span class="cam">${IC.cam}</span></button></div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(n0)}"><p>本名でなくて大丈夫。</p></div>
      <div class="card"><h3>ユーザーID</h3>${idField('uidA',idV??ids[me]??'')}<p>友だちが、このIDであなたをさがせます。</p></div>
      <button class="btn" id="save">はじめる</button>`;
     $('#uidA').addEventListener('input',()=>{idV=$('#uidA').value});
     $('#pn').oninput=()=>{const v=document.querySelector('.prof span.av.xl');if(v)v.textContent=[...$('#pn').value.trim()][0]||'？'};
-    $('#pick').onclick=$('#pick2').onclick=()=>guardLite(async()=>{const p=await pickAvatar();if(p){photo=p;draw()}});
-    $('#rmph')&&($('#rmph').onclick=()=>{photo=null;draw()});
+    const pick=()=>guardLite(async()=>{const p=await pickAvatar();if(p){photo=p;draw()}});
+    $('#pick').onclick=()=>photo?sheet([{label:'写真を変える',go:pick},{label:'写真を外す',red:true,go:()=>{photo=null;draw()}}]):pick();
     $('#save').onclick=e=>guardLite(async()=>{const name=$('#pn').value.trim().slice(0,16);if(!name)throw 'ペンネームを書いてください';const nid=normId($('#uidA').value);const w=badId(nid);if(w)throw w;
       await saveMe({name,photo});await saveId(nid);
       if(!ls.get('tourSeen',0)){ls.set('intro',1);ls.set('myname',name);startStory();return}
@@ -866,10 +863,9 @@ function authGate(sess){
     const draw=()=>{
       el.innerHTML=`<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1>
        <p class="gl">${!had?(mode==='new'?'はじめに、アカウントをつくります。':'おかえりなさい。'):mode==='new'?'いまの記録は、そのまま引き継がれます。':'ログインすると、そのアカウントの記録に切りかわります。'}</p>
-       <div class="gseg"><button type="button" data-m="new" class="${mode==='new'?'on':''}">アカウントをつくる</button><button type="button" data-m="in" class="${mode==='in'?'on':''}">ログイン</button></div>
        <input type="text" inputmode="email" autocomplete="${mode==='new'?'email':'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
        <input type="password" autocomplete="${mode==='new'?'new-password':'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
-       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p><button class="btn" id="gGo">つくる</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div>'}
+       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p><button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">前につくった人はこちら</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
        ${!had&&mode==='new'?'<p class="gn">前からDuariを使っている人へ：前に使っていたのと同じところ（ホーム画面のアイコンなど）から開いて「アカウントをつくる」を押すと、それまでの記録がそのまま引き継がれます。</p>':''}${IOS_BROWSER?'<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>':''}</div>`;
       el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{em0=$('#gEm').value.trim();mode=b.dataset.m;draw()});
       const busy=async(btn,fn)=>{btn.disabled=true;try{await fn()}catch(e){toast(typeof e==='string'?e:'うまくいきませんでした。少し待ってもう一度どうぞ')}btn.disabled=false};
@@ -1002,7 +998,7 @@ function entryHtml(p,d){
   const w=WX[p.weather];const mine=p.author===me;
   return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph" data-pu="${esc(p.author)}">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="pt">${p.at?(()=>{const bt=baseTz(d);const bd=ymdIn(bt,p.at);const ad=p.tz?ymdIn(p.tz,p.at):bd;const lo=ad!==bd?`<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5,7)}/${+ad.slice(8,10)}</span>`:'';return lo+esc(tzTime(p.at,bt))})():''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
-   ${p.hidden&&!cur.admin?'<div class="ptx" style="color:#3c3c41">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
+   ${p.hidden&&!cur.admin?'<div class="ptx" style="color:var(--ps)">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
    ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
    ${p.ai?`<div class="pf"><span>AIと書いた日記</span></div>`:''}</div>`;
 }
@@ -1048,8 +1044,8 @@ function drawDiary(){
   let dock='';
   if(cu)dock=`<button class="btn" id="dk" data-a="open">ひらいて読む</button>`;
   else if(fu>=0)dock=`<button class="btn" id="dk" data-a="jump">届いたページを読む</button>`;
-  else if(st.k==='mine'||st.k==='wait'&&st.canFirst)dock=`<button class="btn" id="dk" data-a="write">今日の日記を書く</button>`;
-  else if(st.k==='theirs'&&!cur.admin&&last)dock=`<button class="btn sub" id="dk" data-a="nudge">${esc(nameOf(st.holder,d))} さんの番・そっと知らせる</button>`;
+  else if(st.k==='mine'||st.k==='wait'&&st.canFirst)dock=`<button class="btn${st.k==='wait'&&d.mode!=='random'?' sub':''}" id="dk" data-a="write">今日の日記を書く</button>`;
+  else if(st.k==='theirs'&&!cur.admin&&last)dock=`<button class="btn sub" id="dk" data-a="nudge">そっと知らせる</button>`;
   else if(st.k==='full'&&!cur.admin)dock=d.next?`<a class="btn" href="#d-${esc(d.next)}">次の月のノートをひらく</a>`:`<button class="btn" id="dk" data-a="next">次の月のノートへ</button>`;
   // いつまでに書けば番が回らないか（holderOf と同じ数え方）
   if(st.k==='mine'&&!cu&&fu<0&&last&&!d.test&&d.skipDays>0&&ms.length>1){const e=dnum(bymd(d))-dnum(last.date),n=e<1?d.skipDays:d.skipDays-1-((e-1)%d.skipDays);dock+=`<p class="dn">${n?n===1?'明日中':n+'日後まで':'今日中'}に書かないと、${grp?'次の人':'相手'}の番</p>`}
@@ -1066,14 +1062,14 @@ function drawDiary(){
   const page=locked?'':cs?`<article class="page paper">${tp?`<div class="ptopic">お題：${esc(tp.topic)}</div>`:''}${cs.es.map(e=>unread(e)?`<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author,d))} さんから届いています</b></div>`:entryHtml(e,d)).join('')}${blank}</article>`:'';
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="${cur.admin?'#admin':'#shelf'}" aria-label="もどる">${IC.back}</a><span class="t"${d.mode!=='group'&&(d.members||[]).find(v=>v!==me)?` data-pu="${esc((d.members||[]).find(v=>v!==me))}" role="button"`:''}>${esc(title)}<small>${esc([cs&&ymd?`${flag(baseCc(d))} ${ymd[1]}/${ymd[2]}（${'日月火水木金土'[new Date(Date.UTC(ymd[0],ymd[1]-1,ymd[2])).getUTCDay()]}）`:'',head,...(()=>{const zs=[];(d.members||[]).filter(id=>id!==me&&prof[id]?.tz&&prof[id].tz!==myTz).forEach(id=>{const z=prof[id].tz;if(!zs.some(x=>x.z===z))zs.push({z,cc:prof[id].cc})});return zs.length?[zs.map(x=>`${flag(x.cc)} ${tzTime(Date.now(),x.z)}`).join(' ')]:[]})()].filter(Boolean).join('・'))}</small></span>${cur.admin?'<span class="nbtn"></span>':`<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
    ${placeLine?`<div class="turn">${placeLine}</div>`:''}
-   ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><button class="btn sub" id="cp">リンクをコピー</button><p>リンクをひらくだけで参加できます。</p></div>`:''}
+   ${st.k==='wait'&&d.mode!=='random'?`<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><p>リンクをひらくだけで参加できます。</p></div>`:''}
    ${d.mode==='random'&&!cur.admin&&pages.length<3?'<div class="warn">本名や連絡先は書かないでください。</div>':''}
    ${locked?`<div class="env"><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b>「${esc(d.place.name)}」に置いてある日記です</b><p>${d.place.radius}m以内に来ると、読んだり書いたりできます。</p><button class="btn" id="bHere" style="max-width:280px">いまの場所でひらく</button></div>`
    :page?`<div id="vw">${page}</div>${dock?`<div class="dock">${dock}</div>`:''}
     <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d,pages)}">${dots}</div></div>`
-   :`<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>${dock?`<div class="dock">${dock}</div>`:''}`}
+   :`${st.k==='wait'&&d.mode!=='random'?'':'<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock?`<div class="dock">${dock}</div>`:''}`}
    ${st.k==='transit'&&!st.mine&&last?`<p class="empty">あと${esc(left(last.deliverAt-now))}で届きます。</p>`:''}`;
-  app.classList.toggle('fit',!!page);
+  app.classList.remove('sent');app.classList.toggle('fit',!!page);
   const goP=i=>{const n=Math.max(0,Math.min(i,sheets.length-1));if(n===cur.pi)return;const d=n>cur.pi?'n':'p';cur.pi=n;drawDiary();const v=$('#vw');if(v){v.classList.add('sl-'+d)}};
   const openP=n=>{const o=ls.get('opened-'+code,{});o[n]=1;ls.set('opened-'+code,o);if(info[code])info[code].unread=false;const fromE=cu;drawDiary();openNoteFx(n,fromE?fromE.author:null,d).catch(()=>{const c=$('#vw .paper');if(c)c.style.visibility=''})};
   $('#pv')&&($('#pv').onclick=()=>goP(pi-1));$('#nx')&&($('#nx').onclick=()=>goP(pi+1));
@@ -1081,7 +1077,6 @@ function drawDiary(){
   const vw=$('#vw');if(vw){let sx=null;vw.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});vw.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50)goP(pi+(dx<0?1:-1))})}
   const link=`${APP_URL}#d-${code}`;
   $('#sh')&&($('#sh').onclick=async()=>{const t=`Duariで交換日記しよう！\n${link}\n（開いて「参加する」を押してね。合言葉：${code}）`;try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e?.name==='AbortError')return}try{await navigator.clipboard.writeText(t);toast('案内文をコピーしました。LINEなどに貼って送ってください')}catch(e){explain(esc(t).replace(/\n/g,'<br>'))}});
-  $('#cp')&&($('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('リンクをコピーしました')}catch(e){explain(esc(link))}});
   $('#bHere')&&($('#bHere').onclick=e=>enterPlace(e.currentTarget));
   $('#dk')&&($('#dk').onclick=e=>{const a=e.currentTarget.dataset.a;if(a==='open')openP(cu.n);else if(a==='jump')goP(fu);else if(a==='write')startWriting();else if(a==='nudge')guard(async()=>{await rpc('nudge',{p_diary:d.id});toast('知らせました')},e.currentTarget);else if(a==='next')guard(nextVolume,e.currentTarget)});
   app.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(+b.dataset.rep));
@@ -1218,35 +1213,37 @@ async function nextVolume(){const r=await rpc('next_volume',{p_diary:cur.d.id,p_
 function startWriting(){
   const {code,pages,d}=cur;if(!isHere(d)){enterPlace();return}cur.writing=true;app.classList.remove('fit');
   const today=dayOf(d,pages,bymd(d));const key='draft-'+code;let wx=ls.get('wx-'+code+'-'+ymd(),'');
-  app.innerHTML=`<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="nbtn r" id="ws">届ける</button></div>
+  app.innerHTML=`<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
    <div class="page paper wpaper"><div class="ph"><span class="pd">${esc(jd(bymd(d)))}</span><span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX).map(([k,v])=>`<button type="button" data-wx="${k}" aria-pressed="${wx===k}" aria-label="${v[0]}">${v[1]}</button>`).join('')}</span><span class="sp"></span><span id="cnt" style="font-weight:400;color:var(--sub)"></span></div>
-    <div class="ptopic"><span class="tp">今日のお題：${esc(topicFor(code,today))}</span><label style="white-space:nowrap"><input type="checkbox" id="ut" ${d.mode==='random'&&today===1?'checked':''}> このお題で書く</label></div>
+    <label class="ptopic"><input type="checkbox" id="ut" ${d.mode==='random'&&today===1?'checked':''}><span class="tp">お題：${esc(topicFor(code,today))}</span></label>
     ${TEST&&d.test?`<div class="tsel">テスト<select id="asw">${(d.members||[]).map(id=>`<option value="${esc(id)}" ${id===(holderOf(d,pages[pages.length-1])||me)?'selected':''}>${esc(nameOf(id,d))}${id===me?'（あなた）':''}として書く</option>`).join('')}</select></div>`:''}<textarea class="ta" id="ta" maxlength="${LIMIT}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div class="phx" id="phx"></div></div>
-   <p class="empty" style="padding:12px 4px;text-align:left;font-size:14px">${d.mode==='random'?'相手':'このノートの人'}にだけ${d.delivery==='slow'?'、8時間後に届きます。':'、すぐに届きます。'}届けたページは書き直せません。</p>
-   <button class="btn" id="sd">書いて届ける</button>`;
+   <div class="phb" id="phb"></div>`;
   snapPaper(app);  const ta=$('#ta');ta.value=ls.get(key,'');
   cur.ph=cur.ph&&cur.ph.code===code?cur.ph:{code,back:null};
-  const drawPh=()=>{const x=$('#phx');if(!x)return;const ph=cur.ph;
-    if(d.mode==='random'){cur.ph.back=null;x.innerHTML='<p class="empty" style="padding:6px 2px 0;text-align:left;font-size:13px">知らない人とのノートには、写真はつけられません。</p>';return}
-    if(ph.back){x.innerHTML=duo({back:ph.back},b=>URL.createObjectURL(b))+'<div class="phrow"><p>この写真も一緒に届きます。</p><button type="button" class="btn sub" id="ph1" style="width:auto;padding:0 14px">撮り直す</button><button type="button" class="btn sub" id="ph0" style="width:auto;padding:0 14px">やめる</button></div>'}
-    else x.innerHTML=`<button type="button" class="btn sub" id="ph1">${IC.cam} 今の写真をつける</button><p class="empty" style="padding:6px 2px 0;text-align:left;font-size:13px">1枚つけられます。何回でも撮り直せます。</p>`;
-    $('#ph1')&&($('#ph1').onclick=async()=>{try{const f=await shoot('environment');if(!f)return;cur.ph.back=await shrink(f);drawPh()}catch(e){toast(String(e))}});
+  // 写真のボタンは紙の外に置く（紙の上だと罫線と重なって読みにくい）。つけた写真だけ紙の上に見せる
+  const drawPh=()=>{const x=$('#phx'),y=$('#phb');if(!x||!y)return;const ph=cur.ph;
+    if(d.mode==='random'){cur.ph.back=null;x.innerHTML='';y.innerHTML='<p class="empty">知らない人とのノートには、写真はつけられません。</p>';return}
+    x.innerHTML=ph.back?duo({back:ph.back},b=>URL.createObjectURL(b)):'';
+    y.innerHTML=ph.back?'<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>':`<button type="button" class="btn sub" id="ph1">${IC.cam}写真をつける</button>`;
+    $('#ph1').onclick=async()=>{try{const f=await shoot('environment');if(!f)return;cur.ph.back=await shrink(f);drawPh()}catch(e){toast(String(e))}};
     $('#ph0')&&($('#ph0').onclick=()=>{cur.ph={code,back:null};drawPh()});};
   drawPh();
+  // 1画面に収まる行数にする（6〜15行）
+  {const c=$('.wpaper'),y=$('#phb'),g=28,safe=parseFloat(getComputedStyle(app).paddingBottom)||0;const over=c.getBoundingClientRect().bottom+scrollY+y.offsetHeight+24+safe-innerHeight;const n=Math.max(6,Math.min(15,Math.floor((ta.offsetHeight-over)/g)));ta.style.minHeight=ta.style.height=n*g+'px'}
   const upd=()=>{$('#cnt').textContent=`${ta.value.length}/${LIMIT}`;ls.set(key,ta.value)};upd();ta.addEventListener('input',upd);ta.focus();
   app.querySelectorAll('[data-wx]').forEach(b=>b.onclick=()=>{wx=wx===b.dataset.wx?'':b.dataset.wx;ls.set('wx-'+code+'-'+ymd(),wx);app.querySelectorAll('[data-wx]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.wx===wx))});
   $('#wc').onclick=()=>{cur.writing=false;drawDiary()};
   const send=async e=>{
     const text=ta.value.trim();if(!text)return toast('なにか書いてから届けましょう');
-    if(!await ask('<b>この日記を届けますか？</b>届けた日記は書き直せません。','届ける'))return;
+    if(!await ask(`<b>この日記を届けますか？</b>${d.mode==='random'?'相手':'このノートの人'}にだけ${d.delivery==='slow'?'、8時間後に':'、すぐに'}届きます。届けた日記は書き直せません。`,'届ける'))return;
     guard(async()=>{
       let photo=null;if(cur.ph&&cur.ph.back){toast('写真を送っています…');photo=await upload(`pages/${cur.d.id}/${me}`,cur.ph.back)}
       const T=TEST&&cur.d.test;
       await rpc('write_page',{p_diary:cur.d.id,p_body:text.slice(0,LIMIT),p_weather:wx||null,p_topic:$('#ut')?.checked?topicFor(code,today):null,p_photo:photo,p_tz:myTz||null,p_cc:myCc||null,p_as:T?($('#asw')?.value||null):null,p_offset:TEST?TOFF:0});
-      ls.set(key,'');cur.ph=null;cur.writing=false;cur.pi=null;await noteFx(text,{d:cur.d,writer:T?($('#asw')?.value||me):me,pages:cur.pages});await cur.reload();
+      ls.set(key,'');cur.ph=null;cur.writing=false;cur.pi=null;app.classList.add('sent');await noteFx(text,{d:cur.d,writer:T?($('#asw')?.value||me):me,pages:cur.pages});await cur.reload();
     },e?.currentTarget);
   };
-  $('#sd').onclick=send;$('#ws').onclick=send;
+  $('#ws').onclick=send;
 }
 
 
@@ -1568,9 +1565,9 @@ async function admMenu(){
   const badge={reports:[rr.length||'',1],users:[(du||[]).length||'',0],maint:[mOn?'オン':'',1],test:[TEST?'オン':'',0]};
   if(view!=='admin'||admSec)return;
   const lab=k=>(ADM_MENU.find(x=>x[0]===k)||[])[2]||k;
-  const stat=(k,n,l,al)=>`<a class="ast${al?' alert':''}" href="#admin-${k}"><b>${n}</b><span>${l}</span></a>`;
+  const stat=(n,l)=>`<span class="ast"><b>${n}</b><span>${l}</span></span>`;
   const tile=k=>{const [t,red]=badge[k]||[];return `<a class="atile" href="#admin-${k}">${AIC[k]}<span>${esc(lab(k))}</span>${t?`<em class="${red?'r':''}">${esc(t)}</em>`:''}</a>`};
-  $('#adm').innerHTML=`<div class="astats">${stat('reports',rr.length,'未対応',rr.length)}${stat('users',st.users,'利用者')}${stat('stats',st.today,'今日書いた人')}${stat('stats',st.week,'7日で書いた')}</div>
+  $('#adm').innerHTML=`<a class="astats" href="#admin-stats" aria-label="数字を見る">${stat(st.users,'利用者')}${stat(st.today,'今日書いた人')}${stat(st.week,'7日で書いた')}</a>
    ${ADM_GROUPS.map(([g,ks])=>`<div class="asec">${g}</div><div class="agrid">${ks.map(tile).join('')}</div>`).join('')}
    <button class="atour" id="aTour">${AIC.tour}<span>最初の流れを見る</span></button>`;
   $('#aTour').onclick=startStory;
@@ -1709,7 +1706,7 @@ let navBack=false;
 document.addEventListener('click',e=>{if(e.target.closest('.nbtn.l'))navBack=true},true);
 function route(){
   const dir=navBack?'back':'fwd';navBack=false;
-  app.classList.remove('in-fwd','in-back','fit');$('#full')?.remove();void app.offsetWidth;app.classList.add('in-'+dir);
+  app.classList.remove('in-fwd','in-back','fit','sent');$('#full')?.remove();void app.offsetWidth;app.classList.add('in-'+dir);
   route0();
 }
 function route0(){
