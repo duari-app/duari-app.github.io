@@ -1,11 +1,17 @@
-// Duari の通知サーバー：5分ごとに呼ばれ、送る通知をデータベースから集めてスマホへ届ける
+// Duari の通知サーバー：5分ごとに呼ばれ、順番待ちの列（push_queue）から取り出してスマホへ届ける
+// 送る通知を集めて列に入れるのは、データベースの中の _push_enqueue（2026-12-22）
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
+
+const BATCH = 200; // 1回に取り出す数
+const ROUNDS = 3; // 1回の呼び出しで取り出す回数（計算時間の上限2秒に収める）
+const MAX_HOPS = 40; // 続きを自分に頼む回数の上限
 
 Deno.serve(async (req) => {
   if (req.headers.get("x-push-secret") !== Deno.env.get("PUSH_SECRET")) {
     return new Response("forbidden", { status: 403 });
   }
+  const hop = Number(req.headers.get("x-push-hop")) || 0;
   webpush.setVapidDetails(
     "https://duari-app.github.io/",
     Deno.env.get("VAPID_PUBLIC")!,
@@ -14,25 +20,48 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
-  const { data, error } = await sb.rpc("_push_collect");
-  if (error) return new Response("collect error: " + error.message, { status: 500 });
-  let sent = 0, gone = 0, failed = 0;
-  await Promise.all((data ?? []).map(async (m: Record<string, string>) => {
-    try {
-      await webpush.sendNotification(
-        { endpoint: m.endpoint, keys: { p256dh: m.p256dh, auth: m.auth } },
-        JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag }),
-        { TTL: 60 * 60 * 12 },
-      );
-      sent++;
-    } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode;
-      if (code === 404 || code === 410) {
-        gone++;
-        await sb.from("push_subs").delete().eq("endpoint", m.endpoint);
-      } else failed++;
-    }
-  }));
+  let sent = 0, gone = 0, failed = 0, more = false;
+  for (let i = 0; i < ROUNDS; i++) {
+    const { data, error } = await sb.rpc("_push_take", { p_limit: BATCH });
+    if (error) return new Response("take error: " + error.message, { status: 500 });
+    const list = (data ?? []) as Record<string, string>[];
+    const done: string[] = [];
+    await Promise.all(list.map(async (m) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: m.endpoint, keys: { p256dh: m.p256dh, auth: m.auth } },
+          JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag }),
+          { TTL: 60 * 60 * 12, timeout: 10000 },
+        );
+        sent++;
+        done.push(m.id);
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode ?? 0;
+        if (code === 404 || code === 410) {
+          gone++;
+          done.push(m.id);
+          await sb.from("push_subs").delete().eq("endpoint", m.endpoint);
+        } else {
+          failed++;
+          // 混みあい・つながらないときは列に残し、次の回にもう一度送る。それ以外は送り直しても同じなので消す
+          if (code >= 400 && code < 500 && code !== 429) done.push(m.id);
+        }
+      }
+    }));
+    if (done.length) await sb.rpc("_push_done", { p_ids: done });
+    more = list.length === BATCH;
+    if (!more) break;
+  }
+  // まだ残っていれば、続きを新しい呼び出しに頼む
+  if (more && hop < MAX_HOPS) {
+    const next = fetch(Deno.env.get("SUPABASE_URL")! + "/functions/v1/push", {
+      method: "POST",
+      headers: { "x-push-secret": Deno.env.get("PUSH_SECRET")!, "x-push-hop": String(hop + 1) },
+    }).then((r) => r.body?.cancel()).catch(() => {});
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).EdgeRuntime?.waitUntil?.(next);
+    return Response.json({ sent, gone, failed, hop, more });
+  }
   // 使われなくなった写真を少しずつ片づける（2026-12-22）
   let cleaned = 0;
   try {
