@@ -28,6 +28,7 @@ export function drawPaper(c, x, { g = 28, rb = 24, rt = 84, scale = 2, gutter = 
 }
 
 export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target, shine: useShine = true }) {
+  let ringReady; const ready = new Promise(r => { ringReady = r; });
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h);
   r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = .95; r.outputColorSpace = T.SRGBColorSpace;
@@ -77,11 +78,11 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     const [ec, ex] = cv(FW, FH); ex.fillStyle = '#000'; ex.fillRect(0, 0, FW, FH);
     ex.fillStyle = '#7d7a78'; ex.font = '600 26px "Helvetica Neue",Arial,sans-serif'; try { ex.letterSpacing = '6px'; } catch (_) {} ex.fillText('DUARI', 96, FH - 118);
     var emT = tex(ec);
-    const im = new Image(); im.onload = () => {
+    const im = new Image(); im.onerror = () => ringReady(); im.onload = () => {
       const rw = FW * .5, rh = rw * im.height / im.width, x0 = (FW - rw) / 2 + 10, y0 = FH * .47 - rh / 2;
       bx.save(); bx.globalCompositeOperation = 'multiply'; bx.filter = 'grayscale(1) brightness(.5) blur(2.5px)'; bx.drawImage(im, x0, y0, rw, rh); bx.restore();
       fx.save(); fx.globalAlpha = .35; fx.filter = 'grayscale(1) brightness(.35) blur(1px)'; fx.drawImage(im, x0, y0, rw, rh); fx.restore();
-      fT.needsUpdate = true; bT.needsUpdate = true;
+      fT.needsUpdate = true; bT.needsUpdate = true; ringReady();
     }; im.src = ringUrl;
   }
   const bT = tex(bc, false);
@@ -245,5 +246,5 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     P0.y += ((rect.top + rect.height / 2) - (pb.y + pb.h / 2)) * U;
   }
   D1 = dist * Math.max(1.05, (2 * BW + .4) / (w * U * .94)); stateAt(0);
-  return { run, stateAt, END, dispose, bookBox, pageBox, canvas: r.domElement };
+  return { ready, run, stateAt, END, dispose, bookBox, pageBox, canvas: r.domElement };
 }

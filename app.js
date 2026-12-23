@@ -112,6 +112,58 @@ function live(specs,cb){
   ch.subscribe();return ()=>{clearTimeout(t);sb.removeChannel(ch)};
 }
 
+/* ---------- 動き（2026-12-23）----------
+   決まり：形・大きさ・画面を急に切りかえない。前の画面と次の画面を、同じ物の動きとしてつなぐ。動かすのは位置・傾き・透けかただけ（軽くて、かくつかない） */
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE='cubic-bezier(.32,.72,0,1)';
+// iPhoneの「左端からスワイプで戻る」は、画面の動きをiPhoneがつけてくれる。こちらの動きを重ねると2回動いて見えるので、そのときだけ止める
+let edgeT=0,swiped=false;
+addEventListener('touchstart',e=>{const x=e.touches[0].clientX;edgeT=x<28||x>innerWidth-28?Date.now():0},{passive:true,capture:true});
+addEventListener('click',()=>{edgeT=0},true);
+addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition||Date.now()-edgeT<1500;edgeT=0;if(swiped)setTimeout(()=>{swiped=false},120)},true);
+// 重ねた画面を、動きをつけて片づける（.bye の動きは index.html）
+function bye(el,ms=260){if(!el||el._bye)return;el._bye=1;if(swiped||RM){el.remove();return}el.classList.add('bye');setTimeout(()=>el.remove(),ms)}
+const fade=(el,a,b,o={})=>el.animate([{opacity:a},{opacity:b}],{duration:220,easing:'ease-out',fill:'backwards',...o});
+// 読みこみが終わって出てくる中身は、ふわっと出す
+const arrive=els=>{if(!RM)[...els].forEach(e=>{if(e.nodeType===1&&!e.matches('.nav,.cdn,h1,.ld,#pmap'))fade(e,0,1,{duration:260})})};
+let swapping=false;
+new MutationObserver(ms=>{if(swapping)return;ms.forEach(m=>{if([...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('.ld')||n.querySelector('.ld'))))arrive(m.addedNodes)})}).observe(app,{childList:true,subtree:true});
+// 高さを変えながら出す・しまう
+function grow(el){if(RM)return;const c=getComputedStyle(el),h=el.offsetHeight;el.animate([{height:0,opacity:0,paddingTop:0,paddingBottom:0,marginBottom:0,overflow:'hidden'},{height:h+'px',opacity:1,paddingTop:c.paddingTop,paddingBottom:c.paddingBottom,marginBottom:c.marginBottom,overflow:'hidden'}],{duration:320,easing:EASE})}
+function shrinkOut(el,done){const end=()=>done?done():el.remove();if(RM||!el.offsetHeight)return end();const c=getComputedStyle(el);el.style.pointerEvents='none';
+  el.animate([{height:el.offsetHeight+'px',minHeight:0,opacity:1,paddingTop:c.paddingTop,paddingBottom:c.paddingBottom,marginBottom:c.marginBottom,overflow:'hidden'},{height:0,minHeight:0,opacity:0,paddingTop:0,paddingBottom:0,marginBottom:0,overflow:'hidden'}],{duration:280,easing:EASE,fill:'forwards'}).finished.then(()=>{el.getAnimations().forEach(x=>x.cancel());el.style.pointerEvents='';end()},end)}
+// 下から出る画面は、指についてくる。60px以上おろすか、すばやく払うと閉じる
+function pull(root,sel,close){let y0=null,box=null,dy=0,t0=0;
+  root.addEventListener('touchstart',e=>{box=e.target.closest(sel);y0=box&&box.scrollTop<=0&&e.touches.length===1?e.touches[0].clientY:null;dy=0;t0=performance.now()},{passive:true});
+  root.addEventListener('touchmove',e=>{if(y0==null)return;dy=e.touches[0].clientY-y0;if(dy<=0){if(box.style.transform)box.style.transform='';return}if(e.cancelable)e.preventDefault();box.style.transition='none';box.style.transform=`translateY(${dy}px)`},{passive:false});
+  const end=()=>{if(y0==null)return;y0=null;if(dy<=0)return;box.style.transition='';if(dy>60||dy/(performance.now()-t0)>.5){close();if(box.closest('.dim'))box.style.transform=''}else{box.style.transition=`transform .3s ${EASE}`;box.style.transform='';const b=box;setTimeout(()=>{b.style.transition=''},320)}};
+  root.addEventListener('touchend',end);root.addEventListener('touchcancel',end)}
+/* 画面の移動。draw() が中身を入れかえたあと、前の中身を1枚の紙として残し、2枚をいっしょに動かす
+   push=右から重なる／pop=右へどいて戻る／up・down=書く画面が下から出る・しまう／paper=ノートの紙がそのまま形を変える／fade=同じ階の移動 */
+let swapEnd=null;
+function swap(kind,draw){
+  if(swapEnd)swapEnd();$('.pgt')?.remove();
+  const kids=[...app.childNodes],cls=app.className,y=scrollY,vw=$('#vw'),vs=vw?vw.scrollTop:0,pa=kind==='paper'&&app.querySelector('.paper'),A=pa&&pa.getBoundingClientRect();
+  swapping=true;let r;try{r=draw()}finally{queueMicrotask(()=>{swapping=false})}
+  if(!kind||RM||swiped||!kids.length||app.contains(kids[0])||document.hidden)return r;
+  const g=document.createElement('div'),m=document.createElement('main'),bar=$('#tabbar');g.className='gho';g.inert=true;g.setAttribute('aria-hidden','true');
+  m.className=cls;m.append(...kids);g.append(m);g.style.paddingTop=app.offsetTop+'px';document.body.append(g);g.scrollTop=y;if(vw)vw.scrollTop=vs;
+  const an=[],go=(e,k,o)=>an.push(e.animate(k,{duration:400,easing:EASE,fill:'both',...o}));
+  const pb=pa&&app.querySelector('.paper');if(kind==='paper'&&!pb)kind='fade';
+  if(kind==='push'){app.classList.add('mv');go(app,[{transform:'translateX(100%)'},{transform:'none'}]);go(g,[{transform:'none',opacity:1},{transform:'translateX(-28%)',opacity:.35}])}
+  else if(kind==='pop'){g.classList.add('top');go(g,[{transform:'none'},{transform:'translateX(100%)'}]);go(app,[{transform:'translateX(-28%)',opacity:.35},{transform:'none',opacity:1}])}
+  else if(kind==='up'){app.classList.add('mv');go(app,[{transform:'translateY(100%)'},{transform:'none'}],{duration:460});go(g,[{opacity:1},{opacity:.35}],{duration:460})}
+  else if(kind==='down'){g.classList.add('top');go(g,[{transform:'none'},{transform:'translateY(100%)'}],{duration:400});go(app,[{opacity:.35},{opacity:1}])}
+  else if(kind==='paper'){g.classList.add('top','clr');const B=pb.getBoundingClientRect(),d=A.height-B.height,dy=A.top-B.top,ins=v=>`inset(-24px -24px ${v}px -24px)`,o={duration:420};
+    // 読む紙と書く紙は同じ1枚。位置と高さをつなぎ、上に書いてあるものだけを入れかえる
+    go(pb,[{transform:`translateY(${dy}px)`,clipPath:ins(d<0?-d:-40)},{transform:'none',clipPath:ins(-40)}],o);
+    go(pa,[{transform:'none',clipPath:ins(-40)},{transform:`translateY(${-dy}px)`,clipPath:ins(d>0?d:-40)}],o);go(pa,[{opacity:1},{opacity:0}],{duration:120,delay:150,easing:'linear'});[...pa.children].forEach(e=>go(e,[{opacity:1},{opacity:0}],{duration:150,easing:'ease-out'}));[...pb.children].forEach(e=>go(e,[{opacity:0},{opacity:1}],{duration:240,delay:200,easing:'ease-out'}));
+    const rest=(root,p)=>{const L=[];for(let e=p;e&&e!==root;e=e.parentElement)L.push(...[...e.parentElement.children].filter(x=>x!==e));return L};
+    rest(m,pa).forEach(e=>go(e,[{opacity:1},{opacity:0}],{duration:160,easing:'ease-out'}));rest(app,pb).forEach(e=>go(e,[{opacity:0},{opacity:1}],{duration:260,delay:120,easing:'ease-out'}))}
+  else{g.classList.add('top','clr');go(g,[{opacity:1},{opacity:0}],{duration:130,easing:'ease-out'});go(app,[{opacity:0},{opacity:1}],{duration:240,delay:70,easing:'ease-out'})}
+  const end=()=>{if(swapEnd!==end)return;swapEnd=null;an.forEach(x=>x.cancel());app.classList.remove('mv');g.remove()};
+  swapEnd=end;Promise.all(an.map(x=>x.finished)).then(end,end);setTimeout(end,900);return r}
+
 /* ---------- small ui ---------- */
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
 function ask(html,yes='はい',o={}){return new Promise(r=>{$('#dlgMsg').innerHTML=html;$('#dlgOpts').innerHTML=o.opts||'';$('#dlgYes').textContent=yes;$('#dlgYes').className=o.red?'red':'';$('#dlgNo').hidden=!!o.single;$('#dlg').classList.add('on');$('#dlgYes').focus();layer($('#dlg'),()=>done(o.single?true:false),()=>$('#dlg').classList.contains('on'));
@@ -129,6 +181,7 @@ function sheet(items){
 const LAYERS=[];let layerSelfBack=0,layerSeq=0;
 // 下からのメニュー（#sheet）と確認の小窓（#dlg）は、消さずに .on を付け外しする画面なので、on() で開いているかを見る（2026-12-21）
 function layer(el,close,on){
+  if(!on)on=()=>{if(el._bye)return false;if(el.isConnected)return el._in=true;return !el._in};
   const old=el.id&&LAYERS.find(x=>x.el.id===el.id);
   if(old){old.el=el;old.close=close;old.on=on;return}
   const id='L'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),seq=++layerSeq;
@@ -145,13 +198,15 @@ window.addEventListener('popstate',e=>{
   // 閉じたあとに残った古い履歴（もう開いていない画面のもの）に戻ったときは、もう1つ戻して空振りをなくす
   if(st.layer&&!LAYERS.some(L=>L.id===st.layer)){layerSelfBack++;history.back()}
 });
-function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){try{lmap.remove()}catch(e){}lmap=null;clus=null}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
+function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){const m=lmap;lmap=null;clus=null;setTimeout(()=>{try{m.remove()}catch(e){}},950)}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
 const TN='ホーム';
 function tabs(on){
   const t=[['home',TN,IC.home],['shelf','ノート',IC.note],['today','書く','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z" fill="currentColor"/><path d="M13.6 5.9l4.5 4.5" stroke="var(--bg)" stroke-width="1.6"/></svg>'],['places','みんなの日記','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>'],['me','プロフィール',IC.user]];
   const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
-  $('#tabbar').innerHTML=t.map(([k,l,ic])=>`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places')?'<span class="bd"></span>':''}</a>`).join('');
-  $('#tabbar').hidden=!on;
+  const bar=$('#tabbar'),dot=k=>(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places');
+  bar.classList.toggle('off',!on);
+  if(bar.children.length){[...bar.children].forEach((e,i)=>{const k=t[i][0],h=e.querySelector('.bd');if(on){e.classList.toggle('on',k===on);if(k===on)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current')}if(dot(k)){if(!h)e.insertAdjacentHTML('beforeend','<span class="bd"></span>')}else h&&h.remove()});return}
+  bar.innerHTML=t.map(([k,l,ic])=>`<a href="#${k}" class="${k===on?'on':''}" ${k===on?'aria-current="page"':''}>${ic}${l}${dot(k)?'<span class="bd"></span>':''}</a>`).join('');
 }
 /* 上の帯：ロゴ・ベル・日数 */
 let myDays=null;
@@ -308,6 +363,7 @@ function drawShelf(){
 let asksN=0;
 let invs=[];
 async function loadAsks(){if(!approved||!me)return [];try{const [a,v]=await Promise.all([rpc('my_asks'),rpc('my_diary_invites').catch(()=>[])]);invs=v||[];asksN=(a||[]).length+invs.length;return a||[]}catch(e){return []}}
+let homeC=null;
 async function openHome(){
   view='home';stopSubs();
   app.innerHTML=`${topNav()}
@@ -316,12 +372,13 @@ async function openHome(){
    <div id="pa"></div><div id="hm"></div>`;
   if(ready&&me&&approved&&PUSH_OK&&Notification.permission==='default'&&!ls.get('pushAsk',0)&&(STANDALONE||!IS_IOS)){
     $('#pa').innerHTML=`<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知をオンにしますか？</h3><p>${PUSH_WHAT}</p></div><button class="btn sml" id="paY">オン</button><button class="nbtn" id="paN" aria-label="あとで" style="color:var(--sub)">${IC.close}</button></div></div>`;
-    $('#paY').onclick=e=>guardLite(async()=>{ls.set('pushAsk',1);await pushSave(true);$('#pa').innerHTML='';toast('通知をオンにしました')},e.currentTarget);
-    $('#paN').onclick=()=>{ls.set('pushAsk',1);$('#pa').innerHTML='';toast('プロフィールから、いつでもオンにできます')};
+    $('#paY').onclick=e=>guardLite(async()=>{ls.set('pushAsk',1);await pushSave(true);shrinkOut($('#pa').firstElementChild);toast('通知をオンにしました')},e.currentTarget);
+    $('#paN').onclick=()=>{ls.set('pushAsk',1);shrinkOut($('#pa').firstElementChild);toast('プロフィールから、いつでもオンにできます')};
   }
   tabs('home');
   if(!ready||!me)return;
-  let tn=[],ln=[];
+  // 前に読んだ分があれば先に見せる（ホームに戻るたびに、手紙が消えて出なおすのを防ぐ）
+  const hk=ymd()+(new Date().getHours()>=20),hc=homeC&&homeC.k===hk&&homeC.me===me?homeC:null;let tn=hc?hc.tn:[],ln=hc?hc.ln:[],got=!!hc;
   // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
   // 封をひらいただけでは手紙の画面に進まない。その場で開封済みのカードになり、もう一度押すと手紙の画面（2026-12-22 ユーザー決定）
   const sealed=x=>x.opened&&!x.mine&&!!x.id&&!ltRead(x.id);
@@ -336,11 +393,11 @@ async function openHome(){
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${invs.length&&asksN===invs.length?'ノートへの招待':invs.length?'申しこみと招待':'交換日記の申しこみ'}が${asksN}件あります</a>`:''}
       <div class="sec">Today${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
       ${tn.length?`<div class="tng${tn[0].opened?' op':''}" id="tnToday">${tn.slice(0,4).map(tcard).join('')}</div>
-      ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:'<p class="empty">まだ誰も書いていません</p>'}
+      ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:got?'<p class="empty">まだ誰も書いていません</p>':'<p class="empty ld">読みこんでいます…</p>'}
       ${ln.length?`<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     const bind=el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;
-      const go=async()=>{if(!sealed(x)){openLetter(x,()=>{if(view==='home')route()});return}if(el._op)return;el._op=1;
+      const go=async()=>{if(!sealed(x)){openLetter(x,()=>{if(view==='home')route()},el);return}if(el._op)return;el._op=1;
         ltRead(x.id,true);const html=tcard(x);await letterOut(el,html);if(!el.isConnected)return;
         const w=document.createElement('div');w.innerHTML=html;const n=w.firstElementChild;await Promise.race([Promise.all([...n.querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))),wait(800)]);// 1px未満のずれも見えないよう、重ねてから入れかえる
         if(el.classList.contains('op')){n.classList.add('ov');el.appendChild(n);await n.animate([{opacity:0},{opacity:1}],{duration:160,fill:'both'}).finished.catch(()=>{});if(!el.isConnected)return;n.getAnimations().forEach(a=>a.cancel());n.classList.remove('ov')}
@@ -354,12 +411,12 @@ async function openHome(){
     tabs('home')};
   draw();
   try{await Promise.all([refreshInfo(),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{}),rpc('last_night',{p_tz:myTz||null}).then(async r=>{ln=r||[];await sign(ln.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
-  draw();refreshTop();const bl=document.querySelector('.nav .bell');if(bl&&asksN&&!bl.querySelector('.bd'))bl.insertAdjacentHTML('beforeend','<span class="bd"></span>');
+  got=true;homeC={k:hk,me,tn,ln};draw();refreshTop();const bl=document.querySelector('.nav .bell');if(bl&&asksN&&!bl.querySelector('.bd'))bl.insertAdjacentHTML('beforeend','<span class="bd"></span>');
   unsub.push(live([['diary_members','user_id=eq.'+me],['pages'],['diaries']],async()=>{if(view!=='home')return;try{await refreshInfo();draw()}catch(e){}}));
 }
 async function openAsks(){
   view='asks';stopSubs();
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">申しこみ</span><span class="nbtn"></span></div><div id="al"><p class="empty">読みこんでいます…</p></div>`;
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">申しこみ</span><span class="nbtn"></span></div><div id="al"><p class="empty ld">読みこんでいます…</p></div>`;
   tabs('home');
   const [a,ab]=await Promise.all([loadAsks(),rpc('ask_bios').catch(()=>[])]);const box=$('#al');if(!box||view!=='asks')return;
   const bm={};(ab||[]).forEach(x=>{if(x&&x.bio)bm[x.id]=x.bio});
@@ -376,7 +433,7 @@ async function openShelf(){
    <div class="hd2"><h1 class="big">ノート</h1><a class="plusb" href="#start" aria-label="ノートをつくる">${IC.add}</a></div>
    ${!ready?`<div class="warn">${failMsg?esc(failMsg):'読み込んでいます…'}</div>`:''}
    ${Object.keys(info).length>5?'<input type="text" class="search" id="q" placeholder="名前でさがす" aria-label="名前でさがす">':''}
-   <div id="list">${ready?'<p class="empty">ノートを集めています…</p>':''}</div>`;
+   <div id="list">${ready?'<p class="empty ld">ノートを集めています…</p>':''}</div>`;
   const qi=$('#q');if(qi){qi.value=query;qi.oninput=()=>{query=qi.value.trim();drawShelf()}}
   tabs('shelf');
   if(!ready||!me)return;
@@ -537,7 +594,7 @@ async function openPlaces(){
 /* ---------- landmark memo ---------- */
 async function openLandmark(id){
   view='lm';stopSubs();
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty">ひらいています…</p>`;tabs('');
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ひらいています…</p>`;tabs('');
   const load=async()=>{
     let l,pr,ns=[];try{[l,pr]=await Promise.all([q(sb.from('landmarks').select('*').eq('id',id).maybeSingle()),q(sb.from('landmark_presence').select('until').eq('landmark_id',id).eq('user_id',me).maybeSingle())]);
       if(l){ns=await q(sb.from('landmark_notes').select('*').eq('landmark_id',id).order('at',{ascending:false}).limit(100));if(ns.length){const rs=await q(sb.from('lm_reactions').select('note_id,user_id,kind,at').in('note_id',ns.map(n=>n.id)));ns.forEach(n=>n.reacts=rs.filter(r=>r.note_id===n.id))}}}catch(e){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">${esc(NOCONN)}</p>`;return}
@@ -585,7 +642,7 @@ async function showNews(){
 }
 async function openNews(){
   view='news';stopSubs();
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div><p class="empty">読みこんでいます…</p>`;tabs('');
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div><p class="empty ld">読みこんでいます…</p>`;tabs('');
   await Promise.all([loadNews(),loadAsks()]);if(view!=='news')return;const seen=newsSeen();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div>
    ${asksN?`<div class="grp" style="margin-bottom:12px"><a class="nr go" href="#asks"><div class="nm"><div><b>交換日記の申しこみ</b></div><div class="sub">${asksN}件</div></div></a></div>`:''}
@@ -613,10 +670,10 @@ function openStart(){
    <div class="joinrow"><input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="6文字の合言葉" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin">参加</button></div>`;
   tabs('shelf');
   const cfg=$('#cfg');
-  document.querySelectorAll('.tile2[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k,on=t.classList.contains('on');document.querySelectorAll('.tile2').forEach(x=>x.classList.remove('on'));if(on){cfg.hidden=true;return}t.classList.add('on');cfg.hidden=false;
+  document.querySelectorAll('.tile2[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k,on=t.classList.contains('on');document.querySelectorAll('.tile2').forEach(x=>x.classList.remove('on'));if(on){shrinkOut(cfg,()=>{cfg.hidden=true});return}t.classList.add('on');cfg.hidden=false;
    if(k==='solo'){cfg.innerHTML=`<button class="btn" id="bSolo">わたしの日記をつくる</button>`;$('#bSolo').onclick=e=>guard(async()=>{const r=await rpc('create_diary',{p_mode:'solo',p_delivery:'now',p_max:1,p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget);return}
-   cfg.innerHTML=`<div class="seg" role="radiogroup" aria-label="人数">${[2,3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===2?'checked':''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div><button class="btn" id="bMk">ノートをつくる</button>`;
-    cfg.querySelectorAll('input[name=gm]').forEach(r=>r.onchange=()=>{$('#gn').hidden=+r.value<3;0});
+   cfg.innerHTML=`<div class="seg" role="radiogroup" aria-label="人数">${[2,3,4,5,6].map(n=>`<label><input type="radio" name="gm" value="${n}" ${n===2?'checked':''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div><button class="btn" id="bMk">ノートをつくる</button>`;grow(cfg);
+    cfg.querySelectorAll('input[name=gm]').forEach(r=>r.onchange=()=>{const g=$('#gn'),h=+r.value<3;if(h===g.hidden)return;if(h)shrinkOut(g,()=>{g.hidden=true});else{g.hidden=false;grow(g)}});
     $('#bMk').onclick=e=>guard(async()=>{const n=+document.querySelector('input[name=gm]:checked').value,dl=document.querySelector('input[name=dl]:checked')?.value||'now';
      const r=await rpc('create_diary',n===1?{p_mode:'solo',p_delivery:'now',p_max:1,p_tz:myTz||null,p_cc:myCc||null}:n===2?{p_mode:'pair',p_delivery:dl,p_max:2,p_tz:myTz||null,p_cc:myCc||null}:{p_mode:'group',p_delivery:dl,p_max:n,p_gname:$('#gn').value.trim()||'グループ',p_gcolor:GCOLORS[hue(Date.now())%GCOLORS.length],p_tz:myTz||null,p_cc:myCc||null});go(r.code)},e.currentTarget)});
   $('#bJoin').onclick=e=>joinByCode($('#jc').value,e.currentTarget);
@@ -675,24 +732,25 @@ async function letterOut(c,html){
 }
 // デイリーレターをひらいた画面：リアクション（絵文字・自撮り）とコメント（2026-12-20、自撮りとアイコンは 2026-12-22）
 const ltAv=(id,name,ph,c='')=>`<span class="ltca ${c}" style="background:${COLORS[hue(id)%COLORS.length]}">${ph&&src(ph)?`<img src="${esc(src(ph))}" alt="">`:esc([...(name||'?')][0])}</span>`;
-async function openLetter(x,onClose){
+async function openLetter(x,onClose,card){
   document.getElementById('lt')?.remove();
   const el=document.createElement('div');el.id='lt';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','デイリーレター');
-  let th={reactions:[],comments:[]},changed=false;
+  let th={reactions:[],comments:[]},changed=false,loaded=false,first=true;
   // iPhoneでキーボードが出たら、見えている範囲に画面を合わせて、下のコメント欄が隠れないようにする（2026-12-21）
   const vv=window.visualViewport;const fit=()=>{if(!vv)return;el.style.top=vv.offsetTop+'px';el.style.bottom=Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px'};
   if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
-  const close=()=>{if(vv){vv.removeEventListener('resize',fit);vv.removeEventListener('scroll',fit)}el.classList.remove('on');setTimeout(()=>el.remove(),300);if(changed&&onClose)onClose()};
+  const close=()=>{if(vv){vv.removeEventListener('resize',fit);vv.removeEventListener('scroll',fit)}if(el._bye)return;if(changed&&onClose)onClose();const c=[...document.querySelectorAll('#hm [data-lt]')].find(e=>e.dataset.lt===x.id);if(!RM&&!swiped&&c&&el._open){el._bye=1;el.classList.add('bye');letterMorph(el,c,false).then(()=>el.remove())}else bye(el)};
   layer(el,close);document.body.appendChild(el);
   const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>{if(r.kind)cnt[r.kind]=(cnt[r.kind]||0)+1});const cam=th.selfie&&!x.mine;
-    const keepV=el.querySelector('#ltIn')?.value||'';
+    const keepV=el.querySelector('#ltIn')?.value||'',ltl=el.querySelector('.ltl'),st=el.querySelector('.ltb')?.scrollTop||0;
     el.innerHTML=`<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><span class="nbtn"></span></div>
     <div class="ltb"><div class="ltl">${x.photo&&src(x.photo)?`<img class="ltp" src="${esc(src(x.photo))}" alt="">`:''}<div class="ltn">${ltAv(x.author,x.name,x.photo_av)}<b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small></div><p>${esc(x.body||'')}</p></div>
     <div class="ltr" role="group" aria-label="リアクション">${cam?`<button id="ltCam" class="cam${mine?.photo?' on':''}" aria-label="${mine?.photo?'自撮りを撮りなおす':'自撮りでリアクション'}">${IC.rxcam}</button>`:''}${Object.entries(RX).map(([k,v])=>`<button data-rk="${k}" aria-pressed="${mine?.kind===k}" class="${mine?.kind===k?'on':''}">${v}${cnt[k]?`<i>${cnt[k]}</i>`:''}</button>`).join('')}</div>
     ${th.reactions.length?`<div class="ltx">${th.reactions.map((r,i)=>`<button data-rv="${i}"><span class="ltxi${r.photo&&src(r.photo)?' ph':''}">${r.photo&&src(r.photo)?`<img src="${esc(src(r.photo))}" alt="自撮り">`:ltAv(r.user_id,r.name,r.photo_av)+`<i>${r.kind?RX[r.kind]||'':''}</i>`}</span><small>${esc(r.user_id===me?'あなた':r.name)}</small></button>`).join('')}</div>`:''}
-    <div class="sec lts">${IC.talk}コメント${th.comments.length?` ${th.comments.length}`:''}</div>
-    ${th.comments.length?th.comments.map(c=>`<div class="ltc">${ltAv(c.user_id,c.name,c.photo_av)}<div><b>${esc(c.user_id===me?'あなた':c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id===me||x.mine?`<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>`:''}</div>`).join(''):'<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}
+    ${!loaded?'':`<div class="sec lts">${IC.talk}コメント${th.comments.length?` ${th.comments.length}`:''}</div>
+    ${th.comments.length?th.comments.map(c=>`<div class="ltc">${ltAv(c.user_id,c.name,c.photo_av)}<div><b>${esc(c.user_id===me?'あなた':c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id===me||x.mine?`<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>`:''}</div>`).join(''):'<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`}
     </div><div class="ltf">${ltAv(me,myProf().name,myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
+    if(ltl){el.querySelector('.ltl').replaceWith(ltl);el.querySelector('.ltb').scrollTop=st}
     const inp=el.querySelector('#ltIn');inp.value=keepV;
     el.querySelector('#ltX').onclick=close;
     el.querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>guardLite(async()=>{const k=b.dataset.rk;await rpc('daily_react',{p_post:x.id,p_kind:mine?.kind===k?null:k});changed=true;await load()}));
@@ -702,14 +760,30 @@ async function openLetter(x,onClose){
     const send=()=>guardLite(async()=>{const v=inp.value.trim();if(!v)return;await rpc('daily_comment',{p_post:x.id,p_body:v});inp.value='';changed=true;await load();const b=el.querySelector('.ltb');b&&(b.scrollTop=b.scrollHeight)},el.querySelector('#ltS'));
     el.querySelector('#ltS').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send()}};
   };
-  const load=async()=>{try{th=await rpc('daily_thread',{p_post:x.id})||th;await sign([...th.comments,...th.reactions].flatMap(c=>[c.photo_av,c.photo]).concat(x.photo_av,myProf().photo))}catch(e){toast(e)}draw()};
-  draw();requestAnimationFrame(()=>el.classList.add('on'));await load();
+  const load=async()=>{try{th=await rpc('daily_thread',{p_post:x.id})||th;await sign([...th.comments,...th.reactions].flatMap(c=>[c.photo_av,c.photo]).concat(x.photo_av,myProf().photo))}catch(e){toast(e)}await opened;if(el._bye)return;const f0=first;loaded=true;const had=new Set([...el.querySelectorAll('.ltc,.ltx>button')].map(e=>e.textContent)),k0=el.querySelector('.ltr .on')?.dataset.rk;draw();
+    arrive([...el.querySelectorAll('.ltc,.ltx>button')].filter(e=>!had.has(e.textContent)));const on=el.querySelector('.ltr .on');if(f0){first=false;arrive(el.querySelectorAll('.lts,.ltb>.empty'))}else if(on&&on.dataset.rk!==k0&&!RM)on.animate([{transform:'scale(1)'},{transform:'scale(1.16)',offset:.4},{transform:'scale(1)'}],{duration:320,easing:'ease-out'})};
+  draw();
+  // 押したカードが、そのまま手紙の紙に広がる。閉じるときは同じカードに戻る（2026-12-23）
+  const opened=(!RM&&card&&card.isConnected?letterMorph(el,card,true):fade(el,0,1).finished.catch(()=>{})).then(()=>{el._open=1});await load();
+}
+async function letterMorph(el,card,open){
+  const p=el.querySelector('.ltl');el.querySelector('.ltb').scrollTop=0;const A=card.getBoundingClientRect(),B=p.getBoundingClientRect(),s=A.width/B.width;
+  const c=card.cloneNode(true);c.removeAttribute('data-lt');c.classList.add('cg');Object.assign(c.style,{left:A.left+'px',top:A.top+'px',width:A.width+'px',height:A.height+'px'});
+  const w=document.createElement('div');w.className='tng op cgw';w.append(c);el.prepend(w);card.style.visibility='hidden';
+  const D=open?440:380,L=[],go=(e,k,q)=>L.push(e.animate(k,{duration:D,easing:EASE,fill:'both',direction:open?'normal':'reverse',...q})),tf=(e,a,b,d,t)=>go(e,open?[{opacity:a},{opacity:b}]:[{opacity:b},{opacity:a}],{duration:t,delay:d,direction:'normal',easing:'ease-out'});
+  const cut=Math.max(0,B.height-A.height/s),ccut=Math.max(0,A.height-B.height*s);
+  go(p,[{transform:`translate(${A.left-B.left}px,${A.top-B.top}px) scale(${s})`,clipPath:`inset(0px 0px ${cut}px 0px round ${18/s}px)`},{transform:'none',clipPath:'inset(0px 0px 0px 0px round 18px)'}]);
+  go(c,[{transform:'none',clipPath:'inset(0px 0px 0px 0px round 18px)'},{transform:`translate(${B.left-A.left}px,${B.top-A.top}px) scale(${1/s})`,clipPath:`inset(0px 0px ${ccut}px 0px round ${18*s}px)`}]);
+  // カードの文字→紙の文字は、紙の地色をはさんで入れかえる
+  tf(p,0,1,open?40:190,open?170:150);const bg=getComputedStyle(el).backgroundColor,bk=[{backgroundColor:'rgba(10,9,9,0)'},{backgroundColor:bg}];go(el,open?bk:bk.reverse(),{duration:open?240:260,delay:open?0:60,easing:'ease-out',direction:'normal'});
+  el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)').forEach(e=>tf(e,0,1,open?170:0,open?240:130));
+  await Promise.race([Promise.all(L.map(x=>x.finished)).catch(()=>{}),wait(700)]);card.style.visibility='';if(open){L.forEach(x=>x.cancel());w.remove()}
 }
 // リアクションを大きく見る。自分の分はここで取り消せる（2026-12-22）
 function ltView(r,del){
   $('#rxs')?.remove();const o=document.createElement('div');o.id='rxs';o.className='top';const my=r.user_id===me,u=r.photo&&src(r.photo);
   o.innerHTML=`<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i><div class="bigc${u?' ph':''}">${u?`<img src="${esc(u)}" alt="自撮り" draggable="false">`:`<span class="em">${RX[r.kind]||''}</span>`}</div><b class="nm">${my?'あなた':esc(r.name)}</b><span class="tm">${r.at?esc(dt(Date.parse(r.at))):''}</span>${my?'<button class="linkb" style="color:var(--red)">取り消す</button>':''}</div>`;
-  const close=()=>o.remove();layer(o,close);document.body.appendChild(o);o.onclick=close;o.querySelector('.sh').onclick=e=>e.stopPropagation();
+  const close=()=>bye(o);layer(o,close);document.body.appendChild(o);o.onclick=close;pull(o,'.sh',close);o.querySelector('.sh').onclick=e=>e.stopPropagation();
   const b=o.querySelector('.linkb');if(b)b.onclick=()=>guardLite(async()=>{await del();close()},b);
 }
 if(location.hostname==='localhost')window.__dbg={openLetter,setRpc:f=>{rpc=f}};
@@ -730,14 +804,14 @@ async function openToday(){if(!approved){location.replace('#start');toast('先�
    $('#tdS').onclick=e=>guardLite(async()=>{const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
      await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});ls.set(dk,'');
      const kb=document.activeElement===$('#tdB');$('#tdB').blur();$('.tdw').classList.add('sealing');await wait(kb?450:320);
-     await loadDays();await sealFx(b,{card:$('#tdCard'),date:dl});toast('連続'+streakN()+'日目');location.hash='home'},e.currentTarget);
+     await loadDays();let moved=false;const under=()=>{if(!moved){moved=true;location.hash='home'}};await sealFx(b,{card:$('#tdCard'),date:dl,under});under();toast('連続'+streakN()+'日目')},e.currentTarget);
   };
-  draw();tabs('');
+  if(shown==='today')draw();else swap(shown==null?null:'up',draw);shown='today';tabs('');
 }
 // あなたの番のノートへ：1冊ならそのノート、2冊以上ならノートのタブ（「あなたの番」がいちばん上に並ぶ）
 async function openWrite(){
   view='write';stopSubs();
-  app.innerHTML='<p class="empty">読みこんでいます…</p>';tabs('');
+  app.innerHTML='<p class="empty ld">読みこんでいます…</p>';tabs('');
   try{await refreshInfo()}catch(e){}
   if(view!=='write')return;
   const gos=Object.keys(info).filter(c=>info[c].go&&!info[c].d.place);
@@ -749,7 +823,10 @@ function heroHtml(){const p=myProf().photo,u=p&&src(p),n=myProf().name||'';const
   <b class="snm">${esc(n)}</b><button class="suid" id="myId"${ids[me]?'':' hidden'}>${ids[me]?'@'+esc(ids[me]):''}</button><button class="sed" id="bId"${ids[me]===''?'':' hidden'}>＋ ユーザーIDを決める</button>
   <p class="sbio" id="myBio"${bios[me]?'':' hidden'}>${esc(bios[me]||'')}</p><button class="sed" id="bBioH"${me in bios&&!bios[me]?'':' hidden'}>＋ ひとこと紹介を書く</button>
   <div class="sct"><span><b>${streakN()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`}
-async function loadMems(){let L=[];try{L=await rpc('my_posts')||[];await sign(L.map(x=>x.photo).filter(Boolean))}catch(e){}
+let memC=null;
+async function loadMems(){if(memC&&memC.me===me)drawMems(memC.L);let L=[];try{L=await rpc('my_posts')||[];await sign(L.map(x=>x.photo).filter(Boolean))}catch(e){if(memC)return}
+  const same=memC&&memC.me===me&&JSON.stringify(memC.L)===JSON.stringify(L)&&$('#mems .book');memC={me,L};if(!same)drawMems(L)}
+function drawMems(L){
   const box=$('#mems');if(!box||view!=='me')return;
   if(!L.length){box.innerHTML='<p class="empty">デイリーレターを書くと、月ごとに1冊の日記帳になっていきます。</p>';return}
   const md=d=>{const [y,m,dd]=String(d).split('-');return `${+m}月${+dd}日`};
@@ -766,7 +843,7 @@ function openMe(){
   if(!myProf().name)return openFirst();
   view='me';stopSubs();
   const draw=()=>{
-    app.innerHTML=`${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty">読みこんでいます…</p></div>`;
+    app.innerHTML=`${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty ld">読みこんでいます…</p></div>`;
     const fill=v=>{const e=$('#myBio'),h=$('#bBioH');if(e){e.textContent=v;e.hidden=!v}if(h)h.hidden=!!v};getBio(me,true).then(fill);
     const fid=()=>{const e=$('#myId'),h=$('#bId');if(e){e.textContent=ids[me]?'@'+ids[me]:'';e.hidden=!ids[me]}if(h)h.hidden=ids[me]!==''};getIds([me],true).then(fid);
     $('#bId').onclick=()=>editId(fid);$('#myId').onclick=async()=>{try{await navigator.clipboard.writeText(ids[me]);toast('IDをコピーしました')}catch(e){}};
@@ -774,7 +851,7 @@ function openMe(){
     rpc('my_follows').then(L=>{const e=$('#mutN');if(e)e.textContent=(L||[]).filter(x=>x.i_follow&&x.follows_me).length}).catch(()=>{});
     loadMems();(Object.keys(info).length?Promise.resolve():refreshInfo()).then(()=>{const e=$('#nbN');if(e)e.textContent=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length}).catch(()=>{});
   };
-  draw();tabs('me');if(!myDays)loadDays().then(()=>{if(view==='me')draw()});
+  draw();tabs('me');if(!myDays)loadDays().then(()=>{const e=$('.sct b');if(view==='me'&&e)e.textContent=streakN()});
 }
 // はじめての人：ペンネームとIDを決める
 function openFirst(){
@@ -926,7 +1003,7 @@ async function loadDiary(code){
 }
 function openDiary(code){
   view='diary';stopSubs();cur={code,d:null,pages:[],writing:false,pi:null};
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="ノートへ">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty">ノートを開いています…</p>`;
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf" aria-label="ノートへ">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ノートを開いています…</p>`;
   tabs('');
   const load=async(first)=>{
     let r;try{r=await loadDiary(code)}catch(e){if(first)app.innerHTML=`<div class="nav"><a class="nbtn l" href="#shelf">${IC.back}</a></div><p class="empty">${esc(NOCONN)}</p>`;return}
@@ -988,11 +1065,10 @@ function rxSheet(b,reload){
     <b class="nm">${isMe?'あなた':esc(nm)}</b><span class="tm">${at?esc(dt(Date.parse(at))):''}</span>
     ${isMe?'<button class="linkb" id="rxDel" style="color:var(--red)">取り消す</button>':''}
     ${all.length>1?`<div class="row2">${all.map((y,i)=>`<button data-i="${i}" class="${i===k?'on':''}" aria-label="${esc(y.dataset.rxinfo.split('|')[3])}">${y.querySelector('.rxi').outerHTML}</button>`).join('')}</div>`:''}</div>`;
-   o.querySelectorAll('[data-i]').forEach(y=>y.onclick=ev=>{ev.stopPropagation();k=+y.dataset.i;show()});
+   o.querySelectorAll('[data-i]').forEach(y=>y.onclick=ev=>{ev.stopPropagation();if(k===+y.dataset.i)return;k=+y.dataset.i;o.classList.add('still');show();arrive(o.querySelectorAll('.bigc,.nm,.tm'))});
    o.querySelector('.sh').onclick=ev=>ev.stopPropagation();
-   $('#rxDel')&&($('#rxDel').onclick=()=>guard(async()=>{o.remove();await rpc(t==='p'?'react_page':'react_lm',t==='p'?{p_page:+id,p_kind:null}:{p_note:id,p_kind:null});await reload()}));};
-  show();document.body.appendChild(o);o.onclick=()=>o.remove();
-  let sy=null;o.addEventListener('touchstart',e=>{sy=e.touches[0].clientY},{passive:true});o.addEventListener('touchend',e=>{if(sy!=null&&e.changedTouches[0].clientY-sy>60)o.remove();sy=null});
+   $('#rxDel')&&($('#rxDel').onclick=()=>guard(async()=>{bye(o);await rpc(t==='p'?'react_page':'react_lm',t==='p'?{p_page:+id,p_kind:null}:{p_note:id,p_kind:null});await reload()}));};
+  const close=()=>bye(o);show();layer(o,close);document.body.appendChild(o);o.onclick=close;pull(o,'.sh',close);
 }
 function bindRx(root,reload){
   root.querySelectorAll('[data-rxadd]').forEach(b=>b.onclick=()=>{const [t,id,ph]=b.dataset.rxadd.split('|');rxAdd(t,id,ph==='1',reload)});
@@ -1020,14 +1096,49 @@ function snapPaper(root){
 function viewPhoto(f){
   const im=f.querySelector('img.bk');if(!im)return;$('#pview')?.remove();
   const v=document.createElement('div');v.id='pview';v.innerHTML=`<img class="${im.classList.contains('ns')?'ns':''}" src="${esc(im.src)}" alt="写真" draggable="false"><button class="nbtn" id="pvx" aria-label="とじる">${IC.close}</button>`;
-  layer(v,()=>v.remove());document.body.appendChild(v);v.onclick=()=>v.remove();
+  // 貼ってある写真が、そのまま手前に大きくなる。閉じると元の場所に戻る（2026-12-23）
+  const b=v.querySelector('img'),mv=open=>{const q=im.getBoundingClientRect(),A={left:q.left+q.width/2-im.offsetWidth/2,top:q.top+q.height/2-im.offsetHeight/2,bottom:q.bottom,width:im.offsetWidth,height:im.offsetHeight},B=b.getBoundingClientRect(),M=new DOMMatrix(getComputedStyle(f).transform),rot=Math.atan2(M.b,M.a)*180/Math.PI;if(!B.width||!A.width||A.bottom<0||A.top>innerHeight)return fade(v,open?0:1,open?1:0,{fill:'both'}).finished;
+    const s=Math.max(A.width/B.width,A.height/B.height),ix=(B.width-A.width/s)/2,iy=(B.height-A.height/s)/2,o={duration:open?400:340,easing:EASE,fill:'both',direction:open?'normal':'reverse'};im.style.visibility='hidden';
+    fade(v.querySelector('#pvx'),0,1,o);v.animate([{backgroundColor:'rgba(0,0,0,0)'},{backgroundColor:'rgba(0,0,0,.92)'}],o);
+    return b.animate([{transform:`translate(${A.left+A.width/2-B.left-B.width/2}px,${A.top+A.height/2-B.top-B.height/2}px) rotate(${rot}deg) scale(${s})`,clipPath:`inset(${iy}px ${ix}px)`},{transform:'translate(0px,0px) rotate(0deg) scale(1)',clipPath:'inset(0px 0px)'}],o).finished};
+  const close=()=>{if(v._bye)return;if(RM||swiped||!im.isConnected){im.style.visibility='';bye(v);return}v._bye=1;v.classList.add('bye');b.getAnimations().forEach(x=>x.cancel());mv(false).catch(()=>{}).then(()=>{im.style.visibility='';v.remove()})};
+  layer(v,close);document.body.appendChild(v);v.onclick=close;if(!RM){v.style.opacity=0;Promise.race([b.decode().catch(()=>{}),wait(400)]).then(()=>{v.style.opacity='';if(!v._bye)mv(true).catch(()=>{})})}
 }
 function openFull(e,d){
   $('#full')?.remove();const o=document.createElement('div');o.id='full';
   o.innerHTML=`<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button><span class="t">${esc(nameOf(e.author,d))}</span><span class="nbtn"></span></div><div class="fbody paper">${entryHtml(e,d)}</div>`;
-  const close=()=>{o.remove();if(view==='diary'&&cur.d)drawDiary()};layer(o,close);document.body.appendChild(o);
-  $('#fx').onclick=close;bindRx(o,()=>{o.remove();cur.reload()});snapPaper(o);o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
+  const close=()=>{if(o._bye)return;bye(o,340);if(view==='diary'&&cur.d)drawDiary()};layer(o,close);document.body.appendChild(o);
+  $('#fx').onclick=close;bindRx(o,()=>{bye(o,340);cur.reload()});snapPaper(o);o.querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
   o.querySelectorAll('.ph[data-pu]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();personSheet(x.dataset.pu,d)});
+}
+/* ページめくり（2026-12-23）：左の背を軸に、紙が1枚めくれる。指で横に動かすと、紙が指についてくる。途中で離せば元に戻る */
+function turnPage(n,drag){
+  const vw=$('#vw');if(!vw||RM){cur.pi=n;drawDiary();return null}
+  $('.pgt')?.remove();const from=cur.pi,fwd=n>from,r=vw.getBoundingClientRect(),st=vw.scrollTop;
+  const copy=v=>{const c=v.cloneNode(true);c.removeAttribute('id');c.className='pgv';c.style.cssText='';return c};
+  const old=copy(vw);cur.pi=n;drawDiary();const v2=$('#vw');if(!v2)return null;const neu=copy(v2),r2=v2.getBoundingClientRect();
+  if(drag){cur.pi=from;drawDiary();$('#vw').scrollTop=st}
+  const L=document.createElement('div');L.className='pgt';L.setAttribute('aria-hidden','true');Object.assign(L.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+  L.innerHTML='<div class="un"><i></i></div><div class="ov"><div class="fr"><i></i></div><div class="bk"></div></div>';
+  const un=L.querySelector('.un'),ov=L.querySelector('.ov'),fr=L.querySelector('.fr'),us=un.querySelector('i'),fs=fr.querySelector('i');
+  un.prepend(fwd?neu:old);fr.prepend(fwd?old:neu);document.body.append(L);old.scrollTop=st;
+  let p=0;const set=v=>{p=v;const k=fwd?v:1-v,h=Math.sin(Math.PI*k);ov.style.transform=`rotateY(${-180*k}deg)`;ov.style.opacity=k>.86?Math.max(0,(1-k)/.14):1;fs.style.opacity=.34*Math.min(1,k*2);us.style.opacity=.42*(1-k)*(k>0?1:0)+.12*h};
+  const run=(to,ms,ease)=>new Promise(res=>{const a=p,t0=performance.now();const f=now=>{if(!L.isConnected)return res(false);const u=Math.min(1,Math.max(0,(now-t0)/ms));set(a+(to-a)*ease(u));u<1?requestAnimationFrame(f):res(true)};requestAnimationFrame(f)});
+  const commit=async(ms,ease)=>{if(drag){cur.pi=n;drawDiary()}const v=$('#vw'),h=v?v.getBoundingClientRect().height:r2.height;if(Math.abs(h-r.height)>1)L.animate([{height:r.height+'px'},{height:h+'px'}],{duration:ms,easing:'ease-in-out',fill:'both'});if(await run(1,ms,ease))L.remove()};
+  set(0);
+  if(!drag){try{sfxPage()}catch(e){}commit(620,u=>u*u*u*(10-15*u+6*u*u))}
+  const out=u=>1-Math.pow(1-u,3);
+  return {set,commit:()=>{try{sfxPage()}catch(e){}return commit(220+300*(1-p),out)},cancel:async()=>{if(await run(0,160+200*p,out))L.remove()}};
+}
+function turnTouch(vw,pi,len){
+  let x0,y0,t0,st=null,T=null,d=0;
+  vw.addEventListener('touchstart',e=>{const t=e.touches[0];st=e.touches.length>1||t.clientX<24||$('.pgt')?'no':null;x0=t.clientX;y0=t.clientY;t0=performance.now();T=null;d=0},{passive:true});
+  vw.addEventListener('touchmove',e=>{if(st==='no')return;const t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+    if(!st){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;const n=pi+(dx<0?1:-1);if(Math.abs(dx)<Math.abs(dy)*1.2||n<0||n>=len||cur.pi!==pi){st='no';return}
+      st='on';d=dx<0?-1:1;x0=t.clientX;t0=performance.now();if(RM){turnPage(n);st='no';return}T=turnPage(n,true);if(!T)st='no';return}
+    if(e.cancelable)e.preventDefault();T.set(Math.min(.98,Math.max(0,dx*d/(innerWidth*.8))));T.v=dx*d},{passive:false});
+  const end=ok=>()=>{if(st!=='on'||!T)return;const v=T.v||0;ok&&(v>innerWidth*.28||v>16&&v/(performance.now()-t0)>.35)?T.commit():T.cancel();T=null;st='no'};
+  vw.addEventListener('touchend',end(true));vw.addEventListener('touchcancel',end(false));
 }
 function drawDiary(){
   if(cur.writing||view!=='diary'||!cur.d)return;
@@ -1074,11 +1185,13 @@ function drawDiary(){
    :`${st.k==='wait'&&d.mode!=='random'?'':'<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock?`<div class="dock">${dock}</div>`:''}`}
    ${st.k==='transit'&&!st.mine&&last?`<p class="empty">あと${esc(left(last.deliverAt-now))}で届きます。</p>`:''}`;
   app.classList.remove('sent');app.classList.toggle('fit',!!page);
-  const goP=i=>{const n=Math.max(0,Math.min(i,sheets.length-1));if(n===cur.pi)return;const d=n>cur.pi?'n':'p';cur.pi=n;drawDiary();const v=$('#vw');if(v){v.classList.add('sl-'+d)}};
-  const openP=n=>{const o=ls.get('opened-'+code,{});o[n]=1;ls.set('opened-'+code,o);if(info[code])info[code].unread=false;const fromE=cu;drawDiary();openNoteFx(n,fromE?fromE.author:null,d).catch(()=>{const c=$('#vw .paper');if(c)c.style.visibility=''})};
+  const goP=i=>{const n=Math.max(0,Math.min(i,sheets.length-1));if(n!==cur.pi)turnPage(n)};
+  const openP=n=>{const o=ls.get('opened-'+code,{});o[n]=1;ls.set('opened-'+code,o);if(info[code])info[code].unread=false;const fromE=cu,v0=$('#vw');let hold=null;
+    if(!RM&&v0){const q=v0.getBoundingClientRect();hold=v0.cloneNode(true);hold.removeAttribute('id');hold.className='pgv hold';Object.assign(hold.style,{left:q.left+'px',top:q.top+'px',width:q.width+'px',height:q.height+'px'});document.body.append(hold)}
+    drawDiary();const rel=()=>{if(hold){hold.remove();hold=null}};openNoteFx(n,fromE?fromE.author:null,d,rel).catch(()=>{const c=$('#vw .paper');if(c)c.style.visibility=''}).finally(rel)};
   $('#pv')&&($('#pv').onclick=()=>goP(pi-1));$('#nx')&&($('#nx').onclick=()=>goP(pi+1));
   app.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>goP(+x.dataset.go));
-  const vw=$('#vw');if(vw){let sx=null;vw.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});vw.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50)goP(pi+(dx<0?1:-1))})}
+  const vw=$('#vw');if(vw)turnTouch(vw,pi,sheets.length);
   const link=`${APP_URL}#d-${code}`;
   $('#sh')&&($('#sh').onclick=async()=>{const t=`Duariで交換日記しよう！\n${link}\n（開いて「参加する」を押してね。合言葉：${code}）`;try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e?.name==='AbortError')return}try{await navigator.clipboard.writeText(t);toast('案内文をコピーしました。LINEなどに貼って送ってください')}catch(e){explain(esc(t).replace(/\n/g,'<br>'))}});
   $('#bHere')&&($('#bHere').onclick=e=>enterPlace(e.currentTarget));
@@ -1090,6 +1203,7 @@ function drawDiary(){
   const clampN=cs&&cs.es.length>2?2:4;
   app.querySelectorAll('#vw .ent[data-en] .ptx').forEach(x=>{x.style.setProperty('--cl',clampN);x.classList.add('clamp');if(x.scrollHeight>x.clientHeight+4){x.classList.add('more');x.onclick=()=>{const e=cs.es.find(v=>String(v.n)===x.closest('.ent').dataset.en);if(e)openFull(e,d)}}else x.classList.remove('clamp')});
   snapPaper(app);
+  if(cu)loadFxNote().catch(()=>{});
   $('#more')&&($('#more').onclick=()=>moreMenu(st,cs?cs.es.filter(e=>!unread(e)&&e.author!==me).slice(-1)[0]:null));
   clearTimeout(tick);
   const nt=[...pages.map(p=>p.deliverAt||0),d.place&&!cur.admin?(d.hereUntil||0):0].filter(t=>t>now).sort((a,b)=>a-b)[0];
@@ -1112,14 +1226,14 @@ function tzPicker(){
   o.innerHTML=`<div class="fnav"><button class="nbtn l" id="tzx" aria-label="とじる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
    <input type="search" id="tzq" placeholder="国や都市の名前でさがす" aria-label="国や都市の名前でさがす" autocomplete="off">
    <div class="tzl" id="tzl"></div>`;
-  layer(o,()=>o.remove());document.body.appendChild(o);
+  const close=()=>bye(o,340);layer(o,close);document.body.appendChild(o);
   const draw=()=>{const q=($('#tzq').value||'').trim().toLowerCase();
     const hit=x=>!q||x.name.toLowerCase().includes(q)||x.tz.toLowerCase().replace(/_/g,' ').includes(q);
     const t=top.filter(hit),r=all.filter(x=>hit(x)&&!seen.has(x.tz));
     $('#tzl').innerHTML=(t.length?`<div class="sec">メンバーとこの端末</div><div class="grp">${t.map(row).join('')}</div>`:'')+(r.length?`<div class="sec">国と都市</div><div class="grp">${r.map(row).join('')}</div>`:'')+(!t.length&&!r.length?'<p class="empty">見つかりませんでした</p>':'');
-    $('#tzl').querySelectorAll('[data-tz]').forEach(b=>b.onclick=()=>{const tz=b.dataset.tz,cc=b.dataset.cc||null;if(tz===now){o.remove();return}
-      guard(async()=>{await rpc('set_diary_tz',{p_diary:d.id,p_tz:tz,p_cc:cc});o.remove();toast(`日付の基準を ${flag(cc)} ${tzName(tz)} にしました`);cur.reload()})});};
-  $('#tzq').oninput=draw;$('#tzx').onclick=()=>o.remove();draw();
+    $('#tzl').querySelectorAll('[data-tz]').forEach(b=>b.onclick=()=>{const tz=b.dataset.tz,cc=b.dataset.cc||null;if(tz===now){close();return}
+      guard(async()=>{await rpc('set_diary_tz',{p_diary:d.id,p_tz:tz,p_cc:cc});close();toast(`日付の基準を ${flag(cc)} ${tzName(tz)} にしました`);cur.reload()})});};
+  $('#tzq').oninput=draw;$('#tzx').onclick=close;draw();
 }
 async function followSheet(uid,name,extra=[]){
   let f;try{f=await rpc('follow_state',{p_user:uid})}catch(e){toast(e);return}
@@ -1131,7 +1245,7 @@ async function followSheet(uid,name,extra=[]){
 }
 async function openFollows(){
   view='follows';stopSubs();
-  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">フォロー</span><span class="nbtn"></span></div><div id="fl"><p class="empty">読みこんでいます…</p></div>`;tabs('me');
+  app.innerHTML=`<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">フォロー</span><span class="nbtn"></span></div><div id="fl"><p class="empty ld">読みこんでいます…</p></div>`;tabs('me');
   let L=[];try{L=await rpc('my_follows')||[];if(!Object.keys(info).length)await refreshInfo()}catch(e){}
   await sign(L.map(x=>x.photo));const box=$('#fl');if(!box||view!=='follows')return;
   let lab=x=>x.i_follow&&x.follows_me?(x.restricted?'おたがい・制限中':'おたがい'):x.i_follow?'フォロー中':'フォローされています';
@@ -1152,7 +1266,7 @@ async function openFollows(){
   if(!S.length||view!=='follows')return;
   const sv=x=>`${x.via&&x.via.length?esc(x.via.join('、'))+(x.mutual>x.via.length?` ほか${x.mutual-x.via.length}人`:'')+'さんの友だち':''}`;
   box.insertAdjacentHTML('afterbegin',`<div class="sec">おすすめ<span style="float:right;font-weight:400;color:var(--sub)">友だちの友だち</span></div><div class="grp" id="sgl">${S.map(x=>`<div class="nr" data-sg="${esc(x.id)}"><span class="av" style="--c:${COLORS[hue(x.id)%COLORS.length]}">${esc(x.name.slice(0,1))}</span><div class="nm"><div><b>${esc(x.name)}</b></div><div class="sub">${sv(x)}</div></div><button class="btn sml" data-sf="${esc(x.id)}" data-sn="${esc(x.name)}" style="width:auto;flex:none;padding:6px 14px">フォロー</button><button class="nbtn" data-sx="${esc(x.id)}" aria-label="おすすめから消す" style="color:var(--sub)">${IC.close}</button></div>`).join('')}</div>`);
-  const drop=id=>{const r=box.querySelector(`[data-sg="${CSS.escape(id)}"]`);r&&r.remove();if(!box.querySelector('[data-sg]')){const g=$('#sgl');g&&g.previousElementSibling&&g.previousElementSibling.remove();g&&g.remove()}};
+  const drop=id=>{const r=box.querySelector(`[data-sg="${CSS.escape(id)}"]`);if(!r)return;shrinkOut(r,()=>{r.remove();if(!box.querySelector('[data-sg]')){const g=$('#sgl');g&&g.previousElementSibling&&g.previousElementSibling.remove();g&&g.remove()}})};
   box.querySelectorAll('[data-sf]').forEach(b=>b.onclick=e=>guardLite(async()=>{await rpc('follow_user',{p_user:b.dataset.sf,p_on:true});toast(`${b.dataset.sn}さんをフォローしました。相手もフォローすると友だちになります`);drop(b.dataset.sf)},e.currentTarget));
   box.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>guardLite(async()=>{await rpc('hide_suggestion',{p_user:b.dataset.sx});drop(b.dataset.sx)}));
 }
@@ -1214,8 +1328,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('#dlgOpts [data-c
 async function nextVolume(){const r=await rpc('next_volume',{p_diary:cur.d.id,p_offset:TEST?TOFF:0});go(r.code)}
 
 /* ---------- write ---------- */
-function startWriting(){
-  const {code,pages,d}=cur;if(!isHere(d)){enterPlace();return}cur.writing=true;app.classList.remove('fit');
+function startWriting(){if(!isHere(cur.d)){enterPlace();return}loadFxNote().catch(()=>{});swap('paper',drawWriting)}
+function drawWriting(){
+  const {code,pages,d}=cur;cur.writing=true;app.classList.remove('fit');
   const today=dayOf(d,pages,bymd(d));const key='draft-'+code;let wx=ls.get('wx-'+code+'-'+ymd(),'');
   app.innerHTML=`<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
    <div class="page paper wpaper"><div class="ph"><span class="pd">${esc(jd(bymd(d)))}</span><span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX).map(([k,v])=>`<button type="button" data-wx="${k}" aria-pressed="${wx===k}" aria-label="${v[0]}">${v[1]}</button>`).join('')}</span><span class="sp"></span><span id="cnt" style="font-weight:400;color:var(--sub)"></span></div>
@@ -1236,7 +1351,7 @@ function startWriting(){
   {const c=$('.wpaper'),y=$('#phb'),g=28,safe=parseFloat(getComputedStyle(app).paddingBottom)||0;const over=c.getBoundingClientRect().bottom+scrollY+y.offsetHeight+24+safe-innerHeight;const n=Math.max(6,Math.min(15,Math.floor((ta.offsetHeight-over)/g)));ta.style.minHeight=ta.style.height=n*g+'px'}
   const upd=()=>{$('#cnt').textContent=`${ta.value.length}/${LIMIT}`;ls.set(key,ta.value)};upd();ta.addEventListener('input',upd);ta.focus();
   app.querySelectorAll('[data-wx]').forEach(b=>b.onclick=()=>{wx=wx===b.dataset.wx?'':b.dataset.wx;ls.set('wx-'+code+'-'+ymd(),wx);app.querySelectorAll('[data-wx]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.wx===wx))});
-  $('#wc').onclick=()=>{cur.writing=false;drawDiary()};
+  $('#wc').onclick=()=>{cur.writing=false;swap('paper',drawDiary)};
   const send=async e=>{
     const text=ta.value.trim();if(!text)return toast('なにか書いてから届けましょう');
     if(!await ask(`<b>この日記を届けますか？</b>${d.mode==='random'?'相手':'このノートの人'}にだけ${d.delivery==='slow'?'、8時間後に':'、すぐに'}届きます。届けた日記は書き直せません。`,'届ける'))return;
@@ -1244,7 +1359,10 @@ function startWriting(){
       let photo=null;if(cur.ph&&cur.ph.back){toast('写真を送っています…');photo=await upload(`pages/${cur.d.id}/${me}`,cur.ph.back)}
       const T=TEST&&cur.d.test;
       await rpc('write_page',{p_diary:cur.d.id,p_body:text.slice(0,LIMIT),p_weather:wx||null,p_topic:$('#ut')?.checked?topicFor(code,today):null,p_photo:photo,p_tz:myTz||null,p_cc:myCc||null,p_as:T?($('#asw')?.value||null):null,p_offset:TEST?TOFF:0});
-      ls.set(key,'');cur.ph=null;cur.writing=false;cur.pi=null;app.classList.add('sent');await noteFx(text,{d:cur.d,writer:T?($('#asw')?.value||me):me,pages:cur.pages});await cur.reload();
+      ls.set(key,'');cur.ph=null;app.classList.add('sent');
+      // 演出の幕がかかっているあいだに、下の画面を新しいページにしておく（幕が上がったとき、書く画面に戻って見えないように）
+      let under=null;const next=()=>under||(cur.writing=false,cur.pi=null,under=cur.reload());
+      await noteFx(text,{d:cur.d,writer:T?($('#asw')?.value||me):me,pages:cur.pages,under:next});await next();
     },e?.currentTarget);
   };
   $('#ws').onclick=send;
@@ -1252,7 +1370,6 @@ function startWriting(){
 
 
 /* ---------- 演出 ---------- */
-const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
 let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797886683').catch(e=>{fx3d=null;throw e}));
@@ -1295,7 +1412,7 @@ async function sealFx3d(M,text,o={}){
   d.onpointerdown=d.onpointerup=d.onpointercancel=d.onpointerleave=null;
   try{hap(3)}catch(_){}d.classList.remove('ask');d.classList.add('sealed');await play(0,380);d.classList.add('lift');await wait(380);
   // 封をした手紙を、上へ送り出す
-  d.classList.add('send');await wait(620);d.classList.add('done');await wait(1300);d.classList.add('out');await wait(520);S.dispose();d.remove()}
+  d.classList.add('send');await wait(620);d.classList.add('done');await wait(1300);d.classList.add('out');await wait(260);o.under&&o.under();await wait(260);S.dispose();d.remove()}
 async function sealFxCss(text){
   const LW=Math.min(innerWidth*.7,260),LH=Math.round(LW*1.32),h=LH/3,t=esc(text.slice(0,200));
   const tx=o=>`<div class="tx" style="top:${-o}px;height:${LH}px"><span class="dt">${new Date().getMonth()+1}月${new Date().getDate()}日</span><p>${t}</p></div>`;
@@ -1319,7 +1436,7 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1797885310').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1798012800').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1340,6 +1457,8 @@ function notePageCanvas(M,card,{gutter='left',head=null,lines=null,font=null}={}
     lines.slice(0,max).forEach((l,i)=>x.fillText(l,pl,top+i*g+rb-3));}
   const im=card.querySelector('#phx img');if(im&&im.complete&&imgSafe(im)){const q=im.getBoundingClientRect();try{x.drawImage(im,q.left-r.left,q.top-r.top,q.width,q.height)}catch(e){}}
   x.restore();return c}
+// 3D の本は左のページまで写る。画面の紙と入れかわる瞬間は紙の形に切りぬき、本が離れる（近づく）につれて広げる（しぼる）。t は動きの時刻
+function pageClip(cv,r,W,H,rad,t){const u=Math.min(1,Math.max(0,(t-30)/260)),k=1-u*u*(3-2*u);cv.style.clipPath=k?`inset(${r.top*k}px ${(W-r.right)*k}px ${(H-r.bottom)*k}px ${r.left*k}px round ${rad*k}px)`:''}
 async function noteFx3d(M,card,text,o){
   const W=innerWidth,H=innerHeight,r=card.getBoundingClientRect(),d=o.d;
   const F=letterFonts(card);const lines=F?F.lines:[text];
@@ -1356,9 +1475,9 @@ async function noteFx3d(M,card,text,o){
   const tv=f.querySelector(`.nfv[data-id="${CSS.escape(next)}"]`);let target=null;if(tv){const q=tv.getBoundingClientRect();target={x:q.left+q.width/2,y:q.top+q.height/2-8}}
   let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:r,right,left:lc,target})}catch(e){f.remove();throw e}
   const wv=f.querySelector(`.nfv[data-id="${CSS.escape(o.writer)}"]`);let hit=false;
-  S.stateAt(0);card.style.visibility='hidden';
-  f.classList.add('on');
-  await S.run(t=>{{const A=Math.min(1,Math.max(0,t/300));f.style.background=`radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`}f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-700)/400)));if(t>740&&!hit){hit=true;try{sfxPatan()}catch(e){}}});
+  await Promise.race([S.ready,wait(500)]);S.stateAt(0);card.style.visibility='hidden';
+  f.classList.add('on');const rad=parseFloat(getComputedStyle(card).borderTopRightRadius)||0;pageClip(S.canvas,r,W,H,rad,0);await wait(40); // 3Dの1枚目が画面に出てから動きはじめる
+  await S.run(t=>{pageClip(S.canvas,r,W,H,rad,t);{const A=Math.min(1,Math.max(0,t/300));f.style.background=`radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`}f.style.setProperty('--ua',Math.min(1,Math.max(0,(t-700)/400)));if(t>740&&!hit){hit=true;try{sfxPatan()}catch(e){}}});
   // 閉じた本がそのまま、光の筋を引いて次の人のアイコンへ一気に飛ぶ
   const bx=S.bookBox(),cv=S.canvas;
   if(target){const cx=bx.x+bx.w/2,cy=bx.y+bx.h/2,dx=target.x-cx,dy=target.y-cy,L=Math.hypot(dx,dy);
@@ -1366,7 +1485,7 @@ async function noteFx3d(M,card,text,o){
     cv.style.transformOrigin=`${cx}px ${cy}px`;cv.classList.add('fly');await wait(20);st.classList.add('go');
     cv.style.transition='transform .52s cubic-bezier(.7,0,.25,1),opacity .16s .4s';cv.style.transform=`translate(${dx}px,${dy}px) scale(.1) rotate(10deg)`;cv.style.opacity='0'}
   await wait(500);if(tv){wv&&wv.classList.remove('on');tv.classList.add('on','got')}f.classList.add('done');
-  await wait(850);f.classList.add('out');await wait(380);S.dispose();f.remove();card.style.visibility=''}
+  if(o.under)await Promise.all([wait(850),Promise.race([o.under(),wait(4000)])]);else await wait(850);f.classList.add('out');await wait(380);S.dispose();f.remove();card.style.visibility=''}
 // 届いたノートをひらく（2026-12-21）：書き終えたときの逆。黒い本が届いて、横たわり、ひらいて、しおりが上がり、ページに近づく
 // よその場所の写真をそのまま描くと、canvas が「汚れて」3D のページが真っ黒になる（iPhoneで確認）。描いてよい写真か先に確かめる
 function imgSafe(im){try{const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.drawImage(im,0,0,1,1);x.getImageData(0,0,1,1);return true}catch(e){return false}}
@@ -1385,7 +1504,7 @@ async function paintCard(M,card,gutter){
     const clip=pe.closest('.ptx')?.getBoundingClientRect();x.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;x.fillStyle=st.color;const v=nd.nodeValue;
     for(let i=0;i<v.length;i++){if(v[i]===' '||v[i]==='\n')continue;rg.setStart(nd,i);rg.setEnd(nd,i+1);const q=rg.getClientRects()[0];if(!q||!q.width)continue;if(clip&&q.bottom>clip.bottom+1)continue;x.fillText(v[i],q.left-r.left,q.top-r.top+q.height/2+.5)}}
   x.restore();return c}
-async function openNoteFx(n,from,d){
+async function openNoteFx(n,from,d,covered){
   const card=$('#vw .paper');if(RM||!card)return;
   let M;try{M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 0})])}catch(e){return}
   const W=innerWidth,H=innerHeight;let r=card.getBoundingClientRect();
@@ -1402,19 +1521,20 @@ async function openNoteFx(n,from,d){
   const nm=from?(from===me?'あなた':nameOf(from,d)+'さん'):'';
   const f=fxLayer(`<div class="stg3"></div><p class="fxt fxtop">${nm?`<b>${esc(nm)}から届きました</b>`:''}</p>`,'fxnote fxopen');
   let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:rr,right,left:lc,shine:false})}catch(e){f.remove();return}
-  card.style.visibility='hidden';f.style.background='radial-gradient(120% 70% at 50% 40%,#34261e,#0a0909 62%)';S.canvas.style.opacity='0';
+  f.style.background='radial-gradient(120% 70% at 50% 40%,#34261e,#0a0909 62%)';S.canvas.style.opacity='0';fade(f,0,1,{duration:320}).finished.catch(()=>{}).then(()=>{card.style.visibility='hidden';covered&&covered()});
   S.stateAt(S.END);const bx=S.bookBox(),cv=S.canvas;cv.style.transformOrigin=`${bx.x+bx.w/2}px ${bx.y+bx.h/2}px`;
   cv.style.transition='none';cv.style.transform=`translate(0,${-(bx.y+bx.h)}px) scale(.25) rotate(-12deg)`;
+  await Promise.race([S.ready,wait(600)]);S.stateAt(S.END); // 表紙の輪が読みこまれてから見せる
   // 本が手前にそっと置かれる（下からすべりこんで止まる。はねたり光ったりはしない）
   cv.style.transition='none';cv.style.transform=`translate(0,${H-bx.y+20}px)`;
   await wait(30);f.classList.add('done');cv.style.transition='transform .6s cubic-bezier(.2,.7,.25,1),opacity .2s';cv.style.opacity='1';cv.style.transform='none';
   await wait(560);try{sfxPatan()}catch(e){}
   await wait(220);cv.style.transition='none';
   // 書き終えたときの動きを逆に再生：本がひらき、相手のページへだんだん近づいて、そのまま読む画面に戻る
-  const T0=performance.now(),END=S.END,P1=END-380,DV=900;let opened=false;
+  const T0=performance.now(),END=S.END,P1=END-380,DV=900,rad=parseFloat(getComputedStyle(vw||card).borderTopRightRadius)||0;let opened=false;
   await new Promise(res=>{const tick=()=>{const t=performance.now()-T0;let tt;
     if(t<P1)tt=END-t;else{const u=Math.min(1,(t-P1)/DV);tt=380*(1-(u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2))}
-    S.stateAt(tt);if(!opened&&tt<780){opened=true;try{sfxPage()}catch(e){}}
+    S.stateAt(tt);pageClip(cv,rr,W,H,rad,tt);if(!opened&&tt<780){opened=true;try{sfxPage()}catch(e){}}
     if(tt<300)f.classList.remove('done');
     if(tt<260){const A=Math.max(0,tt-10)/250;f.style.background=`radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`}
     tt>0?requestAnimationFrame(tick):res()};requestAnimationFrame(tick)});
@@ -1436,15 +1556,15 @@ async function openBook(btn,items,label,md){
     <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}ページ書きました。</p></div></div>${leaves}</div>
     <div class="rdi" style="top:${Y+H+18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx" aria-label="閉じる">${IC.close}</button>`,'fxbook');
   img.style.visibility='hidden';const fly=d.querySelector('.fly'),rd=d.querySelector('.rd'),lf=[...rd.querySelectorAll('.lf:not(.end)')];
-  let at=0;const lab=()=>{const e=d.querySelector('#rdN');if(e)e.innerHTML=at===0?esc(label):at>n?'おしまい':`${at} / ${n}`};
+  let at=0,closing=false;const lab=()=>{const e=d.querySelector('#rdN');if(e)e.innerHTML=at===0?esc(label):at>n?'おしまい':`${at} / ${n}`};
   const turn=k=>{const e=lf[k];clearTimeout(e._t);e.style.zIndex=200+k;e.style.setProperty('--o',k);e.classList.add('turned')};
   const back=k=>{const e=lf[k];e.style.zIndex=400+k;e.classList.remove('turned');e._t=setTimeout(()=>{e.style.zIndex=n+2-k},720)};
-  const next=()=>{if(at>n)return;turn(at);at++;lab();try{hap(1)}catch(e){}};
-  const prev=()=>{if(at<=0)return;at--;back(at);lab();try{hap(1)}catch(e){}};
+  const next=()=>{if(at>n||closing)return;turn(at);at++;lab();try{hap(1)}catch(e){}};
+  const prev=()=>{if(at<=0||closing)return;at--;back(at);lab();try{hap(1)}catch(e){}};
   const ap=$('#app');ap&&ap.classList.add('recede');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));d.classList.add('dim','go');fly.style.transform='none';
   await wait(RM?0:560);d.classList.add('flat');rd.classList.add('slide');rd.style.left=X+'px';lab();next();
   let sx=null;rd.onpointerdown=e=>{sx=e.clientX};rd.onpointerup=e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(dx<-30)next();else if(dx>30)prev();else (e.clientX-X>W*.25?next:prev)()};
-  const close=async()=>{lf.forEach((e,k)=>{e.classList.add('nt');e.classList.remove('turned');e.style.zIndex=n+2-k});rd.classList.remove('slide');rd.style.left=X0+'px';at=0;
+  const close=async()=>{if(closing)return;closing=true;d.classList.add('shut');if(at>0&&!RM){lf.forEach(e=>{clearTimeout(e._t);e.classList.remove('turned')});rd.style.left=X0+'px';await wait(330);lf.forEach((e,k)=>{e.style.zIndex=n+2-k});await wait(400)}lf.forEach((e,k)=>{e.classList.add('nt');e.classList.remove('turned');e.style.zIndex=n+2-k});rd.classList.remove('slide');rd.style.left=X0+'px';at=0;
     await wait(RM?0:60);d.classList.remove('flat');await wait(RM?0:120);const r2=img.getBoundingClientRect();d.classList.remove('go');fly.style.transform=`translate(${r2.left-X0}px,${r2.top-Y}px) scale(${r2.width/W},${r2.height/H})`;d.classList.remove('dim');ap&&ap.classList.remove('recede');await wait(RM?0:560);img.style.visibility='';d.remove()};
   d.querySelector('.bkx').onclick=close;d.onclick=e=>{if(e.target===d)close()};
 }
@@ -1550,7 +1670,7 @@ const AIC=(()=>{const w=d=>`<svg viewBox="0 0 24 24" width="26" height="26" fill
 const ACT_L={close:'ノートを閉じた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した',bio_clear:'ひとこと紹介を消した'};
 let admSec='';
 function admShell(title,inner){
-  app.innerHTML=`<div class="nav">${admSec?`<a class="nbtn l" href="#admin" aria-label="もどる">${IC.back}</a>`:''}<span class="t">${esc(title)}</span>${admSec?'<span class="nbtn"></span>':''}</div><div id="adm">${inner||'<p class="empty">読みこんでいます…</p>'}</div>`;
+  app.innerHTML=`<div class="nav">${admSec?`<a class="nbtn l" href="#admin" aria-label="もどる">${IC.back}</a>`:''}<span class="t">${esc(title)}</span>${admSec?'<span class="nbtn"></span>':''}</div><div id="adm">${inner||'<p class="empty ld">読みこんでいます…</p>'}</div>`;
 }
 const admAct=async(fn,msg)=>{try{await fn();if(msg)toast(msg);if(view==='admin')openAdmin(admSec)}catch(e){console.error(e);toast(typeof e==='string'?e:'できませんでした')}};
 async function openAdmin(sec){
@@ -1706,17 +1826,21 @@ async function admExport(){
 }
 
 /* ---------- routing ---------- */
-let navBack=false;
-document.addEventListener('click',e=>{if(e.target.closest('.nbtn.l'))navBack=true},true);
+// いま画面に出ているものと、次に出すものの深さで、動く向きを決める（2026-12-23）
+let shown=null;
+const depth=h=>/^(account|stranger|admin-.+)$/.test(h)?2:/^(d-|lm-|news|asks|start|settings|follows|admin|today)/.test(h)?1:0;
 function route(){
-  const dir=navBack?'back':'fwd';navBack=false;
-  app.classList.remove('in-fwd','in-back','fit','sent');$('#full')?.remove();void app.offsetWidth;app.classList.add('in-'+dir);
-  route0();
+  const h=location.hash.slice(1),a=shown,b=h||'home';
+  if(swapEnd)swapEnd();
+  // 「書く」は、手紙を読みこんでから自分で画面を出す（openToday）
+  if(b==='today'&&ready&&me){route0();return}
+  const kind=a==null||a===b?null:a==='today'?($('.tdw.sealing')?'fade':'down'):depth(b)>depth(a)?'push':depth(b)<depth(a)?'pop':'fade';
+  shown=b;swap(kind,()=>{app.classList.remove('fit','sent');$('#full')?.remove();route0(a===b)});
 }
-function route0(){
+function route0(same){
   const h=location.hash.slice(1);const m=h.match(/^d-([A-Za-z0-9]{6})$/);
   if(/access_token=|error_description=/.test(h))return;
-  window.scrollTo(0,0);
+  if(!same)window.scrollTo(0,0);
   if(ready&&me&&!myProf().name&&h!=='me'){if(m)ls.set('after',h);location.hash='me';return}
   if(m&&ready&&me)return openDiary(m[1].toUpperCase());
   const lm=h.match(/^lm-([0-9a-f-]{36})$/);if(lm&&ready&&me)return openLandmark(lm[1]);
@@ -1738,6 +1862,7 @@ function route0(){
 }
 window.addEventListener('hashchange',route);
 ['contextmenu','dragstart','selectstart'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target&&e.target.classList&&e.target.classList.contains('ns'))e.preventDefault()}));
+pull($('#sheet'),'.sheet',()=>$('#sheet').classList.remove('on'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sheet').classList.remove('on')}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!ready)return;if(view==='shelf')refreshInfo().then(drawShelf).catch(()=>{});else if(view==='diary'&&!cur.writing&&cur.reload)cur.reload()});
 openHome();
