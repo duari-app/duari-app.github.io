@@ -62,7 +62,7 @@ const IC={
  starOn:'<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>',
  chev:'<svg viewBox="0 0 8 14" width="8" height="14"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
-const SPLASH_T0=performance.now();function hideSplash(){const e=document.getElementById('splash');if(!e||e._h)return;e._h=1;setTimeout(()=>{e.classList.add('out');setTimeout(()=>e.remove(),700)},Math.max(0,1400-(performance.now()-SPLASH_T0)))}setTimeout(hideSplash,7000);
+const hideSplash=()=>window.hideSplash&&window.hideSplash(); // 起動画面の動きは index.html の #splash のすぐ下
 const logo=`<span class="logo"><img class="lgm" src="mark.png" alt=""><span class="lgt">Duari</span></span>`;
 
 const CFG=window.DUARI_CONFIG||{};
