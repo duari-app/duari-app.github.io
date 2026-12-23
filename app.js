@@ -97,6 +97,8 @@ async function sign(paths){
   try{const {data}=await sb.storage.from('photos').createSignedUrls(need,3600*6);(data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl})}catch(e){console.warn(e)}
 }
 const src=p=>urls[p]||'';
+// 端末に残した写真（sw.js）を消す。ログアウトのとき
+const forgetPhotos=async()=>{try{await caches.delete('duari-photos')}catch(e){}};
 async function upload(dir,blob){const path=`${dir}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',upsert:false});if(error){console.error(error);throw '写真を送れませんでした'}urls[path]=URL.createObjectURL(blob);return path}
 function mapD(r){
   const ms=[...(r.diary_members||[])].sort((a,b)=>a.pos-b.pos);
@@ -313,12 +315,14 @@ async function ageGate(){let ok=await rpc('my_age_ok');
 async function randomMatch(){if(!await ageGate())return;if(!approved){explain(INVITE_ONLY);return}const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
 
 /* ---------- shelf ---------- */
+// いちばん新しいページの見出しだけを読む（2026-12-22）。サーバーにまだ無いときは、前の読み方にもどす
+const lastPages=ids=>rpc('page_last',{p_ids:ids}).catch(()=>rpc('page_heads',{p_ids:ids}));
 async function refreshInfo(){
   const mine=await q(sb.from('diary_members').select('diary_id').eq('user_id',me));
   const ids=mine.map(x=>x.diary_id);
   const next={};
   if(ids.length){
-    const [ds,heads]=await Promise.all([q(sb.from('diaries').select(DSEL).in('id',ids)),rpc('page_heads',{p_ids:ids})]);
+    const [ds,heads]=await Promise.all([q(sb.from('diaries').select(DSEL).in('id',ids)),lastPages(ids)]);
     const lastBy={};(heads||[]).forEach(h=>{const p=mapP(h);if(!lastBy[h.diary_id]||lastBy[h.diary_id].n<p.n)lastBy[h.diary_id]=p});
     let pls=[];try{pls=await q(sb.from('diary_places').select('diary_id,name,lat,lng,radius_m').in('diary_id',ids))}catch(e){}
     for(const r of ds){const d=mapD(r);const pl=pls.find(x=>x.diary_id===d.id);if(pl)d.place={name:pl.name,lat:pl.lat,lng:pl.lng,radius:pl.radius_m};const last=lastBy[d.id]||null;next[d.code]={d,last,st:state(d,last?[last]:[])}}
@@ -406,7 +410,7 @@ async function openHome(){
       el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}};
     $('#hm').querySelectorAll('[data-lt]').forEach(bind);
     $('#hm').querySelectorAll('.tne:not(.go)').forEach(e=>e.onclick=()=>toast(e.closest('#tnToday')?(tw?'20:00にひらきます':'今日のデイリーレターを書くと、読めます'):'書かなかった日の手紙は、ひらけません'));
-    clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1200)}},1000);
+    clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1000+Math.random()*2500)/* 全員が同じ瞬間に読みに行かないよう、少しずらす（2026-12-22） */}},1000);
     [...tn,...ln].filter(x=>sealed(x)&&x.photo&&src(x.photo)).slice(0,8).forEach(x=>{new Image().src=src(x.photo)});
     tabs('home')};
   draw();
@@ -484,7 +488,7 @@ async function loadPois(){
   if(!lmap)return;
   if(poiEls){drawPois();return}
   if(poiBusy)return;poiBusy=true;mapHint('読みこみ中…');
-  try{const rows=await rpc('poi_all',{});poiEls=(rows||[]).map(r=>({type:'wd',id:r[0],lat:+r[2],lon:+r[3],tags:{name:r[1]}}))}
+  try{const old=ls.get('poi',null);let rows=old&&old.t>_realNow()-3*864e5&&old.t<=_realNow()?old.rows:null;if(!rows){rows=await rpc('poi_all',{});if(rows&&rows.length)ls.set('poi',{t:_realNow(),rows})}poiEls=(rows||[]).map(r=>({type:'wd',id:r[0],lat:+r[2],lon:+r[3],tags:{name:r[1]}}))}
   catch(e){poiBusy=false;const h=$('#pmh');if(h){h.innerHTML='駅や名所の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}return}
   poiBusy=false;if(lmap)drawPois();
 }
@@ -907,11 +911,11 @@ function openAccount(){
     $('#pick').onclick=()=>has?sheet([{label:'写真を変える',go:pick},{label:'写真を外す',red:true,go:()=>guardLite(async()=>{await saveMe({photo:null});toast('写真を外しました');draw()})}]):pick();
     $('#aNm').onclick=async()=>{let v='';if(!await ask('<b>ペンネーム</b>ノートの相手と、みんなの日記で見えます。','保存する',{opts:`<input type="text" id="pnE" maxlength="16" autocomplete="off" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}">`,check:()=>{v=$('#pnE').value.trim().slice(0,16);if(!v)toast('ペンネームを書いてください');return !!v}}))return;guardLite(async()=>{await saveMe({name:v});toast('ペンネームを変えました');draw()})};
     $('#aId').onclick=()=>editId(draw);$('#aBio').onclick=()=>editBio(draw);
-    $('#bOut').onclick=async()=>{if(!await ask('<b>ログアウトしますか？</b>別のアカウントにも、ここから切りかえられます。','ログアウト',{red:true}))return;ls.set('hadAcct',1);try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
+    $('#bOut').onclick=async()=>{if(!await ask('<b>ログアウトしますか？</b>別のアカウントにも、ここから切りかえられます。','ログアウト',{red:true}))return;ls.set('hadAcct',1);await forgetPhotos();try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
     // 自分でアカウントを消す（2026-12-22 ユーザー「1 日記は残す」）：ノートの日記は「退会した人」の名前で残り、ほかは消える
     $('#bDel')&&($('#bDel').onclick=async()=>{if(!await ask('<b>アカウントを消しますか？</b>ノートに書いた日記は「退会した人」の名前で残ります（写真は外れます）。グループからはぬけ、2人や知らない人とのノートは終わりになります。デイリーレター、みんなの日記、フォロー、写真、紹介、ペンネームは消えます。','つぎへ',{red:true}))return;
      if(!await ask('<b>本当に消しますか？</b>元には戻せません。同じメールアドレスで、あとから新しくアカウントをつくることはできます。','アカウントを消す',{red:true}))return;
-     guardLite(async()=>{await rpc('delete_my_account');await explain('<b>アカウントを消しました</b>今までありがとうございました。');try{Object.keys(localStorage).filter(k=>k.startsWith('duari:')).forEach(k=>localStorage.removeItem(k))}catch(e){}try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)})});
+     guardLite(async()=>{await rpc('delete_my_account');await explain('<b>アカウントを消しました</b>今までありがとうございました。');try{Object.keys(localStorage).filter(k=>k.startsWith('duari:')).forEach(k=>localStorage.removeItem(k))}catch(e){}await forgetPhotos();try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)})});
     $('#bAdm')&&($('#bAdm').onclick=async()=>{const L=noAdminYet?'管理人の合言葉':'管理人の招待の合言葉';let v='';if(!await ask(`<b>${L}</b>管理人になると、ノートの中身や通報を読んだり、利用を止めたりできるようになります。`,'管理人になる',{opts:`<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`,check:()=>{v=$('#adS').value.trim();if(!v)toast('合言葉を入れてください');return !!v}}))return;guardLite(async()=>{await rpc('claim_admin',{p_secret:v});isOwner=true;approved=true;noAdminYet=false;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}toast('管理人になりました');location.hash='admin'})});
   };
   draw();tabs('me');Promise.all([getIds([me],true),getBio(me,true)]).then(draw);
@@ -1436,7 +1440,7 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1798012800').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1798012960').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
@@ -1803,12 +1807,12 @@ async function admNews(){
 async function admPois(){
   $('#adm').innerHTML=`<div class="card"><div class="joinrow"><input type="search" id="poQ" placeholder="名前" aria-label="名前"><button class="btn sml" id="poS">さがす</button></div><div class="row" style="gap:8px"><button class="btn sub" id="poAdd" style="flex:1">地図に足す</button></div></div><div class="grp" id="poL"></div>`;
   const find=async()=>{const t=$('#poQ').value.trim();if(!t)return;const r=await rpc('admin_poi_find',{p_q:t});$('#poL').innerHTML=r.map(x=>`<div class="ai"><div class="h"><b>${esc(x.name)}</b><span class="pill">${{station:'駅',univ:'大学',spot:'名所'}[x.kind]||esc(x.kind)}</span></div><div class="row"><button data-pd="${esc(x.id)}" data-pn="${esc(x.name)}" style="color:#d70015">地図から消す</button></div></div>`).join('')||'<p class="empty">地図にはありません。「地図に足す」で足せます。</p>';
-    app.querySelectorAll('[data-pd]').forEach(b=>b.onclick=async()=>{if(await ask(`<b>${esc(b.dataset.pn)} を地図から消しますか？</b>書かれた日記は消えません。`,'消す',{red:true})){try{await rpc('admin_poi_del',{p_id:b.dataset.pd});poiEls=null;toast('消しました');find()}catch(e){toast(typeof e==='string'?e:'できませんでした')}}})};
+    app.querySelectorAll('[data-pd]').forEach(b=>b.onclick=async()=>{if(await ask(`<b>${esc(b.dataset.pn)} を地図から消しますか？</b>書かれた日記は消えません。`,'消す',{red:true})){try{await rpc('admin_poi_del',{p_id:b.dataset.pd});poiEls=null;ls.set('poi',null);toast('消しました');find()}catch(e){toast(typeof e==='string'?e:'できませんでした')}}})};
   $('#poS').onclick=e=>guardLite(find,e.currentTarget);
   $('#poAdd').onclick=e=>guardLite(async()=>{const t=$('#poQ').value.trim();if(!t)throw '名前を入れてください';const c=await choosePlace(t);if(!c)return;
     const kind=/駅$/.test(t)?'station':/大学/.test(t)?'univ':'spot';
     if(!await ask(`<b>「${esc(t)}」を地図に足しますか？</b>選んだ場所に印が出ます。`,'足す'))return;
-    await rpc('admin_poi_add',{p_name:t,p_lat:c.lat,p_lng:c.lng,p_kind:kind});poiEls=null;toast('地図に足しました');find()},e.currentTarget);
+    await rpc('admin_poi_add',{p_name:t,p_lat:c.lat,p_lng:c.lng,p_kind:kind});poiEls=null;ls.set('poi',null);toast('地図に足しました');find()},e.currentTarget);
 }
 async function admMaint(){
   const r=await sb.from('app_settings').select('value').eq('key','maintenance').maybeSingle();const v=r.data?.value||{};
@@ -1983,7 +1987,7 @@ else if(location.hash==='#guidedone')history.replaceState(null,'',location.pathn
     if(!session||session.user?.is_anonymous){hideSplash();session=await authGate(session)}
     user=session.user;me=user.id;acctOK=true;
   }catch(e){console.error(e);failMsg=NOCONN+'（ログインできませんでした）';route();hideSplash();return}
-  sb.auth.onAuthStateChange((ev,s)=>{if(s?.user){user=s.user;if(s.user.id!==me)location.reload()}else if(ev==='SIGNED_OUT'&&me){location.replace(location.pathname)}});
+  sb.auth.onAuthStateChange((ev,s)=>{if(s?.user){user=s.user;if(s.user.id!==me)location.reload()}else if(ev==='SIGNED_OUT'&&me){forgetPhotos().finally(()=>location.replace(location.pathname))}});
   if(/access_token=|error_description=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
   try{
     const [stt,bn]=await Promise.all([rpc('my_status'),sb.from('bans').select('*').eq('user_id',me).maybeSingle()]);
