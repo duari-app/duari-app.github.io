@@ -630,15 +630,22 @@ h1.big{font-size:32px}
 .fx.fx3.out .stg3,.fx.fx3.out .wxb3{transform:translateY(-40px) scale(.9);opacity:0;transition:transform .45s,opacity .45s}
 
 /* 起動画面（2026-12-18） */
-#splash{position:fixed;inset:0;z-index:1000;background:#0b0b0c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .6s ease,transform .6s ease}
-#splash img{width:132px;height:132px;object-fit:contain;animation:spIn .9s cubic-bezier(.2,.8,.2,1) both,spBr 2.6s 1s ease-in-out infinite}
-#splash b{font-size:30px;font-weight:900;letter-spacing:.02em;color:#fff;margin-top:6px;animation:spUp .7s .25s both}
-#splash span{font-size:14px;color:rgba(255,255,255,.62);letter-spacing:.12em;animation:spUp .7s .45s both}
-#splash.out{opacity:0;transform:scale(1.04);pointer-events:none}
-@keyframes spIn{from{opacity:0;transform:scale(.82) rotate(-8deg)}to{opacity:1;transform:none}}
-@keyframes spUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes spBr{50%{transform:scale(1.035)}}
-@media (prefers-reduced-motion:reduce){#splash *{animation:none!important}}
+#splash{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden}
+#splash .bg{position:absolute;inset:0;background:#0b0b0c}
+#splash .rg{position:relative;width:132px;height:132px;will-change:transform}
+#splash .rg img{width:100%;height:100%;object-fit:contain;opacity:0}
+#splash .rg canvas{position:absolute;left:50%;top:50%;pointer-events:none}
+#splash b{position:relative;font-size:30px;font-weight:800;letter-spacing:-.03em;color:var(--ink);margin-top:6px;white-space:nowrap;will-change:transform}
+#splash b i{font-style:normal;opacity:0}
+#splash .tg{position:relative;font-size:14px;color:rgba(255,255,255,.62);letter-spacing:.12em;opacity:0}
+#splash.txt b i{animation:spL .5s calc(var(--i)*.07s) ease-out both}
+#splash.txt .tg{animation:spL .6s .4s ease-out both}
+#splash.still .rg img,#splash.still b i,#splash.still .tg{opacity:1;animation:none}
+#splash.still .rg canvas{display:none}
+#splash.fin .rg img{opacity:0}#splash.fin b i,#splash.fin .tg{opacity:1;animation:none}
+#splash.out{pointer-events:none}
+html.spfly .logo>*,html.spfly #gate .gm,html.spfly #gate h1{opacity:0!important}
+@keyframes spL{from{opacity:0}to{opacity:1}}
 
 /* デイリーレター：便せんを真ん中に（2026-12-18） */
 .tdw{display:flex;flex-direction:column;min-height:calc(100dvh - 20px)}
@@ -1001,7 +1008,139 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 </head>
 <body>
 <div id="edge" aria-hidden="true"></div>
-<div id="splash" aria-hidden="true"><img src="mark.png" alt=""><b>Duari</b><span>書くまで、ひらかない。</span></div>
+<div id="splash" aria-hidden="true"><div class="bg"></div><div class="rg"><img src="mark.png" alt=""></div><b><i style="--i:0">D</i><i style="--i:1">u</i><i style="--i:2">a</i><i style="--i:3">r</i><i style="--i:4">i</i></b><span class="tg">書くまで、ひらかない。</span></div>
+<script>
+// 起動画面の輪：紅白の棒が巻いて、端どうしがつながり、ロゴの輪になる（2026-12-23）
+// 重い読みこみの間もなめらかに動くよう、できる端末では別の働き手（Worker）で描く。形と光はアイコンの輪と同じ数値。
+function ringGL(cv,D,ENV,post){
+  const g=cv.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true});if(!g)throw 0;
+  const VS=`precision highp float;attribute vec2 q;uniform float K,C,J,A,W;uniform mat3 M;uniform float asp,Z;varying vec3 P,N;varying float F,S;
+const float PI=3.14159265,R=1.55;
+vec3 at(float s,float a){float th=K*s*PI,Rk=R/K,h=sin(th*.5),u=PI+s*PI,t=PI*.75+s*PI*W+J;
+ float sc=1.,e=1.-abs(s);if(C>.0005&&e<C){float k=1.-e/C;sc=sqrt(max(0.,1.-k*k));}
+ float c=cos(a),n=sin(a),r=pow(pow(abs(c),4.5)+pow(abs(n),4.5),-1./4.5)*.5*sc,x=c*r,y=n*r,xx=x*cos(t)-y*sin(t),yy=x*sin(t)+y*cos(t);
+ float kp=K*PI,sh=R-Rk*(1.-sin(kp)/kp);
+ vec2 o=-vec2(cos(th),sin(th));
+ return vec3(vec2(-R+2.*Rk*h*h+sh,-Rk*sin(th))-o*xx,yy);}
+void main(){float s=q.x,a=q.y;vec3 p=at(s,a);float ds=s>0.?-.004:.004,da=.01;
+ vec3 n=cross(at(s,a+da)-at(s,a-da),(at(s+ds,a)-p)*sign(ds));
+ if(C>.0005&&1.-abs(s)<.0045)n=vec3(sin(K*s*PI),-cos(K*s*PI),0.)*sign(s);
+ P=M*p;N=M*n;F=a;S=s;vec4 v=vec4(P,1.);v.z-=Z;
+ gl_Position=vec4(v.x*A/asp,v.y*A,v.z*-1.01-.2,-v.z);}`;
+  const FS=`precision highp float;varying vec3 P,N;varying float F,S;uniform sampler2D E1,E2;uniform float Z,L,G,X;
+const float PI=3.14159265;
+float d3(float x){return x*x*x*64.;}
+vec2 uv(vec3 d){return vec2(atan(d.z,d.x)/(2.*PI),acos(clamp(d.y,-1.,1.))/PI);}
+vec2 ab(float r,float v){vec4 k=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a=min(k.x*k.x,exp2(-9.28*v))*k.x+k.y;return vec2(-1.04,1.04)*a+k.zw;}
+float gg(float a,vec3 n,vec3 v,vec3 l){vec3 h=normalize(v+l);float nh=max(dot(n,h),0.),nl=max(dot(n,l),0.),nv=max(dot(n,v),.001),a2=a*a,dn=nh*nh*(a2-1.)+1.;
+ float f=.04+.96*pow(1.-max(dot(v,h),0.),5.);return a2/(PI*dn*dn)*.5/(nl*sqrt(a2+(1.-a2)*nv*nv)+nv*sqrt(a2+(1.-a2)*nl*nl)+1e-4)*f;}
+vec3 aces(vec3 c){c*=1./.6;c=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*c;
+ c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);
+ return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);}
+void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n;float nv=max(dot(n,v),0.);
+ // 4つの面に紅白を交互。つなぎ目の色は、つながったあとでにじむ
+ float e=max(fwidth(F),.004),w=.5+.5*clamp(sin(2.*(F+PI/4.)-PI)/(2.*e),-1.,1.);
+ float k=G>0.?clamp(1.-(1.-S)*PI/G,0.,1.):0.;k=k*k*(3.-2.*k);w=mix(w,1.-w,k);
+ vec3 c=mix(vec3(.18,.005,.016),vec3(1.,.975,.965),w),r=reflect(-v,n),l=normalize(vec3(-3.,4.,5.));
+ float nl=max(dot(n,l),0.),kl=3.1,en=.72;vec4 t=texture2D(E2,uv(r));vec2 b1=ab(.28,nv),b2=ab(.1,nv);
+ float fc=.04+.96*pow(1.-nv,5.);
+ vec3 o=c*(d3(texture2D(E2,uv(n)).a)*en+nl*kl/PI)+d3(t.r)*en*(.04*b1.x+b1.y)+gg(.0784,n,v,l)*nl*kl;
+ o=o*(1.-fc)+d3(texture2D(E1,uv(r)).r)*en*(.04*b2.x+b2.y)+gg(.012,n,v,l)*nl*kl;
+ // 左から右へ、明かりがつく
+ float m=smoothstep(0.,1.,(L-P.x)/2.6);o*=m*m;
+ o=aces(o);o=mix(o*12.92,1.055*pow(max(o,1e-5),vec3(1./2.4))-.055,step(.0031308,o));
+ gl_FragColor=vec4(o,min(1.,m*5.));}`;
+  g.getExtension('OES_standard_derivatives');
+  const pr=g.createProgram();for(const [t,s] of [[g.VERTEX_SHADER,VS],[g.FRAGMENT_SHADER,'#extension GL_OES_standard_derivatives:enable\n'+FS]]){const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);g.attachShader(pr,o)}
+  g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw 0;g.useProgram(pr);
+  const U=n=>g.getUniformLocation(pr,n),u={};for(const n of ['K','W','C','J','A','M','asp','Z','L','G','E1','E2'])u[n]=U(n);
+  // 形：長さ方向は両端を細かく
+  const NU=260,NV=72,v=[],ix=[];
+  for(let i=0;i<=NU;i++){let s=i/NU*2-1;s=Math.sign(s)*(1-Math.pow(1-Math.abs(s),1.35));for(let j=0;j<=NV;j++)v.push(s,j/NV*Math.PI*2)}
+  for(let i=0;i<NU;i++)for(let j=0;j<NV;j++){const a=i*(NV+1)+j,b=a+NV+1;ix.push(a,b,a+1,b,b+1,a+1)}
+  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(v),g.STATIC_DRAW);
+  g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(ix),g.STATIC_DRAW);
+  const q=g.getAttribLocation(pr,'q');g.enableVertexAttribArray(q);g.vertexAttribPointer(q,2,g.FLOAT,false,0,0);
+  const raw=Uint8Array.from(atob(ENV),c=>c.charCodeAt(0));
+  const tex=(i,f,w,h,d)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,g.createTexture());g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texImage2D(g.TEXTURE_2D,0,f,w,h,0,f,g.UNSIGNED_BYTE,d);for(const [k,x] of [[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.REPEAT],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,x)};
+  tex(0,g.LUMINANCE,128,64,raw.subarray(0,8192));tex(1,g.LUMINANCE_ALPHA,32,16,raw.subarray(8192));
+  g.uniform1i(u.E1,0);g.uniform1i(u.E2,1);g.enable(g.DEPTH_TEST);g.viewport(0,0,cv.width,cv.height);
+  // 見える大きさ：アイコンと同じ遠近（カメラの距離10.5）で、輪の1辺が D.ring
+  const f=1/Math.tan(15*Math.PI/180);g.uniform1f(u.A,f*D.ring/D.h);g.uniform1f(u.asp,D.w/D.h);g.uniform1f(u.Z,10.5);
+  const cl=x=>Math.min(1,Math.max(0,x)),sm=x=>x*x*(3-2*x),seg=(t,a,b)=>cl((t-a)/(b-a));
+  // 回る速さは「縮むほど速く、つながったあとは止まっていく」。先に積み重ねておく
+  const T1=D.t1,T2=D.t2,curl=t=>{const x=seg(t,.12,T1);return x*x*x*(x*(6*x-15)+10)};
+  const spin=[0];for(let i=1;i<=400;i++){const t=i/400*T2,k=curl(t),I=1-.7*k,brk=1-seg(t,T1-.1,T2);spin.push(spin[i-1]+seg(t,.1,.75)/I*brk*brk)}
+  const spn=t=>{const x=cl(t/T2)*400,i=Math.min(399,x|0);return (spin[i]+(spin[i+1]-spin[i])*(x-i))/spin[400]};
+  function draw(t,turn){
+    const k=Math.max(.002,curl(t)),join=seg(t,T1-.12,T1+.1),a=t-T1,wob=a>0?Math.exp(-5.5*a)*Math.sin(a*13)*.07*cl((T2+.7-t)/.4):0;
+    const s=spn(t),tl=sm(seg(t,.2,T2)),idle=t>T2?Math.sin((t-T2)*1.1)*.035*cl((t-T2)/1.2)*D.idle:0;
+    const rx=-.25-.7*tl+wob+idle,ry=-.12+.27*tl-idle*.8,rz=.35-(Math.PI*2.5-.35)*(1-s)+(turn||0);
+    const cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
+    // three.js の回転順 XYZ と同じ（列ごと）
+    g.uniformMatrix3fv(u.M,false,[cy*cz,cx*sz+sx*cz*sy,sx*sz-cx*cz*sy,-cy*sz,cx*cz-sx*sz*sy,sx*cz+cx*sz*sy,sy,-sx*cy,cx*cy]);
+    g.uniform1f(u.K,k);g.uniform1f(u.C,.1*(1-sm(join)));g.uniform1f(u.J,-1.5*(1-sm(seg(t,0,T2))));g.uniform1f(u.W,.75*sm(seg(t,.1,T1)));
+    g.uniform1f(u.L,-4.6+13*(1-Math.pow(1-seg(t,0,.8),1.6)));g.uniform1f(u.G,sm(seg(t,T1,T1+.5)));
+    g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.drawElements(g.TRIANGLES,ix.length,g.UNSIGNED_SHORT,0)}
+  const raf=typeof requestAnimationFrame==='function'?requestAnimationFrame.bind(self):f=>setTimeout(()=>f(performance.now()),16);
+  let t=D.from,last=0,tn=-1,dead=false,step=1;
+  const loop=n=>{if(dead)return;const d=last?Math.min(.1,(n-last)/1000):0;last=n;t+=d;let r=0;if(tn>=0){tn=Math.min(1,tn+d/.6);r=Math.PI*2*(tn<.5?4*tn*tn*tn:1-Math.pow(2-2*tn,3)/2);D.idle=1-tn}draw(t,r);
+    // 文字を出すとき(2)・飛んでよいとき(3)を、輪の時計で知らせる（遅い端末でも順番がずれない）
+    if(step<2&&t>=1.05){step=2;post(2)}if(step<3&&t>=2.15){step=3;post(3)}raf(loop)};
+  draw(t,0);post(1);raf(loop);
+  return {go(){tn=0},end(){dead=true;const x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()},draw};
+}
+(function(){
+  const ENV='zs7Ozs7Ozs7Pz8/Pz8/Pz8/Pz8/Pz8/Pzs7Ozs7Ozs7Ozs7Ozs7Ozs/Pz8/Pz8/Pz8/Pz8/Pz8/Ozs7Ozs7Ozs7Ozs7Ozs7Oz8/Pz8/Pz8/Pz8/Pz8/Pz87Ozs7Ozs7Ozs7Ozs7Ozs7Pz8/Pz8/Pz8/Pz8/Pz8/Pzs7Ozs7Ozs56enp6enp6ent7e3t7e3t7e3t7e3t7e3t6enp6enp6enp6enp6enp6ent7e3t7e3t7e3t7e3t6enp6enp6enl5eXl5enp6enp6enp6e3t7e3t7e3t6enp6enp6enp6enp6enp6enp6enp6e3t7e3t7e3t7e3t7e3t6enp6enp6ellZWVpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWllZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZT09PT1BQUFBQUFBQUFBQUFBQUFBQUFBPT09PT09PT09PT09PT09PT09PT09PTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk1NTU1NTU1NTU1NTU1NTU1NTU1NTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5PT09PT09PT09PT09PT09PT09KSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSklJSUlJSUlJSUlJSUlJSUhISEhISEhISEhISEhISEhISEhHR0dHR0dHR0dHR0dHR0dHR0dHR0dISEhISEhISEhISEhISEhISEhISElJSUlJSUlJSUlJSUlJSUlKSkpKSkVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRERERERERERERERERENDQ0NDQ0NDQ0NDQ0NDQ0NDQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NEREREREREREREREREREVFRUVFRUVFQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAPz8/Pz8/Pz8/Pz8/Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj09PT09PT09PT09PT0+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pz8/Pz8/Pz8/Pz8/Pz8/QEBAQEBAQEBAQEA8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw8PDw7Ozs7Ozs7Ozs7Ozs7Ozo6Ojo6Ojo6Ojo6Ojk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTo6Ojo6Ojo6Ojo6Ojo6Ojo6Ojo7Ozs7Ozs7Ozs7Ozs7PDc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3NzY2NjY2NjY2NTU1NTU1NTU1NTU1NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDU1NTU1NTY2NjY2NjY2NjY2NjU1NTU1NTY2NjY2NjY2NjY2Nzc3Nzc3NDQzMzMzMzMyMjIyMjIyMjIyMjIyMjIyMzMzMzMzNDMzMzMzMzIyMjIxMTExMTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLy8vLy8vLy8vLy8wMDAxMTIzNDQ1NjY2NjY2NjU0NDMyMjIxMTExMTExMTExMTIyMjIzMzMzMzQ1NTQ0MzIxMC8vLi4uLS0tLS0tLi4uLzAwMTIzNDQ1NTU1NDMzMjEwLy4tLSwsLCwsKysrKysrLCwsLCwtLS0tLS0tLSwsLCwsLCwrKysrKysrLC0uLzEzNDY3OTo6Ozs7Ozs6Ojg3NjQyMS8uLS0sLCwtLS0uLi8wMTIzMzQ1NTo6OTk4NjUzMS8tKyopKSkpKSoqLC0vMjM1Nzg5Ojo6Ojo5OTc2NDMxLywrKSgoJycnJycoKCkqKissLS4vLy8vLy8uLi0tLCsrKikoKCcnKCkrLTAyNTc5Ojw9Pj9AQEBAQD8+PTw6ODY0MS8sKikpKCkqKy0vMTM1Njg5OTo6Pz8+PTw7OTc1MzAuKygmJSUnKSsuMTM2ODo7PD0+Pz8/Pz49PDo5NzUyMC0qJyUkIyMkJScoKiwuLzAxMjIzMzMzMzIyMjIyMTAuLCknJiYoKi0wMzY4Ojw+P0BBQkNDRERDQ0JBQD48Ojg1Mi8sKScnKCotMDM1Nzk7PD4+Pz9EQ0JBPz48Ojg2NDEuKygmJigrLjE0Nzk7PT5AQUJCQ0NCQkE/Pjw6ODYzMC0qJyQiIyUnKi0vMTIzNDU1NjY2NjY2Njc4Ojw/Pjs2MCsoKCotMDM2ODo8PkBBQkNERUVGRkZGRUVDQT89Ozg1Mi8rKSkrLjE0Njk7Pj9BQkNEREpIRkRCQD49Ozg2MzAtKigoKy4xNDc5Oz0/QUNERUZHR0ZFRENBPz06ODUzMC0pJiQlKCwwMzU2Nzc3Nzg4ODg4ODk5Oj5GU2FiWEo9My0rLS8yNTc6PD4/QUJDREVFRkdISUpLSkhFQkA9Ojc0MS4rKy0wMzY5PD9CRUdJSktLXFdPSERCQD48Ojc1Mi8sKiotMDM2ODo9P0FDRUdKS01NTEtJRkRBPjw6NzQxLispJyktMzk+QUE/PDo6OTk5Ojo6Ojo9Q1N3oaiSbEw6MC4uMTM2ODo8Pj9AQkNDREVGSEtSW19cVk9HQj47ODUyLy0tLzI1ODxARkxSV1pdXl6HfGFORkJAPjw6ODUzMC0rKy4xNDY5Oz0/QkVJTlNYW1xbWFNNSENAPTo4NTIvLSoqLTM9S1liX1BEPjs6Ojo6Ojo6Oz1CUnWhta6AUzwxLi8xMzY4Ojw9PkBBQkJDREVIT2KBi4l+aFBEPzs4NjMwLi4wMzY5PkVTZ3Z+hIeJiZiLaVBGQj89Ozo4NTMwLiwsLjE0Njk7PUBDR05ccH6EhYN9cV5PRkE9Ojg1MjAtKysvOUtrk6iZaUxAPDo6Ojk5OTk6Oz5FU2V0d2FHNy8uLzEzNTc5Ozw9Pj9AQUFCQ0ZNYoSSlZB1U0Q+Ozg1MzAuLjAzNjo/SWCElJmbnJybmIxoT0VAPjw6OTc1MzAuLCwuMTM2ODo9P0NJVW+gvcTFw72oeFhJQj06NzUyMC0rKzA7UX+3wqduTUA7Ojk5OTk4ODg5OjxAREhHQDgwLCwuMDI0Njg5Ozw9Pj4/QEBBQ0dQXWdtb2BLQTw5NzUyMC4uMDI2OT9JYoiYnJydnJuJfl5KQj48Ozk4NjQyMC0rKy4wMzU3OTs+QkpYeK/P1dfW0buDXUtCPTk2NDEvLSsqLjhKbZSSeVlFPTo4ODg4Nzc3NzY2Nzc4ODYzLywqKy0vMTM1Njg5Ojs8PD09Pj8/QUNHSUtKRkE9Ojg2MzEvLS0vMjQ4PUZdgpCRkI6Ni1tWS0I+PDo5NzY0MzEvLCsrLS8yNDY4Oj1BSVh4stHY2dnUvoRdSkE7ODUzMC4rKSkrMjxKVVVNRD05ODg4ODg3NjU1NDQ0MzMxMC4rKSgpKy4wMjM1Njc4OTo6Ozs8PD09Pj8/Pz89Ozk4NjQyMC4sLC4wMzY5QE1iaGZjYV9eRUI/PTs5ODc2NDMxMC4sKistLzEzNTY4Oz9HVnax0djZ2NS+gltIPzo2NDEvLSooJygsMTc7PDs6OTg5OTk5OTYzMzMzMjExMC4tKykmJigqLC4wMjM0NTY3ODg5OTk6Ojo6Ozs6Ojk4NzU0MjAuLCsrLC8xMzY6PkRHSEhHR0Y8Ozo5ODc2NTQyMTAvLi0tLjAxMjQ1Njc5PUNRca7N09TU0Lp9VkQ8NzQyLy0rKSYlJigsLzEzNTc4ODg4ODg3MzAxMTEwLy4tLCopJyUkJigrLS4wMTIzNDU2Njc3Nzc4ODg4ODc3NjU0MzIwLy0rKSkrLS8xMzU4Ojs8PT09PTc3NjY1NDQzMjEvLi4xMjMzNDQ1NTU2NTY6P0pjlrC1tra1pG5NPjg0MjAuKyknJSMjJigqLC4yNTU2NjY2NjUxLi8vLy4tLCsqKCclIyIkJykrLS4vMTEyMzQ0NDU1NTU1NTU1NTQ0MzIxMC4tKyknJykrLS8wMjQ1Njc3ODg4NDQ0MzMyMTEwLy0sLTEyMzMzNDQ0NDQzNDY6QU5gbHBycnBmUUA3MjAuLSsqJyUjISEjJScpKy8yMzQ0NDQ0My8sLS0tLCsqKSgmJSMhISMlKCkrLC4vLzAxMTIyMzMzMzMzMzMzMjIxMC8uLSspJyYmJykrLS4vMTIzMzQ0NDQyMTExMDAvLi4tLCsrLzEyMjIyMjIzMjExMzY6P0VLTU5NSkU9NjIuLCsqKSglIyEfHyEjJScpLTAxMjIyMjIyLiorKysqKSgnJiQjIR8fISQnKSorLC0tLi8vLzAwMTExMTExMTAwLy8uLSwrKSclJCQlJykrLC0uLzAxMTEyMi8vLy8uLi0sKysqKSkuMDAxMTExMTEwLy8wMjQ3OTw9Pj05NjMwLiwqKSgnJiMhHx0dHyEjJCYqLi8wMDAxMTAsKSkpKSgnJiUkIiEfHR0gJikqKiorKysrLCwsLC0tLS4vLy8vLi4tLSwrKiknJSMiIiMlJygqKywtLi4vLy8vLS0tLCwsKyopKCcnJywuLy8vLy8vLy8tLC0uMDEzNDU1NDAuLSwrKikoJyUjIR8dGhocHiAiJCksLi4vLy8vLionJycnJiUkIyIgHx0bGx8lKSkqKioqKioqKioqKisrLC0tLS0sLCsrKikoJyUjISAgISMlJigpKisrLCwtLS0rKysqKikpKCcmJSUmKy0tLi4uLi4uLSsqKywtLS4vLy8uKyopKSgoJyclIyEfHRsYGBocHiAiJyssLS0tLS0tKSUlJSQkIyIhIB4cGxkaHSUoKSkpKSkpKSkpKSkpKSkqKysrKyoqKSkoJyYlIyEfHh4fISMkJicoKCkqKiorKykpKSgoJycmJSQjIyQpLCwsLS0tLS0sKSgoKSoqKyssLCsoJycnJyYmJSQiHx0bGRYWGBocHiAlKSorKywsLCsoIyMjIiIhIB8dHBoYFxgcJCcoKCgoKCgoKCgoKCgoKCkpKSkpKSgnJyYlJCMhHx0cGx0fISIjJSYmJygoKCkpJycnJiYmJSQjIyIhIigqKysrKysrKyonJiYnJygoKSkpKCYlJSUmJSUkIyAeHBkXFRUWGBocHiMoKSkqKioqKiYhISEgHx8eHRwaGBcVFhsjJycoKCgoKCgoKCgoKCgoKCgnJycnJiYlJCMiIR8eHBoaGx0fICIjJCQlJiYmJyclJSUlJCQjIyIhICAhJykqKioqKioqKSUkJCUmJiYmJyYmJCQkJCUkJCQiHx0bGRcVFRYYGRsdIiYoKCgoKCgoJSEgHx4dHRwbGhkYFhYWGiImJycnJycnJycnJycnJycnJiYmJiUlJCMiICAfHh0cGhobHR4fICEiIyQkJSUlJSUlJSUlJCQjIyIiISInKSkpKSoqKiopJSQlJSUmJiYmJiUkIyMkJCQkIyIgHx4dHBsbGxwdHR8iJicnJiUlJSUkIyIeHBwcHB0dHBwbGxsdIyYmJycnJycnJycnJyYmJiYmJiYlJSUkIx8bHiAgHx8fHx8gICAhIiMjJCQlJSUlKysrKioqKioqKioqKioqKioqKiorKyoqKisrKysrKysrKSUkIyQkJCQkJScoKCgoJycnJycoKCkpKSglJCQkJCMjIh4cHB0gJScnJycnJyYmJiYmJiYmJiYmJiYmJiYnKCkqKioqKikoIhodICAgICAgICEjJykpKSoqKioqKisyMjIyMjIyMjIyMjExMDAwMDAvMDExMTEyMjIyMjIyMjEwKygmJSYmJiYpLzAxMTAwMDAwMDAwMDAwLiclJCQkIyMiHx4fIicuLy8wMDAvLyonJycmJicnJycnJycnJygrMDAxMTExMC8nHB0gICAgICAhISUuMDExMTExMTExMTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTUzMi8tLi4vMDE0NDU1NTQ0NDQ0NDQ0NDQyKicmJSUkJCMhIictMTM0NDQ0NDQzLioqKikpKSoqKSkpLCwtLTA0NDQ0NDQ0MyoeHiAgICAgISEiJzE0NTU1NTU1NTU1Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc2NjU1NjY2NjY2NjY2NjY2NjY2NjY2NjUyMTArKikpJygtMjQ1NjY2NjY2NjU0MjIzMjEyMzMyMjI0NDU1NTY2NjY2NjY1LSAfISEhISEhIiMoMzY3Nzc3Nzc3Nzc4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4Nzc3Nzc3Nzg4Nzc3Nzc3Nzc3Nzc3NzY2NjU0NDMxMzU2Nzc3Nzc3Nzc3Nzc2NjY2NjY2NjY2Njc3Nzc3Nzc3Nzc3NzYyJyIiIiMjJCUnKS01Nzg4ODg4ODg4ODg4ODg4ODg4OTk5OTk5OTk5OTk5OTk5OTk4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg3Nzc3Nzc3Nzc3ODg4ODg4ODg4ODg4ODc3ODg4ODg4ODg4ODg4ODg4ODg4NzYxKikoKiwuMDI0Njc4ODg4ODg4ODg4OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODc1NDQ1NjY3Nzg4ODg5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg4ODg5OTk5OTk5OTg4ODg4ODg4ODg4ODk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTlnS2dLZ0xnTGdMZ0xnTGdMZ0xnTGdMZ0xnS2dLZ0tnS2dLZ0pnSmdKZ0pnSmdKZ0pnSmdKZ0pnSmdKZ0tnS2dLRktGS0ZMRkxGTUZNRk1GTUZNRk1GTUVMRUxFS0RLREpESURJREhER0RHREdFR0VGRUdFR0VHRUhFSEZJRkpGSj5KPEs5TDhNOE06Tj1OP04/Tj1NOk04TDdLN0o3STdIOEc5RjlFOEQ3QzlDO0I9Qj5DPUM7QzhEOEU6Rj1IPklQSERKO0s1TDZNPk1KTlROVU5MTUBMOEs7SkJJQEg8Rj5ETENWQUNAOD87Pz8/REBLQE1AQ0E5QThCQUNPRVZHakZJSDtJNUs3TERMXk2LTZRNa0xISzxKS0lvSFRGP0Q+Qks/Wj1DPDc9OT09PUM+Uz5fP0g/OT84QEtAcEJ8RExEPkY2SDNJNkpBS19MnkyqTHFLRUo2STtISUZBRDlBNj81PDQ7LzswOzM7Nzs6PD08Pj05PjI+Mj4+PlA/VUE2QTJDL0YwRzRJOUpISmJKZ0pOSjhJLUgqRi9EM0IyPi47KzkoOSY5KjktOS85MTkyOjE7LzwrPCo9Lz01PTc+LD0rQCpDLEUvRzFHNEg7SDtINUgtRydGJEQnQiw/LDsnOCU3IzciOCg3KjcqNys3KzgqOSg6JDokOyg7KzstOzA6MD0vQDBCMUQyRTJFM0YyRi9GLkUuRC5CLj8uPCo4KDYoNiw2LDYrNis2KzYsNi42LjcoOCU5JjosOi86MDo3OTc6Nz03QDdBN0I4QzhEN0Q3RDZDN0E2PzY8NTk0NjM2NDY1NjU2NTU1NTU1NTU2NTY2MTctOC84NDk2OTc5OTg5ODk6OTw5Pjk/OUA5QTlBOUE5QDg+ODw4OTg3ODY4Njg2ODU4NTg1ODU4NTg1ODU4Njc2Nzc3Nzg4ODg5ODk3OTc5Nzk5OTs5PDk9OT45Pjk9OT05Ozk5OTc5Njk2OTY5NTk1OTU5NTk1OTU5NTk2OTY5Njk2OTY5Nzk3OTc5Nzk3OTc5Nzk4OTk5Ojk6OTo5Ojk5OTg5Nzk2OTY5Njk2OTY5Njk2OTY5Njk2OTY5Njk2OTY5Njk2OTY5Nzk3OTc5Nzk4OTg5ODk4OTg5ODk4OTg5Nzk3OTc5Nzk3OTc5Nzk3OTc5Nzk3OTc5Nzk3OTc5Nzk3OTc5Nzk3OTc5Nzk4OTg5ODk4OTg5ODk4OTg5ODk4OTg5ODk4OTg5ODk4OTg5ODk4OTg5ODk4OTg5ODk4OTg5ODk4OTg5ODk4OTg5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTg5ODk4OTg5ODk4OTg5ODk4OTg5OTk5OTk5OTk5';
+  const el=document.getElementById('splash'),rg=el.querySelector('.rg'),word=el.querySelector('b'),html=document.documentElement;
+  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // 物語や説明書から戻ったとき・新しい版の読みこみ直しでは、動きを省いて輪だけ見せる
+  const short=/^#(storydone|guidedone)$/.test(location.hash)||/[?&]r=/.test(location.search);
+  let ctl=null,t0=0,rest=false,asked=false,left=false,cv=null;
+  const still=()=>{if(t0)return;t0=performance.now();rest=true;el.classList.add('still');if(cv)cv.remove();if(ctl)ctl.end();ctl=null};
+  const tell=n=>{if(n===1){if(!t0){t0=performance.now();if(short)el.classList.add('fin')}}else if(n===2){if(!short)el.classList.add('txt')}else if(n===3)rest=true};
+  if(calm)still();
+  else try{
+    const w=Math.min(innerWidth,430),dpr=Math.min(3,devicePixelRatio||1);
+    cv=document.createElement('canvas');cv.width=cv.height=Math.round(w*dpr);cv.style.cssText=`width:${w}px;height:${w}px;margin:${-w/2-5.6}px 0 0 ${-w/2+2}px`;rg.appendChild(cv);
+    const D={w,h:w,ring:172,t1:1,t2:1.65,from:short?9:0,idle:1};
+    let far=false;try{far=!!(window.Worker&&cv.transferControlToOffscreen&&new OffscreenCanvas(1,1).getContext('webgl'))}catch(e){}
+    if(far){
+      const url=URL.createObjectURL(new Blob([ringGL.toString()+';let R;onmessage=e=>{const d=e.data;if(d.cv){try{R=ringGL(d.cv,d.D,d.ENV,n=>postMessage(n))}catch(x){postMessage(0)}}else if(R)R[d.f]()}'],{type:'text/javascript'}));
+      const wk=new Worker(url);wk.onmessage=e=>{URL.revokeObjectURL(url);e.data?tell(e.data):still()};wk.onerror=still;
+      const off=cv.transferControlToOffscreen();wk.postMessage({cv:off,D,ENV},[off]);
+      ctl={go(){wk.postMessage({f:'go'})},end(){wk.terminate()}};
+    }else ctl=ringGL(cv,D,ENV,tell);
+    setTimeout(still,1200);
+  }catch(e){still()}
+  // 準備ができたら、輪と名前がそのまま左上のロゴ（ログイン画面ではそのロゴ）へ飛ぶ
+  const leave=()=>{
+    if(left)return;left=true;el.classList.add('out');
+    const pick=q=>[...document.querySelectorAll(q)].find(x=>{const r=x.getBoundingClientRect();return r.width&&r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth});
+    const im=pick('#gate .gm')||pick('.logo .lgm'),tx=im&&(im.matches('.gm')?pick('#gate h1'):im.parentNode.querySelector('.lgt'));
+    const fin=()=>{html.classList.remove('spfly');el.remove();if(ctl)ctl.end()};
+    const bg=el.querySelector('.bg'),tg=el.querySelector('.tg');
+    if(!im||!tx||calm||!el.animate){
+      // 行き先のロゴがない画面：先に輪と文字を消してから、幕を上げる（文字どうしが重ならないように）
+      for(const e of [rg,word,tg]){if(e.animate)e.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease',fill:'forwards'});else e.style.opacity=0}
+      bg.style.transition='opacity .36s .2s ease';bg.style.opacity=0;setTimeout(fin,580);return}
+    const o={duration:680,easing:'cubic-bezier(.6,0,.16,1)',fill:'forwards'};
+    // c＝いまの見た目の四角、r＝行き先の四角。幅の比で縮めて、左上どうしを合わせる
+    const to=(e,c,r)=>{const b=e.getBoundingClientRect(),k=r.width/c.width;e.style.transformOrigin='0 0';return [{transform:'none'},{transform:`translate(${r.left-b.left-k*(c.left-b.left)}px,${r.top-b.top-k*(c.top-b.top)}px) scale(${k})`}]};
+    const txt=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()};
+    const kf=to(word,txt(word),txt(tx)),kr=to(rg,rg.getBoundingClientRect(),im.getBoundingClientRect());
+    html.classList.add('spfly');if(ctl)ctl.go();
+    tg.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'});
+    bg.animate([{opacity:1},{opacity:0}],{duration:340,delay:340,easing:'ease-in-out',fill:'both'});
+    word.animate(kf,o);const a=rg.animate(kr,o);a.onfinish=fin;setTimeout(()=>{if(el.isConnected)fin()},1500);
+  };
+  window.hideSplash=()=>{if(asked)return;asked=true;const go=()=>{
+    // 動きが終わるまで待つ。どんなに遅い端末でも3.6秒で先へ進む
+    const p=t0?performance.now()-t0:-1,min=short?600:el.classList.contains('still')?1100:0;
+    if(t0&&p>=min&&(rest||short||p>3600))leave();else setTimeout(go,30)};go()};
+  setTimeout(window.hideSplash,7000);
+})();
+</script>
 <main id="app"><p class="empty">読み込んでいます…</p></main>
 <nav class="tabbar off" id="tabbar" aria-label="メニュー"></nav>
 <div class="dim" id="sheet"><div class="sheet" id="sheetBox"></div></div>
@@ -1009,7 +1148,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798051549"></script>
+<script src="app.js?v=1798056442"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
