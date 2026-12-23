@@ -342,11 +342,11 @@ function rowOf(code){
   const grp=d.mode==='group';
   const solo=d.mode==='solo';const name=solo?'わたしの日記':grp?(d.gname||'グループ'):others.length?nameOf(others[0],d):(d.mode==='random'?'相手をさがしています':'相手を待っています');
   const icon=solo?av(me,d):grp?gIcon(d):others.length?av(others[0],d):`<span class="av" style="--c:#c7c7cc">？</span>`;
-  const msg=i.unread?'ページが届きました':{mine:'あなたの番です',tomorrow:'今日はもう書きました',theirs:`${nameOf(st.holder,d)} さんが書いています`,transit:!l?'':st.mine?`配達中・あと${left(l.deliverAt-Date.now())}で届きます`:`届くまで あと${left(l.deliverAt-Date.now())}`,wait:d.mode==='random'?'つながるのを待っています':`合言葉 ${code}`,full:'書き終えました',closed:'終わった日記'}[st.k];
-  const who=grp?others.map(id=>nameOf(id,d)).join('・'):'';
+  // 名前の下は、だれの番かだけ（2026-12-23 ユーザー決定）。届いたページは右の赤い点で分かる
+  const msg=i.unread&&!['mine','theirs'].includes(st.k)?'ページが届きました':{mine:'あなたの番',tomorrow:'今日はもう書きました',theirs:`${nameOf(st.holder,d)} さんの番`,transit:!l?'':st.mine?`配達中・あと${left(l.deliverAt-Date.now())}で届きます`:`届くまで あと${left(l.deliverAt-Date.now())}`,wait:d.mode==='random'?'つながるのを待っています':`合言葉 ${code}`,full:'書き終えました',closed:'終わった日記'}[st.k];
   const done=st.k==='full'||st.k==='closed';
   const pinned=(ls.get('pins',[])).includes(code);
-  return `<a class="nr ${i.go?'go':''} ${done?'done':''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b><span class="md">${d.test?'テスト・':''}${MODE[d.mode]||''}${d.vol>1?`・${d.vol}冊目`:''}</span></div><p>${esc(msg||'')}</p>${grp&&who?`<p style="font-weight:400;color:var(--sub)">${esc(who)}</p>`:''}</div><span class="rt">${pinned?`<span class="pin">${IC.pin}</span>`:''}<small>${esc(when(l?.at||d.created))}</small>${i.go?'<span class="dot"></span>':''}</span></a>`;
+  return `<a class="nr ${i.go?'go':''} ${done?'done':''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b><span class="md">${d.test?'テスト・':''}${MODE[d.mode]||''}${d.vol>1?`・${d.vol}冊目`:''}</span></div><p>${esc(msg||'')}</p></div><span class="rt">${pinned?`<span class="pin">${IC.pin}</span>`:''}<small>${esc(when(l?.at||d.created))}</small>${i.go?'<span class="dot"></span>':''}</span></a>`;
 }
 function drawShelf(){
   if(view!=='shelf')return;
@@ -359,7 +359,7 @@ function drawShelf(){
   if(query){const qq=query.toLowerCase();codes=codes.filter(c=>{const d=info[c].d;return [d.gname,...(d.members||[]).map(id=>nameOf(id,d))].some(s=>String(s||'').toLowerCase().includes(qq))})}
   const t=c=>info[c].last?.at||info[c].d.created||0;
   codes.sort((a,b)=>(pins.includes(b)-pins.includes(a))||(t(b)-t(a)));
-  const gos=codes.filter(c=>info[c].go),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),sol=codes.filter(c=>info[c].d.mode==='solo'&&!gos.includes(c)&&!done.includes(c)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c)&&!sol.includes(c));
+  const gos=codes.filter(c=>info[c].go&&info[c].st.k!=='theirs'),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),sol=codes.filter(c=>info[c].d.mode==='solo'&&!gos.includes(c)&&!done.includes(c)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c)&&!sol.includes(c));
   const all=Object.keys(info).filter(c=>!info[c].d.place&&!waitC.includes(c)).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
   $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>`
