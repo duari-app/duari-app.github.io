@@ -907,7 +907,7 @@ async function letterMorph(el,card,open){
   const k=document.createElement('i');k.className='lfk';el.prepend(k);el.style.background='none';go(k,fd(0,.6,0,1));
   el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)').forEach(e=>go(e,fd(.55,1,0,1)));
   card.style.visibility=p.style.visibility='hidden';
-  await Promise.race([Promise.all(L.map(x=>x.finished)).catch(()=>{}),wait(D+400)]);card.style.visibility='';if(open){p.style.visibility='';el.style.background=''}
+  await Promise.race([Promise.all(L.map(x=>x.finished)).catch(()=>{}),wait(D+400)]);L.forEach(x=>{try{x.finish()}catch(e){}});card.style.visibility='';if(open){p.style.visibility='';el.style.background=''}
   // 1px未満のずれも見えないよう、本物の紙に重ねたまま消す
   await Promise.race([w.animate([{opacity:1},{opacity:0}],{duration:120,fill:'both'}).finished.catch(()=>{}),wait(300)]);if(open){L.forEach(x=>x.cancel());w.remove();k.remove()}
 }
