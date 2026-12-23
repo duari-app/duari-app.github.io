@@ -167,8 +167,9 @@ textarea{resize:vertical}
 #rxs .nm{font-size:17px;font-weight:600}#rxs .tm{font-size:13px;color:var(--sub)}
 #rxs .row2{display:flex;gap:10px;overflow-x:auto;max-width:100%;padding:16px 4px 2px;scrollbar-width:none}
 #rxs .row2 button{border:0;background:none;padding:0;flex:none;opacity:.55}#rxs .row2 button.on{opacity:1}
-#pview{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-#pview img{max-width:100vw;max-height:88vh;object-fit:contain}
+#pview{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#pview .pvb{position:absolute;inset:0;background:rgba(0,0,0,.92);will-change:opacity}#pview .pvo,#pview .pvw{display:block;position:relative;line-height:0;will-change:transform}#pview .pvw{overflow:hidden}
+#pview img{will-change:transform;max-width:100vw;max-height:88vh;object-fit:contain}
 #pview #pvx{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;color:#fff}#pview #pvx svg{width:20px;height:20px}
 #full{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);animation:sideIn .4s cubic-bezier(.32,.72,0,1)}
 #full .fnav{display:flex;align-items:center;min-height:52px}#full .fnav .t{flex:1;text-align:center;font-weight:600}
@@ -302,7 +303,7 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 /* 動き（2026-12-23）：出るときだけでなく、閉じるときも動かす。途中で押しなおしても、その場所からつながる */
 #sheet,#dlg{display:flex;visibility:hidden;pointer-events:none}#sheet.on,#dlg.on{visibility:visible;pointer-events:auto}
-#sheet{background:#0000;transition:background-color .28s ease,visibility 0s .28s}#sheet.on{background:#0006;transition:background-color .3s ease,visibility 0s}
+#sheet{background:none;transition:visibility 0s .28s}#sheet.on{transition:visibility 0s}#sheet::before{content:"";position:absolute;inset:0;background:#000;opacity:0;transition:opacity .28s ease;will-change:opacity}#sheet.on::before{opacity:.4}#sheet .sheet{position:relative;will-change:transform}
 #dlg{opacity:0;transition:opacity .22s ease,visibility 0s .22s}#dlg.on{opacity:1;transition:opacity .22s ease,visibility 0s}
 #sheet .sheet{transform:translateY(calc(100% + 24px));transition:transform .26s cubic-bezier(.4,0,.8,.4)}
 #sheet.on .sheet{transform:none;transition:transform .36s cubic-bezier(.32,.72,0,1)}
@@ -574,22 +575,22 @@ h1.big{font-size:32px}
 @keyframes pgGo{0%{opacity:1;transform:none}40%{transform:rotateY(-35deg) translateX(10px)}100%{opacity:0;transform:rotateY(-80deg) translate(160px,-120px) scale(.5)}}
 .fx.fxsend.on .fxt{animation:fxIn .4s 1.35s forwards;transform:translateY(8px)}
 /* 本をひらく：1日1ページでめくる */
-.fx.fxbook{display:block;background:rgba(0,0,0,0);touch-action:none}.fx.fxbook.dim{background:rgba(0,0,0,.88)}
-.fx.fxbook{transition:background .55s ease}
+/* 動かすのは transform と opacity だけ。left・背景色・ぼかしは1コマごとに描き直しになる（2026-12-23） */
+.fx.fxbook{display:block;background:none;touch-action:none}.fx.fxbook::before{content:"";position:absolute;inset:0;background:#000;opacity:0;transition:opacity .55s ease;will-change:opacity}.fx.fxbook.dim::before{opacity:.88}
 .fx.fxbook .fly{position:absolute;transform-origin:0 0;will-change:transform;transition:transform .56s cubic-bezier(.22,.8,.24,1),opacity .15s}
 .fx.fxbook .fly img{position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .5s ease}
 .fx.fxbook .fly .fa{filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}
 .fx.fxbook .fly .fb{opacity:0;box-shadow:0 24px 50px rgba(0,0,0,.6);border-radius:2px 8px 8px 2px}
 .fx.fxbook.go .fly .fa{opacity:0}.fx.fxbook.go .fly .fb{opacity:1}
-#app{transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .55s,filter .55s}
-#app.recede{transform:scale(.94);opacity:.35;filter:blur(2px)}
+#app{transition:transform .55s cubic-bezier(.22,.8,.24,1),opacity .55s}
+#app.recede{transform:scale(.94);opacity:.35}
 .fx.fxbook.flat .fly{opacity:0}
 .fx.fxbook .rd{position:absolute;perspective:1600px;opacity:0;transition:opacity .08s}
 .fx.fxbook.flat .rd{opacity:1}
-.fx.fxbook .lf{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.45,.05,.25,1),opacity .15s}
+.fx.fxbook .lf{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;will-change:transform;transition:transform .7s cubic-bezier(.45,.05,.25,1),opacity .15s}
 .fx.fxbook .lf.nt{transition:none}
 .fx.fxbook .lf.turned{transform:rotateY(calc(-179.6deg + var(--o,0) * .25deg))}
-.fx.fxbook .rd.slide{transition:opacity .2s,left .7s cubic-bezier(.45,.05,.25,1)}
+.fx.fxbook .rd.slide{transition:opacity .2s,transform .7s cubic-bezier(.45,.05,.25,1)}
 .fx.fxbook .lf.gone{opacity:0}
 .fx.fxbook .fr,.fx.fxbook .bk2{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:2px 8px 8px 2px;overflow:hidden}
 .fx.fxbook .bk2{transform:rotateY(180deg);background:#1a1a1b;border-radius:8px 2px 2px 8px}
@@ -992,7 +993,9 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 #lt.bye:has(.cgw){animation:none}
 #full.bye,#tzp.bye{animation:sideOut .32s cubic-bezier(.32,.72,0,1) both}
 #pview.bye{pointer-events:none}
-.cgw{position:absolute;inset:0;pointer-events:none;display:block!important}#lt>.ltw{position:relative;z-index:1}.cg{position:absolute!important;transform-origin:0 0;aspect-ratio:auto!important}.cg>.cgp{position:absolute;inset:0;z-index:4}.ltl{transform-origin:0 0}
+.cgw{position:absolute;inset:0;z-index:2;pointer-events:none;display:block!important}#lt>.ltw{position:relative;z-index:1}.lfk{position:absolute;inset:0;background:#0a0909;will-change:opacity}
+.lfly{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#fff;will-change:transform}
+#lt .lfly>.ltl{position:absolute;left:0;top:0;width:100%;box-sizing:border-box;border-radius:0;box-shadow:none}.lfly>.cg{position:absolute!important;left:0;top:0;transform-origin:0 0;aspect-ratio:auto!important;border-radius:0;transition:none;will-change:opacity}
 #vw{touch-action:pan-y}
 .pgv{height:100%;overflow:hidden;border-radius:14px}.pgv>.paper{min-height:100%;margin-left:10px}.pgv.hold{position:fixed;z-index:5;pointer-events:none}
 .pgt{position:fixed;z-index:5;perspective:1500px;perspective-origin:50% 45%;pointer-events:none}
@@ -1150,7 +1153,7 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798057072"></script>
-<script src="budoux.js?v=1" defer></script>
+<script src="app.js?v=1798057678"></script>
+<script src="budoux.js?v=2" defer></script>
 </body>
 </html>
