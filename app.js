@@ -1124,9 +1124,9 @@ function turnPage(n,drag){
   if(drag){cur.pi=from;drawDiary();$('#vw').scrollTop=st}
   const L=document.createElement('div');L.className='pgt';L.setAttribute('aria-hidden','true');Object.assign(L.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
   L.innerHTML='<div class="un"><i></i></div><div class="ov"><div class="fr"><i></i></div><div class="bk"></div></div>';
-  const un=L.querySelector('.un'),ov=L.querySelector('.ov'),fr=L.querySelector('.fr'),us=un.querySelector('i'),fs=fr.querySelector('i');
+  const un=L.querySelector('.un'),ov=L.querySelector('.ov'),fr=L.querySelector('.fr'),bk=L.querySelector('.bk'),us=un.querySelector('i'),fs=fr.querySelector('i');
   un.prepend(fwd?neu:old);fr.prepend(fwd?old:neu);document.body.append(L);old.scrollTop=st;
-  let p=0;const set=v=>{p=v;const k=fwd?v:1-v,h=Math.sin(Math.PI*k);ov.style.transform=`rotateY(${-180*k}deg)`;ov.style.opacity=k>.86?Math.max(0,(1-k)/.14):1;fs.style.opacity=.34*Math.min(1,k*2);us.style.opacity=.42*(1-k)*(k>0?1:0)+.12*h};
+  let p=0;const set=v=>{p=v;/* 透明度は裏の面だけに。めくれる紙全体に付けると、立体がつぶれて表の面が透ける */const k=fwd?v:1-v,h=Math.sin(Math.PI*k);ov.style.transform=`rotateY(${-180*k}deg)`;bk.style.opacity=k>.86?Math.max(0,(1-k)/.14):1;fs.style.opacity=.34*Math.min(1,k*2);us.style.opacity=.42*(1-k)*(k>0?1:0)+.12*h};
   const run=(to,ms,ease)=>new Promise(res=>{const a=p,t0=performance.now();const f=now=>{if(!L.isConnected)return res(false);const u=Math.min(1,Math.max(0,(now-t0)/ms));set(a+(to-a)*ease(u));u<1?requestAnimationFrame(f):res(true)};requestAnimationFrame(f)});
   const commit=async(ms,ease)=>{if(drag){cur.pi=n;drawDiary()}const v=$('#vw'),h=v?v.getBoundingClientRect().height:r2.height;if(Math.abs(h-r.height)>1)L.animate([{height:r.height+'px'},{height:h+'px'}],{duration:ms,easing:'ease-in-out',fill:'both'});if(await run(1,ms,ease))L.remove()};
   set(0);
@@ -1440,7 +1440,7 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1798012960').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1798013107').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
