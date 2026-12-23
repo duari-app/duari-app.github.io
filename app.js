@@ -120,6 +120,8 @@ function live(specs,cb){
    決まり：形・大きさ・画面を急に切りかえない。前の画面と次の画面を、同じ物の動きとしてつなぐ。動かすのは位置・傾き・透けかただけ（軽くて、かくつかない） */
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE='cubic-bezier(.32,.72,0,1)';
+// 文節の改行（budoux.js）は次のコマで入るので、動かす前に済ませる。動きはじめてから行が変わると、紙の高さがとび、描き直しも増える
+const phrase=e=>{try{window.phraseNow&&phraseNow(e)}catch(_){}};
 // iPhoneの「左端からスワイプで戻る」は、画面の動きをiPhoneがつけてくれる。こちらの動きを重ねると2回動いて見えるので、そのときだけ止める
 let edgeT=0,swiped=false;
 addEventListener('touchstart',e=>{const x=e.touches[0].clientX;edgeT=x<28||x>innerWidth-28?Date.now():0},{passive:true,capture:true});
@@ -150,6 +152,7 @@ function swap(kind,draw){
   const kids=[...app.childNodes],cls=app.className,y=scrollY,vw=$('#vw'),vs=vw?vw.scrollTop:0,pa=kind==='paper'&&app.querySelector('.paper'),A=pa&&pa.getBoundingClientRect();
   swapping=true;let r;try{r=draw()}finally{queueMicrotask(()=>{swapping=false})}
   if(!kind||RM||swiped||!kids.length||app.contains(kids[0])||document.hidden)return r;
+  phrase(app);
   const g=document.createElement('div'),m=document.createElement('main'),bar=$('#tabbar');g.className='gho';g.inert=true;g.setAttribute('aria-hidden','true');
   m.className=cls;m.append(...kids);g.append(m);g.style.paddingTop=app.offsetTop+'px';document.body.append(g);g.scrollTop=y;if(vw)vw.scrollTop=vs;
   const an=[],go=(e,k,o)=>an.push(e.animate(k,{duration:400,easing:EASE,fill:'both',...o}));
@@ -803,18 +806,31 @@ async function openLetter(x,onClose,card){
   // 押したカードが、そのまま手紙の紙に広がる。閉じるときは同じカードに戻る（2026-12-23）
   const opened=(!RM&&card&&card.isConnected?letterMorph(el,card,true):fade(el,0,1).finished.catch(()=>{})).then(()=>{el._open=1});await load();
 }
+// 手紙を開く・閉じる：カードがそのまま広がって紙になる。形（場所・大きさ・角の丸み）は外側の1枚だけで決め、中身はその中で入れかわる（2026-12-23）
 async function letterMorph(el,card,open){
-  const p=el.querySelector('.ltl');el.querySelector('.ltb').scrollTop=0;const A=card.getBoundingClientRect(),B=p.getBoundingClientRect(),s=A.width/B.width;
-  const c=card.cloneNode(true);c.removeAttribute('data-lt');c.classList.add('cg');Object.assign(c.style,{left:A.left+'px',top:A.top+'px',width:A.width+'px',height:A.height+'px'});
-  const w=document.createElement('div');w.className='tng op cgw';w.append(c);el.prepend(w);card.style.visibility='hidden';
-  const D=open?440:380,L=[],go=(e,k,q)=>L.push(e.animate(k,{duration:D,easing:EASE,fill:'both',direction:open?'normal':'reverse',...q})),tf=(e,a,b,d,t)=>go(e,open?[{opacity:a},{opacity:b}]:[{opacity:b},{opacity:a}],{duration:t,delay:d,direction:'normal',easing:'ease-out'});
-  const cut=Math.max(0,B.height-A.height/s),ccut=Math.max(0,A.height-B.height*s);
-  go(p,[{transform:`translate(${A.left-B.left}px,${A.top-B.top}px) scale(${s})`,clipPath:`inset(0px 0px ${cut}px 0px round ${18/s}px)`},{transform:'none',clipPath:'inset(0px 0px 0px 0px round 18px)'}]);
-  go(c,[{transform:'none',clipPath:'inset(0px 0px 0px 0px round 18px)'},{transform:`translate(${B.left-A.left}px,${B.top-A.top}px) scale(${1/s})`,clipPath:`inset(0px 0px ${ccut}px 0px round ${18*s}px)`}]);
-  // カードの文字→紙の文字は、紙の地色をはさんで入れかえる。紙の色はカード全体に敷き、2枚重なって見えないように
-  const wh=document.createElement('i');wh.className='cgp';wh.style.background=getComputedStyle(p).backgroundColor;c.append(wh);if(!cut)go(p,[{backgroundColor:'rgba(0,0,0,0)',boxShadow:'none'},{backgroundColor:'rgba(0,0,0,0)',boxShadow:'none'}]);[p,wh].forEach(e=>tf(e,0,1,open?90:150,150));c.querySelectorAll('.who,.opd').forEach(e=>tf(e,1,0,open?0:270,open?100:110));const bg=getComputedStyle(el).backgroundColor,bk=[{backgroundColor:'rgba(10,9,9,0)'},{backgroundColor:bg}];go(el,open?bk:bk.reverse(),{duration:open?240:260,delay:open?0:60,easing:'ease-out',direction:'normal'});
-  el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)').forEach(e=>tf(e,0,1,open?170:0,open?240:130));
-  await Promise.race([Promise.all(L.map(x=>x.finished)).catch(()=>{}),wait(700)]);card.style.visibility='';if(open){L.forEach(x=>x.cancel());w.remove()}
+  phrase(el);const p=el.querySelector('.ltl');if(open)el.querySelector('.ltb').scrollTop=0;
+  const A=card.getBoundingClientRect(),B=p.getBoundingClientRect(),s=A.width/B.width,D=open?560:480,R=18,N=36,mj=u=>u*u*u*(10-15*u+6*u*u);
+  const w=document.createElement('div'),F=document.createElement('div');w.className='tng op cgw';w.inert=true;w.setAttribute('aria-hidden','true');F.className='lfly';w.append(F);
+  Object.assign(F.style,{width:B.width+'px',height:Math.max(B.height,A.height/s)+'px'});
+  const back=p.cloneNode(true),c=card.cloneNode(true);c.removeAttribute('data-lt');c.removeAttribute('tabindex');c.classList.add('cg');Object.assign(c.style,{width:A.width+'px',height:A.height+'px',transform:`scale(${1/s})`});F.append(back,c);
+  el.append(w);
+  const L=[],go=(e,f,o={})=>e&&L.push(e.animate(Array.from({length:N+1},(_,i)=>f(open?i/N:1-i/N)),{duration:D,fill:'both',easing:'linear',...o})),seg=(u,a,b)=>Math.min(1,Math.max(0,(u-a)/(b-a))),fd=(a,b,x,y)=>u=>({opacity:x+(y-x)*seg(u,a,b)});
+  go(F,u=>{const q=mj(u),z=s+(1-s)*q,h=A.height+(B.height-A.height)*q;return {transform:`translate(${A.left+(B.left-A.left)*q}px,${A.top+(B.top-A.top)*q}px) scale(${z})`,clipPath:`inset(0px 0px ${Math.max(0,F.offsetHeight-h/z)}px 0px round ${R/z}px)`}});
+  // 紙が長い・スクロールしてあるとき、題名や入力らんの上に急にかぶさらないように、見えている枠もいっしょに広げる・せばめる
+  const V=el.querySelector('.ltb').getBoundingClientRect();if(B.top<V.top||B.bottom>V.bottom)go(w,u=>({clipPath:`inset(${V.top*mj(u)}px 0px ${(innerHeight-V.bottom)*mj(u)}px 0px)`}));
+  // 手紙の写真は、カードの写真と同じ1枚。カードいっぱいの大きさから、紙の中の場所へおさまる
+  const ph=back.querySelector('.ltp'),bg=c.querySelector('.bg');let same=false;
+  if(ph&&bg&&bg.tagName==='IMG'&&!bg.classList.contains('av0')&&ph.offsetWidth&&ph.offsetHeight){same=true;const W=B.width,H=A.height/s,pw=ph.offsetWidth,hh=ph.offsetHeight,x=ph.offsetLeft,y=ph.offsetTop,k=Math.max(W/pw,H/hh);
+    ph.style.transformOrigin='0 0';bg.style.visibility='hidden';c.style.background='none';go(ph,u=>{const q=mj(u),z=k+(1-k)*q;return {transform:`translate(${((W-pw*k)/2-x)*(1-q)}px,${((H-hh*k)/2-y)*(1-q)}px) scale(${z})`}})}
+  // カードの文字は、紙の文字の場所へ寄りながら消える。紙の文字はそのあとに出る
+  const who=c.querySelector('.who'),t0=c.querySelector('.who p'),t1=back.querySelector('p');
+  if(who){const a=(t0||who).getBoundingClientRect(),b=(t1||back).getBoundingClientRect(),f=F.getBoundingClientRect(),z=f.width/B.width||1,dy=((b.top-a.top)/z)*s;go(who,u=>({transform:`translateY(${dy*mj(u)}px)`,opacity:1-seg(u,.1,.38)}))}
+  go(c,u=>{const q=mj(u),h=(A.height+(B.height-A.height)*q)/(s+(1-s)*q);return {transform:`scale(${1/s},${Math.max(1/s,(h+2)/A.height)})`,opacity:1-seg(u,.14,.62)}}); // 長い手紙では、カードの面も紙の丈に合わせてのばす
+  [...back.children].filter(e=>!(same&&(e===ph||e.contains(ph)))).forEach(e=>go(e,fd(.3,.6,0,1)));
+  const k=document.createElement('i');k.className='lfk';el.prepend(k);el.style.background='none';go(k,fd(0,.6,0,1));
+  el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)').forEach(e=>go(e,fd(.55,1,0,1)));
+  card.style.visibility=p.style.visibility='hidden';
+  await Promise.race([Promise.all(L.map(x=>x.finished)).catch(()=>{}),wait(D+400)]);card.style.visibility='';if(open){p.style.visibility='';L.forEach(x=>x.cancel());w.remove();k.remove();el.style.background=''}
 }
 // リアクションを大きく見る。自分の分はここで取り消せる（2026-12-22）
 function ltView(r,del){
@@ -1138,13 +1154,16 @@ function snapPaper(root){
 }
 function viewPhoto(f){
   const im=f.querySelector('img.bk');if(!im)return;$('#pview')?.remove();
-  const v=document.createElement('div');v.id='pview';v.innerHTML=`<img class="${im.classList.contains('ns')?'ns':''}" src="${esc(im.src)}" alt="写真" draggable="false"><button class="nbtn" id="pvx" aria-label="とじる">${IC.close}</button>`;
+  const v=document.createElement('div');v.id='pview';v.innerHTML=`<i class="pvb"></i><span class="pvo"><span class="pvw"><img class="${im.classList.contains('ns')?'ns':''}" src="${esc(im.src)}" alt="写真" draggable="false"></span></span><button class="nbtn" id="pvx" aria-label="とじる">${IC.close}</button>`;
   // 貼ってある写真が、そのまま手前に大きくなる。閉じると元の場所に戻る（2026-12-23）
-  const b=v.querySelector('img'),mv=open=>{const q=im.getBoundingClientRect(),A={left:q.left+q.width/2-im.offsetWidth/2,top:q.top+q.height/2-im.offsetHeight/2,bottom:q.bottom,width:im.offsetWidth,height:im.offsetHeight},B=b.getBoundingClientRect(),M=new DOMMatrix(getComputedStyle(f).transform),rot=Math.atan2(M.b,M.a)*180/Math.PI;if(!B.width||!A.width||A.bottom<0||A.top>innerHeight)return fade(v,open?0:1,open?1:0,{fill:'both'}).finished;
+  const b=v.querySelector('img'),pw=b.parentElement,po=pw.parentElement,mv=open=>{const q=im.getBoundingClientRect(),A={left:q.left+q.width/2-im.offsetWidth/2,top:q.top+q.height/2-im.offsetHeight/2,bottom:q.bottom,width:im.offsetWidth,height:im.offsetHeight},B=b.getBoundingClientRect(),M=new DOMMatrix(getComputedStyle(f).transform),rot=Math.atan2(M.b,M.a)*180/Math.PI;if(!B.width||!A.width||A.bottom<0||A.top>innerHeight)return fade(v,open?0:1,open?1:0,{fill:'both'}).finished;
     const s=Math.max(A.width/B.width,A.height/B.height),ix=(B.width-A.width/s)/2,iy=(B.height-A.height/s)/2,o={duration:open?400:340,easing:EASE,fill:'both',direction:open?'normal':'reverse'};im.style.visibility='hidden';
-    fade(v.querySelector('#pvx'),0,1,o);v.animate([{backgroundColor:'rgba(0,0,0,0)'},{backgroundColor:'rgba(0,0,0,.92)'}],o);
-    return b.animate([{transform:`translate(${A.left+A.width/2-B.left-B.width/2}px,${A.top+A.height/2-B.top-B.height/2}px) rotate(${rot}deg) scale(${s})`,clipPath:`inset(${iy}px ${ix}px)`},{transform:'translate(0px,0px) rotate(0deg) scale(1)',clipPath:'inset(0px 0px)'}],o).finished};
-  const close=()=>{if(v._bye)return;if(RM||swiped||!im.isConnected){im.style.visibility='';bye(v);return}v._bye=1;v.classList.add('bye');b.getAnimations().forEach(x=>x.cancel());mv(false).catch(()=>{}).then(()=>{im.style.visibility='';v.remove()})};
+    fade(v.querySelector('#pvx'),0,1,o);fade(v.querySelector('.pvb'),0,1,o);
+    // 切り抜きは、外の枠を縮めて中の写真を同じだけ広げて作る（clip-path は1コマごとに描き直しになる）
+    const x0=1-2*ix/B.width,y0=1-2*iy/B.height,ko=[],kw=[],kb=[],n=24,dx=A.left+A.width/2-B.left-B.width/2,dy=A.top+A.height/2-B.top-B.height/2;
+    for(let i=0;i<=n;i++){const e=i/n,u=1-e,x=x0+(1-x0)*e,y=y0+(1-y0)*e;ko.push({transform:`translate(${dx*u}px,${dy*u}px) rotate(${rot*u}deg) scale(${s+(1-s)*e})`});kw.push({transform:`scale(${x},${y})`});kb.push({transform:`scale(${1/x},${1/y})`})}
+    pw.animate(kw,o);b.animate(kb,o);return po.animate(ko,o).finished};
+  const close=()=>{if(v._bye)return;if(RM||swiped||!im.isConnected){im.style.visibility='';bye(v);return}v._bye=1;v.classList.add('bye');v.getAnimations({subtree:true}).forEach(x=>x.cancel());mv(false).catch(()=>{}).then(()=>{im.style.visibility='';v.remove()})};
   layer(v,close);document.body.appendChild(v);v.onclick=close;if(!RM){v.style.opacity=0;Promise.race([b.decode().catch(()=>{}),wait(400)]).then(()=>{v.style.opacity='';if(!v._bye)mv(true).catch(()=>{})})}
 }
 function openFull(e,d){
@@ -1160,7 +1179,7 @@ function turnPage(n,drag){
   const vw=$('#vw');if(!vw||RM){cur.pi=n;drawDiary();return null}
   $('.pgt')?.remove();const from=cur.pi,fwd=n>from,r=vw.getBoundingClientRect(),st=vw.scrollTop;
   const copy=(v,h)=>{const c=v.cloneNode(true);c.removeAttribute('id');c.className='pgv';c.style.cssText=`height:${h}px`;return c};
-  const old=copy(vw,r.height),was=[...app.childNodes];cur.pi=n;drawDiary();const v2=$('#vw');if(!v2)return null;const neu=copy(v2,v2.getBoundingClientRect().height);
+  const old=copy(vw,r.height),was=[...app.childNodes];cur.pi=n;drawDiary();phrase(app);const v2=$('#vw');if(!v2)return null;const neu=copy(v2,v2.getBoundingClientRect().height);
   // 指でめくるあいだは前のページの画面に戻しておき、決まったら次のページの画面を出す（作り直さず、同じ部品を入れかえる）
   let next=null;if(drag){next=[...app.childNodes];cur.pi=from;app.replaceChildren(...was);vw.scrollTop=st}
   const L=document.createElement('div');L.className='pgt';L.setAttribute('aria-hidden','true');Object.assign(L.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
@@ -1611,9 +1630,9 @@ async function openBook(btn,items,label,md){
   const next=()=>{if(at>n||closing)return;turn(at);at++;lab();try{hap(1)}catch(e){}};
   const prev=()=>{if(at<=0||closing)return;at--;back(at);lab();try{hap(1)}catch(e){}};
   const ap=$('#app');ap&&ap.classList.add('recede');await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));d.classList.add('dim','go');fly.style.transform='none';
-  await wait(RM?0:560);d.classList.add('flat');rd.classList.add('slide');rd.style.left=X+'px';lab();next();
+  await wait(RM?0:560);d.classList.add('flat');rd.classList.add('slide');rd.style.transform=`translateX(${X-X0}px)`;lab();next();
   let sx=null;rd.onpointerdown=e=>{sx=e.clientX};rd.onpointerup=e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(dx<-30)next();else if(dx>30)prev();else (e.clientX-X>W*.25?next:prev)()};
-  const close=async()=>{if(closing)return;closing=true;d.classList.add('shut');if(at>0&&!RM){lf.forEach(e=>{clearTimeout(e._t);e.classList.remove('turned')});rd.style.left=X0+'px';await wait(330);lf.forEach((e,k)=>{e.style.zIndex=n+2-k});await wait(400)}lf.forEach((e,k)=>{e.classList.add('nt');e.classList.remove('turned');e.style.zIndex=n+2-k});rd.classList.remove('slide');rd.style.left=X0+'px';at=0;
+  const close=async()=>{if(closing)return;closing=true;d.classList.add('shut');if(at>0&&!RM){lf.forEach(e=>{clearTimeout(e._t);e.classList.remove('turned')});rd.style.transform='';await wait(330);lf.forEach((e,k)=>{e.style.zIndex=n+2-k});await wait(400)}lf.forEach((e,k)=>{e.classList.add('nt');e.classList.remove('turned');e.style.zIndex=n+2-k});rd.classList.remove('slide');rd.style.transform='';at=0;
     await wait(RM?0:60);d.classList.remove('flat');await wait(RM?0:120);const r2=img.getBoundingClientRect();d.classList.remove('go');fly.style.transform=`translate(${r2.left-X0}px,${r2.top-Y}px) scale(${r2.width/W},${r2.height/H})`;d.classList.remove('dim');ap&&ap.classList.remove('recede');await wait(RM?0:560);img.style.visibility='';d.remove()};
   d.querySelector('.bkx').onclick=close;d.onclick=e=>{if(e.target===d)close()};
 }
