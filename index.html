@@ -871,6 +871,16 @@ textarea.bio{min-height:0;line-height:1.55;resize:none;padding:10px 12px}
 .psh b{font-size:17px}.psh small{font-size:12px;color:var(--sub)}
 .psh p{margin:6px 0 0;font-size:15px;line-height:1.6;white-space:pre-line;max-width:340px}.psh p.nob{color:var(--sub);font-size:13px}
 .ph[data-pu],.nav .t[data-pu]{cursor:pointer}
+/* 友だちのプロフィール（2026-12-23）：手紙やノートの上に重ねて開く */
+#pf{position:fixed;inset:0;z-index:830;overflow:hidden auto;-webkit-overflow-scrolling:touch}
+#pf .pfb{position:fixed;inset:0;background:var(--bg)}
+#pf .pfc{position:relative;max-width:600px;min-height:100%;margin:0 auto;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box}
+#pf .shero{padding-top:20px}#pf .mav{will-change:transform}#pf .mav img,#pf .mav span{line-height:1}
+#pf .suid[hidden],#pf .sbio[hidden]{display:none}#pf .pft{font-size:13px;color:var(--sub)}
+#pf #pfA:empty{display:none}#pf #pfA{width:100%;max-width:300px;margin-top:18px}#pf .pfn{margin:0;font-size:14px;color:var(--sub)}
+#pf.in{animation:sideIn .4s cubic-bezier(.32,.72,0,1)}#pf.bye{animation:sideOut .32s cubic-bezier(.32,.72,0,1) both}
+body:has(#pf) :is(.dim,.dlg){z-index:850!important}body:has(#pf) .fxbook{z-index:840}
+.who{cursor:pointer}button.nm.who{border:0;background:none;color:inherit;font:inherit;padding:6px 12px;margin:-6px 0}
 body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 .ai .abio{margin:4px 0 2px;font-size:14px;line-height:1.55;white-space:pre-line}
 
@@ -1019,7 +1029,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 .pgt .fr,.pgt .bk{-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .pgt .bk{left:10px;transform-origin:0 50%;transform:rotateY(180deg) translateX(-100%);background:linear-gradient(270deg,#cdbfa6,#e9dfcc 9%,#f2eadb 40%);border-radius:10px 3px 3px 10px}
 .pgt i{position:absolute;inset:0 0 0 10px;border-radius:3px 10px 10px 3px;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(40,25,10,.9),rgba(40,25,10,.25))}
-@media (prefers-reduced-motion:reduce){.bye,.ld,#full,#tzp,#rxs,#rxs .sh{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.bye,.ld,#full,#tzp,#pf,#rxs,#rxs .sh{animation:none!important}}
 /* 手紙の紙（2026-12-23 見本）：カード・大きい紙・書く紙・封筒から出る紙を、同じクリーム色の便せんにそろえる。三つ折りの折り目つき */
 :root{--lp:#f7f0e2;--lpi:#2a2124;--lps:#7a6a5e;--lpn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .35 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 .ltpaper,.tnw,.tdcard,.pfly{background:var(--lp) var(--lpn)!important;color:var(--lpi);border-radius:6px!important}.pfly>.tdcard,.pfly>.tnw,.lfly>.ltpaper{background:none!important}
@@ -1190,7 +1200,7 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798061940"></script>
+<script src="app.js?v=1798063679"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
 </html>
