@@ -158,8 +158,8 @@ textarea{resize:vertical}
 .ptx.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--cl,4);overflow:hidden;min-height:0}
 .ptx.more{cursor:pointer;position:relative}
 .ptx.more::after{content:'続きを読む';position:absolute;right:0;bottom:0;padding-left:28px;font-size:13px;line-height:26px;color:var(--acc);background:linear-gradient(90deg,transparent,var(--card) 26px)}
-#rxs{position:fixed;inset:0;z-index:55;background:rgba(20,10,10,.35);display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .15s}
-#rxs .sh{width:100%;max-width:600px;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:4px;animation:up .22s ease-out}
+#rxs{position:fixed;inset:0;z-index:55;background:rgba(20,10,10,.35);display:flex;align-items:flex-end;justify-content:center;animation:bgIn .3s ease}
+#rxs .sh{width:100%;max-width:600px;background:var(--bg);border-radius:22px 22px 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:4px;animation:up .36s cubic-bezier(.32,.72,0,1)}
 #rxs .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin-bottom:14px}
 #rxs .bigc{position:relative;width:min(220px,58vw);aspect-ratio:1;border-radius:50%;background:var(--card);display:grid;place-items:center;margin-bottom:12px}
 #rxs .bigc img{width:100%;height:100%;object-fit:cover;border-radius:50%}#rxs .bigc .em{font-size:96px}
@@ -167,10 +167,10 @@ textarea{resize:vertical}
 #rxs .nm{font-size:17px;font-weight:600}#rxs .tm{font-size:13px;color:var(--sub)}
 #rxs .row2{display:flex;gap:10px;overflow-x:auto;max-width:100%;padding:16px 4px 2px;scrollbar-width:none}
 #rxs .row2 button{border:0;background:none;padding:0;flex:none;opacity:.55}#rxs .row2 button.on{opacity:1}
-#pview{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);animation:fadeIn .15s}
+#pview{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 #pview img{max-width:100vw;max-height:88vh;object-fit:contain}
 #pview #pvx{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;color:#fff}#pview #pvx svg{width:20px;height:20px}
-#full{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);animation:fadeIn .15s}
+#full{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);animation:sideIn .4s cubic-bezier(.32,.72,0,1)}
 #full .fnav{display:flex;align-items:center;min-height:52px}#full .fnav .t{flex:1;text-align:center;font-weight:600}
 #full .fbody{flex:0 1 auto;min-height:0;overflow-y:auto;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 main.fit{height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
@@ -298,17 +298,33 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 #tour .seal.pop .sparks i{animation:spark .6s cubic-bezier(.1,.8,.3,1) forwards}
 @keyframes spark{0%{opacity:1;transform:rotate(var(--a)) translateX(40px) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scale(.3)}}
 @media (prefers-reduced-motion:reduce){#tour .seal.hold .core,#tour .seal .core{animation:none}#tour .tbody.sl-n{animation:none}}
- @keyframes fadeIn{from{opacity:0}to{opacity:1}}
- .dlg.on{animation:fadeIn .18s ease}
- .dlg.on .box{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
- @keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
- .dim.on{animation:fadeIn .2s ease}
- .dim.on .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}
- @keyframes up{from{transform:translateY(100%)}to{transform:none}}
- .btn,.tbar button,.nbtn,#tabbar a,.nr,.rx button{transition:transform .12s ease,opacity .12s ease}
- .btn:active,.nr:active{transform:scale(.97);opacity:.85}
- #tabbar a:active,.nbtn:active{transform:scale(.9)}
-}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+/* 動き（2026-12-23）：出るときだけでなく、閉じるときも動かす。途中で押しなおしても、その場所からつながる */
+#sheet,#dlg{display:flex;visibility:hidden;pointer-events:none}#sheet.on,#dlg.on{visibility:visible;pointer-events:auto}
+#sheet{background:#0000;transition:background-color .28s ease,visibility 0s .28s}#sheet.on{background:#0006;transition:background-color .3s ease,visibility 0s}
+#dlg{opacity:0;transition:opacity .22s ease,visibility 0s .22s}#dlg.on{opacity:1;transition:opacity .22s ease,visibility 0s}
+#sheet .sheet{transform:translateY(calc(100% + 24px));transition:transform .26s cubic-bezier(.4,0,.8,.4)}
+#sheet.on .sheet{transform:none;transition:transform .36s cubic-bezier(.32,.72,0,1)}
+#dlg .box{transform:scale(.95);transition:transform .22s ease}
+#dlg.on .box{transform:none;transition:transform .26s cubic-bezier(.32,.72,0,1)}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes bgIn{from{background-color:rgba(20,10,10,0)}}
+@keyframes bgOut{to{background-color:rgba(20,10,10,0)}}
+@keyframes downOut{to{transform:translateY(100%)}}
+@keyframes sideIn{from{transform:translateX(100%)}}
+@keyframes sideOut{to{transform:translateX(100%)}}
+.bye{pointer-events:none!important}
+/* 前の画面を残しておく紙 */
+.gho{position:fixed;inset:0;z-index:2;overflow:hidden;background:var(--bg);pointer-events:none;will-change:transform,opacity}.gho.top{z-index:4}.gho.clr{background:none}
+#app.mv{position:relative;z-index:3;min-height:100dvh;background:var(--bg);will-change:transform}
+/* 読みこみの文字は、待たせたときだけ出す（一瞬だけ出て消えるのを防ぐ） */
+.ld{animation:fadeIn .3s .4s both}
+.btn,.tbar button,.nbtn,#tabbar a,.nr,.rx button,.tile2,.atile,.arow,.chips button,.send,.hmore,.linkbtn,.tnc[data-lt],.shero .pic{transition:transform .18s ease,opacity .18s ease,background-color .2s,color .2s,box-shadow .2s}
+.btn:active,.nr:active,.tile2:active,.atile:active,.tnc[data-lt]:active,.chips button:active{transform:scale(.97);opacity:.85}
+#tabbar a:active,.nbtn:active,.shero .pic:active{transform:scale(.9)}
+.tabbar{transition:transform .34s cubic-bezier(.32,.72,0,1),visibility 0s}.tabbar.off{transform:translateY(110%);visibility:hidden;transition:transform .28s cubic-bezier(.4,0,.8,.4),visibility 0s .28s}
+.seg label{transition:background-color .2s}
 
 .nbtn.fav{border:0;background:none;color:var(--acc)}
 .nbtn.fav.on{color:#f2a900}
@@ -647,10 +663,10 @@ h1.big{font-size:32px}
 .tnw b{display:block;font-size:13px;font-weight:800;line-height:20px;margin-bottom:4px}
 .tnw p{margin:0;height:104px;font-size:14px;line-height:26px;overflow:hidden;white-space:pre-wrap;word-break:break-word;background:repeating-linear-gradient(transparent 0 25px,rgba(142,36,48,.22) 25px 26px)}.tnw p.nt{color:#756a62}
 .tnw svg{position:absolute;right:12px;bottom:10px;color:var(--wine)}
-.pfl{position:fixed;inset:0;z-index:60;overflow:hidden;background:var(--bg)}
+.pfl{position:fixed;inset:0;z-index:5;overflow:hidden;background:var(--bg)}
 .pfly{position:fixed;left:0;top:0;z-index:61;background:#fff;transform-origin:0 0;will-change:transform,clip-path}.pfly>*{position:absolute;left:0;top:0;transform-origin:0 0}.pfly>.tdcard{width:100%;height:100%;box-shadow:none;background:none}.pfly>.tnw{background:none;aspect-ratio:auto}
 .tnc[data-lt]{cursor:pointer}.tnc .tcm{display:block;font-size:11px;opacity:.85;margin-top:4px}
-#lt{position:fixed;inset:0;z-index:800;background:var(--bg,#0b0b0c);transform:translateY(16px);opacity:0;transition:opacity .25s,transform .25s;display:flex;flex-direction:column}#lt.on{opacity:1;transform:none}
+#lt{position:fixed;inset:0;z-index:800;background:var(--bg,#0b0b0c);display:flex;flex-direction:column}
 #lt .nav{padding:0 8px}#lt .ltw{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}#lt .ltb{flex:1;overflow:auto;padding:4px 16px 16px;-webkit-overflow-scrolling:touch}
 #lt .ltl{background:#fff;color:#2a2622;border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}#lt .ltp{width:100%;border-radius:12px;display:block;margin-bottom:12px;max-height:46vh;object-fit:cover}
 #lt .ltn b{font-size:15px}#lt .ltn small{margin-left:8px;opacity:.6;font-size:12px}#lt .ltl p{margin:8px 0 0;font-size:16px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
@@ -788,7 +804,7 @@ h1.big{font-size:32px}
 main.fit .turn{margin:0 0 6px}
 
 /* 2026-12-20 日付の基準：国と都市の一覧からさがして選ぶ */
-#tzp{position:fixed;inset:0;z-index:45;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);animation:fadeIn .15s}
+#tzp{position:fixed;inset:0;z-index:45;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);animation:sideIn .4s cubic-bezier(.32,.72,0,1)}
 #tzp .fnav{display:flex;align-items:center;min-height:52px}#tzp .fnav .t{flex:1;text-align:center;font-weight:800}
 #tzp input{width:100%;font-size:16px;padding:11px 14px;border-radius:12px;border:0;background:var(--card);color:var(--ink);margin-bottom:6px}
 #tzp .tzl{flex:1;min-height:0;overflow-y:auto;padding-bottom:16px}
@@ -959,19 +975,41 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 .dn{margin:8px 0 0;text-align:center;font-size:13px;color:var(--sub)}
 .prof~.ict{width:100%;min-height:64px;justify-content:center}.prof~.ict b{flex:none;font-size:16px}
 .aml{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 0 0;font-size:14px;color:var(--sub)}.aml span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 動き（2026-12-23）つづき：重ねた画面のしまいかたと、ページめくり */
+#rxs.still .sh{animation:none}
+.fx.fxbook .fly .fa{transition:opacity .1s}.fx.fxbook .fly .fb{transition:opacity .34s ease .08s}
+.fx.fxbook.go .fly .fa{transition:opacity .16s .36s}.fx.fxbook.go .fly .fb{transition:opacity .34s ease}
+.fx.fxbook.shut .rdi,.fx.fxbook.shut .bkx{opacity:0;transition:opacity .2s}
+#rxs.bye{animation:bgOut .24s ease both}#lt.bye{animation:fadeOut .24s ease both}#rxs.bye .sh{animation:downOut .24s cubic-bezier(.4,0,.8,.4) both}
+#lt.bye:has(.cgw){animation:none}
+#full.bye,#tzp.bye{animation:sideOut .32s cubic-bezier(.32,.72,0,1) both}
+#pview.bye{pointer-events:none}
+.cgw{position:absolute;inset:0;pointer-events:none;display:block!important}#lt>.ltw{position:relative;z-index:1}.cg{position:absolute!important;transform-origin:0 0;aspect-ratio:auto!important}.cg>.cgp{position:absolute;inset:0;z-index:4}.ltl{transform-origin:0 0}
+#vw{touch-action:pan-y}
+.pgv{height:100%;overflow:hidden;border-radius:14px}.pgv>.paper{min-height:100%;margin-left:10px}.pgv.hold{position:fixed;z-index:5;pointer-events:none}
+.pgt{position:fixed;z-index:5;perspective:1500px;perspective-origin:50% 45%;pointer-events:none}
+.pgt .un,.pgt .ov,.pgt .fr,.pgt .bk{position:absolute;inset:0}
+/* 紙の中の文字は z-index を持つので、紙ごとに重なりを閉じこめる。ないと、下のページの文字がめくれる紙の上に浮く */
+.pgt .un{z-index:0;isolation:isolate}.pgt .ov{z-index:1}.pgv{isolation:isolate}
+.pgt .ov{transform-origin:10px 50%;transform-style:preserve-3d;will-change:transform}
+.pgt .fr,.pgt .bk{-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.pgt .bk{left:10px;transform-origin:0 50%;transform:rotateY(180deg) translateX(-100%);background:linear-gradient(270deg,#cdbfa6,#e9dfcc 9%,#f2eadb 40%);border-radius:10px 3px 3px 10px}
+.pgt i{position:absolute;inset:0 0 0 10px;border-radius:3px 10px 10px 3px;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(40,25,10,.9),rgba(40,25,10,.25))}
+@media (prefers-reduced-motion:reduce){.bye,.ld,#full,#tzp,#rxs,#rxs .sh{animation:none!important}}
 </style>
 </head>
 <body>
 <div id="edge" aria-hidden="true"></div>
 <div id="splash" aria-hidden="true"><img src="mark.png" alt=""><b>Duari</b><span>書くまで、ひらかない。</span></div>
 <main id="app"><p class="empty">読み込んでいます…</p></main>
-<nav class="tabbar" id="tabbar" aria-label="メニュー"></nav>
+<nav class="tabbar off" id="tabbar" aria-label="メニュー"></nav>
 <div class="dim" id="sheet"><div class="sheet" id="sheetBox"></div></div>
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box"><div class="msg" id="dlgMsg"></div><div class="opts" id="dlgOpts"></div><div class="bt"><button id="dlgNo">やめる</button><button id="dlgYes">はい</button></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798012988"></script>
+<script src="app.js?v=1798051549"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
