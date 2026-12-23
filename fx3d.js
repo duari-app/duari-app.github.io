@@ -22,7 +22,7 @@ function paperTexture(W, H, text, dateLabel, F) {
   const S = 1024 / W, c = document.createElement('canvas');
   c.width = 1024; c.height = Math.round(H * S);
   const g = c.getContext('2d'); g.scale(S, S);
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); // ノートと同じ白（2026-12-20）
+  g.fillStyle = '#f7f0e2'; g.fillRect(0, 0, W, H); // 手紙の画面の便せんと同じクリーム色（2026-12-23 見本）
   for (let i = 0; i < 1400; i++) {
     { const v = 90 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * .03})`; }
     g.fillRect(Math.random() * W, Math.random() * H, .4 + Math.random(), .4 + Math.random());
