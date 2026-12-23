@@ -208,8 +208,14 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 .opts label{display:flex;gap:10px;align-items:center;padding:8px 2px;font-size:15px}
 .opts input[type=radio],.opts input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--acc)}
 .opts>input,.opts>textarea,.opts>div{width:100%;margin-top:2px}.opts>textarea.ta{padding:10px 12px!important;line-height:1.6;background-image:none}
-.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;z-index:40;pointer-events:none;max-width:90vw}
-.toast.on{opacity:1;transform:translate(-50%,0)}
+/* 知らせ方：浮く吹き出しは使わず、押したボタンや見出しの字が入れかわる */
+.live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.swp{position:relative}.swp>.swa{display:inline-flex;align-items:center;gap:inherit;opacity:0}.swp>.swb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap}.swb>span{flex:none}.swt.swp>.swb{justify-content:flex-start}
+.sayl{position:absolute;top:0;bottom:0;left:16px;right:16px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;font-weight:700;line-height:1.35;color:var(--ink);pointer-events:none;word-break:auto-phrase;text-wrap:balance}
+.sayl.l{justify-content:flex-start;text-align:left}.sayl.g{bottom:auto;left:0;right:0;color:#fff}
+.sayl.free{position:fixed;z-index:60;bottom:auto;left:0;right:0;padding:calc(env(safe-area-inset-top) + 14px) 64px 22px;background:linear-gradient(var(--bg) 60%,transparent)}
+.dlgsay{margin:0;padding:0 18px 12px;min-height:32px;text-align:center;font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)}.dlgsay[hidden]{display:none}
+.stk .rd{display:inline-block}.stk .rl{padding:.14em 0;margin:-.14em 0;-webkit-mask:linear-gradient(transparent,#000 14%,#000 88%,transparent);mask:linear-gradient(transparent,#000 14%,#000 88%,transparent);display:inline-block;position:relative;overflow:hidden;overflow:clip;overflow-clip-margin:0;vertical-align:top}.stk .rl i{display:block;font-style:normal}.stk .rl i+i{position:absolute;inset:.14em 0}
 .sw{display:flex;gap:10px;flex-wrap:wrap}
 .sw button{width:34px;height:34px;border-radius:9px;border:0}
 .sw button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
@@ -1152,11 +1158,11 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <main id="app"><p class="empty">読み込んでいます…</p></main>
 <nav class="tabbar off" id="tabbar" aria-label="メニュー"></nav>
 <div class="dim" id="sheet"><div class="sheet" id="sheetBox"></div></div>
-<div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box"><div class="msg" id="dlgMsg"></div><div class="opts" id="dlgOpts"></div><div class="bt"><button id="dlgNo">やめる</button><button id="dlgYes">はい</button></div></div></div>
-<div class="toast" id="toast" role="status"></div>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box"><div class="msg" id="dlgMsg"></div><div class="opts" id="dlgOpts"></div><p class="dlgsay" id="dlgSay" hidden></p><div class="bt"><button id="dlgNo">やめる</button><button id="dlgYes">はい</button></div></div></div>
+<div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798058897"></script>
+<script src="app.js?v=1798059642"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
 </html>
