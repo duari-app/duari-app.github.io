@@ -1208,6 +1208,27 @@ function turnTouch(vw,pi,len){
   const end=ok=>()=>{if(st!=='on'||!T)return;const v=T.v||0;ok&&(v>innerWidth*.28||v>16&&v/(performance.now()-t0)>.35)?T.commit():T.cancel();T=null;st='no'};
   vw.addEventListener('touchend',end(true));vw.addEventListener('touchcancel',end(false));
 }
+// そっと知らせる：1日1回。知らせたあとは、同じボタンの字が「知らせました」に変わって、その日はそのまま残る
+const nudgeHtml=(d,last)=>{const v=ls.get('nudged-'+d.id,null);
+  if(!v||v.day!==bymd(d))return `<button class="btn sub nud" id="dk" data-a="nudge"><span class="nl"><i>そっと</i><b>知らせ</b><i>る</i></span></button>`;
+  return `<p class="btn sub nud done"><span class="nl">${v.n===last.n?'<b>知らせ</b><i>ました</i>':'今日はもう知らせました'}</span></p>`};
+function nudge(b,d,last){
+  if(b._busy)return;b._busy=true;
+  guard(async()=>{let n=last.n;
+    try{await rpc('nudge',{p_diary:d.id})}catch(e){if(!String(e).startsWith('今日はもう知らせました'))throw e;n=0}
+    ls.set('nudged-'+d.id,{day:bymd(d),n});if(!b.isConnected)return;
+    const t=document.createElement('template');t.innerHTML=nudgeHtml(d,last);const p=t.content.firstChild;p.setAttribute('role','status');
+    const old=b.querySelector('.nl'),key=old.querySelector('b'),x0=key.getBoundingClientRect().left,o=old.getBoundingClientRect(),q=b.getBoundingClientRect();
+    b.replaceWith(p);const to=p.querySelector('b');if(RM)return;
+    // 「知らせ」の3文字はそのまま横へずれ、「そっと」「る」が引いて「ました」が続く
+    const go=(e,k,o)=>e.animate(k,{easing:'cubic-bezier(.32,.72,0,1)',fill:'backwards',...o});
+    const g=document.createElement('span');g.className='nl was';g.setAttribute('aria-hidden','true');g.append(...old.childNodes);Object.assign(g.style,{left:o.left-q.left+'px',top:o.top-q.top+'px'});p.append(g);
+    const gone=[...g.querySelectorAll('i')],nl=p.querySelector('.nl');p.classList.remove('done');p.offsetWidth;p.classList.add('done');
+    if(to){const dx=x0-to.getBoundingClientRect().left;g.querySelector('b').style.visibility='hidden';
+      go(to,[{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:520,delay:60});gone.forEach((e,i)=>go(e,[{opacity:1,transform:'none'},{opacity:0,transform:i?'none':`translateX(${-dx*.5}px)`}],{duration:220,fill:'both'}));
+      const m=p.querySelector('i');m.innerHTML=[...m.textContent].map(c=>`<u>${c}</u>`).join('');[...m.children].forEach((e,i)=>go(e,[{opacity:0,transform:`translateX(${Math.sign(dx)*10}px)`},{opacity:1,transform:'none'}],{duration:380,delay:220+i*70}))}
+    else{go(g,[{opacity:1},{opacity:0}],{duration:200,fill:'both'});go(nl,[{opacity:0},{opacity:1}],{duration:320,delay:160})}
+    setTimeout(()=>g.remove(),700)}).finally(()=>{b._busy=false})}
 function drawDiary(){
   if(cur.writing||view!=='diary'||!cur.d)return;
   const {d,pages,code}=cur;const ms=d.members||[];const grp=d.mode==='group';const others=ms.filter(v=>v!==me);
@@ -1228,7 +1249,7 @@ function drawDiary(){
   if(cu)dock=`<button class="btn" id="dk" data-a="open">ひらいて読む</button>`;
   else if(fu>=0)dock=`<button class="btn" id="dk" data-a="jump">届いたページを読む</button>`;
   else if(st.k==='mine'||st.k==='wait'&&st.canFirst)dock=`<button class="btn${st.k==='wait'&&d.mode!=='random'?' sub':''}" id="dk" data-a="write">今日の日記を書く</button>`;
-  else if(st.k==='theirs'&&!cur.admin&&last)dock=`<button class="btn sub" id="dk" data-a="nudge">そっと知らせる</button>`;
+  else if(st.k==='theirs'&&!cur.admin&&last)dock=nudgeHtml(d,last);
   else if(st.k==='full'&&!cur.admin)dock=d.next?`<a class="btn" href="#d-${esc(d.next)}">次の月のノートをひらく</a>`:`<button class="btn" id="dk" data-a="next">次の月のノートへ</button>`;
   // いつまでに書けば番が回らないか（holderOf と同じ数え方）
   if(st.k==='mine'&&!cu&&fu<0&&last&&!d.test&&d.skipDays>0&&ms.length>1){const e=dnum(bymd(d))-dnum(last.date),n=e<1?d.skipDays:d.skipDays-1-((e-1)%d.skipDays);dock+=`<p class="dn">${n?n===1?'明日中':n+'日後まで':'今日中'}に書かないと、${grp?'次の人':'相手'}の番</p>`}
@@ -1263,7 +1284,7 @@ function drawDiary(){
   const link=`${APP_URL}#d-${code}`;
   $('#sh')&&($('#sh').onclick=async()=>{const t=`Duariで交換日記しよう！\n${link}\n（開いて「参加する」を押してね。合言葉：${code}）`;try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e?.name==='AbortError')return}try{await navigator.clipboard.writeText(t);toast('案内文をコピーしました。LINEなどに貼って送ってください')}catch(e){explain(esc(t).replace(/\n/g,'<br>'))}});
   $('#bHere')&&($('#bHere').onclick=e=>enterPlace(e.currentTarget));
-  $('#dk')&&($('#dk').onclick=e=>{const a=e.currentTarget.dataset.a;if(a==='open')openP(cu.n);else if(a==='jump')goP(fu);else if(a==='write')startWriting();else if(a==='nudge')guard(async()=>{await rpc('nudge',{p_diary:d.id});toast('知らせました')},e.currentTarget);else if(a==='next')guard(nextVolume,e.currentTarget)});
+  $('#dk')&&($('#dk').onclick=e=>{const a=e.currentTarget.dataset.a;if(a==='open')openP(cu.n);else if(a==='jump')goP(fu);else if(a==='write')startWriting();else if(a==='nudge')nudge(e.currentTarget,d,last);else if(a==='next')guard(nextVolume,e.currentTarget)});
   app.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>report(+b.dataset.rep));
   bindRx(app,()=>cur.reload());
   app.querySelectorAll('#vw .duo').forEach(f=>f.onclick=()=>viewPhoto(f));
