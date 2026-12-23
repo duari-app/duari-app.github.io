@@ -33,6 +33,8 @@ const hue=id=>{let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;re
 const left=ms=>{const h=Math.floor(ms/36e5),m=Math.ceil(ms%36e5/6e4);return h?`${h}時間${m}分`:`${m}分`};
 const when=t=>{if(!t)return '';const d=new Date(t),n=new Date();if(ymd(d)===ymd(n))return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');const y=new Date(n);y.setDate(n.getDate()-1);if(ymd(d)===ymd(y))return '昨日';return `${d.getMonth()+1}/${d.getDate()}`};
 const IC={
+ letter:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3 7.6V18a1.6 1.6 0 0 0 1.6 1.6h14.8A1.6 1.6 0 0 0 21 18V7.6l-9 6.3z" fill="currentColor"/><path d="M3.3 5.5a1.6 1.6 0 0 1 1.3-.7h14.8a1.6 1.6 0 0 1 1.3.7L12 11.6z" fill="currentColor"/></svg>',
+ pen:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z" fill="currentColor"/><path d="M13.6 5.9l4.5 4.5" stroke="#fff" stroke-width="1.6"/></svg>',
  home:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3.5 10.6 12 3.5l8.5 7.1V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z" fill="currentColor"/></svg>',
  moon:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>',
  note:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" fill="currentColor"/><path d="M5 17a3 3 0 0 1 3-3h11" stroke="var(--bg)" stroke-width="1.6" fill="none"/></svg>',
@@ -201,9 +203,10 @@ window.addEventListener('popstate',e=>{
   if(st.layer&&!LAYERS.some(L=>L.id===st.layer)){layerSelfBack++;history.back()}
 });
 function stopSubs(){clearTimeout(tick);if(typeof lmap!=="undefined"&&lmap){const m=lmap;lmap=null;clus=null;setTimeout(()=>{try{m.remove()}catch(e){}},950)}unsub.forEach(f=>{try{f()}catch(e){}});unsub=[]}
-const TN='ホーム';
+// 1つ目のタブは「手紙」（旧ホーム）。真ん中の「書く」はなくし、手紙は手紙の画面の自分の便せんから書く（2026-12-23 ユーザー決定）。行き先の名前は #home のまま
+const TN='手紙';
 function tabs(on){
-  const t=[['home',TN,IC.home],['shelf','ノート',IC.note],['today','書く','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z" fill="currentColor"/><path d="M13.6 5.9l4.5 4.5" stroke="var(--bg)" stroke-width="1.6"/></svg>'],['places','みんなの日記','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>'],['me','プロフィール',IC.user]];
+  const t=[['home',TN,IC.letter],['shelf','ノート',IC.note],['places','みんなの日記','<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>'],['me','プロフィール',IC.user]];
   const turn=Object.values(info).some(i=>i&&i.go&&!i.d.place),pturn=Object.values(info).some(i=>i&&i.go&&i.d.place);
   const bar=$('#tabbar'),dot=k=>(k==='shelf'&&turn&&on!=='shelf')||(k==='places'&&pturn&&on!=='places');
   bar.classList.toggle('off',!on);
@@ -367,8 +370,34 @@ function drawShelf(){
 let asksN=0;
 let invs=[];
 async function loadAsks(){if(!approved||!me)return [];try{const [a,v]=await Promise.all([rpc('my_asks'),rpc('my_diary_invites').catch(()=>[])]);invs=v||[];asksN=(a||[]).length+invs.length;return a||[]}catch(e){return []}}
-let homeC=null;
+// 手紙の画面と便せんの行き来：同じ1枚の紙が、大きくなって手前に来る・元の場所に戻る（2026-12-23）
+let paperGo=null,paperOn=null;
+const paperMini=v=>`<b>${new Date().getMonth()+1}月${new Date().getDate()}日</b><p class="${v?'':'nt'}">${v?esc(v):'今日あったことを、ひとこと。'}</p>${IC.pen}`;
+// いまの画面をそのまま上に重ねておく（下で次の画面に描きかえて、重ねた分をうすくして消す）
+function paperKeep(){
+  const a=app.getBoundingClientRect(),l=document.createElement('div'),m=document.createElement('main');l.className='pfl';l.setAttribute('aria-hidden','true');
+  Object.assign(m.style,{position:'absolute',boxSizing:'border-box',margin:0,left:a.left+'px',top:a.top+'px',width:a.width+'px',maxWidth:'none'});
+  const old=[...app.childNodes];l.appendChild(m);m.append(...old);
+  l.inert=true;document.body.appendChild(l);return l;
+}
+// S=小さい便せんの場所、L=書く画面の便せんの場所。grow=大きくなる向き。to=着いた先の本物の紙（動いている間はかくす）
+function paperFly(l,S,L,grow,to,text){
+  const k=S.width/L.width,H=S.height/k,D=grow?460:400,F=document.createElement('div');F.className='pfly';
+  Object.assign(F.style,{width:L.width+'px',height:L.height+'px'});
+  F.innerHTML=`<div class="tnw" style="width:${S.width}px;height:${S.height}px;transform:scale(${1/k})">${paperMini(text)}</div><div class="tdcard"><div class="tdd">${new Date().getMonth()+1}月${new Date().getDate()}日</div><textarea tabindex="-1" readonly placeholder="今日あったことを、ひとこと。"></textarea><span class="tdn">${[...text].length} / 200</span></div>`;
+  F.querySelector('textarea').value=text;F.inert=true;F.setAttribute('aria-hidden','true');document.body.appendChild(F);to.style.visibility='hidden';const src0=l.querySelector(grow?'#tnW':'#tdCard');if(src0)src0.style.visibility='hidden';
+  const n=30,mj=u=>u*u*u*(10-15*u+6*u*u),ks=[],o={duration:D,fill:'both',easing:'linear'};
+  for(let i=0;i<=n;i++){const e=mj(i/n),q=grow?e:1-e,z=k+(1-k)*q;ks.push({transform:`translate(${S.left+(L.left-S.left)*q}px,${S.top+(L.top-S.top)*q}px) scale(${z})`,clipPath:`inset(0 0 ${(L.height-H)*(1-q)}px 0 round ${6/z}px)`})}
+  const big=F.querySelector('.tdcard'),small=F.querySelector('.tnw');
+  big.animate(grow?[{opacity:0},{opacity:0,offset:.25},{opacity:1,offset:.8},{opacity:1}]:[{opacity:1},{opacity:0,offset:.6},{opacity:0}],o);
+  small.animate(grow?[{opacity:1},{opacity:0,offset:.45},{opacity:0}]:[{opacity:0},{opacity:0,offset:.4},{opacity:1}],o);
+  l.animate([{opacity:1},{opacity:0}],{duration:D*.7,fill:'both',easing:'ease-out'});
+  const p=paperOn=Promise.race([F.animate(ks,o).finished.catch(()=>{}),wait(D+400)]).then(()=>{to.style.visibility='';F.remove();l.remove();if(paperOn===p)paperOn=null});
+  return p;
+}
+let homeC=null; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
 async function openHome(){
+  const back=view==='today'&&!RM&&!swiped&&$('#tdCard')&&!$('.tdw.sealing')?{r:$('#tdCard').getBoundingClientRect(),v:$('#tdB').value,l:paperKeep()}:null;
   view='home';stopSubs();
   app.innerHTML=`${topNav()}
    <h1 class="big">${TN}</h1>
@@ -380,7 +409,7 @@ async function openHome(){
     $('#paN').onclick=()=>{ls.set('pushAsk',1);shrinkOut($('#pa').firstElementChild);toast('プロフィールから、いつでもオンにできます')};
   }
   tabs('home');
-  if(!ready||!me)return;
+  if(!ready||!me){back?.l.remove();return}
   // 前に読んだ分があれば先に見せる（ホームに戻るたびに、手紙が消えて出なおすのを防ぐ）
   const hk=ymd()+(new Date().getHours()>=20),hc=homeC&&homeC.k===hk&&homeC.me===me?homeC:null;let tn=hc?hc.tn:[],ln=hc?hc.ln:[],got=!!hc;
   // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
@@ -390,14 +419,16 @@ async function openHome(){
   const envCard=(x,go)=>`<div class="tne${go?' go':''}"${go?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''} aria-label="${esc(x.name)}の手紙、${go?'未開封。押すとひらきます':'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="env-back.webp" alt=""><img class="ef" src="env-front.webp" alt=""><img class="fs" src="env-flap.webp" alt=""><span class="fp"><img class="fo" src="env-flap.webp" alt=""><img class="fi" src="env-flapin.webp" alt=""><img class="wx" src="wax-a.webp" alt=""><img class="wx r" src="wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author,x.name,x.photo_av)}<div><b>${esc(x.name)}</b>${go?'':'<small>まだひらけません</small>'}</div></div></div>`;
   const tcard=x=>!x.mine&&(!x.opened||sealed(x))?envCard(x,x.opened):`<div class="tnc${x.mine?' me':''}"${(x.opened||x.mine)&&x.id?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''}>${(x.opened||x.mine)&&x.photo&&src(x.photo)?`<img class="bg" src="${esc(src(x.photo))}" alt="">`:x.photo_av&&src(x.photo_av)?`<img class="bg av0" src="${esc(src(x.photo_av))}" alt="">`:`<span class="bg" style="background:${COLORS[hue(x.author)%COLORS.length]}"></span>`}${x.opened&&!x.mine?`<span class="opd">${IC.opened}開封済み</span>`:''}<div class="who"><b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small>${x.opened||x.mine?`<p>${esc(x.body||'')}</p>`:''}${(x.rx||x.cm)&&(x.opened||x.mine)?`<span class="tcm">${x.rx?`♡ ${x.rx}`:''}${x.rx&&x.cm?'　':''}${x.cm?`💬 ${x.cm}`:''}</span>`:''}</div></div>`;
   let late0=false; // 封をひらいている最中の描き直しは、動きが終わってから
-  const draw=()=>{if(view!=='home')return;if(document.querySelector('.tne.op')){late0=true;return}const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
+  const draw=()=>{if(view!=='home')return;if(document.querySelector('.tne.op')){late0=true;return}if(paperOn){paperOn.then(draw);return}const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     const late=new Date().getHours()>=20;
-    $('#hm').innerHTML=`<div class="cdn"><div class="k${late&&!tw?' now':''}">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}${late||!tw?`<div class="d" id="cdD">${late&&tw?(tn.some(sealed)?'開封の時間です':'今日の封はひらきました'):late?'書いて封をすると、すぐに読めます':'まん中の「書く」から、今日のデイリーレターを'}</div>`:''}</div>
+    // 今日まだ書いていなければ、自分の便せんがいちばん前。押すとそのまま書く画面になる
+    const wr=got&&!tw,ns=wr?3:4;
+    $('#hm').innerHTML=`<div class="cdn"><div class="k${late&&!tw?' now':''}">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}${late?`<div class="d" id="cdD">${late&&tw?(tn.some(sealed)?'開封の時間です':'今日の封はひらきました'):'書いて封をすると、すぐに読めます'}</div>`:''}</div>
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${invs.length&&asksN===invs.length?'ノートへの招待':invs.length?'申しこみと招待':'交換日記の申しこみ'}が${asksN}件あります</a>`:''}
       <div class="sec">Today${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
-      ${tn.length?`<div class="tng${tn[0].opened?' op':''}" id="tnToday">${tn.slice(0,4).map(tcard).join('')}</div>
-      ${tn.length>4?`<p class="tnn">ほか${tn.length-4}人</p>`:''}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:got?'<p class="empty">まだ誰も書いていません</p>':'<p class="empty ld">読みこんでいます…</p>'}
+      ${tn.length||wr?`<div class="tng${tn[0]?.opened?' op':''}" id="tnToday">${wr?`<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-'+ymd(),''))}</div>`:''}${tn.slice(0,ns).map(tcard).join('')}</div>`:''}
+      ${tn.length?`${tn.length>ns?`<p class="tnn">ほか${tn.length-ns}人</p>`:''}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:got?'<p class="empty">まだ誰も書いていません</p>':'<p class="empty ld">読みこんでいます…</p>'}
       ${ln.length?`<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     const bind=el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;
@@ -409,11 +440,13 @@ async function openHome(){
         if(!document.querySelector('.tne.op')){if(late0){late0=false;draw()}else if(!tn.some(sealed)){const d=$('#cdD'),f=$('#tnF');if(d&&tn.some(y=>y.mine)&&new Date().getHours()>=20)d.textContent='今日の封はひらきました';if(f&&tn[0]?.opened)f.textContent='今日の封は、ぜんぶひらきました'}}};
       el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}};
     $('#hm').querySelectorAll('[data-lt]').forEach(bind);
+    const pw=$('#tnW');if(pw)pw.onkeydown=e=>{if(e.key==='Enter')pw.click()};if(pw)pw.onclick=()=>{if(paperOn)return;if(swapEnd)swapEnd();if(approved&&!RM)paperGo={r:pw.getBoundingClientRect(),v:ls.get('tdraft-'+ymd(),''),l:paperKeep()};location.hash='today'};
     $('#hm').querySelectorAll('.tne:not(.go)').forEach(e=>e.onclick=()=>toast(e.closest('#tnToday')?(tw?'20:00にひらきます':'今日のデイリーレターを書くと、読めます'):'書かなかった日の手紙は、ひらけません'));
     clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1000+Math.random()*2500)/* 全員が同じ瞬間に読みに行かないよう、少しずらす（2026-12-22） */}},1000);
     [...tn,...ln].filter(x=>sealed(x)&&x.photo&&src(x.photo)).slice(0,8).forEach(x=>{new Image().src=src(x.photo)});
     tabs('home')};
   draw();
+  if(back){const w=$('#tnW');if(w)paperFly(back.l,w.getBoundingClientRect(),back.r,false,w,back.v);else fade(back.l,1,0,{fill:'both'}).finished.then(()=>back.l.remove(),()=>back.l.remove())}
   try{await Promise.all([refreshInfo(),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{}),rpc('last_night',{p_tz:myTz||null}).then(async r=>{ln=r||[];await sign(ln.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
   got=true;homeC={k:hk,me,tn,ln};draw();refreshTop();const bl=document.querySelector('.nav .bell');if(bl&&asksN&&!bl.querySelector('.bd'))bl.insertAdjacentHTML('beforeend','<span class="bd"></span>');
   unsub.push(live([['diary_members','user_id=eq.'+me],['pages'],['diaries']],async()=>{if(view!=='home')return;try{await refreshInfo();draw()}catch(e){}}));
@@ -792,8 +825,10 @@ function ltView(r,del){
 }
 if(location.hostname==='localhost')window.__dbg={openLetter,setRpc:f=>{rpc=f}};
 async function openToday(){if(!approved){location.replace('#start');toast('先に、合言葉でノートに参加してください');return}loadFx3d().catch(()=>{});
-  view='today';try{const L=await rpc('tonight',{p_tz:myTz||null})||[];if(view!=='today')return;if(L.some(x=>x.mine)){location.replace('#home');toast(new Date().getHours()>=20?'今日のデイリーレターは、もうひらいています':'今日のデイリーレターは書きました。20:00にひらきます');return}}catch(e){}
-  if(view!=='today')return;stopSubs();let photo=null,blob=null;
+  const go=paperGo;paperGo=null;view='today';
+  // もう書いてあれば手紙の画面へ。便せんを押して来たときは待たずに出し、確かめるのは後ろで
+  const wrote=async()=>{try{const L=await rpc('tonight',{p_tz:myTz||null})||[];if(view!=='today'||$('.tdw.sealing'))return true;if(L.some(x=>x.mine)){homeC=null;location.replace('#home');toast(new Date().getHours()>=20?'今日のデイリーレターは、もうひらいています':'今日のデイリーレターは書きました。20:00にひらきます');return true}}catch(e){}return view!=='today'};
+  if(!go&&await wrote())return;stopSubs();let photo=null,blob=null;
   const n0=new Date(),dl=`${n0.getMonth()+1}月${n0.getDate()}日`;
   const dk='tdraft-'+ymd();const draw=()=>{const v=$('#tdB')?.value||ls.get(dk,'');
    const LW=Math.round(Math.min(innerWidth-48,(innerHeight-290)/1.32,340)),LH=Math.round(LW*1.32);
@@ -806,10 +841,14 @@ async function openToday(){if(!approved){location.replace('#start');toast('先�
    $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
    $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
    $('#tdS').onclick=e=>guardLite(async()=>{const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
-     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});ls.set(dk,'');
+     await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});ls.set(dk,'');homeC=null;
      const kb=document.activeElement===$('#tdB');$('#tdB').blur();$('.tdw').classList.add('sealing');await wait(kb?450:320);
      await loadDays();let moved=false;const under=()=>{if(!moved){moved=true;location.hash='home'}};await sealFx(b,{card:$('#tdCard'),date:dl,under});under();toast('連続'+streakN()+'日目')},e.currentTarget);
   };
+  if(go){
+    // 便せんを押して来た：同じ紙が大きくなる動きだけにして、画面全体の動きは重ねない
+    draw();shown='today';tabs('');const c=$('#tdCard'),L=c.getBoundingClientRect();wrote();await paperFly(go.l,go.r,L,true,c,go.v);return;
+  }
   if(shown==='today')draw();else swap(shown==null?null:'up',draw);shown='today';tabs('');
 }
 // あなたの番のノートへ：1冊ならそのノート、2冊以上ならノートのタブ（「あなたの番」がいちばん上に並ぶ）
@@ -1836,9 +1875,9 @@ const depth=h=>/^(account|stranger|admin-.+)$/.test(h)?2:/^(d-|lm-|news|asks|sta
 function route(){
   const h=location.hash.slice(1),a=shown,b=h||'home';
   if(swapEnd)swapEnd();
-  // 「書く」は、手紙を読みこんでから自分で画面を出す（openToday）
+  // 手紙を書く画面は、読みこんでから自分で画面を出す（openToday）。もどるときは、紙が元の場所に戻る動きを openHome がつける
   if(b==='today'&&ready&&me){route0();return}
-  const kind=a==null||a===b?null:a==='today'?($('.tdw.sealing')?'fade':'down'):depth(b)>depth(a)?'push':depth(b)<depth(a)?'pop':'fade';
+  const kind=a==null||a===b?null:a==='today'?($('.tdw.sealing')?'fade':b==='home'&&!RM&&!swiped?null:'down'):depth(b)>depth(a)?'push':depth(b)<depth(a)?'pop':'fade';
   shown=b;swap(kind,()=>{app.classList.remove('fit','sent');$('#full')?.remove();route0(a===b)});
 }
 function route0(same){
