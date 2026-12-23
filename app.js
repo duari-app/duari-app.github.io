@@ -1257,9 +1257,9 @@ function turnPage(n,drag){
     return Promise.all(K[0].map(([e],i)=>e.animate(K.map(f=>f[i][1]),{duration:ms,fill:'both'}).finished)).then(()=>L.isConnected,()=>false)};
   const commit=async(ms,ease)=>{if(drag){cur.pi=n;if(app.firstChild===was[0])app.replaceChildren(...next);else drawDiary()}if(await run(1,ms,ease))L.remove()};
   set(0);
-  if(!drag){commit(620,u=>u*u*u*(10-15*u+6*u*u));try{sfxPage()}catch(e){}}
+  if(!drag){commit(620,u=>u*u*u*(10-15*u+6*u*u))}
   const out=u=>1-Math.pow(1-u,3);
-  return {set,commit:()=>{const c=commit(220+300*(1-p),out);try{sfxPage()}catch(e){}return c},cancel:async()=>{if(await run(0,160+200*p,out))L.remove()}};
+  return {set,commit:()=>commit(220+300*(1-p),out),cancel:async()=>{if(await run(0,160+200*p,out))L.remove()}};
 }
 function turnTouch(vw,pi,len){
   let x0,y0,t0,st=null,T=null,d=0;
@@ -1683,17 +1683,15 @@ async function openNoteFx(n,from,d,covered){
   await wait(560);try{sfxPatan()}catch(e){}
   await wait(220);cv.style.transition='none';
   // 書き終えたときの動きを逆に再生：本がひらき、相手のページへだんだん近づいて、そのまま読む画面に戻る
-  const T0=performance.now(),END=S.END,P1=END-380,DV=900,rad=parseFloat(getComputedStyle(vw||card).borderTopRightRadius)||0;let opened=false;
+  const T0=performance.now(),END=S.END,P1=END-380,DV=900,rad=parseFloat(getComputedStyle(vw||card).borderTopRightRadius)||0;
   await new Promise(res=>{const tick=()=>{const t=performance.now()-T0;let tt;
     if(t<P1)tt=END-t;else{const u=Math.min(1,(t-P1)/DV);tt=380*(1-(u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2))}
-    S.stateAt(tt);pageClip(cv,rr,W,H,rad,tt);if(!opened&&tt<780){opened=true;try{sfxPage()}catch(e){}}
+    S.stateAt(tt);pageClip(cv,rr,W,H,rad,tt);
     if(tt<300)f.classList.remove('done');
     if(tt<260){const A=Math.max(0,tt-10)/250;f.style.background=`radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`}
     tt>0?requestAnimationFrame(tick):res()};requestAnimationFrame(tick)});
   card.style.visibility='';f.style.transition='opacity .35s';f.style.opacity='0';await wait(360);f.remove();S.dispose();
 }
-function sfxPage(){const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime,n=A.createBuffer(1,A.sampleRate*.35,A.sampleRate),dd=n.getChannelData(0);for(let i=0;i<dd.length;i++){const u=i/dd.length;dd[i]=(Math.random()*2-1)*Math.sin(Math.PI*u)*(.6+.4*Math.sin(u*40))}
-  const s=A.createBufferSource();s.buffer=n;const bp=A.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=.7;const g=A.createGain();g.gain.value=.22;s.connect(bp).connect(g).connect(A.destination);s.start(t)}
 window.DuariFx={sealFx:(t,o)=>sealFx(t,o),sendFx:t=>sendFx(t)};
 async function openBook(btn,items,label,md){
   const img=btn.querySelector('img'),r=img.getBoundingClientRect(),m=+btn.dataset.k.split('-')[1];
