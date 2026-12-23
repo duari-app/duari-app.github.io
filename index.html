@@ -978,11 +978,13 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 #lt.bye:has(.cgw){animation:none}
 #full.bye,#tzp.bye{animation:sideOut .32s cubic-bezier(.32,.72,0,1) both}
 #pview.bye{pointer-events:none}
-.cgw{position:absolute;inset:0;pointer-events:none;display:block!important}#lt>.ltw{position:relative;z-index:1}.cg{position:absolute!important;transform-origin:0 0;aspect-ratio:auto!important}.ltl{transform-origin:0 0}
+.cgw{position:absolute;inset:0;pointer-events:none;display:block!important}#lt>.ltw{position:relative;z-index:1}.cg{position:absolute!important;transform-origin:0 0;aspect-ratio:auto!important}.cg>.cgp{position:absolute;inset:0;z-index:4}.ltl{transform-origin:0 0}
 #vw{touch-action:pan-y}
 .pgv{height:100%;overflow:hidden;border-radius:14px}.pgv>.paper{min-height:100%;margin-left:10px}.pgv.hold{position:fixed;z-index:5;pointer-events:none}
 .pgt{position:fixed;z-index:5;perspective:1500px;perspective-origin:50% 45%;pointer-events:none}
 .pgt .un,.pgt .ov,.pgt .fr,.pgt .bk{position:absolute;inset:0}
+/* 紙の中の文字は z-index を持つので、紙ごとに重なりを閉じこめる。ないと、下のページの文字がめくれる紙の上に浮く */
+.pgt .un{z-index:0;isolation:isolate}.pgt .ov{z-index:1}.pgv{isolation:isolate}
 .pgt .ov{transform-origin:10px 50%;transform-style:preserve-3d;will-change:transform}
 .pgt .fr,.pgt .bk{-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .pgt .bk{left:10px;transform-origin:0 50%;transform:rotateY(180deg) translateX(-100%);background:linear-gradient(270deg,#cdbfa6,#e9dfcc 9%,#f2eadb 40%);border-radius:10px 3px 3px 10px}
@@ -1000,7 +1002,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798013107"></script>
+<script src="app.js?v=1798049455"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>

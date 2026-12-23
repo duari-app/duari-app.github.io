@@ -778,8 +778,8 @@ async function letterMorph(el,card,open){
   const cut=Math.max(0,B.height-A.height/s),ccut=Math.max(0,A.height-B.height*s);
   go(p,[{transform:`translate(${A.left-B.left}px,${A.top-B.top}px) scale(${s})`,clipPath:`inset(0px 0px ${cut}px 0px round ${18/s}px)`},{transform:'none',clipPath:'inset(0px 0px 0px 0px round 18px)'}]);
   go(c,[{transform:'none',clipPath:'inset(0px 0px 0px 0px round 18px)'},{transform:`translate(${B.left-A.left}px,${B.top-A.top}px) scale(${1/s})`,clipPath:`inset(0px 0px ${ccut}px 0px round ${18*s}px)`}]);
-  // カードの文字→紙の文字は、紙の地色をはさんで入れかえる
-  tf(p,0,1,open?40:190,open?170:150);const bg=getComputedStyle(el).backgroundColor,bk=[{backgroundColor:'rgba(10,9,9,0)'},{backgroundColor:bg}];go(el,open?bk:bk.reverse(),{duration:open?240:260,delay:open?0:60,easing:'ease-out',direction:'normal'});
+  // カードの文字→紙の文字は、紙の地色をはさんで入れかえる。紙の色はカード全体に敷き、2枚重なって見えないように
+  const wh=document.createElement('i');wh.className='cgp';wh.style.background=getComputedStyle(p).backgroundColor;c.append(wh);if(!cut)go(p,[{backgroundColor:'rgba(0,0,0,0)',boxShadow:'none'},{backgroundColor:'rgba(0,0,0,0)',boxShadow:'none'}]);[p,wh].forEach(e=>tf(e,0,1,open?90:150,150));c.querySelectorAll('.who,.opd').forEach(e=>tf(e,1,0,open?0:270,open?100:110));const bg=getComputedStyle(el).backgroundColor,bk=[{backgroundColor:'rgba(10,9,9,0)'},{backgroundColor:bg}];go(el,open?bk:bk.reverse(),{duration:open?240:260,delay:open?0:60,easing:'ease-out',direction:'normal'});
   el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)').forEach(e=>tf(e,0,1,open?170:0,open?240:130));
   await Promise.race([Promise.all(L.map(x=>x.finished)).catch(()=>{}),wait(700)]);card.style.visibility='';if(open){L.forEach(x=>x.cancel());w.remove()}
 }
