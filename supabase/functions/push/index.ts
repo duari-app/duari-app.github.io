@@ -20,11 +20,19 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
-  let sent = 0, gone = 0, failed = 0, more = false;
+  let sent = 0, gone = 0, failed = 0, more = false, queued = true;
   for (let i = 0; i < ROUNDS; i++) {
     const { data, error } = await sb.rpc("_push_take", { p_limit: BATCH });
-    if (error) return new Response("take error: " + error.message, { status: 500 });
-    const list = (data ?? []) as Record<string, string>[];
+    let rows = data;
+    if (error) {
+      // 列の仕組み（2026-12-22-scale.sql）がまだデータベースに無いときは、前の集め方で送る
+      if (error.code !== "PGRST202") return new Response("take error: " + error.message, { status: 500 });
+      const old = await sb.rpc("_push_collect");
+      if (old.error) return new Response("collect error: " + old.error.message, { status: 500 });
+      rows = old.data;
+      queued = false;
+    }
+    const list = (rows ?? []) as Record<string, string>[];
     const done: string[] = [];
     await Promise.all(list.map(async (m) => {
       try {
@@ -48,6 +56,7 @@ Deno.serve(async (req) => {
         }
       }
     }));
+    if (!queued) break;
     if (done.length) await sb.rpc("_push_done", { p_ids: done });
     more = list.length === BATCH;
     if (!more) break;
