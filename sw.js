@@ -21,3 +21,31 @@ self.addEventListener('notificationclick', e => {
     await clients.openWindow(url);
   })());
 });
+// 一度見た写真は端末に残し、次からはサーバーに取りに行かない（2026-12-22）
+// 写真のアドレスは開くたびに合い鍵（token）が変わるので、合い鍵を外した名前で覚える。
+// 見てよい写真かどうかは、これまでどおりサーバーが合い鍵を出すときに決める。写真は同じ名前で中身が変わることはない。
+const PH = 'duari-photos', PH_MAX = 400, PH_PATH = '/storage/v1/object/sign/photos/';
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
+  const u = new URL(e.request.url);
+  if (!u.hostname.endsWith('.supabase.co') || !u.pathname.startsWith(PH_PATH) || !u.searchParams.get('token')) return;
+  e.respondWith((async () => {
+    const key = u.origin + u.pathname;
+    let c = null;
+    try { c = await caches.open(PH); const hit = await c.match(key); if (hit) return hit; } catch (_) {}
+    let r;
+    try { r = await fetch(u.href, { mode: 'cors', credentials: 'omit' }); } catch (_) { return fetch(e.request); }
+    if (c && r.status === 200) {
+      const copy = r.clone();
+      e.waitUntil((async () => {
+        try {
+          await c.put(key, copy);
+          if (Math.random() > .1) return; // 片づけは10枚に1回ほどで足りる
+          const ks = await c.keys();
+          for (const k of ks.slice(0, Math.max(0, ks.length - PH_MAX))) await c.delete(k);
+        } catch (_) { /* 端末の空きがないときは、覚えないだけ */ }
+      })());
+    }
+    return r;
+  })());
+});
