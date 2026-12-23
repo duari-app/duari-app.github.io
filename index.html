@@ -1018,6 +1018,32 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 .pgt .bk{left:10px;transform-origin:0 50%;transform:rotateY(180deg) translateX(-100%);background:linear-gradient(270deg,#cdbfa6,#e9dfcc 9%,#f2eadb 40%);border-radius:10px 3px 3px 10px}
 .pgt i{position:absolute;inset:0 0 0 10px;border-radius:3px 10px 10px 3px;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(40,25,10,.9),rgba(40,25,10,.25))}
 @media (prefers-reduced-motion:reduce){.bye,.ld,#full,#tzp,#rxs,#rxs .sh{animation:none!important}}
+/* 手紙の紙（2026-12-23 見本）：カード・大きい紙・書く紙・封筒から出る紙を、同じクリーム色の便せんにそろえる。三つ折りの折り目つき */
+:root{--lp:#f7f0e2;--lpi:#2a2124;--lps:#7a6a5e;--lpn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .35 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.ltpaper,.tnw,.tdcard,.pfly{background:var(--lp) var(--lpn)!important;color:var(--lpi);border-radius:6px!important}.pfly>.tdcard,.pfly>.tnw,.lfly>.ltpaper{background:none!important}
+.tnc.ltpaper::after{display:none}
+.lpc{position:absolute;inset:0;pointer-events:none;transform-origin:0 0;background:linear-gradient(transparent calc(33.33% - 9px),rgba(96,70,40,.07) 33.33%,rgba(255,255,255,.4) calc(33.33% + .5px),rgba(255,255,255,0) calc(33.33% + 8px),transparent calc(66.66% - 9px),rgba(96,70,40,.07) 66.66%,rgba(255,255,255,.4) calc(66.66% + .5px),rgba(255,255,255,0) calc(66.66% + 8px))}
+.lph{position:relative;display:flex;align-items:center}.lph b,.lph small{transform-origin:0 0;line-height:1.4;white-space:nowrap}.lph b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.lph .ltca{transform-origin:0 0}
+.lpp{position:relative;display:block;width:100%;object-fit:cover;border-radius:3px;transform-origin:0 0}
+.lpt{position:relative}.lpt p{position:relative;margin:0;white-space:pre-wrap;word-break:break-word;transform-origin:0 0}
+.lpr{position:absolute;inset:0;transform-origin:0 0;background:linear-gradient(transparent calc(100% - 1px),rgba(142,36,48,.22) 0) 0 0/100% var(--rw)}
+.tnc.ltpaper{--rw:24px;--n:5;--pn:3;--t:var(--n);box-sizing:border-box;padding:12px 14px 0}
+.tnc.ltpaper.ft{--t:calc(var(--n) - 1)}.tnc.ltpaper.wp{--t:calc(var(--n) - var(--pn))}.tnc.ltpaper.wp.ft{--t:calc(var(--n) - var(--pn) - 1)}
+.tnc .lph{height:22px;margin-bottom:4px}.tnc .lph .ltca{width:20px;height:20px;font-size:10px;margin-right:7px}.tnc .lph b{font-size:13px;font-weight:800}.tnc .lph small{font-size:11px;color:var(--lps);margin-left:6px}
+.tnc .lpp{height:calc(var(--rw)*var(--pn) - 4px);margin-bottom:4px}
+.tnc .lpt{height:calc(var(--rw)*var(--n))}.tnc.wp .lpt{height:calc(var(--rw)*(var(--n) - var(--pn)))}
+.tnc .lpt p{font-size:14px;line-height:24px;display:-webkit-box;-webkit-line-clamp:var(--t);-webkit-box-orient:vertical;overflow:hidden}
+.tnc .lpf{position:absolute;left:14px;right:14px;top:calc(38px + var(--rw)*(var(--n) - 1));height:var(--rw);display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--lps)}
+.tnc .lpf .opd{position:static;padding:0;background:none;color:inherit;font-weight:600}.tnc .lpf .tcm{margin:0 0 0 auto;opacity:1;font-size:11px}
+#lt .ltl{--rw:30px;position:relative;padding:18px 18px 22px;box-shadow:none}
+#lt .ltl .lph{height:32px;margin-bottom:8px}#lt .ltl .ltca{margin-right:10px}#lt .ltl .lph b{font-size:15px;font-weight:800}#lt .ltl .lph small{font-size:12px;color:var(--lps);margin-left:8px}
+#lt .ltl .lpp{max-height:46vh;margin-bottom:6px}
+#lt .ltl .lpt{min-height:210px}#lt .ltl .lpp+.lpt{min-height:90px}#lt .ltl .lpt p{margin:0;font-size:16px;line-height:30px}
+.lfly>.cg{overflow:visible}
+.tne .p0 .in{border-radius:6px 6px 0 0}.tne .p2 .in{border-radius:0 0 6px 6px}.tne .p0 .ou{border-radius:0 0 6px 6px}.tne .p2 .ou{border-radius:6px 6px 0 0}.tne .cv>.tnc{border-radius:0!important}
+.tne .ou{background:linear-gradient(#efe6d4,#faf4e8)}.tne .p1 .in{top:-.8px;bottom:-.8px}.tne .p1 .cv{margin-top:.8px}/* 開く途中で、折り目のすき間から黒い線が見えないように */
+.tnw{padding:12px 14px 0}.tnw b{height:22px;line-height:22px}.tnw p{height:120px;line-height:24px;background:linear-gradient(transparent 23px,rgba(142,36,48,.22) 0) 0 0/100% 24px}
+@media(max-width:374px){.tnc.ltpaper{--n:4;--pn:2}.tnw p{height:96px}}
 </style>
 </head>
 <body>
