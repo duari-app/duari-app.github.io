@@ -49,8 +49,9 @@ h2{flex:none;font-size:24px;font-weight:800;line-height:1.35;margin:0;padding:18
 .how>div{display:flex;align-items:center;gap:18px;padding:16px 8px;font-size:18px}.how span{flex:none;width:64px;height:64px;border-radius:18px;background:var(--card);display:grid;place-items:center}.how img{border-radius:9px}
 .seg{display:flex;background:var(--fill);border-radius:99px;padding:3px;margin:4px 0 12px}
 .seg button{flex:1;border:0;background:none;border-radius:99px;min-height:40px;font-weight:700;font-size:15px;color:var(--sub)}.seg button.on{background:var(--ink);color:#0a0909}
-.ft{flex:none;display:flex;gap:10px;padding:8px 20px 14px}
-.ft .btn.sub{width:52px;flex:none}
+.ft{flex:none;display:flex;gap:0;padding:8px 20px 14px}
+.ft .btn.sub{width:52px;flex:none;margin-right:10px;transition:width .3s cubic-bezier(.32,.72,0,1),margin .3s cubic-bezier(.32,.72,0,1),opacity .2s,visibility 0s}.ft .btn.sub.no{width:0;margin-right:0;padding:0;opacity:0;overflow:hidden;visibility:hidden;transition-delay:0s,0s,0s,.3s}
+.bar i{transition:background-color .25s}.seg button{transition:background-color .2s,color .2s}.btn{transition:transform .18s ease}.btn:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){#g{animation:none}}
 </style>
 </head>
@@ -120,7 +121,7 @@ function chapter(c,i=0){
  <div class="rail" id="r">${c.pg.map(page).join('')}</div>
  <div class="ft"><button class="btn sub" id="pv" aria-label="前へ">${BK}</button><button class="btn" id="nx"></button></div>`;
  const r=$('#r'),bars=[...g.querySelectorAll('.bar i')];let at=-1;
- const set=k=>{if(k===at)return;at=k;bars.forEach((b,j)=>b.classList.toggle('on',j<=k));$('#pv').style.display=k?'':'none';$('#nx').textContent=k<n-1?'次へ':basic?'はじめる':'わかった';
+ const set=k=>{if(k===at)return;at=k;bars.forEach((b,j)=>b.classList.toggle('on',j<=k));$('#pv').classList.toggle('no',!k);$('#nx').textContent=k<n-1?'次へ':basic?'はじめる':'わかった';
   if($('#sk'))$('#sk').style.visibility=k<n-1?'':'hidden';if(!basic)history.replaceState(null,'','#'+c.id+(k?'-'+(k+1):''))};
  const go=k=>r.scrollTo({left:k*r.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  r.onscroll=()=>set(Math.max(0,Math.min(n-1,Math.round(r.scrollLeft/r.clientWidth))));
@@ -130,7 +131,12 @@ function chapter(c,i=0){
  document.onkeydown=e=>{if(!r.isConnected||e.target.closest('input'))return;if(e.key==='ArrowRight')go(Math.min(n-1,at+1));if(e.key==='ArrowLeft')go(Math.max(0,at-1))};
 }
 const OLD={open:'letter',home:'letter',new:'note',make:'note',join:'note',shelf:'note',write:'note',rules:'note',photo:'note',safe:'friend-4'};
-function route(){let h=location.hash.slice(1);if(FIRST&&!h)return chapter(BASIC);h=OLD[h]||h;const m=h.match(/^([a-z]+)(?:-(\d+))?$/),c=m&&C.find(x=>x.id===m[1]);c?chapter(c,(+m[2]||1)-1):contents()}
+function route(){let h=location.hash.slice(1);if(FIRST&&!h)return chapter(BASIC);h=OLD[h]||h;const m=h.match(/^([a-z]+)(?:-(\d+))?$/),c=m&&C.find(x=>x.id===m[1]);c?chapter(c,(+m[2]||1)-1):contents();
+ // もくじと中身のあいだは、右から出て右へ戻る。指のスワイプで戻ったときは、iPhoneの動きにまかせる（2026-12-23）
+ const d=c?1:0;if(depth!=null&&d!==depth&&!swiped&&!matchMedia('(prefers-reduced-motion: reduce)').matches)[...g.children].forEach(e=>e.animate([{opacity:0,transform:`translateX(${d?36:-36}px)`},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.32,.72,0,1)'}));depth=d;swiped=false}
+let depth=null,swiped=false,edgeT=0;
+addEventListener('touchstart',e=>{const x=e.touches[0].clientX;edgeT=x<28||x>innerWidth-28?Date.now():0},{passive:true,capture:true});addEventListener('click',()=>{edgeT=0},true);
+addEventListener('popstate',e=>{swiped=!!e.hasUAVisualTransition||Date.now()-edgeT<1500;edgeT=0});
 addEventListener('hashchange',route);route();
 }
 </script>
