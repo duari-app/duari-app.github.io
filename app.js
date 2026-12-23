@@ -1155,23 +1155,29 @@ function openFull(e,d){
   o.querySelectorAll('.ph[data-pu]').forEach(x=>x.onclick=ev=>{ev.stopPropagation();personSheet(x.dataset.pu,d)});
 }
 /* ページめくり（2026-12-23）：左の背を軸に、紙が1枚めくれる。指で横に動かすと、紙が指についてくる。途中で離せば元に戻る */
+// めくる動きは transform と透明度だけにして、画面の合成にまかせる（2026-12-23 iPhoneでカクついたため）。1コマごとに計算すると、少し忙しいだけでコマが落ちる
 function turnPage(n,drag){
   const vw=$('#vw');if(!vw||RM){cur.pi=n;drawDiary();return null}
   $('.pgt')?.remove();const from=cur.pi,fwd=n>from,r=vw.getBoundingClientRect(),st=vw.scrollTop;
-  const copy=v=>{const c=v.cloneNode(true);c.removeAttribute('id');c.className='pgv';c.style.cssText='';return c};
-  const old=copy(vw);cur.pi=n;drawDiary();const v2=$('#vw');if(!v2)return null;const neu=copy(v2),r2=v2.getBoundingClientRect();
-  if(drag){cur.pi=from;drawDiary();$('#vw').scrollTop=st}
+  const copy=(v,h)=>{const c=v.cloneNode(true);c.removeAttribute('id');c.className='pgv';c.style.cssText=`height:${h}px`;return c};
+  const old=copy(vw,r.height),was=[...app.childNodes];cur.pi=n;drawDiary();const v2=$('#vw');if(!v2)return null;const neu=copy(v2,v2.getBoundingClientRect().height);
+  // 指でめくるあいだは前のページの画面に戻しておき、決まったら次のページの画面を出す（作り直さず、同じ部品を入れかえる）
+  let next=null;if(drag){next=[...app.childNodes];cur.pi=from;app.replaceChildren(...was);vw.scrollTop=st}
   const L=document.createElement('div');L.className='pgt';L.setAttribute('aria-hidden','true');Object.assign(L.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
   L.innerHTML='<div class="un"><i></i></div><div class="ov"><div class="fr"><i></i></div><div class="bk"></div></div>';
   const un=L.querySelector('.un'),ov=L.querySelector('.ov'),fr=L.querySelector('.fr'),bk=L.querySelector('.bk'),us=un.querySelector('i'),fs=fr.querySelector('i');
   un.prepend(fwd?neu:old);fr.prepend(fwd?old:neu);document.body.append(L);old.scrollTop=st;
-  let p=0;const set=v=>{p=v;/* 透明度は裏の面だけに。めくれる紙全体に付けると、立体がつぶれて表の面が透ける */const k=fwd?v:1-v,h=Math.sin(Math.PI*k);ov.style.transform=`rotateY(${-180*k}deg)`;bk.style.opacity=k>.86?Math.max(0,(1-k)/.14):1;fs.style.opacity=.34*Math.min(1,k*2);us.style.opacity=.42*(1-k)*(k>0?1:0)+.12*h};
-  const run=(to,ms,ease)=>new Promise(res=>{const a=p,t0=performance.now();const f=now=>{if(!L.isConnected)return res(false);const u=Math.min(1,Math.max(0,(now-t0)/ms));set(a+(to-a)*ease(u));u<1?requestAnimationFrame(f):res(true)};requestAnimationFrame(f)});
-  const commit=async(ms,ease)=>{if(drag){cur.pi=n;drawDiary()}const v=$('#vw'),h=v?v.getBoundingClientRect().height:r2.height;if(Math.abs(h-r.height)>1)L.animate([{height:r.height+'px'},{height:h+'px'}],{duration:ms,easing:'ease-in-out',fill:'both'});if(await run(1,ms,ease))L.remove()};
+  const short=!fwd&&parseFloat(neu.style.height)<r.height-1; // 前のページのほうが背が低いとき、下に残る紙のふちを、閉じぎわに消す
+  // k＝紙の開き具合（0で右、1で左にめくり終わり）。透明度は裏の面だけに付ける（めくれる紙全体に付けると、立体がつぶれて表の面が透ける）
+  const look=v=>{const k=fwd?v:1-v;return [[ov,{transform:`rotateY(${-180*k}deg)`}],[bk,{opacity:k>.86?Math.max(0,(1-k)/.14):1}],[fs,{opacity:.34*Math.min(1,k*2)}],[us,{opacity:.42*(1-k)*(k>0?1:0)+.12*Math.sin(Math.PI*k)}],...(short?[[un,{opacity:Math.min(1,k/.2)}]]:[])]};
+  let p=0;const set=v=>{p=v;look(v).forEach(([e,s])=>Object.assign(e.style,s))};
+  const run=(to,ms,ease)=>{const a=p,N=Math.max(12,Math.round(ms/16)),K=Array.from({length:N+1},(_,i)=>look(a+(to-a)*ease(i/N)));
+    return Promise.all(K[0].map(([e],i)=>e.animate(K.map(f=>f[i][1]),{duration:ms,fill:'both'}).finished)).then(()=>L.isConnected,()=>false)};
+  const commit=async(ms,ease)=>{if(drag){cur.pi=n;if(app.firstChild===was[0])app.replaceChildren(...next);else drawDiary()}if(await run(1,ms,ease))L.remove()};
   set(0);
-  if(!drag){try{sfxPage()}catch(e){}commit(620,u=>u*u*u*(10-15*u+6*u*u))}
+  if(!drag){commit(620,u=>u*u*u*(10-15*u+6*u*u));try{sfxPage()}catch(e){}}
   const out=u=>1-Math.pow(1-u,3);
-  return {set,commit:()=>{try{sfxPage()}catch(e){}return commit(220+300*(1-p),out)},cancel:async()=>{if(await run(0,160+200*p,out))L.remove()}};
+  return {set,commit:()=>{const c=commit(220+300*(1-p),out);try{sfxPage()}catch(e){}return c},cancel:async()=>{if(await run(0,160+200*p,out))L.remove()}};
 }
 function turnTouch(vw,pi,len){
   let x0,y0,t0,st=null,T=null,d=0;

@@ -991,6 +991,8 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 .pgt{position:fixed;z-index:5;perspective:1500px;perspective-origin:50% 45%;pointer-events:none}
 .pgt .un,.pgt .ov,.pgt .fr,.pgt .bk{position:absolute;inset:0}
 /* 紙の中の文字は z-index を持つので、紙ごとに重なりを閉じこめる。ないと、下のページの文字がめくれる紙の上に浮く */
+/* 動く面は先に1枚の絵にしておく（動いているあいだに描き直さない） */
+.pgt .un,.pgt .fr{will-change:transform}.pgt i,.pgt .bk{will-change:opacity}
 .pgt .un{z-index:0;isolation:isolate}.pgt .ov{z-index:1}.pgv{isolation:isolate}
 .pgt .ov{transform-origin:10px 50%;transform-style:preserve-3d;will-change:transform}
 .pgt .fr,.pgt .bk{-webkit-backface-visibility:hidden;backface-visibility:hidden}
@@ -1009,7 +1011,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798051549"></script>
+<script src="app.js?v=1798056515"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
