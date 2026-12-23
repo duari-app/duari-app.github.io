@@ -642,6 +642,13 @@ h1.big{font-size:32px}
 .tdw .nav{transition:opacity .3s}
 .tdw.sealing .tdn{opacity:0}
 .fx.fx3.inpl{background:transparent!important}
+/* 手紙の画面の、自分の便せん（2026-12-23）。押すと、この紙がそのまま書く画面の便せんになる */
+.tnw{position:relative;display:block;aspect-ratio:1/1;width:100%;box-sizing:border-box;margin:0;padding:14px 14px 0;border:0;border-radius:6px;background:#fff;color:#2a2124;font:inherit;text-align:left;overflow:hidden;cursor:pointer}
+.tnw b{display:block;font-size:13px;font-weight:800;line-height:20px;margin-bottom:4px}
+.tnw p{margin:0;height:104px;font-size:14px;line-height:26px;overflow:hidden;white-space:pre-wrap;word-break:break-word;background:repeating-linear-gradient(transparent 0 25px,rgba(142,36,48,.22) 25px 26px)}.tnw p.nt{color:#756a62}
+.tnw svg{position:absolute;right:12px;bottom:10px;color:var(--wine)}
+.pfl{position:fixed;inset:0;z-index:60;overflow:hidden;background:var(--bg)}
+.pfly{position:fixed;left:0;top:0;z-index:61;background:#fff;transform-origin:0 0;will-change:transform,clip-path}.pfly>*{position:absolute;left:0;top:0;transform-origin:0 0}.pfly>.tdcard{width:100%;height:100%;box-shadow:none;background:none}.pfly>.tnw{background:none;aspect-ratio:auto}
 .tnc[data-lt]{cursor:pointer}.tnc .tcm{display:block;font-size:11px;opacity:.85;margin-top:4px}
 #lt{position:fixed;inset:0;z-index:800;background:var(--bg,#0b0b0c);transform:translateY(16px);opacity:0;transition:opacity .25s,transform .25s;display:flex;flex-direction:column}#lt.on{opacity:1;transform:none}
 #lt .nav{padding:0 8px}#lt .ltw{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}#lt .ltb{flex:1;overflow:auto;padding:4px 16px 16px;-webkit-overflow-scrolling:touch}
@@ -964,7 +971,7 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 <div class="toast" id="toast" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798012185"></script>
+<script src="app.js?v=1798012988"></script>
 <script src="budoux.js?v=1" defer></script>
 </body>
 </html>
