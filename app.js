@@ -332,8 +332,10 @@ function gIcon(d,size=''){const n=d.gname||'グループ';const c=/^#[0-9a-fA-F]
 // グループの写真（2026-12-20）：メンバーだけが見られる pages/{ノート}/{メンバー}/ に gicon-{時刻}.jpg を置き、いちばん新しいものを使う。gicon-off-{時刻}.png は「写真なし」の印
 const gPh={},gPhAsk={};
 async function loadGPhoto(d,force){if(!d||!d.id||d.mode!=='group'||(gPhAsk[d.id]&&!force))return;gPhAsk[d.id]=1;
-  try{const L=await Promise.all((d.members||[]).map(u=>sb.storage.from('photos').list(`pages/${d.id}/${u}`,{search:'gicon-',limit:100}).then(r=>{if(r.error)throw r.error;return (r.data||[]).filter(f=>/^gicon-/.test(f.name)).map(f=>({path:`pages/${d.id}/${u}/${f.name}`,t:+((f.name.match(/^gicon-(?:off-)?(\d+)/)||[])[1]||0),off:/^gicon-off-/.test(f.name)}))})));
-    const top=L.flat().sort((x,y)=>y.t-x.t)[0];
+  // 次の月のノートにまだ写真がなければ、前の月のノートの写真を使う（2026-12-24 総点検108）
+  const find=async id=>{const L=await Promise.all((d.members||[]).map(u=>sb.storage.from('photos').list(`pages/${id}/${u}`,{search:'gicon-',limit:100}).then(r=>{if(r.error)throw r.error;return (r.data||[]).filter(f=>/^gicon-/.test(f.name)).map(f=>({path:`pages/${id}/${u}/${f.name}`,t:+((f.name.match(/^gicon-(?:off-)?(\d+)/)||[])[1]||0),off:/^gicon-off-/.test(f.name)}))})));
+    return L.flat().sort((x,y)=>y.t-x.t)[0]};
+  try{let top=null;for(let id=d.id,p=d.prevId,k=0;id&&k<24&&!(top=await find(id));k++){id=p;p=Object.values(info).find(i=>i.d.id===id)?.d.prevId}
     if(!top||top.off)gPh[d.id]=null;else{await sign([top.path]);gPh[d.id]=src(top.path)||null;if(!gPh[d.id])gPhAsk[d.id]=0}
     document.querySelectorAll(`[data-gid="${d.id}"]`).forEach(x=>{const u=gPh[d.id];if(u){x.innerHTML=`<img src="${esc(u)}" alt="">`;x.classList.add('ph')}else{x.textContent=ch1(d.gname||'グループ');x.classList.remove('ph')}})}catch(e){gPhAsk[d.id]=0;console.warn(e)}}
 async function loadProfiles(ids,force){
@@ -434,6 +436,8 @@ async function refreshInfo(){
     let pls=[];try{pls=await q(sb.from('diary_places').select('diary_id,name,lat,lng,radius_m').in('diary_id',ids))}catch(e){}
     for(const r of ds){const d=mapD(r);const pl=pls.find(x=>x.diary_id===d.id);if(pl)d.place={name:pl.name,lat:pl.lat,lng:pl.lng,radius:pl.radius_m};const last=lastBy[d.id]||null;next[d.code]={d,last,st:state(d,last?[last]:[])}}
   }
+  // 一番上への固定は、次の月のノートへ1回だけ引きつぐ（2026-12-24 総点検108）
+  {const mv=ls.get('pinmv',{});let pins=ls.get('pins',[]),ch=false;for(const c of [...pins]){const n=next[c]&&Object.keys(next).find(k=>next[k].d.id===next[c].d.nextId);if(!n||mv[c])continue;mv[c]=1;ch=true;pins=[...new Set(pins.map(x=>x===c?n:x))]}if(ch){ls.set('pins',pins);ls.set('pinmv',mv)}}
   info=next;myList=Object.values(info).map(i=>({id:i.d.id,code:i.d.code}));
   await loadProfiles(Object.values(info).flatMap(i=>i.d.members||[]));
   for(const [c,i] of Object.entries(info)){const op=ls.get('opened-'+c,{});const l=i.last;const unread=l&&l.author!==me&&(l.deliverAt||0)<=Date.now()&&!op[l.n];i.unread=unread;i.go=i.st.k==='mine'||!!unread}
