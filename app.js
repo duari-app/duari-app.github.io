@@ -419,15 +419,15 @@ function drawShelf(){
   let codes=Object.keys(info).filter(c=>!info[c].d.place&&!waitC.includes(c));
   if(query){const qq=query.toLowerCase();codes=codes.filter(c=>{const d=info[c].d;return [d.gname,...(d.members||[]).map(id=>nameOf(id,d))].some(s=>String(s||'').toLowerCase().includes(qq))})}
   const t=c=>info[c].last?.at||info[c].d.created||0;
-  // 上が個人、下がグループ（2026-12-24 ユーザー決定）。それぞれの中は、固定・自分の番・新しい順、終わったノートは最後
+  // 上がふたり（知らない人も）、下がグループ（2026-12-24 ユーザー決定）。それぞれの中は、固定・自分の番・新しい順、終わったノートは最後
   const end=c=>['full','closed'].includes(info[c].st.k),my=c=>info[c].st.k==='mine';
   codes.sort((a,b)=>(end(a)-end(b))||(pins.includes(b)-pins.includes(a))||(my(b)-my(a))||(t(b)-t(a)));
   const all=Object.keys(info).filter(c=>!info[c].d.place&&!waitC.includes(c)).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
   $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>`
-   :(grp('個人',codes.filter(c=>info[c].d.mode!=='group'))+grp('グループ',codes.filter(c=>info[c].d.mode==='group'))||'<p class="empty">見つかりませんでした</p>')
+   :(grp('ふたり',codes.filter(c=>info[c].d.mode!=='group'))+grp('グループ',codes.filter(c=>info[c].d.mode==='group'))||'<p class="empty">見つかりませんでした</p>')
    +(waitC.length?`<button class="hmore" id="bWait" style="display:block;width:100%;margin-top:14px;border:0;background:none;color:var(--sub);font:inherit;text-align:center">相手を待っているノート ${waitC.length}冊</button>`:'');
-  $('#bWait')&&($('#bWait').onclick=()=>sheet([{hint:'まだ相手が参加していないノートです。合言葉を相手に送ると参加できます'},...waitC.map(c=>{const d=info[c].d;return {label:d.mode==='random'?'知らない人：相手をさがしています':`${d.mode==='group'?'グループ「'+(d.gname||'グループ')+'」':'2人'}・合言葉 ${d.code||c}`,go:()=>location.hash='d-'+c}})]));
+  $('#bWait')&&($('#bWait').onclick=()=>sheet([{hint:'まだ相手が参加していないノートです。合言葉を相手に送ると参加できます'},...waitC.map(c=>{const d=info[c].d;return {label:d.mode==='random'?'知らない人：相手をさがしています':`${d.mode==='group'?'グループ「'+(d.gname||'グループ')+'」':'ふたり'}・合言葉 ${d.code||c}`,go:()=>location.hash='d-'+c}})]));
   tabs('shelf');
 }
 let asksN=0,frN=0;// frN＝届いているフレンドリクエストの数（2026-12-23）
