@@ -594,21 +594,6 @@ async function loadPois(){
   catch(e){poiBusy=false;const h=$('#pmh');if(h){h.innerHTML='駅や名所の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';$('#pmRetry').onclick=ev=>{ev.preventDefault();loadPois()}}return}
   poiBusy=false;if(lmap)drawPois();
 }
-// 地図の色。OpenStreetMapの絵を1枚ずつ塗り直して、陸を海より明るく、文字をはっきりさせる
-const MAPC={sea:[20,21,24],land:[86,84,85],road:[128,124,124],ink:[245,243,239]};
-function paintTile(x,w,h){
-  const im=x.getImageData(0,0,w,h),d=im.data,{sea,land,road,ink}=MAPC,k=v=>v<0?0:v>1?1:v;
-  for(let i=0;i<d.length;i+=4){const R=d[i],G=d[i+1],B=d[i+2],l=.3*R+.59*G+.11*B;
-    const s=k((B-R-12)/34),t=k((188-l)/95),v=Math.max(k((l-243)/12),k((R-G-22)/40))*(1-s);
-    for(let c=0;c<3;c++){const g=land[c]+(road[c]-land[c])*v,b=g+(sea[c]-g)*s;d[i+c]=b+(ink[c]-b)*t}}
-  x.putImageData(im,0,0)}
-function mapTiles(){
-  const T=L.GridLayer.extend({createTile(c,done){
-    const cv=document.createElement('canvas');cv.width=cv.height=256;cv.className='mtile';
-    const im=new Image();im.crossOrigin='anonymous';im.onerror=()=>done(new Error('tile'),cv);
-    im.onload=()=>{const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);paintTile(x,256,256);done(null,cv)};
-    im.src=`https://tile.openstreetmap.org/${c.z}/${c.x}/${c.y}.png`;return cv}});
-  return new T({maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'})}
 function pinIcon(kind,n){
   return L.divIcon({className:'pinic '+kind,html:`<span>${IC.place}${n?`<i>${n}</i>`:''}</span>`,iconSize:[38,38],iconAnchor:[19,36]})}
 let hiM=null,hidUnder=[];
@@ -642,7 +627,7 @@ function drawNear(){
   const inView=here&&lmap.getBounds().contains([here.lat,here.lng]);
   const base=inView?here:{lat:lmap.getCenter().lat,lng:lmap.getCenter().lng};
   const near=[...lms.map(l=>({...l,lm:1})),...poiList].sort((a,b)=>distM(base,a)-distM(base,b)).slice(0,3);
-  box.innerHTML=near.length?`<div class="sec">${inView?'近く':'地図の中'}</div><div class="grp">${near.map((x,i)=>`<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm?'#4f7a68':'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm?`<span class="md">日記 ${x.n}件</span>`:''}</div><p>${here?(distM(here,x)<=200?'いまここでひらけます':'あと約'+distTxt(distM(here,x))):x.lm?'':'まだ何も書かれていません'}</p></div></button>`).join('')}</div>`:'';
+  box.innerHTML=near.length?`<div class="sec">${inView?'近く':'地図の中'}</div><div class="grp">${near.map((x,i)=>`<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm?'#00734a':'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm?`<span class="md">日記 ${x.n}件</span>`:''}</div><p>${here?(distM(here,x)<=200?'いまここでひらけます':'あと約'+distTxt(distM(here,x))):x.lm?'':'まだ何も書かれていません'}</p></div></button>`).join('')}</div>`:'';
   box.querySelectorAll('[data-poi]').forEach(b=>b.onclick=()=>{const x=near[+b.dataset.poi];flyToLm(x.lm?{lat:x.lat,lng:x.lng,name:x.name,lmid:x.id}:{lat:x.lat,lng:x.lng,name:x.name,key:x.key})});
 }
 async function openPoi(key,name,lat,lng){
@@ -656,13 +641,13 @@ function drawMap(codes,lmList){
   loadLeaflet().then(()=>{
     if(!$('#pmap'))return;if(lmap){lmap.remove();lmap=null}
     lmap=L.map('pmap',{zoomControl:true,attributionControl:true});
-    lmap.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');mapTiles().addTo(lmap);
+    lmap.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(lmap);
     clus=!L.markerClusterGroup?L.layerGroup():L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:56,spiderfyOnMaxZoom:true,chunkedLoading:true,
       iconCreateFunction:c=>{const n=c.getAllChildMarkers().reduce((t,m)=>t+(m.options.w||1),0);const sz=n<10?28:n<100?32:n<1000?36:42;return L.divIcon({className:'clu',html:`<span style="width:${sz}px;height:${sz}px">${n}</span>`,iconSize:[sz,sz]})}});
     lmap.addLayer(clus);
     const pts=[];
     codes.forEach(c=>{const d=info[c].d,pl=d.place;if(pl.lat==null)return;
-      L.circle([pl.lat,pl.lng],{radius:pl.radius||200,color:'#f5f3ef',weight:1,fillOpacity:.06}).addTo(lmap);
+      L.circle([pl.lat,pl.lng],{radius:pl.radius||200,color:'#1a1819',weight:1,fillOpacity:.06}).addTo(lmap);
       clus.addLayer(L.marker([pl.lat,pl.lng],{icon:pinIcon('mine'),title:d.place.name}).on('click',()=>{location.hash='d-'+c}));pts.push([pl.lat,pl.lng])});
     (lmList||[]).forEach(l=>{clus.addLayer(L.marker([l.lat,l.lng],{icon:pinIcon('lm',l.n),title:l.name}).on('click',()=>{location.hash='lm-'+l.id}));pts.push([l.lat,l.lng])});
     if(here){L.circleMarker([here.lat,here.lng],{radius:8,color:'#fff',weight:3,fillColor:'#0a84ff',fillOpacity:1}).addTo(lmap)}
