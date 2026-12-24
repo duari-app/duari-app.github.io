@@ -43,25 +43,26 @@ function paperTexture(W, H, text, dateLabel, F) {
 }
 
 function envTexture(w, h, kind) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
-  const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, c.height);
+  // 細かく描くため2倍の大きさの紙に、512幅のときと同じ形で描く（2026-12-24）
+  const cw = 512, ch = Math.round(512 * h / w), c = document.createElement('canvas'); c.width = cw * 2; c.height = ch * 2;
+  const g = c.getContext('2d'); g.scale(2, 2);
+  const gr = g.createLinearGradient(0, 0, 0, ch);
   if (kind === 'front') { gr.addColorStop(0, '#efe7d8'); gr.addColorStop(1, '#e3d9c6'); }
   else if (kind === 'flap') { gr.addColorStop(0, '#f3ecdf'); gr.addColorStop(1, '#e8dfcd'); }
   else { gr.addColorStop(0, '#d8cdb8'); gr.addColorStop(1, '#cbbfa8'); }
-  g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
   for (let i = 0; i < 1800; i++) {
     g.fillStyle = `rgba(120,95,60,${Math.random() * .04})`;
-    g.fillRect(Math.random() * c.width, Math.random() * c.height, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    g.fillRect(Math.random() * cw, Math.random() * ch, 1 + Math.random() * 2, 1 + Math.random() * 2);
   }
   if (kind === 'front') {
     // 左右と下の折り返しの縫い目
     g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(c.width * .5, c.height * .62); g.lineTo(c.width, 0); g.stroke();
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(cw * .5, ch * .62); g.lineTo(cw, 0); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, 3); g.lineTo(c.width * .5, c.height * .62 + 3); g.lineTo(c.width, 3); g.stroke();
+    g.beginPath(); g.moveTo(0, 3); g.lineTo(cw * .5, ch * .62 + 3); g.lineTo(cw, 3); g.stroke();
     g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(0, c.height); g.lineTo(c.width * .5, c.height * .62); g.lineTo(c.width, c.height); g.stroke();
+    g.beginPath(); g.moveTo(0, ch); g.lineTo(cw * .5, ch * .62); g.lineTo(cw, ch); g.stroke();
   }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
   return t;
@@ -71,7 +72,10 @@ function envTexture(w, h, kind) {
 export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx = 0, cy = 0, inplace = false, fonts = null }) {
   const LH = LH0 || Math.round(LW * 1.32), third = LH / 3;
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h);
+  // 画面の細かさ（2026-12-24）：3倍の画面では3倍で描き、はじめの十数コマが重ければ2倍に下げる
+  r.setPixelRatio(Math.min(3, devicePixelRatio || 1));
+  let fq = [], fl = 0, fn = 0;
+  const slow = () => { const n = performance.now(); if (fl && ++fn > 4 && fq.length < 12) { fq.push(n - fl); if (fq.length === 12 && [...fq].sort((a, b) => a - b)[6] > 22 && r.getPixelRatio() > 2) { r.setPixelRatio(2); r.setSize(w, h); } } fl = n; }; r.setSize(w, h);
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
   r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   r.domElement.className = 'gl'; stage.appendChild(r.domElement);
@@ -160,7 +164,7 @@ export function makeLetterScene(stage, { w, h, LW, LH: LH0, text, dateLabel, cx 
   const END = inplace ? 3400 : 3600;
   const run = () => new Promise(res => {
     const t0 = performance.now();
-    const tick = () => { const t = performance.now() - t0; stateAt(Math.min(t, END)); t < END ? requestAnimationFrame(tick) : res(); };
+    const tick = () => { const t = performance.now() - t0; slow(); stateAt(Math.min(t, END)); t < END ? requestAnimationFrame(tick) : res(); };
     requestAnimationFrame(tick);
   });
   // 封ろうを置く位置（ステージ中心からのpx、下が正）
