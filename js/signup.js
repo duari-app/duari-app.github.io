@@ -1,10 +1,13 @@
 // はじめての人：アカウント、同意、年齢、ペンネームとID、前のアドレスの案内
 
 // 年齢の確認（2026-12-22 ユーザー「18歳以上だけにする」「アカウントごと」）：知らない人とつながる前に生まれた年と月を一度だけ聞き、18歳未満は使えない。答えはアカウントに残り、あとから変えられない
-const TERMS_A = '<a href="terms.html">利用規約</a>と<a href="privacy.html">プライバシーポリシー</a>';
+// 規約とポリシーにも、自分でチェックを入れてもらう（2026-12-24 ユーザー「ちゃんとチェックさせた方がいい」）
+const TERMS_C =
+  '<label class="gck"><input type="checkbox" id="gTm"><span><a href="terms.html">利用規約</a>と<a href="privacy.html">プライバシーポリシー</a>に同意します</span></label>';
 // 書いた文を機械で確かめることへの同意。規約とは別に、自分でチェックを入れてもらう（2026-12-24 ユーザー決定「2つとも直す」）
+// くわしい中身はポリシー第5条に任せ、画面は短くする。何に同意するか（確かめる・記録する）は、ここに残す
 const WORDS_C =
-  '<label class="gck"><input type="checkbox" id="gCk"><span>使えない言葉がないか、書いた文を機械で確かめ、闇バイト・薬物などの文を止めた回数を記録することに同意します</span></label>';
+  '<label class="gck"><input type="checkbox" id="gCk"><span>書いた文を機械で確かめ、危ない文を止めた回数を記録することに同意します（<a href="privacy.html#a5">くわしく</a>）</span></label>';
 // 18歳未満の年と月をえらんだときだけ、保護者の同意のらんを出す（2026-12-24）
 const PAR_C =
   '<label class="gck" id="gParL" hidden><input type="checkbox" id="gPar"><span>保護者の同意をもらっています</span></label>';
@@ -21,8 +24,8 @@ const agreeW = async () => {
   const r = await sb.rpc('agree_watch');
   return r.error?.code === 'PGRST202' ? sb.rpc('agree_words') : r;
 }; // SQL を入れる前は、前の同意だけ
-function wordsVal() {
-  if (!$('#gCk').checked) throw '同意のらんに、チェックを入れてください';
+function agreeVal() {
+  if (!$('#gTm').checked || !$('#gCk').checked) throw '同意のらんに、2つともチェックを入れてください';
 }
 const birthSel = () => {
   const now = new Date().getFullYear();
@@ -74,7 +77,7 @@ function termsGate(hasBirth) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', '利用規約');
-    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">通報されたときに管理人が読めるのは、そのページと、前後4ページずつの文です。</p>${hasBirth ? '' : birthSel() + PAR_C}<p class="gh gt">${TERMS_A}に同意して使います。</p>${WORDS_C}<button class="btn" id="tGo">同意してつづける</button>${isOwner ? '' : '<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
+    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">利用規約が新しくなりました。</p>${hasBirth ? '' : birthSel() + PAR_C}${TERMS_C}${WORDS_C}<button class="btn" id="tGo">同意してつづける</button>${isOwner ? '' : '<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     const busy = async (b, fn) => {
@@ -90,7 +93,7 @@ function termsGate(hasBirth) {
     $('#tGo').onclick = e =>
       busy(e.currentTarget, async () => {
         const bv = hasBirth ? {} : birthVal();
-        wordsVal();
+        agreeVal();
         await rpc('agree_terms', bv);
         // サーバーの直しがまだのときは、入ったあとにもう一度聞く
         const { error } = await agreeW();
@@ -356,7 +359,7 @@ function authGate(sess) {
        <p class="gl">${by ? (mode === 'new' ? 'Duariで、毎晩20時に手紙をひらきあおう。' : 'おかえりなさい。') : !had ? (mode === 'new' ? 'はじめに、アカウントをつくります。' : 'おかえりなさい。') : mode === 'new' ? 'いまの記録は、そのまま引き継がれます。' : 'ログインすると、そのアカウントの記録に切りかわります。'}</p>
        <input type="text" inputmode="email" autocomplete="${mode === 'new' ? 'email' : 'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
        <input type="password" autocomplete="${mode === 'new' ? 'new-password' : 'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
-       ${mode === 'new' ? '<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>' + birthSel() + PAR_C + '<p class="gh gt">つくると、' + TERMS_A + 'に同意したことになります。</p>' + WORDS_C + '<button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>' : '<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
+       ${mode === 'new' ? '<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>' + birthSel() + PAR_C + TERMS_C + WORDS_C + '<button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>' : '<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
        ${IOS_BROWSER && !by ? '<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>' : ''}</div>`;
       el.querySelectorAll('[data-m]').forEach(
         b =>
@@ -398,7 +401,7 @@ function authGate(sess) {
           const w = pwWeak(pw);
           if (w) throw w;
           const bv = birthVal();
-          wordsVal();
+          agreeVal();
           let {
             data: { session: s }
           } = await sb.auth.getSession();
