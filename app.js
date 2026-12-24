@@ -70,7 +70,7 @@ const APP_URL=CFG.appUrl||(location.origin+location.pathname);
 const NOSETUP='まだ準備ができていません（config.js に Supabase の情報が入っていません）。';
 const NOCONN='つながりませんでした。ひらき直してください。';
 let sb=null,ready=false,failMsg='',user=null,me='',isOwner=false,noAdminYet=false,approved=false;
-let view='',unsub=[],tick=null,cur={},myList=[],info={},prof={},blocks=[],filter='all',query='';
+let view='',unsub=[],tick=null,cur={},myList=[],info={},prof={},blocks=[],query='';
 const myProf=()=>prof[me]||{};
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),STANDALONE=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
 const PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!CFG.vapid;
@@ -409,7 +409,7 @@ function rowOf(code){
   const msg=i.unread&&!['mine','theirs'].includes(st.k)?'ページが届きました':{mine:'あなたの番',tomorrow:'今日はもう書きました',theirs:`${nameOf(st.holder,d)} さんの番`,transit:!l?'':st.mine?`配達中・あと${left(l.deliverAt-Date.now())}で届きます`:`届くまで あと${left(l.deliverAt-Date.now())}`,wait:d.mode==='random'?'つながるのを待っています':`合言葉 ${code}`,full:'書き終えました',closed:'終わった日記'}[st.k];
   const done=st.k==='full'||st.k==='closed';
   const pinned=(ls.get('pins',[])).includes(code);
-  return `<a class="nr ${i.go?'go':''} ${done?'done':''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b><span class="md">${d.test?'テスト・':''}${MODE[d.mode]||''}${d.vol>1?`・${d.vol}冊目`:''}</span></div><p>${esc(msg||'')}</p></div><span class="rt">${pinned?`<span class="pin">${IC.pin}</span>`:''}<small>${esc(when(l?.at||d.created))}</small>${i.go?'<span class="dot"></span>':''}</span></a>`;
+  return `<a class="nr ${st.k==='mine'?'go':''} ${done?'done':''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b>${d.test||d.vol>1||d.mode==='random'?`<span class="md">${[d.test?'テスト':'',d.mode==='random'?MODE.random:'',d.vol>1?`${d.vol}冊目`:''].filter(Boolean).join('・')}</span>`:''}</div><p>${esc(msg||'')}</p></div><span class="rt">${pinned?`<span class="pin">${IC.pin}</span>`:''}<small>${esc(when(l?.at||d.created))}</small>${i.go?'<span class="dot"></span>':''}</span></a>`;
 }
 function drawShelf(){
   if(view!=='shelf')return;
@@ -417,20 +417,17 @@ function drawShelf(){
   // まだ相手がいないノートは一覧に並べず、下に1行でまとめる（2026-12-21 ユーザー「邪魔」）
   const waitC=Object.keys(info).filter(c=>{const d=info[c].d;return !d.place&&!d.closed&&d.mode!=='solo'&&(d.members||[]).length<2});
   let codes=Object.keys(info).filter(c=>!info[c].d.place&&!waitC.includes(c));
-  const cnt=k=>codes.filter(c=>info[c].d.mode===k).length;
-  if(filter!=='all')codes=codes.filter(c=>info[c].d.mode===filter);
   if(query){const qq=query.toLowerCase();codes=codes.filter(c=>{const d=info[c].d;return [d.gname,...(d.members||[]).map(id=>nameOf(id,d))].some(s=>String(s||'').toLowerCase().includes(qq))})}
   const t=c=>info[c].last?.at||info[c].d.created||0;
-  codes.sort((a,b)=>(pins.includes(b)-pins.includes(a))||(t(b)-t(a)));
-  const gos=codes.filter(c=>info[c].go&&info[c].st.k!=='theirs'),done=codes.filter(c=>['full','closed'].includes(info[c].st.k)),sol=codes.filter(c=>info[c].d.mode==='solo'&&!gos.includes(c)&&!done.includes(c)),rest=codes.filter(c=>!gos.includes(c)&&!done.includes(c)&&!sol.includes(c));
+  // 上が個人、下がグループ（2026-12-24 ユーザー決定）。それぞれの中は、固定・自分の番・新しい順、終わったノートは最後
+  const end=c=>['full','closed'].includes(info[c].st.k),my=c=>info[c].st.k==='mine';
+  codes.sort((a,b)=>(end(a)-end(b))||(pins.includes(b)-pins.includes(a))||(my(b)-my(a))||(t(b)-t(a)));
   const all=Object.keys(info).filter(c=>!info[c].d.place&&!waitC.includes(c)).length;
   const grp=(h,list)=>list.length?`<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>`:'';
   $('#list').innerHTML=!all?`<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>`
-   :(all>3?`<div class="chips" role="tablist">${[['all','すべて',all],['pair','2人',cnt('pair')],['group','グループ',cnt('group')],['random','知らない人',cnt('random')],...(cnt('solo')?[['solo','1人',cnt('solo')]]:[])].map(([k,l,n])=>`<button role="tab" data-f="${k}" class="${filter===k?'on':''}" aria-selected="${filter===k}">${l} ${n}</button>`).join('')}</div>`:'')
-   +(all?(grp('あなたの番',gos)+grp('相手の番',rest)+grp('今日は書きました',sol)+grp('書き終えたノート',done)||'<p class="empty">見つかりませんでした</p>'):'')
+   :(grp('個人',codes.filter(c=>info[c].d.mode!=='group'))+grp('グループ',codes.filter(c=>info[c].d.mode==='group'))||'<p class="empty">見つかりませんでした</p>')
    +(waitC.length?`<button class="hmore" id="bWait" style="display:block;width:100%;margin-top:14px;border:0;background:none;color:var(--sub);font:inherit;text-align:center">相手を待っているノート ${waitC.length}冊</button>`:'');
   $('#bWait')&&($('#bWait').onclick=()=>sheet([{hint:'まだ相手が参加していないノートです。合言葉を相手に送ると参加できます'},...waitC.map(c=>{const d=info[c].d;return {label:d.mode==='random'?'知らない人：相手をさがしています':`${d.mode==='group'?'グループ「'+(d.gname||'グループ')+'」':'2人'}・合言葉 ${d.code||c}`,go:()=>location.hash='d-'+c}})]));
-  $('#list').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;drawShelf()});
   tabs('shelf');
 }
 let asksN=0,frN=0;// frN＝届いているフレンドリクエストの数（2026-12-23）
