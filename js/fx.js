@@ -425,7 +425,7 @@ async function noteFx3d(M, card, o) {
     H = innerHeight,
     r = card.getBoundingClientRect(),
     d = o.d;
-  await wait(220); // 天気や使わないお題が紙から消えるのを待つ
+  await wait(220); // 使わない天気が紙から消えるのを待つ
   const right = await paintCard(M, card);
   // 左のページ：前に書いた人の日記（読めるものだけ）。画面の外に同じ紙を作って写す
   const op = ls.get('opened-' + (cur && cur.code), {});
@@ -660,7 +660,7 @@ async function paintCard(M, card) {
     const st = getComputedStyle(pe),
       o = alpha(pe);
     if (st.visibility === 'hidden' || st.display === 'none' || !o) continue;
-    const clip = pe.closest('.ptx,.ph b,.tp')?.getBoundingClientRect();
+    const clip = pe.closest('.ptx,.ph b')?.getBoundingClientRect();
     x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
     x.fillStyle = st.color;
     x.globalAlpha = o;
