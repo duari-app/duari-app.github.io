@@ -29,3 +29,5 @@ dl>div{padding:14px 0;border-bottom:1px solid var(--line)}dl>div:first-child{bor
 dt{font-weight:700}dd{margin:2px 0 0}dd.d{margin-top:4px}
 :focus-visible{outline:2px solid #c4283f;outline-offset:2px}
 @media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--sub:#444;--line:#ccc;--card:#f4f4f4}.nav,details{display:none}}
+/* 号：(1)(2)…の番号 */
+ol.g{list-style:none;counter-reset:g;padding-left:0}ol.g>li{counter-increment:g;position:relative;padding-left:2.4em}ol.g>li::before{content:"("counter(g)")";position:absolute;left:0}li>ol.g{margin:4px 0 0}
