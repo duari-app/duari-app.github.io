@@ -159,6 +159,13 @@ async function followSheet(uid, name, extra = []) {
     tell(e);
     return;
   }
+  // アプリ版でリクエストを送れるのは、友だちの友だちまで（2026-12-24 ユーザー「友達の友達とは繋がれるようにして」）
+  const fof =
+    !STRANGERS &&
+    !f.friend &&
+    !f.sent &&
+    !f.received &&
+    ((await rpc('friend_suggestions').catch(() => [])) || []).find(x => x.id === uid);
   const items = [],
     re = () => {
       if (view === 'follows') openFollows();
@@ -201,7 +208,8 @@ async function followSheet(uid, name, extra = []) {
         go: off('取り消しました', `<b>リクエストを取り消しますか？</b>相手には伝わりません。`, '取り消す')
       }
     );
-  else
+  else if (STRANGERS || f.received || fof) {
+    if (fof) items.push({ hint: `${fof.via.join('、')}さんの友だち` });
     items.push({
       label: f.received ? '友だちになる' : 'フレンドリクエストを送る',
       go: () =>
@@ -215,6 +223,7 @@ async function followSheet(uid, name, extra = []) {
           } else tell(t);
         })
     });
+  }
   sheet([...items, ...extra, { label: '通報', go: () => setTimeout(() => reportPerson(uid), 260) }]);
 }
 // 友だち：届いたリクエスト・おすすめ・友だち・送ったリクエスト（2026-12-23 フォローをやめて、リクエストに）
@@ -556,13 +565,17 @@ async function saveBio(v) {
 async function editBio(after) {
   const v0 = await getBio(me);
   let v = v0;
-  const p = ask('<b>ひとこと紹介</b>友だちと、ノートの相手（知らない人とのノートも）に見えます。', '保存する', {
-    opts: bioField('bioE', v0),
-    check: () => {
-      v = $('#bioE').value;
-      return true;
+  const p = ask(
+    `<b>ひとこと紹介</b>友だちと、ノートの相手${STRANGERS ? '（知らない人とのノートも）' : ''}に見えます。`,
+    '保存する',
+    {
+      opts: bioField('bioE', v0),
+      check: () => {
+        v = $('#bioE').value;
+        return true;
+      }
     }
-  });
+  );
   bindBio('bioE');
   if (!(await p)) return;
   guardLite(async () => {

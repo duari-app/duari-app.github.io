@@ -31,6 +31,7 @@
 | `config.js` | つなぎ先など。秘密の値は入れない |
 | `sw.js` | 通知を受け取る・見た写真を端末に残す |
 | `vendor/` | ほかの人が作った部品 |
+| `app/` | iPhoneアプリ版の入れ物。画面は同じファイルを `app/build.mjs` が集めて使う |
 | `worker/`・`wrangler.jsonc` | Cloudflare の設定と、写真の出し入れ |
 | `supabase/schema.sql` | データベースの設計書（本番と同じ内容） |
 | `supabase/history/` | 本番に流した SQL の記録 |

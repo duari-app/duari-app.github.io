@@ -9,6 +9,7 @@ node_modules
 package.json
 package-lock.json
 README.md
+app
 CLAUDE.md
 supabase
 tools

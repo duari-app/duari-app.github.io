@@ -36,37 +36,49 @@ async function sweep(req, env) {
   return none(204);
 }
 
+// iPhoneのアプリ版は、画面のアドレスが capacitor://localhost になる。印は今までどおり確かめるので、ゆるくなるのは「どこからひらくか」だけ
+const APP = 'capacitor://localhost';
+
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url), path = u.pathname.slice(3), q = u.searchParams;
-    if (!u.pathname.startsWith('/p/')) return none(404);
-    try {
-      if (path === 'sweep') return req.method === 'POST' ? await sweep(req, env) : none(405);
-      const db = boxOf(env, path);
-      if (!db) return none(404);
-      const e = q.get('e'), s = q.get('s');
-      if (!alive(e)) return none(403);
-      if (req.method === 'GET') {
-        if (!await signed(env, `get|${path}|${e}`, s)) return none(403);
-        const r = await db.prepare('select type,body from photos where path=?').bind(path).first();
-        if (!r) return none(404);
-        return new Response(new Uint8Array(r.body), { headers: { 'content-type': r.type, 'cache-control': 'private, max-age=21600', 'x-content-type-options': 'nosniff' } });
-      }
-      if (req.method === 'PUT') {
-        const n = q.get('n');
-        if (!await signed(env, `put|${path}|${n}|${e}`, s)) return none(403);
-        if (+n > MAX || +req.headers.get('content-length') > MAX) return none(413);
-        const b = new Uint8Array(await req.arrayBuffer());
-        if (b.length !== +n) return none(400);
-        const type = b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : null;
-        if (!type) return none(415);
-        const r = await save(db, path, type, b.buffer);
-        return none(r.meta.changes ? 201 : 409);
-      }
-      return none(405);
-    } catch (err) {
-      console.error(String(err));
-      return none(503);
-    }
+    if (req.headers.get('origin') !== APP) return photo(req, env);
+    const cors = { 'access-control-allow-origin': APP, 'access-control-allow-methods': 'GET, PUT', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' };
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const r = await photo(req, env), h = new Headers(r.headers);
+    for (const k in cors) h.set(k, cors[k]);
+    return new Response(r.body, { status: r.status, headers: h });
   }
 };
+
+async function photo(req, env) {
+  const u = new URL(req.url), path = u.pathname.slice(3), q = u.searchParams;
+  if (!u.pathname.startsWith('/p/')) return none(404);
+  try {
+    if (path === 'sweep') return req.method === 'POST' ? await sweep(req, env) : none(405);
+    const db = boxOf(env, path);
+    if (!db) return none(404);
+    const e = q.get('e'), s = q.get('s');
+    if (!alive(e)) return none(403);
+    if (req.method === 'GET') {
+      if (!await signed(env, `get|${path}|${e}`, s)) return none(403);
+      const r = await db.prepare('select type,body from photos where path=?').bind(path).first();
+      if (!r) return none(404);
+      return new Response(new Uint8Array(r.body), { headers: { 'content-type': r.type, 'cache-control': 'private, max-age=21600', 'x-content-type-options': 'nosniff' } });
+    }
+    if (req.method === 'PUT') {
+      const n = q.get('n');
+      if (!await signed(env, `put|${path}|${n}|${e}`, s)) return none(403);
+      if (+n > MAX || +req.headers.get('content-length') > MAX) return none(413);
+      const b = new Uint8Array(await req.arrayBuffer());
+      if (b.length !== +n) return none(400);
+      const type = b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : null;
+      if (!type) return none(415);
+      const r = await save(db, path, type, b.buffer);
+      return none(r.meta.changes ? 201 : 409);
+    }
+    return none(405);
+  } catch (err) {
+    console.error(String(err));
+    return none(503);
+  }
+}

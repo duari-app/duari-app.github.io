@@ -672,7 +672,7 @@ async function openLandmark(id) {
           const nm = b.dataset.exn;
           const n = ns.find(x => x.id === b.dataset.ex);
           if (!n) return;
-          const ex = [
+          const ex = STRANGERS && [
             {
               label: `${nm}さんに交換日記を申しこむ`,
               go: async () => {
@@ -694,7 +694,7 @@ async function openLandmark(id) {
           // 友だちならプロフィール。友だちでない人は、見せられるものがないので今までどおり
           const f = await friendApi.state(n.author).catch(() => null);
           if (view === 'lm')
-            f && f.friend ? openPerson(n.author, { name: nm, extra: ex }) : followSheet(n.author, nm, ex);
+            f && f.friend ? openPerson(n.author, { name: nm, extra: ex || [] }) : followSheet(n.author, nm, ex || []);
         })
     );
     const block = async uid => {
