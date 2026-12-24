@@ -469,6 +469,8 @@ async function openHome(){
    <h1 class="big">${TN}</h1>
    ${!ready?`<div class="warn">${failMsg?esc(failMsg):'読み込んでいます…'}</div>`:''}
    <div id="pa"></div><div id="hm"></div>`;
+  // iPhoneのSafariで使っている人に、通知はホーム画面から、と一度だけ伝える（2026-12-24 点検17）
+  if(ready&&me&&approved&&IS_IOS&&!STANDALONE&&!ls.get('iosHomeTip',0)){$('#pa').innerHTML=`<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知を受けとるには</h3><p>Safariの共有ボタンから「ホーム画面に追加」して、そちらからひらくと、番が来たときなどに通知が届きます。</p></div><button class="nbtn" id="iosN" aria-label="とじる" style="color:var(--sub)">${IC.close}</button></div></div>`;$('#iosN').onclick=()=>{ls.set('iosHomeTip',1);$('#pa').innerHTML=''}}
   if(ready&&me&&approved&&PUSH_OK&&Notification.permission==='default'&&!ls.get('pushAsk',0)&&(STANDALONE||!IS_IOS)){
     $('#pa').innerHTML=`<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知をオンにしますか？</h3><p>${PUSH_WHAT}</p></div><button class="btn sml" id="paY">オン</button><button class="nbtn" id="paN" aria-label="あとで" style="color:var(--sub)">${IC.close}</button></div></div>`;
     $('#paY').onclick=e=>guardLite(async()=>{ls.set('pushAsk',1);await pushSave(true);paBye('通知をオンにしました')},e.currentTarget);
@@ -740,11 +742,11 @@ async function openLandmark(id){
 let news=[];
 const newsSeen=()=>ls.get('newsSeen',0);
 const unseenNews=()=>news.filter(n=>Date.parse(n.at)>newsSeen());
-async function loadNews(){try{news=await q(sb.from('announcements').select('*').order('at',{ascending:false}).limit(100))}catch(e){console.warn(e)}}
+async function loadNews(){try{news=await q(sb.from('announcements').select('*').gte('at',new Date(Date.now()-7*864e5).toISOString()).order('at',{ascending:false}).limit(100)) /* 1週間より前のお知らせは、今の画面と言葉がちがうので出さない（2026-12-24 点検46） */}catch(e){console.warn(e)}}
 async function showNews(){
   if(tourDone)await tourDone;
   if(introOn()||intro.ring)return;
-  await loadNews();const un=unseenNews();if(!un.length||!myProf().name)return;
+  await loadNews();if(!newsSeen()&&myProf().name){ls.set('newsSeen',Date.now());return} /* はじめての人に、前のお知らせをまとめて出さない（2026-12-24 点検46） */const un=unseenNews();if(!un.length||!myProf().name)return;
   const top=un.slice(0,3);
   await explain(`<b>お知らせ${un.length>1?`（${un.length}件）`:''}</b>`+top.map(n=>`<div style="text-align:left;margin-top:10px"><b style="font-size:15px">${esc(n.title)}</b><span style="display:block;font-size:14px;line-height:1.55">${esc(n.body)}</span></div>`).join('')+(un.length>3?`<div style="margin-top:10px;font-size:14px"></div>`:''));
   ls.set('newsSeen',Date.parse(news[0].at));if(view==='shelf')openShelf();
@@ -937,11 +939,11 @@ async function openToday(){if(!approved){location.replace('#start');tell('先に
   const dk='tdraft-'+ymd();const draw=()=>{const v=$('#tdB')?.value||ls.get(dk,'');
    const LW=Math.round(Math.min(innerWidth-48,(innerHeight-290)/1.32,340)),LH=Math.round(LW*1.32);
    app.innerHTML=`<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="200" placeholder="今日あったことを、ひとこと。" aria-label="デイリーレター"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
+   <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="400" placeholder="今日あったことを、ひとこと。" aria-label="デイリーレター"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
    <div class="tdf">${blob?`<div class="tdph"><img src="${URL.createObjectURL(blob)}" alt=""><button class="linkbtn" id="tdR">写真を外す</button></div>`:''}
    <div class="tdbs">${blob?'':`<button class="btn sub" id="tdP">写真をつける</button>`}<button class="btn" id="tdS">封をする</button></div>
    <p class="tdnote">友だち全員への手紙です。${new Date().getHours()>=20?'今日はもう20時をすぎたので、封をするとすぐにひらきます。':'20時に、いっせいにひらきます。'}</p></div></div>`;
-   const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>{$('#tdC').textContent=[...t.value].length+' / 200';ls.set(dk,t.value)};
+   const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>{const cp=[...t.value];if(cp.length>200)t.value=cp.slice(0,200).join('');$('#tdC').textContent=Math.min(cp.length,200)+' / 200';ls.set(dk,t.value)};
    $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
    $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
    $('#tdS').onclick=e=>guardLite(async()=>{const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
@@ -1094,8 +1096,8 @@ function authGate(sess){
        <p class="gl">${!had?(mode==='new'?'はじめに、アカウントをつくります。':'おかえりなさい。'):mode==='new'?'いまの記録は、そのまま引き継がれます。':'ログインすると、そのアカウントの記録に切りかわります。'}</p>
        <input type="text" inputmode="email" autocomplete="${mode==='new'?'email':'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
        <input type="password" autocomplete="${mode==='new'?'new-password':'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
-       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p><button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">前につくった人はこちら</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
-       ${!had&&mode==='new'?'<p class="gn">前からDuariを使っている人へ：前に使っていたのと同じところ（ホーム画面のアイコンなど）から開いて「アカウントをつくる」を押すと、それまでの記録がそのまま引き継がれます。</p>':''}${IOS_BROWSER?'<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>':''}</div>`;
+       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p><button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
+       ${!had&&mode==='new'?'<p class="gn">前からDuariを使っていて、まだアカウントがない人へ：ここではなく、前に使っていたのと同じところ（ホーム画面のアイコンなど）からひらいてください。そこで「アカウントをつくる」を押すと、それまでの記録がそのまま引き継がれます。</p>':''}${IOS_BROWSER?'<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>':''}</div>`;
       el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{em0=$('#gEm').value.trim();mode=b.dataset.m;draw()});
       const busy=async(btn,fn)=>{btn.disabled=true;actBtn=btn;try{await fn()}catch(e){tell(typeof e==='string'?e:'うまくいきませんでした。少し待ってもう一度どうぞ',{el:btn})}actBtn=null;btn.disabled=false};
       $('#gGo').onclick=e=>busy(e.currentTarget,async()=>{
@@ -1422,7 +1424,7 @@ async function followSheet(uid,name,extra=[]){
     items.push({label:f.restricted?'制限をやめる':'制限する（デイリーレターを見せない）',go:()=>guardLite(async()=>{await rpc('restrict_user',{p_user:uid,p_on:!f.restricted});tell(f.restricted?'制限をやめました':'制限しました');re()})});
     items.push({label:'友だちをやめる',red:true,go:off('友だちをやめました',`<b>${esc(name)}さんと友だちをやめますか？</b>相手には伝わりません。`,'友だちをやめる')});
   }else if(f.sent)items.push({hint:'リクエストを送りました'},{label:'リクエストを取り消す',red:true,go:off('取り消しました',`<b>リクエストを取り消しますか？</b>相手には伝わりません。`,'取り消す')});
-  else items.push({label:f.received?'友だちになる':'フレンドリクエストを送る',go:()=>guardLite(async()=>{const r=await rpc('friend_request',{p_user:uid});const t=r.friend?'友だちになりました':'リクエストを送りました';if(view==='follows'){hush(t);re()}else tell(t)})});
+  else items.push({label:f.received?'友だちになる':'フレンドリクエストを送る',go:()=>guardLite(async()=>{if(f.received&&!await friendOk(name))return;const r=await rpc('friend_request',{p_user:uid});const t=r.friend?'友だちになりました':'リクエストを送りました';if(view==='follows'){hush(t);re()}else tell(t)})});
   sheet([...items,...extra]);
 }
 // 友だち：届いたリクエスト・おすすめ・友だち・送ったリクエスト（2026-12-23 フォローをやめて、リクエストに）
@@ -1443,7 +1445,7 @@ async function openFollows(){
   const done=(b,t)=>{b.disabled=true;b.classList.add('fdone');b.textContent=t;if(!RM)b.animate([{opacity:0},{opacity:1}],{duration:280,easing:EASE})};
   const bind=o=>{
     o.querySelectorAll('[data-fu]').forEach(b=>b.onclick=()=>{if(b.disabled)return;openPerson(b.dataset.fu,{name:b.dataset.fn,photo:pics[b.dataset.fu],from:b.querySelector('.av')})});
-    o.querySelectorAll('[data-ask],[data-ok]').forEach(b=>b.onclick=()=>guardLite(async()=>{const r=await rpc('friend_request',{p_user:b.dataset.ask||b.dataset.ok});
+    o.querySelectorAll('[data-ask],[data-ok]').forEach(b=>b.onclick=()=>guardLite(async()=>{if(b.dataset.ok&&!await friendOk(b.closest('.nr')?.querySelector('.nm b')?.textContent))return;const r=await rpc('friend_request',{p_user:b.dataset.ask||b.dataset.ok});
       const x=b.closest('.nr').querySelector(".frx");if(x)x.remove();hush(r.friend?'友だちになりました':'リクエストを送りました');setTimeout(()=>done(b,r.friend?'友だち':'送りました'),0);loadAsks()},b));
     o.querySelectorAll('[data-no]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>ことわりますか？</b>相手には伝わりません。','ことわる'))return;guardLite(async()=>{await rpc('friend_remove',{p_user:b.dataset.no});drop(b);loadAsks()},b)});
     o.querySelectorAll('[data-cx]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>リクエストを取り消しますか？</b>相手には伝わりません。','取り消す',{no:'もどる'}))return;guardLite(async()=>{await rpc('friend_remove',{p_user:b.dataset.cx});drop(b)},b)});
@@ -1535,7 +1537,7 @@ function drawWriting(){
   app.innerHTML=`<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
    <div class="page paper wpaper"><div class="ph"><span class="pd">${esc(jd(bymd(d)))}</span><span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX).map(([k,v])=>`<button type="button" data-wx="${k}" aria-pressed="${wx===k}" aria-label="${v[0]}">${v[1]}</button>`).join('')}</span><span class="sp"></span><span id="cnt" style="font-weight:400;color:var(--sub)"></span></div>
     <label class="ptopic"><input type="checkbox" id="ut" ${d.mode==='random'&&today===1?'checked':''}><span class="tp">お題：${esc(topicFor(code,today))}</span></label>
-    ${TEST&&d.test?`<div class="tsel">テスト<select id="asw">${(d.members||[]).map(id=>`<option value="${esc(id)}" ${id===(holderOf(d,pages[pages.length-1])||me)?'selected':''}>${esc(nameOf(id,d))}${id===me?'（あなた）':''}として書く</option>`).join('')}</select></div>`:''}<textarea class="ta" id="ta" maxlength="${LIMIT}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div class="phx" id="phx"></div></div>
+    ${TEST&&d.test?`<div class="tsel">テスト<select id="asw">${(d.members||[]).map(id=>`<option value="${esc(id)}" ${id===(holderOf(d,pages[pages.length-1])||me)?'selected':''}>${esc(nameOf(id,d))}${id===me?'（あなた）':''}として書く</option>`).join('')}</select></div>`:''}<textarea class="ta" id="ta" maxlength="${LIMIT*2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div class="phx" id="phx"></div></div>
    <div class="phb" id="phb"></div>`;
   snapPaper(app);  const ta=$('#ta');ta.value=ls.get(key,'');
   cur.ph=cur.ph&&cur.ph.code===code?cur.ph:{code,back:null};
@@ -1549,7 +1551,7 @@ function drawWriting(){
   drawPh();
   // 1画面に収まる行数にする（6〜15行）
   {const c=$('.wpaper'),y=$('#phb'),g=28,safe=parseFloat(getComputedStyle(app).paddingBottom)||0;const over=c.getBoundingClientRect().bottom+scrollY+y.offsetHeight+24+safe-innerHeight;const n=Math.max(6,Math.min(15,Math.floor((ta.offsetHeight-over)/g)));ta.style.minHeight=ta.style.height=n*g+'px'}
-  const upd=()=>{$('#cnt').textContent=`${ta.value.length}/${LIMIT}`;ls.set(key,ta.value)};upd();ta.addEventListener('input',upd);ta.focus();
+  const upd=()=>{const cp=[...ta.value];if(cp.length>LIMIT)ta.value=cp.slice(0,LIMIT).join('');$('#cnt').textContent=`${Math.min(cp.length,LIMIT)}/${LIMIT}`;ls.set(key,ta.value)};upd();ta.addEventListener('input',upd);ta.focus();
   app.querySelectorAll('[data-wx]').forEach(b=>b.onclick=()=>{wx=wx===b.dataset.wx?'':b.dataset.wx;ls.set('wx-'+code+'-'+ymd(),wx);app.querySelectorAll('[data-wx]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.wx===wx))});
   $('#wc').onclick=()=>{cur.writing=false;swap('paper',drawDiary)};
   const send=async e=>{
@@ -1558,7 +1560,7 @@ function drawWriting(){
     guard(async()=>{
       let photo=null;if(cur.ph&&cur.ph.back){tell('写真を送っています',{wait:1});photo=await upload(`pages/${cur.d.id}/${me}`,cur.ph.back)}
       const T=TEST&&cur.d.test;
-      await rpc('write_page',{p_diary:cur.d.id,p_body:text.slice(0,LIMIT),p_weather:wx||null,p_topic:$('#ut')?.checked?topicFor(code,today):null,p_photo:photo,p_tz:myTz||null,p_cc:myCc||null,p_as:T?($('#asw')?.value||null):null,p_offset:TEST?TOFF:0});
+      await rpc('write_page',{p_diary:cur.d.id,p_body:[...text].slice(0,LIMIT).join(''),p_weather:wx||null,p_topic:$('#ut')?.checked?topicFor(code,today):null,p_photo:photo,p_tz:myTz||null,p_cc:myCc||null,p_as:T?($('#asw')?.value||null):null,p_offset:TEST?TOFF:0});
       ls.set(key,'');cur.ph=null;app.classList.add('sent');
       // 演出の幕がかかっているあいだに、下の画面を新しいページにしておく（幕が上がったとき、書く画面に戻って見えないように）
       let under=null;const next=()=>under||(cur.writing=false,cur.pi=null,under=cur.reload());
@@ -1590,7 +1592,7 @@ async function sealFx3d(M,text,o={}){
   // 2026-12-21 ユーザー決定: 封筒は赤をやめクリーム色の紙。閉じ口に先にロウを垂らしておき、長押しでスタンプを押して封をして送る
   const W=innerWidth,H=innerHeight,n=new Date(),rc=o.card&&o.card.getBoundingClientRect();const LW=rc?rc.width:Math.min(W*.68,280);
   const d=fxLayer(`<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="wax-a.webp" alt=""><div class="stp2"><img src="stamp-g2.webp" alt=""></div><div class="wnd"><b></b>${Array.from({length:14},(_,k)=>`<i style="--a:${k*360/14+(k%2)*9}deg;--l:${22+(k%3)*12}px"></i>`).join('')}</div><div class="stm">${Array.from({length:9},(_,k)=>`<i style="--a:${k*40+12}deg;--dl:${(k%3)*.35+k*.05}s"></i>`).join('')}</div></div></div>
-   <p class="lhint">長押しで、封をする</p>
+   <p class="lhint">手紙は届けました。長押しで、スタンプを押す</p>
    <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,'fxseal fx3'+(rc?' inpl':''));
   const stg=d.querySelector('.stg3'),mv=d.querySelector('.lmv'),hint=d.querySelector('.lhint');let S;
   try{S=M.makeLetterScene(stg,{w:W,h:H,LW,LH:rc?rc.height:0,cx:rc?rc.left+rc.width/2-W/2:0,cy:rc?rc.top+rc.height/2-H/2:0,inplace:!!rc,fonts:rc?letterFonts(o.card):null,text:text.slice(0,200),dateLabel:o.date||`${n.getMonth()+1}月${n.getDate()}日`})}catch(e){d.remove();throw e}
@@ -1602,13 +1604,18 @@ async function sealFx3d(M,text,o={}){
   d.classList.add('stmp','ask');
   await new Promise(res=>{let hold=false,hit=false,raf=0,t1=0,done=false;const HOLD=900;
     const sink=now=>{if(!hold||done)return;const p=Math.min(1,(now-t1)/HOLD);d.style.setProperty('--p',p);
-      if(p>=1){done=true;res();return}raf=requestAnimationFrame(sink)};
+      if(p>=1){fin();return}raf=requestAnimationFrame(sink)};
     const down=async e=>{if(done||hold)return;e.preventDefault();hold=true;hint.classList.add('off');d.style.setProperty('--p',0);
       await play(29,Math.max(140,(29-fr)*14));if(!hold||done)return;
       hit=true;d.classList.add('hit');try{hap(2)}catch(_){}sfxPatan();t1=performance.now();raf=requestAnimationFrame(sink)};
     const up=async()=>{if(done||!hold)return;hold=false;cancelAnimationFrame(raf);d.style.setProperty('--p',0);
       if(hit){hit=false;d.classList.remove('hit')}hint.classList.remove('off');await play(0,260)};
-    d.onpointerdown=down;d.onpointerup=up;d.onpointercancel=up;d.onpointerleave=up;d.oncontextmenu=e=>e.preventDefault()});
+    d.onpointerdown=down;d.onpointerup=up;d.onpointercancel=up;d.onpointerleave=up;d.oncontextmenu=e=>e.preventDefault();
+    // 長押しができない人のために（2026-12-24 点検43）：キーボードのEnter・スペース、または少しあとに出る「スタンプを押す」ボタンでも進める
+    const fin=()=>{if(done)return;done=true;cancelAnimationFrame(raf);d.style.setProperty('--p',1);sk.remove();removeEventListener('keydown',kd);res()};
+    const kd=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fin()}};addEventListener('keydown',kd);
+    const sk=document.createElement('button');sk.type='button';sk.textContent='スタンプを押す';sk.setAttribute('style','position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:15px;opacity:0;transition:opacity .4s');
+    sk.onclick=fin;d.appendChild(sk);setTimeout(()=>{if(!done)sk.style.opacity='1'},3500)});
   d.onpointerdown=d.onpointerup=d.onpointercancel=d.onpointerleave=null;
   try{hap(3)}catch(_){}d.classList.remove('ask');d.classList.add('sealed');await play(0,380);d.classList.add('lift');await wait(380);
   // 封をした手紙を、上へ送り出す
@@ -1809,6 +1816,8 @@ async function mySheet(d){
 }
 /* ---------- 友だちのプロフィール（2026-12-23 ユーザー要望「アイコンとかタップしたらその人となりを見たい。ブロックとか制限はちっちゃい三点リーダーでいい」） ---------- */
 // 友だちの関係を読む・変える所は、ここだけ
+// 友だちのリクエストを受ける前の一言（2026-12-24 点検42）：IDだけで知らない人とつながり、2人のノートに招待できてしまうので
+const friendOk=name=>ask(`<b>${esc(name||'この人')}さんと友だちになりますか？</b>友だちになると、おたがいの手紙が読めて、ノートにも招待できるようになります。会ったことのない人なら、ことわって大丈夫です（相手には伝わりません）。知らない人とのノートは18歳からです。`,'友だちになる');
 const friendApi={
   state:u=>rpc('friend_state',{p_user:u}),
   request:u=>rpc('friend_request',{p_user:u}),
@@ -1842,7 +1851,7 @@ async function openPerson(uid,o={}){
   if(!RM){if(near())fly(true).then(()=>{if(!el._bye)from.style.visibility=''},()=>{});else el.classList.add('in')}
   // 友だちでないときだけ、主役のボタンが1つ出る
   const act=()=>{const b=el.querySelector('#pfA');if(adm||!f)return;b.innerHTML=f.friend?'':f.sent?'<p class="pfn">リクエストを送りました</p>':`<button class="btn" id="pfF">${f.received?'友だちになる':'フレンドリクエストを送る'}</button>`;
-    const g=b.querySelector('#pfF');if(g){arrive([g]);g.onclick=()=>guardLite(async()=>{await friendApi[f.received?'accept':'request'](uid);changed=true;homeC=null;hush(f.received?'友だちになりました':'リクエストを送りました');await load()},g)}};
+    const g=b.querySelector('#pfF');if(g){arrive([g]);g.onclick=()=>guardLite(async()=>{if(f.received&&!await friendOk(name))return;await friendApi[f.received?'accept':'request'](uid);changed=true;homeC=null;hush(f.received?'友だちになりました':'リクエストを送りました');await load()},g)}};
   const books=async()=>{const b=el.querySelector('#pfL');if(adm||!f||!f.friend){b.innerHTML='';return}
     let L;try{L=await rpc('friend_letters',{p_user:uid})}catch(e){return}if(!L||el._bye)return;
     // 昨日と今日の分で、まだ封をひらいていない手紙は出さない（中身が先に見えてしまうため）
