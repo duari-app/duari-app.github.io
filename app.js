@@ -806,6 +806,68 @@ function shrink(file,max=1080){return new Promise((ok,ng)=>{const u=URL.createOb
 function shoot(face){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture',face);i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
 const duo=(ph,s=src,ns=false)=>ph&&ph.back&&s(ph.back)?`<figure class="duo"><img class="bk${ns?' ns':''}" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front&&s(ph.front)?`<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">`:''}</figure>`:'';
 function pickFile(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);i.onchange=()=>{ok(i.files?.[0]||null);i.remove()};i.click()})}
+/* 写真を丸に合わせる画面（2026-12-24 ユーザー「アイコンにする時にズームしたりできないのが残念」）
+   1本の指で動かす・2本の指で大きさ・2回たたくと寄る／もどる。丸の外は暗くするだけで、線は付けない。
+   「この写真にする」を押すと、丸の中がそのまま縮んで、アイコンの場所（at が返す要素）におさまる。やめたら null */
+const CROP_MAX=4;
+async function cropPhoto(file,size,at){
+  const u=URL.createObjectURL(file),im=new Image();
+  try{im.src=u;await im.decode()}catch(e){URL.revokeObjectURL(u);throw '写真を読みこめませんでした'}
+  const iw=im.naturalWidth,ih=im.naturalHeight,pv=document.createElement('canvas'),z=Math.min(1,2000/Math.max(iw,ih));
+  pv.width=Math.max(1,Math.round(iw*z));pv.height=Math.max(1,Math.round(ih*z));pv.getContext('2d').drawImage(im,0,0,pv.width,pv.height);
+  waited();
+  return new Promise(ok=>{
+    const o=document.createElement('div');o.id='crp';o.setAttribute('role','dialog');o.setAttribute('aria-label','写真を合わせる');
+    o.innerHTML=`<div class="crs"><i class="crm"></i></div><button class="nbtn" id="crx" aria-label="やめる">${IC.close}</button><p>2本の指で大きさを変える</p><button class="btn" id="cro">この写真にする</button>`;
+    const st=o.querySelector('.crs'),mk=o.querySelector('.crm');st.prepend(pv);
+    let D=0,cx=0,cy=0,W=0,H=0,k=1,x=0,y=0;// D=丸の直径、W・H=等倍のときの写真の大きさ、k・x・y=いま見えている大きさと位置
+    const lim=q=>[Math.max(0,(W*q-D)/2),Math.max(0,(H*q-D)/2)],clamp=(v,m)=>Math.max(-m,Math.min(m,v));
+    // 端より先は重くなる（指をはなすと戻る）。un はその逆
+    const soft=(v,m)=>{const c=clamp(v,m);return c+(v-c)*.4},un=(v,m)=>{const c=clamp(v,m);return c+(v-c)/.4};
+    const softK=q=>q<1?1-(1-q)*.4:q>CROP_MAX?CROP_MAX+(q-CROP_MAX)*.25:q,unK=q=>q<1?1-(1-q)/.4:q>CROP_MAX?CROP_MAX+(q-CROP_MAX)/.25:q;
+    const put=t=>{pv.style.transition=t||'none';pv.style.transform=`translate(${x}px,${y}px) scale(${k})`};
+    const fit=()=>{const w=st.clientWidth,h=st.clientHeight,d=Math.max(120,Math.min(w-32,h-250,460)),r=D?d/D:1;D=d;x*=r;y*=r;cx=w/2;cy=h/2-24;const s=D/Math.min(iw,ih);W=iw*s;H=ih*s;
+      pv.style.width=W+'px';pv.style.height=H+'px';pv.style.left=cx-W/2+'px';pv.style.top=cy-H/2+'px';mk.style.width=mk.style.height=D+'px';mk.style.left=cx-D/2+'px';mk.style.top=cy-D/2+'px';put()};
+    const P=new Map();let g=null,tr=[],tap=null,moved=0;
+    const now=()=>performance.now(),pts=()=>{const a=[...P.values()],n=a.length;return {mx:a.reduce((s,p)=>s+p.x,0)/n-cx,my:a.reduce((s,p)=>s+p.y,0)/n-cy,d:n>1?Math.max(20,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)):0}};
+    // 指の数が変わるたびに、いまの見た目を出発点にし直す（とばないように）
+    const base=()=>{const M=new DOMMatrix(getComputedStyle(pv).transform);k=M.a;x=M.e;y=M.f;put();tr=[];if(!P.size){g=null;return}const [a,b]=lim(k);g={...pts(),k,rk:unK(k),x:un(x,a),y:un(y,b)}};
+    const settle=(t,ms=420,e=EASE)=>{k=t.k;const [a,b]=lim(k);x=clamp(t.x,a);y=clamp(t.y,b);put(RM?'none':`transform ${ms}ms ${e}`)};
+    const zoomAt=(q,mx,my)=>settle({k:q,x:mx-(mx-x)*q/k,y:my-(my-y)*q/k});
+    st.addEventListener('touchstart',e=>{if(e.cancelable&&(e.touches.length>1||e.touches[0].clientX>=28))e.preventDefault()},{passive:false});
+    st.addEventListener('pointerdown',e=>{if(P.size>1||e.button>0)return;try{st.setPointerCapture(e.pointerId)}catch(_){}if(!P.size)moved=0;else moved=99;P.set(e.pointerId,{x:e.clientX,y:e.clientY});base();g.t=now();g.ox=e.clientX;g.oy=e.clientY});
+    st.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});const q=pts();
+      if(q.d)k=softK(g.rk*q.d/g.d);const [a,b]=lim(k);x=soft(q.mx-(g.mx-g.x)*k/g.k,a);y=soft(q.my-(g.my-g.y)*k/g.k,b);put();
+      if(g.ox!=null)moved=Math.max(moved,Math.hypot(e.clientX-g.ox,e.clientY-g.oy));const t=now();tr.push([t,q.mx,q.my]);while(tr.length>2&&t-tr[0][0]>90)tr.shift()});
+    const up=e=>{if(!P.has(e.pointerId))return;const one=P.size===1,t=now(),T=tr,g0=g;P.delete(e.pointerId);base();if(P.size)return;
+      if(one&&e.type==='pointerup'&&moved<8&&t-(g0.t||0)<260){const c={t,x:e.clientX,y:e.clientY};if(tap&&t-tap.t<320&&Math.hypot(tap.x-c.x,tap.y-c.y)<40){tap=null;zoomAt(k>1.05?1:2.5,c.x-cx,c.y-cy);return}tap=c}else tap=null;
+      if(k<1||k>CROP_MAX){const q=k<1?1:CROP_MAX;settle({k:q,x:x*q/k,y:y*q/k});return}
+      // 払ったときは、その速さのまま少しすべって止まる
+      const a=T[0],z=T[T.length-1],dt=z&&z[0]-a[0];if(one&&dt>8&&t-z[0]<60)settle({k,x:x+(z[1]-a[1])/dt*171,y:y+(z[2]-a[2])/dt*171},600,'cubic-bezier(.2,.7,.2,1)');else settle({k,x,y})};
+    st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+    st.addEventListener('wheel',e=>{e.preventDefault();base();const q=Math.max(1,Math.min(CROP_MAX,k*Math.exp(-e.deltaY*.002)));const mx=e.clientX-cx,my=e.clientY-cy,[a,b]=lim(q);x=clamp(mx-(mx-x)*q/k,a);y=clamp(my-(my-y)*q/k,b);k=q;put()},{passive:false});
+    const end=v=>{removeEventListener('resize',fit);URL.revokeObjectURL(u);ok(v)};
+    const close=()=>{if(o._bye)return;bye(o,340);end(null)};
+    o.querySelector('#crx').onclick=close;
+    o.querySelector('#cro').onclick=async()=>{if(o._ok)return;o._ok=1;P.clear();base();
+      {const [a,b]=lim(k=Math.max(1,Math.min(CROP_MAX,k)));x=clamp(x,a);y=clamp(y,b);put()}// すべっている途中でも、いま見えている所で切りぬく
+      const s=Math.min(iw,ih)/k,c=document.createElement('canvas'),r=iw/W/k;c.width=c.height=size;const cc=c.getContext('2d');cc.imageSmoothingQuality='high';
+      cc.drawImage(im,Math.max(0,Math.min(iw-s,iw/2-s/2-x*r)),Math.max(0,Math.min(ih-s,ih/2-s/2-y*r)),s,s,0,0,size,size);
+      const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));if(o._bye)return;if(!b){o._ok=0;tell('写真を読みこめませんでした');return}
+      await cropLand(o,c,{left:cx-D/2,top:cy-D/2,width:D},b,at&&at());end(b)};
+    document.body.appendChild(o);layer(o,close);fit();addEventListener('resize',fit);
+  })}
+// 切りぬいた丸が、アイコンの場所まで縮んでいく。場所が画面に見えていなければ、画面ごと下にしまう
+async function cropLand(o,c,A,b,to){
+  const q=to&&to.isConnected&&to.getBoundingClientRect(),see=q&&q.width&&q.bottom>0&&q.top<innerHeight;
+  if(!see){bye(o,340);return}
+  const im=new Image();im.alt='';im.src=URL.createObjectURL(b);await im.decode().catch(()=>{});
+  const land=()=>{if(!to.isConnected)return;if(to.matches('.gi')){to.replaceChildren(im);to.classList.add('ph')}else{im.className=to.className;to.replaceWith(im)}};
+  if(RM||swiped){land();o._bye=1;o.remove();return}
+  c.className='crf';c.style.cssText=`left:${A.left}px;top:${A.top}px;width:${A.width}px;height:${A.width}px`;document.body.append(c);
+  const cam=to.parentElement.querySelector('.cam'),s=q.width/A.width;o.classList.add('ok');bye(o,300);
+  await c.animate([{transform:'none'},{transform:`translate(${q.left-A.left}px,${q.top-A.top}px) scale(${s})`}],{duration:480,easing:EASE,fill:'forwards'}).finished.catch(()=>{});
+  land();c.remove();if(cam)cam.animate([{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'none'}],{duration:220,easing:EASE})}
 // 読んだ手紙の印（この端末に、新しい200通ぶんだけ残す）（2026-12-22）
 function ltRead(id,set){const L=ls.get('ltRead',[]);if(set&&!L.includes(id))ls.set('ltRead',[...L,id].slice(-200));return L.includes(id)}
 // 封をひらく動き（2026-12-22 ユーザー方針「現実に起こりうる動き・滑らかさ。急に切りかえない」）
@@ -1013,7 +1075,7 @@ function openFirst(){
      <button class="btn" id="save">はじめる</button>`;
     $('#uidA').addEventListener('input',()=>{idV=$('#uidA').value});
     $('#pn').oninput=()=>{const v=document.querySelector('.prof span.av.xl');if(v)v.textContent=[...$('#pn').value.trim()][0]||'？'};
-    const pick=()=>guardLite(async()=>{const p=await pickAvatar();if(p){photo=p;draw()}});
+    const pick=()=>guardLite(async()=>{try{const p=await pickAvatar();if(p){photo=p;draw()}}catch(e){draw();throw e}});
     $('#pick').onclick=()=>photo?sheet([{label:'写真を変える',go:pick},{label:'写真を外す',red:true,go:()=>{photo=null;draw()}}]):pick();
     $('#save').onclick=e=>guardLite(async()=>{const name=$('#pn').value.trim().slice(0,16);if(!name)throw 'ペンネームを書いてください';const nid=normId($('#uidA').value);const w=badId(nid);if(w)throw w;
       await saveMe({name,photo});await saveId(nid);
@@ -1022,7 +1084,7 @@ function openFirst(){
   };
   draw();tabs('');if(!(me in ids))getIds([me]).then(()=>{const t=$('#uidA');if(t&&idV==null)t.value=ids[me]||''});
 }
-async function pickAvatar(){if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return null;tell('写真を読みこんでいます',{wait:1});return upload('avatars/'+me,await shrinkSquare(f,720))}
+async function pickAvatar(){if(!approved)throw '写真は、ノートに参加してから選べます';const f=await pickFile();if(!f)return null;tell('写真を読みこんでいます',{wait:1});const b=await cropPhoto(f,720,()=>$('#pick .av'));if(!b)return null;tell('写真を送っています',{wait:1});return upload('avatars/'+me,b)}
 async function saveMe(o){const p={name:myProf().name,photo:myProf().photo||null,...o};await rpc('save_profile',{p_name:p.name,p_photo:p.photo||null,p_tz:myTz||null,p_cc:myCc||null});prof[me]={...prof[me],...p,tz:myTz,cc:myCc}}
 // 文字の並びではなく、大きいアイコンのタイルで見せる（2026-12-22 ユーザー「文字が多い。アイコンを出せ」）
 const SI=(d,n=34)=>`<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -1108,7 +1170,7 @@ function openAccount(){
      ${ed('aNm','ペンネーム',esc(p.name||''),'n')}${ed('aId','ユーザーID',ids[me]?'@'+esc(ids[me]):'@','i')}${ed('aBio','ひとこと紹介',bios[me]?esc(bios[me]):me in bios?'ひとこと':'','')}</div>
     <div class="grp">${sRow(SD.key,'パスワードを変える',{id:'bPw',bare:1})}${sRow(SD.out,'ログアウト',{id:'bOut',bare:1})}</div>
     <p class="aml">${SI(SD.mail,18)}<span>${esc(mail)}</span></p>${isOwner?'':`<button class="adl" id="bAdm">${noAdminYet?'管理人になる':'管理人の招待を受けた人'}</button><button class="adl" id="bDel" style="color:#c0392b">アカウントを消す</button>`}`;
-    const pick=()=>guardLite(async()=>{const x=await pickAvatar();if(!x)return;await saveMe({photo:x});hush('写真を変えました');draw()});
+    const pick=()=>guardLite(async()=>{try{const x=await pickAvatar();if(!x)return;await saveMe({photo:x});hush('写真を変えました');draw()}catch(e){draw();throw e}});
     $('#pick').onclick=()=>has?sheet([{label:'写真を変える',go:pick},{label:'写真を外す',red:true,go:()=>guardLite(async()=>{await saveMe({photo:null});hush('写真を外しました');draw()})}]):pick();
     $('#aNm').onclick=async()=>{let v='';if(!await ask('<b>ペンネーム</b>ノートの相手と、みんなの日記で見えます。','保存する',{opts:`<input type="text" id="pnE" maxlength="16" autocomplete="off" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name||'')}">`,check:()=>{v=$('#pnE').value.trim().slice(0,16);if(!v)tell('ペンネームを書いてください');return !!v}}))return;guardLite(async()=>{await saveMe({name:v});hush('ペンネームを変えました');draw()})};
     $('#aId').onclick=()=>editId(draw);$('#aBio').onclick=()=>editBio(draw);
@@ -1577,8 +1639,8 @@ async function groupSettings(){
   const {d}=cur;const has=!!gPh[d.id];
   sheet([{label:`名前を変える（いま ${d.gname||'グループ'}）`,go:async()=>{await wait(250);const ok=await ask('<b>グループの名前</b>','保存',{opts:`<input type="text" id="gsn" maxlength="16" value="${esc(d.gname||'')}" placeholder="グループの名前" aria-label="グループの名前">`});if(!ok)return;
       const name=($('#gsn')?.value||'').trim()||'グループ';guard(async()=>{await rpc('set_group',{p_diary:d.id,p_gname:name,p_gcolor:/^#[0-9a-fA-F]{6}$/.test(d.gcolor||'')?d.gcolor:null});hush('名前を変えました');cur.reload()})}},
-    {label:has?'写真を変える':'写真を選ぶ',go:()=>guardLite(async()=>{const f=await pickFile();if(!f)return;tell('写真を読みこんでいます',{wait:1});const b=await shrinkSquare(f,480);
-      const {error}=await sb.storage.from('photos').upload(`pages/${d.id}/${me}/gicon-${Date.now()}.jpg`,b,{contentType:'image/jpeg',upsert:false});if(error){console.error(error);throw '写真を送れませんでした'}
+    {label:has?'写真を変える':'写真を選ぶ',go:()=>guardLite(async()=>{const f=await pickFile();if(!f)return;tell('写真を読みこんでいます',{wait:1});const b=await cropPhoto(f,480,()=>[...document.querySelectorAll(`#app [data-gid="${d.id}"]`)].find(e=>e.offsetWidth));if(!b)return;tell('写真を送っています',{wait:1});
+      const path=`pages/${d.id}/${me}/gicon-${Date.now()}.jpg`,{error}=await sb.storage.from('photos').upload(path,b,{contentType:'image/jpeg',upsert:false});if(error){console.error(error);drawDiary();throw '写真を送れませんでした'}urls[path]=URL.createObjectURL(b);
       await loadGPhoto(d,true);tell('グループの写真を変えました');drawDiary()})},
     ...(has?[{label:'写真を外す',red:true,go:()=>guardLite(async()=>{const c=document.createElement('canvas');c.width=c.height=1;const b=await new Promise(r=>c.toBlob(r,'image/png'));
       const {error}=await sb.storage.from('photos').upload(`pages/${d.id}/${me}/gicon-off-${Date.now()}.png`,b,{contentType:'image/png',upsert:false});if(error){console.error(error);throw '外せませんでした'}
