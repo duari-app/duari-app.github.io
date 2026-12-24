@@ -54,7 +54,6 @@ const IC={
  plus:'<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
  shield:'<svg viewBox="0 0 24 24" width="26" height="26"><path d="m12 2.5 8 3.2v6c0 4.9-3.4 8.8-8 10.1-4.6-1.3-8-5.2-8-10.1v-6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
  bell:'<svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
- rxcam:'<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13.3" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
  talk:'<svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 5h16v11.5h-8.5L7 20.2v-3.7H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
  opened:'<svg viewBox="0 0 24 24" width="13" height="13"><path d="M3.5 10 12 3.8l8.5 6.2v10h-17zM3.8 10.4 12 15.6l8.2-5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
  rxface:'<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><path d="M8.3 14.2c1 1.4 2.2 2 3.7 2s2.7-.6 3.7-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
@@ -828,7 +827,7 @@ async function openLandmark(id){
      ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>${l.radius_m}m以内でひらけます</h3>${here?`<p>いまは 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</p>`:''}<button class="btn" id="lmIn">いまの場所でひらく</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="この日記のそのほかの操作">${IC.more}</button></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
      ${until<=Date.now()?`<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所でひらく</button></div>`:mine.some(n=>n.day===ymd())?'':`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="ここに来た人みんなに見える、ひとこと" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先は書かないでください。</p></div>`}
      ${ns.length||until>Date.now()?`<div class="sec">${ns.length?ns.length+'件':'日記'}${until>Date.now()?`<span style="float:right;font-weight:600">${hm(until)}まで</span>`:''}</div>`:''}
-     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h">${n.author!==me&&approved&&!n.hidden?`<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>`:`<b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b>`}<span style="color:var(--sub)">${cur.admin||isOwner?dt(Date.parse(n.at)):dday(Date.parse(n.at))}${n.hidden?'・非表示':''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
+     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h">${n.author!==me&&approved&&!n.hidden?`<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>`:`<b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b>`}<span style="color:var(--sub)">${cur.admin||isOwner?dt(Date.parse(n.at)):dday(Date.parse(n.at))}${n.hidden?'・非表示':''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),uid=>uid===me?'あなた':'だれか')}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
     bindRx(app,load);
     // 書きかけの文は、リアクションや画面の移動で消えないように残す（2026-12-24 総点検77）
     {const t=$('#lmT');if(t){t.value=ls.get(lk,'');t.oninput=()=>ls.set(lk,t.value)}}
@@ -1019,7 +1018,7 @@ async function letterOut(c,html){
     run(q('.p0 .dk'),t=>dk(a0(t))),run(q('.p2 .dk'),t=>dk(a2(t))),run(q('.p1 .dk'),t=>({opacity:.3*(1-.5*a0(t)-.5*a2(t))})),
   ].map(p=>p.catch(()=>{})));
 }
-// デイリーレターをひらいた画面：リアクション（絵文字・自撮り）とコメント（2026-12-20、自撮りとアイコンは 2026-12-22）
+// デイリーレターをひらいた画面：リアクション（絵文字）とコメント（2026-12-20）。自撮りは2026-12-24にやめた（送るボタンだけ外し、前に送られた写真は見える）
 const ltAv=(id,name,ph,c='')=>`<span class="ltca ${c}" style="background:${COLORS[hue(id)%COLORS.length]}">${ph&&src(ph)?`<img src="${esc(src(ph))}" alt="">`:esc(ch1(name||'?'))}</span>`;
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
 const letterIn=(x,ph)=>`<i class="lpc"></i><div class="lph">${ltAv(x.author,x.name,x.photo_av)}<b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small></div>${ph?`<img class="lpp" src="${esc(ph)}" alt="">`:''}<div class="lpt"><i class="lpr"></i><p>${esc(x.body||'')}</p></div>`;
@@ -1043,11 +1042,11 @@ async function openLetter(x,onClose,card){
   if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
   const close=()=>{if(vv){vv.removeEventListener('resize',fit);vv.removeEventListener('scroll',fit)}if(el._bye)return;if(changed&&onClose)onClose();const c=[...document.querySelectorAll('#hm [data-lt]')].find(e=>e.dataset.lt===x.id);if(!RM&&!swiped&&c&&el._open){el._bye=1;el.classList.add('bye');letterMorph(el,c,false).then(()=>el.remove())}else bye(el)};
   layer(el,close);document.body.appendChild(el);
-  const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>{if(r.kind)cnt[r.kind]=(cnt[r.kind]||0)+1});const cam=th.selfie&&!x.mine;
+  const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>{if(r.kind)cnt[r.kind]=(cnt[r.kind]||0)+1});
     const old=el.querySelector('.ltw'),st=el.querySelector('.ltb')?.scrollTop||0;
     const html=`<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><button class="nbtn r" id="ltM" aria-label="そのほかの操作">${IC.more}</button></div>
     <div class="ltb"><div class="ltl ltpaper">${letterIn(x,x.photo&&src(x.photo))}</div>
-    <div class="ltr" role="group" aria-label="リアクション">${cam?`<button id="ltCam" class="cam${mine?.photo?' on':''}" aria-label="${mine?.photo?'自撮りを撮りなおす':'自撮りでリアクション'}">${IC.rxcam}</button>`:''}${Object.entries(RX).map(([k,v])=>`<button data-rk="${k}" aria-pressed="${mine?.kind===k}" class="${mine?.kind===k?'on':''}">${v}${cnt[k]?`<i>${cnt[k]}</i>`:''}</button>`).join('')}</div>
+    <div class="ltr" role="group" aria-label="リアクション">${Object.entries(RX).map(([k,v])=>`<button data-rk="${k}" aria-pressed="${mine?.kind===k}" class="${mine?.kind===k?'on':''}">${v}${cnt[k]?`<i>${cnt[k]}</i>`:''}</button>`).join('')}</div>
     ${th.reactions.length?`<div class="ltx">${th.reactions.map((r,i)=>`<button data-rv="${i}"><span class="ltxi${r.photo&&src(r.photo)?' ph':''}">${r.photo&&src(r.photo)?`<img src="${esc(src(r.photo))}" alt="自撮り">`:ltAv(r.user_id,r.name,r.photo_av)+`<i>${r.kind?RX[r.kind]||'':''}</i>`}</span><small>${esc(r.user_id===me?'あなた':r.name)}</small></button>`).join('')}</div>`:''}
     ${!loaded?'':thBad?RETRY:`<div class="sec lts">${IC.talk}コメント${th.comments.length?` ${th.comments.length}`:''}</div>
     ${th.comments.length?th.comments.map(c=>`<div class="ltc">${ltAv(c.user_id,c.name,c.photo_av)}<div><b>${esc(c.user_id===me?'あなた':c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id===me?`<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>`:`<button class="nbtn lmo" data-cm="${esc(c.id)}" aria-label="${esc(c.name)}さんのコメントのそのほかの操作">${IC.more}</button>`}</div>`).join(''):'<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`}
@@ -1065,7 +1064,6 @@ async function openLetter(x,onClose,card){
       try{if(on&&!RM&&window.LFX)s=LFX.stamp(el.querySelector('.ltl'),b,k,RX[k]);await Promise.all([rpc('daily_react',{p_post:x.id,p_kind:on?k:null}),s?.hit]);changed=true;await load()}catch(e){s?.undo();throw e}finally{rkOn=false}}));
     // 自分のリアクションは、便せんにハンコとして残る（2026-12-24）
     const pl=el.querySelector('.ltl'),mk=[...pl.querySelectorAll('.rkm')].pop();if(mine?.kind!==mk?.dataset.k&&window.LFX){if(mk)RM?mk.remove():LFX.lift(mk);if(mine?.kind){const m=LFX.mark(mine.kind,RX[mine.kind]);pl.append(m);if(!RM)fade(m,0,.93)}}
-    const cb=el.querySelector('#ltCam');if(cb)cb.onclick=async()=>{if(stopped())return;const f=await shoot('user');if(!f)return;guardLite(async()=>{tell('写真を送っています',{wait:1});const b=await shrinkSquare(f,480);const path=await upload(`daily/${me}`,b);await rpc('daily_react',{p_post:x.id,p_kind:null,p_photo:path});changed=true;hush('自撮りでリアクションしました');await load()},cb)};
     el.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>{const r=th.reactions[+b.dataset.rv];if(r.user_id!==me&&!(r.photo&&src(r.photo))){openPerson(r.user_id,{name:r.name,photo:r.photo_av,from:b.querySelector('.ltca')});return}ltView(th.reactions[+b.dataset.rv],async()=>{await rpc('daily_react',{p_post:x.id,p_kind:null});changed=true;await load()})});
     const del=id=>guardLite(async()=>{if(!await ask('このコメントを消しますか？','消す'))return;await rpc('daily_comment_delete',{p_id:id});changed=true;await load()});
     el.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>del(b.dataset.cd));
@@ -1458,20 +1456,16 @@ async function askFollow(d){
     ...todo.map(x=>({label:nameOf(x[0],d)+(x[1].received?'さんと友だちになる':'さんにリクエストを送る'),go:()=>fo([x])}))]);
 }
 const RX={heart:'❤️',good:'👍',laugh:'😂',wow:'😮',sad:'😢'};
-function rxHtml(t,id,list,canAdd,photoOk,nameFn){
+function rxHtml(t,id,list,canAdd,nameFn){
   const mine=(list||[]).find(r=>r.user_id===me);
   const items=(list||[]).map(r=>{const nm=isMeName(r.user_id,nameFn);const isMe=r.user_id===me;
     const inner=r.photo&&src(r.photo)?`<img class="${isMe?'':'ns'}" src="${esc(src(r.photo))}" alt="" draggable="false">`:r.kind?(RX[r.kind]||''):'';if(!inner)return '';
     return `<button class="rxw" data-rxinfo="${t}|${esc(id)}|${esc(r.user_id)}|${esc(nm)}|${esc(r.at||'')}|${r.kind&&!r.photo?esc(r.kind):''}" data-rxsrc="${r.photo?esc(src(r.photo)):''}"><span class="rxi ${r.photo?'':'e'}">${inner}</span><span class="rxn">${esc([...nm].slice(0,5).join(''))}</span></button>`}).join('');
-  const add=canAdd&&!mine?`<button class="rxw" data-rxadd="${t}|${esc(id)}|${photoOk?1:0}" aria-label="${photoOk?'自撮りでリアクション':'リアクション'}"><span class="rxa">${photoOk?IC.rxcam:IC.rxface}</span><span class="rxn">${photoOk?'自撮り':'リアクション'}</span></button>`:'';
+  const add=canAdd&&!mine?`<button class="rxw" data-rxadd="${t}|${esc(id)}" aria-label="リアクション"><span class="rxa">${IC.rxface}</span><span class="rxn">リアクション</span></button>`:'';
   return items||add?`<div class="rx">${items}${add}</div>`:'';
 }
 const isMeName=(uid,nameFn)=>uid===me?'あなた':nameFn(uid);
-async function rxAdd(t,id,photoOk,reload){
-  if(photoOk){
-    const did=cur.d.id,f=await shoot('user');if(!f)return;
-    await guard(async()=>{tell('写真を送っています',{wait:1});const b=await shrinkSquare(f,240);const path=await upload(`pages/${did}/${me}`,b);await rpc('react_page',{p_page:+id,p_kind:null,p_photo:path});hush('リアクションしました');await reload()});
-    return}
+async function rxAdd(t,id,reload){
   sheet(Object.entries(RX).map(([k,e])=>({label:e,go:()=>guard(async()=>{await rpc(t==='p'?'react_page':'react_lm',t==='p'?{p_page:+id,p_kind:k}:{p_note:id,p_kind:k});await reload()})})));
 }
 async function rxDel(t,id,reload){
@@ -1495,7 +1489,7 @@ function rxSheet(b,reload){
   const close=()=>bye(o);show();layer(o,close);document.body.appendChild(o);o.onclick=close;pull(o,'.sh',close);
 }
 function bindRx(root,reload){
-  root.querySelectorAll('[data-rxadd]').forEach(b=>b.onclick=()=>{const [t,id,ph]=b.dataset.rxadd.split('|');rxAdd(t,id,ph==='1',reload)});
+  root.querySelectorAll('[data-rxadd]').forEach(b=>b.onclick=()=>{const [t,id]=b.dataset.rxadd.split('|');rxAdd(t,id,reload)});
   root.querySelectorAll('[data-rxinfo]').forEach(b=>b.onclick=()=>rxSheet(b,reload));
 }
 function entryHtml(p,d){
@@ -1503,7 +1497,7 @@ function entryHtml(p,d){
   return `<div class="ent${mine?' me':''}" data-en="${p.n}"><div class="ph" data-pu="${esc(p.author)}">${av(p.author,d,'xs')}<span>${esc(nameOf(p.author,d))}${admB(p.author)}</span><span class="pt">${p.at?(()=>{const bt=baseTz(d);const bd=ymdIn(bt,p.at);const ad=p.tz?ymdIn(p.tz,p.at):bd;const lo=ad!==bd?`<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5,7)}/${+ad.slice(8,10)}</span>`:'';return lo+esc(tzTime(p.at,bt))})():''}</span></div>
    ${p.photo&&!(p.hidden&&!cur.admin)?duo(p.photo,src,!mine):''}
    ${p.hidden&&!cur.admin?'<div class="ptx" style="color:var(--ps)">この日記は管理人によって非表示になりました。</div>':`<div class="ptx">${esc(p.text)}</div>${p.hidden?'<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>':''}`}
-   ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,d.mode!=='random',id=>nameOf(id,d)):''}
+   ${p.id&&!(p.hidden&&!cur.admin)?rxHtml('p',p.id,p.reacts,!mine&&!cur.admin&&!p.hidden,id=>nameOf(id,d)):''}
    ${p.ai?`<div class="pf"><span>AIと書いた日記</span></div>`:''}</div>`;
 }
 // 紙のノート（2026-12-20）：罫線を端末の文字の下端に合わせ、紙の中の日記の高さを罫線の間隔（28px）の倍数にそろえる
