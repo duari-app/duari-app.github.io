@@ -1,0 +1,31 @@
+/* 利用規約とプライバシーポリシーの見た目 */
+:root{color-scheme:dark;--bg:#0a0909;--ink:#f5f3ef;--sub:#b1adae;--line:#2a2627;--card:#151314}
+*{box-sizing:border-box}
+html{scroll-padding-top:calc(env(safe-area-inset-top) + 62px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;-webkit-text-size-adjust:100%}
+#edge{position:fixed;top:0;left:0;right:0;height:12px;z-index:9;pointer-events:none;background-color:var(--bg);-webkit-background-clip:text;background-clip:text}
+.nav{position:sticky;top:0;z-index:2;background:var(--bg);padding:env(safe-area-inset-top) 16px 0}
+.nav button{background:none;border:0;padding:0;min-width:44px;min-height:50px;color:inherit;display:flex;align-items:center;cursor:pointer}
+main{max-width:680px;margin:0 auto;padding:0 20px calc(env(safe-area-inset-bottom) + 56px)}
+h1{font-size:26px;line-height:1.4;margin:8px 0 6px}
+h2{font-size:18px;line-height:1.5;margin:44px 0 10px;padding-top:20px;border-top:1px solid var(--line)}
+h3{font-size:16px;line-height:1.6;margin:22px 0 4px}
+p,ul,ol,dl{margin:0 0 12px}
+ul{padding-left:1.25em}ol{padding-left:1.6em}li{margin:6px 0}li>ul{margin:4px 0 0}
+p,li,dd,dt,h1,h2,h3{text-wrap:pretty;line-break:strict;overflow-wrap:anywhere}
+.d{color:var(--sub);font-size:14px;line-height:1.7}
+a{color:var(--ink);text-underline-offset:3px}
+.sum{background:var(--card);border-radius:16px;padding:18px 18px 8px;margin:22px 0 12px}
+.sum b{display:block;margin-bottom:4px}.sum p{color:var(--sub);font-size:14px;line-height:1.7}
+details{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:22px 0 -20px}
+summary{min-height:50px;display:flex;align-items:center;justify-content:space-between;font-weight:700;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;margin-right:4px;border:solid var(--sub);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open] summary::after{transform:rotate(-135deg)}
+details ol{list-style:none;padding:0;margin:0 0 12px}details li{margin:0}
+details a{display:block;padding:8px 0;text-decoration:none;font-size:15px;line-height:1.6}
+details+h2{border-top:0}
+dl>div{padding:14px 0;border-bottom:1px solid var(--line)}dl>div:first-child{border-top:1px solid var(--line)}
+dt{font-weight:700}dd{margin:2px 0 0}dd.d{margin-top:4px}
+:focus-visible{outline:2px solid #c4283f;outline-offset:2px}
+@media print{:root{color-scheme:light;--bg:#fff;--ink:#000;--sub:#444;--line:#ccc;--card:#f4f4f4}.nav,details{display:none}}
