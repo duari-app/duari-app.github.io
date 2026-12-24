@@ -412,6 +412,9 @@ function joinByCode(v,btn){guard(async()=>{const c=String(v||'').replace(/\s/g,'
 const INVITE_ONLY='<b>Duariは招待制です</b>届いたリンクか合言葉で参加すると使えます。';
 // 年齢の確認（2026-12-22 ユーザー「18歳以上だけにする」「アカウントごと」）：知らない人とつながる前に生まれた年と月を一度だけ聞き、18歳未満は使えない。答えはアカウントに残り、あとから変えられない
 const TERMS_A='<a href="terms.html">利用規約</a>と<a href="privacy.html">プライバシーポリシー</a>';
+// 書いた文を機械で確かめることへの同意。規約とは別に、自分でチェックを入れてもらう（2026-12-24 ユーザー決定「2つとも直す」）
+const WORDS_C='<label class="gck"><input type="checkbox" id="gCk"><span>使えない言葉がないか、書いた文を機械で確かめることに同意します</span></label>';
+function wordsVal(){if(!$('#gCk').checked)throw '同意のらんに、チェックを入れてください'}
 const birthSel=()=>{const now=new Date().getFullYear();return `<div class="bys"><select id="byY" aria-label="生まれた年"><option value="">生まれた年</option>${Array.from({length:91},(_,i)=>now-5-i).map(y=>`<option value="${y}">${y}年</option>`).join('')}</select><select id="byM" aria-label="生まれた月"><option value="">月</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月</option>`).join('')}</select></div>`};
 // 13歳から使える。日本の今の年と月で数える（サーバーの agree_terms と同じ）
 function birthVal(){const y=+($('#byY')?.value||0),m=+($('#byM')?.value||0);if(!y||!m)throw '生まれた年と月をえらんでください';
@@ -422,10 +425,12 @@ async function doDelete(){await rpc('delete_my_account');await Promise.race([pus
 // 前からの人にも、きまりへの同意と年齢を一度だけ聞く（2026-12-24 ユーザー「全部。管理人は通報分だけ読む」）
 function termsGate(hasBirth){return new Promise(res=>{
  const el=document.createElement('div');el.id='gate';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','利用規約');
- el.innerHTML=`<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">管理人が読めるのは、通報されたノートだけになりました。</p>${hasBirth?'':birthSel()}<p class="gh gt">${TERMS_A}に同意して使います。</p><button class="btn" id="tGo">同意してつづける</button>${isOwner?'':'<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
+ el.innerHTML=`<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">管理人が読めるのは、通報されたページだけになりました。</p>${hasBirth?'':birthSel()}<p class="gh gt">${TERMS_A}に同意して使います。</p>${WORDS_C}<button class="btn" id="tGo">同意してつづける</button>${isOwner?'':'<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
  document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
  const busy=async(b,fn)=>{b.disabled=true;try{await fn()}catch(e){console.error(e);tell(typeof e==='string'?e:NETERR,{el:b})}b.disabled=false};
- $('#tGo').onclick=e=>busy(e.currentTarget,async()=>{await rpc('agree_terms',hasBirth?{}:birthVal());el.classList.remove('on');setTimeout(()=>el.remove(),350);res()});
+ $('#tGo').onclick=e=>busy(e.currentTarget,async()=>{const bv=hasBirth?{}:birthVal();wordsVal();await rpc('agree_terms',bv);
+  // サーバーの直しがまだのときは、入ったあとにもう一度聞く
+  const {error}=await sb.rpc('agree_words');if(error&&error.code!=='PGRST202')throw NETERR;el.classList.remove('on');setTimeout(()=>el.remove(),350);res()});
  $('#tDel')&&($('#tDel').onclick=e=>{const b=e.currentTarget;busy(b,async()=>{if(await askDelete())await doDelete()})});
 })}
 async function ageGate(){let ok=await rpc('my_age_ok');
@@ -1337,7 +1342,7 @@ function openAccount(){
     $('#bOut').onclick=async()=>{if(!await ask(`<b>ログアウトしますか？</b>${hasDraft()?'書きかけの文は消えます。':'別のアカウントにも、ここから切りかえられます。'}`,'ログアウト',{red:true}))return;ls.set('hadAcct',1);await Promise.race([leaveDev(),wait(4000)]);await forgetPhotos();try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
     // 自分でアカウントを消す（2026-12-22 ユーザー「1 日記は残す」）：ノートの日記は「退会した人」の名前で残り、ほかは消える
     $('#bDel')&&($('#bDel').onclick=async()=>{if(await askDelete())guardLite(doDelete)});
-    $('#bAdm')&&($('#bAdm').onclick=async()=>{const L=noAdminYet?'管理人の合言葉':'管理人の招待の合言葉';let v='';if(!await ask(`<b>${L}</b>管理人になると、通報やそのノートを読んだり、利用を止めたりできるようになります。`,'管理人になる',{opts:`<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`,check:()=>{v=$('#adS').value.trim();if(!v)tell('合言葉を入れてください');return !!v}}))return;guardLite(async()=>{await rpc('claim_admin',{p_secret:v});isOwner=true;approved=true;noAdminYet=false;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}hush('管理人になりました');location.hash='admin'})});
+    $('#bAdm')&&($('#bAdm').onclick=async()=>{const L=noAdminYet?'管理人の合言葉':'管理人の招待の合言葉';let v='';if(!await ask(`<b>${L}</b>管理人になると、通報されたページを読んだり、利用を止めたりできるようになります。`,'管理人になる',{opts:`<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`,check:()=>{v=$('#adS').value.trim();if(!v)tell('合言葉を入れてください');return !!v}}))return;guardLite(async()=>{await rpc('claim_admin',{p_secret:v});isOwner=true;approved=true;noAdminYet=false;try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(_){}hush('管理人になりました');location.hash='admin'})});
   };
   draw();tabs('me');Promise.all([getIds([me],true),getBio(me,true)]).then(draw);
 }
@@ -1378,7 +1383,7 @@ function authGate(sess){
        <p class="gl">${!had?(mode==='new'?'はじめに、アカウントをつくります。':'おかえりなさい。'):mode==='new'?'いまの記録は、そのまま引き継がれます。':'ログインすると、そのアカウントの記録に切りかわります。'}</p>
        <input type="text" inputmode="email" autocomplete="${mode==='new'?'email':'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
        <input type="password" autocomplete="${mode==='new'?'new-password':'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
-       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>'+birthSel()+'<p class="gh gt">つくると、'+TERMS_A+'に同意したことになります。</p><button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
+       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>'+birthSel()+'<p class="gh gt">つくると、'+TERMS_A+'に同意したことになります。</p>'+WORDS_C+'<button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
        ${!had&&mode==='new'?'<p class="gn">前からDuariを使っていて、まだアカウントがない人へ：ここではなく、前に使っていたのと同じところ（ホーム画面のアイコンなど）からひらいてください。そこで「アカウントをつくる」を押すと、それまでの記録がそのまま引き継がれます。</p>':''}${IOS_BROWSER?'<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>':''}</div>`;
       el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{em0=$('#gEm').value.trim();mode=b.dataset.m;draw()});
       const busy=async(btn,fn)=>{btn.disabled=true;actBtn=btn;try{await fn()}catch(e){tell(typeof e==='string'?e:'うまくいきませんでした。少し待ってもう一度どうぞ',{el:btn})}actBtn=null;btn.disabled=false};
@@ -1389,7 +1394,7 @@ function authGate(sess){
           const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
           if(error)throw /invalid/i.test(error.message)?'メールかパスワードがちがいます':/confirm/i.test(error.message)?'メールの確認が終わっていません':err(error,'ログインできませんでした。少し待ってもう一度どうぞ');
           if(!await done())throw 'ログインできませんでした。もう一度どうぞ';return}
-        const w=pwWeak(pw);if(w)throw w;const bv=birthVal();
+        const w=pwWeak(pw);if(w)throw w;const bv=birthVal();wordsVal();
         let {data:{session:s}}=await sb.auth.getSession();
         if(!s){const r=await sb.auth.signInAnonymously();if(r.error)throw err(r.error,'つくれませんでした。少し待ってもう一度どうぞ')}
         // メールの確認まで終わっていて、パスワードだけ失敗したときは、もうメールを送らない（来ないメールを待たせない。2026-12-24 総点検89）
@@ -1400,7 +1405,7 @@ function authGate(sess){
         const {error:e3}=await sb.auth.updateUser({password:pw});if(e3)throw err(e3,'パスワードを決められませんでした。もう一度どうぞ');
         await sb.auth.refreshSession();
         // ここで失敗しても、ひらいたあとにもう一度聞く
-        try{await sb.rpc('agree_terms',bv)}catch(e){console.warn(e)}
+        try{const {error}=await sb.rpc('agree_terms',bv);if(!error)await sb.rpc('agree_words')}catch(e){console.warn(e)}
         if(!await done())throw 'もう一度どうぞ';hush('アカウントをつくりました')});
       const viaMail=(btn,reset)=>busy(btn,async()=>{
         const em=$('#gEm').value.trim();em0=em;if(!EM_RE.test(em))throw 'メールアドレスを入れてから押してください';
@@ -2260,11 +2265,12 @@ async function admReports(){
   const rr=await q(sb.from('reports').select('*').order('at',{ascending:false}).limit(300));
   const nq=await q(sb.from('bans').select('*'));banned=new Set(nq.filter(x=>!x.until||Date.parse(x.until)>Date.now()).map(x=>x.user_id));
   const reps=rr.map(x=>({id:x.id,lmNote:x.lm_note,kind:x.kind,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,ref:x.ref,handled:x.handled,at:Date.parse(x.at)}));
-  if(reps.some(x=>x.diaryId)){const st=await rpc('admin_report_state');reps.forEach(x=>Object.assign(x,st.find(v=>v.id===x.id)||{}))}
+  if(reps.some(x=>x.diaryId)){const st=await rpc('admin_report_state');reps.forEach(x=>Object.assign(x,st.find(v=>v.id===x.id)||{}));await sign(reps.filter(x=>!x.handled).map(x=>x.photo))}
   await loadProfiles([...new Set(reps.flatMap(x=>[x.by,x.author]).filter(Boolean))]);
   if(view!=='admin'||admSec!=='reports')return;
   const show=reps.filter(x=>!x.handled).concat(reps.filter(x=>x.handled).slice(0,30));
-  $('#adm').innerHTML=`<div class="grp">${show.length?show.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.kind==='letter'?'デイリーレター':x.kind==='comment'?'手紙へのコメント':x.kind==='bio'?'ひとこと紹介':x.lmNote?'みんなの日記':`ノートの${esc(x.n||'')}番目`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span>書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.code&&!x.handled?`<a href="#d-${esc(x.code)}">ノートを読む</a>`:''}${x.kind==='bio'&&x.author?`<button data-bioclr="${esc(x.author)}">紹介を消す</button>`:''}${x.kind==='letter'||x.kind==='comment'?`<button data-lta="${esc(x.id)}">${x.kind==='letter'?'表示を切り替える':'コメントを消す'}</button>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'表示にもどす':'非表示にする'}</button>`:''}${x.author?userBtns(x.author):''}${x.diaryId?(x.closed?`<button data-reopen="${esc(x.diaryId)}">ノートを再開する</button>`:`<button data-close="${esc(x.diaryId)}">ノートをとじる</button>`):''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join(''):'<p class="empty">知らせはありません。</p>'}</div>`;
+  $('#adm').innerHTML=`<div class="grp">${show.length?show.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.kind==='letter'?'デイリーレター':x.kind==='comment'?'手紙へのコメント':x.kind==='bio'?'ひとこと紹介':x.lmNote?'みんなの日記':`ノートの${esc(x.n||'')}番目`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}${x.photo&&!x.handled?duo({back:x.photo},src,true):''}<span>書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.kind==='bio'&&x.author?`<button data-bioclr="${esc(x.author)}">紹介を消す</button>`:''}${x.kind==='letter'||x.kind==='comment'?`<button data-lta="${esc(x.id)}">${x.kind==='letter'?'表示を切り替える':'コメントを消す'}</button>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'表示にもどす':'非表示にする'}</button>`:''}${x.author?userBtns(x.author):''}${x.diaryId?(x.closed?`<button data-reopen="${esc(x.diaryId)}">ノートを再開する</button>`:`<button data-close="${esc(x.diaryId)}">ノートをとじる</button>`):''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join(''):'<p class="empty">知らせはありません。</p>'}</div>`;
+  $('#adm').querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
   bindAdmBtns();
 }
 function userBtns(id){return `<button data-warn="${esc(id)}">注意する</button>${banned.has(id)?`<button data-unban="${esc(id)}">利用を再開</button>`:`<button data-ban="${esc(id)}" style="color:#d70015">利用を止める</button>`}<button data-out="${esc(id)}" style="color:#d70015">退会させる</button>`}
@@ -2310,7 +2316,7 @@ async function admAdmins(){
   const r=await rpc('admin_admins');
   if(view!=='admin'||admSec!=='admins')return;
   const ex=t=>{const m=Math.max(0,Math.round((Date.parse(t)-Date.now())/6e4));return m>=60?'あと'+Math.floor(m/60)+'時間':'あと'+m+'分'};
-  $('#adm').innerHTML=`<div class="card"><p>管理人の招待の合言葉をつくって友だちに渡すと、その人も管理人になれます。権限はあなたと同じで、ノートの中身や通報を読んだり、利用を止めたりできます。合言葉は1回だけ、24時間使えます。</p><button class="btn" id="bAInv">管理人の招待の合言葉をつくる</button></div>
+  $('#adm').innerHTML=`<div class="card"><p>管理人の招待の合言葉をつくって友だちに渡すと、その人も管理人になれます。権限はあなたと同じで、通報されたページを読んだり、利用を止めたりできます。合言葉は1回だけ、24時間使えます。</p><button class="btn" id="bAInv">管理人の招待の合言葉をつくる</button></div>
    <div class="sec">いまの管理人</div><div class="grp">${r.admins.map(x=>`<div class="ai"><div class="h"><b>${esc(x.name||'名前なし')}${x.me?'（あなた）':''}</b>${x.owner?'<span class="pill">最初の管理人</span>':''}</div><span style="color:var(--sub)">${dt(Date.parse(x.at))}から${x.by?'・招待した人：'+esc(x.by):''}</span>${x.owner?'':`<div class="row"><button data-arm="${esc(x.id)}" data-me="${x.me?1:''}" data-nm="${esc(x.name||'名前なし')}" style="color:#d70015">${x.me?'管理人をやめる':'管理人から外す'}</button></div>`}</div>`).join('')}</div>
    ${r.invites.length?`<div class="sec">まだ使われていない招待</div><div class="grp">${r.invites.map(x=>`<div class="ai"><div class="h"><b>${esc(x.by||'')}さんがつくった招待</b><span class="pill open">${ex(x.expires)}</span></div><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span><div class="row"><button data-arv="${esc(x.id)}" style="color:#d70015">取り消す</button></div></div>`).join('')}</div>`:''}`;
   $('#bAInv').onclick=e=>guardLite(async()=>{if(!await ask('<b>管理人の招待の合言葉をつくりますか？</b>この合言葉を入れた人は、あなたと同じ権限の管理人になります。信頼できる人にだけ渡してください。','つくる'))return;
@@ -2539,7 +2545,7 @@ else if(location.hash==='#guidedone')history.replaceState(null,'',location.pathn
     try{
       const [stt,bn,ok,rd]=await Promise.all([rpc('my_status'),sb.from('bans').select('*').eq('user_id',me).maybeSingle(),loadProfiles([me],true),rpc('my_reads').catch(()=>null)]);
       if(!stt||bn.error||!ok)throw NETERR;
-      isOwner=!!stt.admin;noAdminYet=!stt.has_admin;approved=!!stt.approved;needTerms=stt.terms===false;hasBirth=!!stt.birth;mergeReads(rd);
+      isOwner=!!stt.admin;noAdminYet=!stt.has_admin;approved=!!stt.approved;needTerms=stt.terms===false||stt.words===false;hasBirth=!!stt.birth;mergeReads(rd);
       if(bn.data){amBanned=!bn.data.until||Date.parse(bn.data.until)>Date.now();banUntil=bn.data.until?Date.parse(bn.data.until):null}
       break}catch(e){console.warn(e);if(n<2){await wait(700*(n+1));continue}
       hideSplash();await new Promise(r=>{const o=document.createElement('div');o.id='maint';o.innerHTML='<b>つながりませんでした</b><button class="btn" style="width:auto;padding:0 24px;margin-top:8px">もう一度読みこむ</button>';document.body.append(o);const go=()=>{removeEventListener('online',go);o.remove();r()};o.querySelector('button').onclick=go;addEventListener('online',go)});n=0}}
