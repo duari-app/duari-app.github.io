@@ -30,7 +30,17 @@ const WX={sun:['晴れ','☀️'],cloud:['くもり','☁️'],rain:['雨','☔�
 const COLORS=['#9a4a4f','#a07c45','#4f7a68','#4c6488','#75618c','#a0687a','#4f7f8a','#77736c'];
 const GCOLORS=['#2f2f2f','#6b5a48','#27395c','#8e2430','#3f7d6e','#8a5cb0'];
 const MODE={pair:'2人',group:'グループ',random:'知らない人',solo:'1人'};
-const WHY=['いやがらせや悪口','個人情報を聞かれた・書かれた','性的な内容','その他、気になること'];
+// 通報の理由（2026-12-24 ユーザー「7つとも直す」で足した）。「命が心配」「18歳未満が心配」は、管理人へのメールが【急ぎ】になる（SQL の _report_mail と同じ言葉）
+const WHY=['いやがらせ・脅し','性的な内容','18歳未満が心配','命が心配','個人情報を聞かれた・書かれた','闇バイト・薬物などのさそい','その他'];
+// 通報の理由を聞いて送る。通報の入口は、どれもこれを使う
+async function askWhy(what,more,send){let why='';if(!send){send=more;more=''}
+  if(!await ask(`<b>${what}を通報</b>相手には伝わりません。${more}`,'通報',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{const e=document.querySelector('input[name=why]:checked');if(!e){tell('理由を選んでください');return false}why=WHY[+e.value];return true}}))return;
+  guardLite(async()=>{await send(why);if(why==='命が心配')explain('<b>通報しました</b>いま命があぶないときは、待たずに警察（110）か救急（119）へ。日本の外では、その国の番号へ電話してください。');else tell('通報しました')})}
+// つらい気持ちが書かれたとき、止めずに、話せるところをそっと出す。端末の中だけで見て、記録もだれかに知らせることもしない
+const CARE=/死にたい(?!(くらい|ぐらい|ほど))|しにたい(?!(くらい|ぐらい|ほど))|消えてしまいたい|消えたい|いなくなりたい|自殺したい|リストカット|リスカ|自分を傷つけ/;
+function care(ta){const b=document.createElement('button');b.type='button';b.className='linkbtn care';b.textContent='話を聞いてくれるところ';b.hidden=true;
+  b.onclick=()=>explain('<b>話を聞いてくれるところ</b>電話は無料です。<span class="tels"><a href="tel:0120061338">#いのちSOS<i>0120-061-338</i></a><a href="tel:0120279338">よりそいホットライン<i>0120-279-338</i></a><a href="tel:0120997777">チャイルドライン（18歳まで）<i>0120-99-7777</i></a><a href="https://findahelpline.com/" target="_blank" rel="noopener">日本の外にいるとき<i>findahelpline.com</i></a></span>');
+  const f=()=>{b.hidden=!CARE.test(ta.value)};ta.addEventListener('input',f);f();return b}
 const hue=id=>{let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;return h};
 const left=ms=>{const h=Math.floor(ms/36e5),m=Math.ceil(ms%36e5/6e4);return h?`${h}時間${m}分`:`${m}分`};
 const when=t=>{if(!t)return '';const d=new Date(t),n=new Date();if(ymd(d)===ymd(n))return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');const y=new Date(n);y.setDate(n.getDate()-1);if(ymd(d)===ymd(y))return '昨日';return `${d.getMonth()+1}/${d.getDate()}`};
@@ -111,6 +121,8 @@ const IOS_BROWSER=/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.stand
 const NETERR='うまくいきませんでした。もう一度どうぞ';
 async function rpc(fn,args={}){const {data,error}=await sb.rpc(fn,args);if(error){console.error(fn,error);throw error.code==='P0001'?error.message:NETERR}if(data&&typeof data==='object'&&data.error)throw data.error;return data}
 // 何通あっても全部読む（サーバーは1回に1,000行までしか返さない）
+// 書いて送るときの入口。サーバーが、止めた文の回数を数える（2026-12-24 ユーザー決定「注視＋通報で前後も読む」）。SQL を入れる前は、そのまま送る
+async function say(fn,args){const {data,error}=await sb.rpc('say',{p_fn:fn,p_args:args});if(error?.code==='PGRST202')return rpc(fn,args);if(error){console.error(fn,error);throw error.code==='P0001'?error.message:NETERR}if(data.error)throw data.error;return data.ok}
 async function rpcAll(fn,args={}){const R=[];for(;;){const {data,error}=await sb.rpc(fn,args).range(R.length,R.length+999);if(error){console.error(fn,error);throw error.code==='P0001'?error.message:NETERR}R.push(...(data||[]));if((data||[]).length<1000)return R}}
 // 返事だけが切れて「失敗」に見えたとき、届いていたかを確かめてから決める。同じ物が2つできないように（2026-12-24 総点検85）
 const unsure={};
@@ -428,13 +440,18 @@ const INVITE_ONLY='<b>いまは新しい登録を止めています</b>友だち
 // 年齢の確認（2026-12-22 ユーザー「18歳以上だけにする」「アカウントごと」）：知らない人とつながる前に生まれた年と月を一度だけ聞き、18歳未満は使えない。答えはアカウントに残り、あとから変えられない
 const TERMS_A='<a href="terms.html">利用規約</a>と<a href="privacy.html">プライバシーポリシー</a>';
 // 書いた文を機械で確かめることへの同意。規約とは別に、自分でチェックを入れてもらう（2026-12-24 ユーザー決定「2つとも直す」）
-const WORDS_C='<label class="gck"><input type="checkbox" id="gCk"><span>使えない言葉がないか、書いた文を機械で確かめることに同意します</span></label>';
+const WORDS_C='<label class="gck"><input type="checkbox" id="gCk"><span>使えない言葉がないか、書いた文を機械で確かめ、闇バイト・薬物などの文を止めた回数を記録することに同意します</span></label>';
+// 18歳未満の年と月をえらんだときだけ、保護者の同意のらんを出す（2026-12-24）
+const PAR_C='<label class="gck" id="gParL" hidden><input type="checkbox" id="gPar"><span>保護者の同意をもらっています</span></label>';
+const ageOf=(y,m)=>{const t=new Date(Date.now()+9*36e5);return t.getUTCFullYear()-y-(t.getUTCMonth()+1<m?1:0)};
+document.addEventListener('change',e=>{if(e.target.id!=='byY'&&e.target.id!=='byM')return;const l=$('#gParL');if(l)l.hidden=!($('#byY').value&&$('#byM').value&&ageOf(+$('#byY').value,+$('#byM').value)<18)});
+const agreeW=async()=>{const r=await sb.rpc('agree_watch');return r.error?.code==='PGRST202'?sb.rpc('agree_words'):r}; // SQL を入れる前は、前の同意だけ
 function wordsVal(){if(!$('#gCk').checked)throw '同意のらんに、チェックを入れてください'}
 const birthSel=()=>{const now=new Date().getFullYear();return `<div class="bys"><select id="byY" aria-label="生まれた年"><option value="">生まれた年</option>${Array.from({length:91},(_,i)=>now-5-i).map(y=>`<option value="${y}">${y}年</option>`).join('')}</select><select id="byM" aria-label="生まれた月"><option value="">月</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月</option>`).join('')}</select></div>`};
 // 13歳から使える。日本の今の年と月で数える（サーバーの agree_terms と同じ）
 function birthVal(){const y=+($('#byY')?.value||0),m=+($('#byM')?.value||0);if(!y||!m)throw '生まれた年と月をえらんでください';
- const t=new Date(Date.now()+9*36e5);if(t.getUTCFullYear()-y-(t.getUTCMonth()+1<m?1:0)<13)throw 'Duariは13歳から使えます';return {p_y:y,p_m:m}}
-async function askDelete(){return await ask('<b>アカウントを消しますか？</b>ノートに書いた日記は「退会した人」の名前で残ります（写真は外れます）。グループからはぬけ、2人や知らない人とのノートは終わりになります。デイリーレター、みんなの日記、友だち、写真、紹介、ペンネームは消えます。','つぎへ',{red:true})
+ const a=ageOf(y,m);if(a<13)throw 'Duariは13歳から使えます';if(a<18&&!$('#gPar')?.checked)throw '保護者の同意のらんに、チェックを入れてください';return {p_y:y,p_m:m}}
+async function askDelete(){return await ask('<b>アカウントを消しますか？</b>ノートに書いた日記は「退会した人」の名前で残ります（写真は外れます）。グループからはぬけ、2人や知らない人とのノートは終わりになります。デイリーレター、みんなの日記、友だち、写真、紹介、ペンネームは消えます。通報に関わる記録は1年残ります。','つぎへ',{red:true})
  &&await ask('<b>本当に消しますか？</b>元には戻せません。同じメールアドレスで、あとから新しくアカウントをつくることはできます。','アカウントを消す',{red:true})}
 async function doDelete(){await rpc('delete_my_account');await Promise.race([pushOff(),wait(4000)]);await explain('<b>アカウントを消しました</b>今までありがとうございました。');try{Object.keys(localStorage).filter(k=>k.startsWith('duari:')).forEach(k=>localStorage.removeItem(k))}catch(e){}await forgetPhotos();try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)}
 // 前の置き場所（GitHub Pages）からひらいた人を、新しいアドレスへ案内する（2026-12-24 ユーザー「引越ししよう」）
@@ -450,12 +467,12 @@ function movedGate(){
 // 前からの人にも、きまりへの同意と年齢を一度だけ聞く（2026-12-24 ユーザー「全部。管理人は通報分だけ読む」）
 function termsGate(hasBirth){return new Promise(res=>{
  const el=document.createElement('div');el.id='gate';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','利用規約');
- el.innerHTML=`<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">管理人が読めるのは、通報されたページだけになりました。</p>${hasBirth?'':birthSel()}<p class="gh gt">${TERMS_A}に同意して使います。</p>${WORDS_C}<button class="btn" id="tGo">同意してつづける</button>${isOwner?'':'<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
+ el.innerHTML=`<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">通報されたときに管理人が読めるのは、そのページと、前後4ページずつの文です。</p>${hasBirth?'':birthSel()+PAR_C}<p class="gh gt">${TERMS_A}に同意して使います。</p>${WORDS_C}<button class="btn" id="tGo">同意してつづける</button>${isOwner?'':'<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
  document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
  const busy=async(b,fn)=>{b.disabled=true;try{await fn()}catch(e){console.error(e);tell(typeof e==='string'?e:NETERR,{el:b})}b.disabled=false};
  $('#tGo').onclick=e=>busy(e.currentTarget,async()=>{const bv=hasBirth?{}:birthVal();wordsVal();await rpc('agree_terms',bv);
   // サーバーの直しがまだのときは、入ったあとにもう一度聞く
-  const {error}=await sb.rpc('agree_words');if(error&&error.code!=='PGRST202')throw NETERR;el.classList.remove('on');setTimeout(()=>el.remove(),350);res()});
+  const {error}=await agreeW();if(error&&error.code!=='PGRST202')throw NETERR;el.classList.remove('on');setTimeout(()=>el.remove(),350);res()});
  $('#tDel')&&($('#tDel').onclick=e=>{const b=e.currentTarget;busy(b,async()=>{if(await askDelete())await doDelete()})});
 })}
 async function ageGate(){let ok=await rpc('my_age_ok');
@@ -466,7 +483,11 @@ async function ageGate(){let ok=await rpc('my_age_ok');
   ok=await rpc('set_birth',{p_y:b.y,p_m:b.m});try{localStorage.removeItem('duari:birth')}catch(e){}}
  if(!ok){await explain('<b>知らない人とのノートは、18歳からです</b>友だちとのノートとデイリーレターは、今までどおり使えます。');return false}
  return true}
-async function randomMatch(){if(!await ageGate())return;if(!approved){explain(INVITE_ONLY);return}const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
+// 知らない人とつながる前に、一度だけ出す注意（2026-12-24 ユーザー「はいお願いします」）
+async function yamiNote(){if(ls.get('yami',0))return true;
+ if(!await ask('<b>仕事のさそいは、禁止です</b>「かんたんに稼げる」は、闇バイトかもしれません。ほかのアプリへのさそいにも答えないで、通報してください。もう関わってしまったら、警察の #9110 へ。','わかった'))return false;
+ ls.set('yami',1);return true}
+async function randomMatch(){if(!await ageGate()||!await yamiNote())return;if(!approved){explain(INVITE_ONLY);return}const r=await rpc('random_match',{p_test:TEST,p_tz:myTz||null,p_cc:myCc||null});go(r.code)}
 
 /* ---------- shelf ---------- */
 // いちばん新しいページの見出しだけを読む（2026-12-22）。サーバーにまだ無いときは、前の読み方にもどす
@@ -685,7 +706,7 @@ async function openAsks(){
   box.querySelectorAll('[data-re]').forEach(b=>b.onclick=openAsks);
   box.querySelectorAll('[data-iy]').forEach(b=>b.onclick=e=>guardLite(async()=>{const r=await rpc('answer_diary_invite',{p_id:b.dataset.iy,p_ok:true});await refreshInfo().catch(()=>{});location.hash='d-'+r.code},e.currentTarget));
   box.querySelectorAll('[data-in]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>ことわりますか？</b>相手には伝わりません。','ことわる'))return;guardLite(async()=>{await rpc('answer_diary_invite',{p_id:b.dataset.in,p_ok:false});openAsks()},b)});
-  box.querySelectorAll('[data-ay]').forEach(b=>b.onclick=e=>guardLite(async()=>{if(!await ageGate())return;const r=await rpc('answer_ask',{p_id:b.dataset.ay,p_ok:true,p_tz:myTz||null,p_cc:myCc||null});location.hash='d-'+r.code},e.currentTarget));
+  box.querySelectorAll('[data-ay]').forEach(b=>b.onclick=e=>guardLite(async()=>{if(!await ageGate()||!await yamiNote())return;const r=await rpc('answer_ask',{p_id:b.dataset.ay,p_ok:true,p_tz:myTz||null,p_cc:myCc||null});location.hash='d-'+r.code},e.currentTarget));
   box.querySelectorAll('[data-an]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>ことわりますか？</b>相手には伝わりません。','ことわる'))return;guardLite(async()=>{await rpc('answer_ask',{p_id:b.dataset.an,p_ok:false});openAsks()},b)});
 }
 async function openShelf(){
@@ -863,7 +884,7 @@ async function openLandmark(id){
   view='lm';lmId=id;stopSubs();const gone=()=>view!=='lm'||lmId!==id,lk='lmd-'+id; // gone：読んでいるあいだに別の場所をひらいた（2026-12-24 総点検84）
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ひらいています…</p>`;tabs('');
   const load=async()=>{
-    let l,pr,ns=[];try{[l,pr]=await Promise.all([q(sb.from('landmarks').select('*').eq('id',id).maybeSingle()),q(sb.from('landmark_presence').select('until').eq('landmark_id',id).eq('user_id',me).maybeSingle())]);
+    let l,pr,ns=[];try{[l,pr]=await Promise.all([q(sb.from('landmarks').select('id,name,lat,lng,radius_m').eq('id',id).maybeSingle()),q(sb.from('landmark_presence').select('until').eq('landmark_id',id).eq('user_id',me).maybeSingle())]);
       if(l){ns=await q(sb.from('landmark_notes').select('*').eq('landmark_id',id).order('at',{ascending:false}).limit(100));if(ns.length){const rs=await q(sb.from('lm_reactions').select('note_id,user_id,kind,at').in('note_id',ns.map(n=>n.id)));ns.forEach(n=>n.reacts=rs.filter(r=>r.note_id===n.id))}}}catch(e){if(gone())return;app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div>${RETRY}`;retry(app,()=>openLandmark(id));return}
     if(gone())return;
     if(!l){app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;return}
@@ -876,18 +897,17 @@ async function openLandmark(id){
      ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>${l.radius_m}m以内でひらけます</h3>${here?`<p>いまは 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</p>`:''}<button class="btn" id="lmIn">いまの場所でひらく</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="この日記のそのほかの操作">${IC.more}</button></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
      ${until<=Date.now()?`<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所でひらく</button></div>`:mine.some(n=>n.day===ymd())?'':`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="ここに来た人みんなに見える、ひとこと" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先は書かないでください。</p></div>`}
      ${ns.length||until>Date.now()?`<div class="sec">${ns.length?ns.length+'件':'日記'}${until>Date.now()?`<span style="float:right;font-weight:600">${hm(until)}まで</span>`:''}</div>`:''}
-     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h">${n.author!==me&&approved&&!n.hidden?`<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>`:`<b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b>`}<span style="color:var(--sub)">${cur.admin||isOwner?dt(Date.parse(n.at)):dday(Date.parse(n.at))}${n.hidden?'・非表示':''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),uid=>uid===me?'あなた':'だれか')}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
+     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h">${n.author!==me&&approved&&!n.hidden?`<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>`:`<b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b>`}<span style="color:var(--sub)">${isOwner?dt(Date.parse(n.at)):n.author===me?dday(Date.parse(n.at)):dago(Date.parse(n.at))}${n.hidden?'・非表示':''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),uid=>uid===me?'あなた':'だれか')}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
     bindRx(app,load);
     // 書きかけの文は、リアクションや画面の移動で消えないように残す（2026-12-24 総点検77）
-    {const t=$('#lmT');if(t){t.value=ls.get(lk,'');t.oninput=()=>ls.set(lk,t.value)}}
+    {const t=$('#lmT');if(t){t.value=ls.get(lk,'');t.oninput=()=>ls.set(lk,t.value);t.after(care(t))}}
      $('#bFav').onclick=e=>guardLite(async()=>{if(!approved)throw INVITE_ONLY;const on=await rpc('toggle_lm_fav',{p_lm:id});const b=$('#bFav');if(!b)return;if(on){favSet.add(id);favLms.unshift({id,name:l.name,lat:l.lat,lng:l.lng})}else{favSet.delete(id);favLms=favLms.filter(x=>x.id!==id)}b.classList.toggle('on',on);b.innerHTML=on?IC.starOn:IC.star;b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに入れる');hush(on?'お気に入りに入れました':'お気に入りから外しました')},e.currentTarget);
     $('#lmIn')&&($('#lmIn').onclick=e=>guard(async()=>{tell('いまの場所を確かめています',{wait:1});const c=await whereAmI();const r=await rpc('enter_landmark',{p_id:id,p_lat:c.latitude,p_lng:c.longitude});
       if(r.ok){hush('ひらきました（30分）');await load()}else explain(`<b>まだ遠いようです</b>「${esc(l.name)}」まで あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくとひらけます。`)},e.currentTarget));
-    $('#lmW')&&($('#lmW').onclick=e=>guard(async()=>{const t=$('#lmT').value.trim();if(!t)throw 'なにか書いてから置きましょう';await sure('lm:'+id,()=>rpc('write_landmark_note',{p_id:id,p_body:t}),async()=>(await q(sb.from('landmark_notes').select('author,body,at').eq('landmark_id',id).eq('author',me))).some(x=>x.body===t&&Date.parse(x.at)>_realNow()-6e5));ls.set(lk,'');if(gone())return;hush('日記を書きました');await load()},e.currentTarget));
-    const reportNote=async nid=>{const ok=await ask('<b>この日記を通報</b>相手には伝わりません。','通報',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
-      const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:nid,p_reason:w});tell('通報しました')})};
+    $('#lmW')&&($('#lmW').onclick=e=>guard(async()=>{const t=$('#lmT').value.trim();if(!t)throw 'なにか書いてから置きましょう';await sure('lm:'+id,()=>say('write_landmark_note',{p_id:id,p_body:t}),async()=>(await q(sb.from('landmark_notes').select('author,body,at').eq('landmark_id',id).eq('author',me))).some(x=>x.body===t&&Date.parse(x.at)>_realNow()-6e5));ls.set(lk,'');if(gone())return;hush('日記を書きました');await load()},e.currentTarget));
+    const reportNote=nid=>askWhy('この日記',w=>rpc('report_landmark_note',{p_note:nid,p_reason:w}));
     app.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async()=>{const nm=b.dataset.exn;const n=ns.find(x=>x.id===b.dataset.ex);if(!n)return;
-      const ex=[{label:`${nm}さんに交換日記を申しこむ`,go:async()=>{if(!await ageGate())return;if(!await ask(`<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,'申しこむ'))return;guardLite(async()=>{await rpc('ask_exchange',{p_note:b.dataset.ex});tell('申しこみました')})}}];
+      const ex=[{label:`${nm}さんに交換日記を申しこむ`,go:async()=>{if(!await ageGate()||!await yamiNote())return;if(!await ask(`<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,'申しこむ'))return;guardLite(async()=>{await rpc('ask_exchange',{p_note:b.dataset.ex});tell('申しこみました')})}}];
       // 友だちならプロフィール。友だちでない人は、見せられるものがないので今までどおり
       const f=await friendApi.state(n.author).catch(()=>null);if(view==='lm')f&&f.friend?openPerson(n.author,{name:nm,extra:ex}):followSheet(n.author,nm,ex)});
     const block=async uid=>{if(!await ask('<b>この人をブロックしますか？</b>この人の日記が見えなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:uid});tell('ブロックしました');await load()})};
@@ -1075,8 +1095,7 @@ const letterIn=(x,ph)=>`<i class="lpc"></i><div class="lph">${ltAv(x.author,x.na
 // 手紙・コメントを管理人に知らせる／自分の手紙を消す（2026-12-24 総点検63）
 async function reportLetter(post,comment){
   let reason='';
-  const ok=await ask(`<b>この${comment?'コメント':'手紙'}を通報</b>相手には伝わりません。`,'通報',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{const e=document.querySelector('input[name=why]:checked');if(!e){tell('理由を選んでください');return false}reason=WHY[+e.value];return true}});
-  if(ok)guardLite(async()=>{await rpc('report_letter',{p_post:post,p_comment:comment||null,p_reason:reason});tell('通報しました')});
+  askWhy(comment?'このコメント':'この手紙',w=>rpc('report_letter',{p_post:post,p_comment:comment||null,p_reason:w}));
 }
 async function deleteLetter(x,after){
   if(!await ask('<b>この手紙を消しますか？</b>コメントとリアクションも消えて、もとにはもどせません。','消す',{red:true}))return;
@@ -1119,7 +1138,7 @@ async function openLetter(x,onClose,card){
     el.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>del(b.dataset.cd));
     el.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>sheet([{label:'通報',go:()=>reportLetter(x.id,b.dataset.cm)},...(x.mine?[{label:'消す',red:true,go:()=>del(b.dataset.cm)}]:[])]));
     el.querySelector('#ltM').onclick=()=>sheet([x.mine?{label:'消す',red:true,go:()=>deleteLetter(x,()=>{changed=false;el._open=0;close();if(view==='home')openHome()})}:{label:'通報',go:()=>reportLetter(x.id)}]);
-    const send=()=>!stopped()&&guardLite(async()=>{const v=inp.value.trim();if(!v)return;const same=c=>c.filter(k=>k.user_id===me&&k.body===v).length,n0=same(th.comments);await sure('dc:'+x.id+v,()=>rpc('daily_comment',{p_post:x.id,p_body:v}),async()=>same((await rpc('daily_thread',{p_post:x.id})).comments||[])>n0);inp.value='';changed=true;await load();const b=el.querySelector('.ltb');b&&(b.scrollTop=b.scrollHeight)},el.querySelector('#ltS'));
+    const send=()=>!stopped()&&guardLite(async()=>{const v=inp.value.trim();if(!v)return;const same=c=>c.filter(k=>k.user_id===me&&k.body===v).length,n0=same(th.comments);await sure('dc:'+x.id+v,()=>say('daily_comment',{p_post:x.id,p_body:v}),async()=>same((await rpc('daily_thread',{p_post:x.id})).comments||[])>n0);inp.value='';changed=true;await load();const b=el.querySelector('.ltb');b&&(b.scrollTop=b.scrollHeight)},el.querySelector('#ltS'));
     el.querySelector('#ltS').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send()}};
   };
   let got=false;const tx=e=>e.textContent.replace(/\u200b/g,'');/* 文節の改行で入る見えない字は、くらべるときに外す */const load=async()=>{try{th=await rpc('daily_thread',{p_post:x.id})||th;await sign([...th.comments,...th.reactions].flatMap(c=>[c.photo_av,c.photo]).concat(x.photo_av,myProf().photo));got=true;thBad=false}catch(e){if(got)tell(e);else thBad=true}await opened;if(el._bye)return;const f0=first;loaded=true;const had=new Set([...el.querySelectorAll('.ltc,.ltx>button')].map(tx)),k0=el.querySelector('.ltr .on')?.dataset.rk;draw();
@@ -1192,10 +1211,11 @@ async function openToday(){if(!approved){location.replace('#start');tell('先に
    <div class="tdbs">${blob?'':`<button class="btn sub" id="tdP">写真をつける</button>`}<button class="btn" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
    const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>{const cp=[...t.value];if(cp.length>200)t.value=cp.slice(0,200).join('');$('#tdC').textContent=Math.min(cp.length,200)+' / 200';ls.set(dk,t.value)};
+   $('.tdf').prepend(care(t));
    $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);photo=null;draw()}));
    $('#tdR')&&($('#tdR').onclick=()=>{blob=photo=null;draw()}); // 送りかけた写真も忘れる（2026-12-24 総点検69）
    $('#tdS').onclick=e=>guardLite(async()=>{today();const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';const card=$('#tdCard');if(blob&&!photo)photo=await upload('daily/'+me,blob);
-     await sure('td:'+dk,()=>rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null}),async()=>(await rpc('tonight',{p_tz:myTz||null})||[]).some(x=>x.mine));ls.set(dk,'');homeC=null;
+     await sure('td:'+dk,()=>say('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null}),async()=>(await rpc('tonight',{p_tz:myTz||null})||[]).some(x=>x.mine));ls.set(dk,'');homeC=null;
      // 送っている途中で画面を離れていたら、動きは見せずに終える（2026-12-24 総点検73）
      if(view!=='today'||!card.isConnected){await loadDays();refreshTop();if(view==='home')openHome();else if(view==='today')location.replace('#home');return}
      const kb=document.activeElement===$('#tdB');$('#tdB').blur();$('.tdw').classList.add('sealing');await wait(kb?450:320);
@@ -1415,7 +1435,7 @@ function authGate(sess){
        <p class="gl">${by?(mode==='new'?'Duariで、毎晩20時に手紙をひらきあおう。':'おかえりなさい。'):!had?(mode==='new'?'はじめに、アカウントをつくります。':'おかえりなさい。'):mode==='new'?'いまの記録は、そのまま引き継がれます。':'ログインすると、そのアカウントの記録に切りかわります。'}</p>
        <input type="text" inputmode="email" autocomplete="${mode==='new'?'email':'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
        <input type="password" autocomplete="${mode==='new'?'new-password':'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
-       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>'+birthSel()+'<p class="gh gt">つくると、'+TERMS_A+'に同意したことになります。</p>'+WORDS_C+'<button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
+       ${mode==='new'?'<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>'+birthSel()+PAR_C+'<p class="gh gt">つくると、'+TERMS_A+'に同意したことになります。</p>'+WORDS_C+'<button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>':'<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
        ${IOS_BROWSER&&!by?'<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>':''}</div>`;
       el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{em0=$('#gEm').value.trim();mode=b.dataset.m;draw()});
       const busy=async(btn,fn)=>{btn.disabled=true;actBtn=btn;try{await fn()}catch(e){tell(typeof e==='string'?e:'うまくいきませんでした。少し待ってもう一度どうぞ',{el:btn})}actBtn=null;btn.disabled=false};
@@ -1437,7 +1457,7 @@ function authGate(sess){
         const {error:e3}=await sb.auth.updateUser({password:pw});if(e3)throw err(e3,'パスワードを決められませんでした。もう一度どうぞ');
         await sb.auth.refreshSession();
         // ここで失敗しても、ひらいたあとにもう一度聞く
-        try{const {error}=await sb.rpc('agree_terms',bv);if(!error)await sb.rpc('agree_words')}catch(e){console.warn(e)}
+        try{const {error}=await sb.rpc('agree_terms',bv);if(!error)await agreeW()}catch(e){console.warn(e)}
         if(!await done())throw 'もう一度どうぞ';hush('アカウントをつくりました')});
       const viaMail=(btn,reset)=>busy(btn,async()=>{
         const em=$('#gEm').value.trim();em0=em;if(!EM_RE.test(em))throw 'メールアドレスを入れてから押してください';
@@ -1747,7 +1767,7 @@ async function followSheet(uid,name,extra=[]){
     items.push({label:'友だちをやめる',red:true,go:off('友だちをやめました',`<b>${esc(name)}さんと友だちをやめますか？</b>相手には伝わりません。`,'友だちをやめる')});
   }else if(f.sent)items.push({hint:'リクエストを送りました'},{label:'リクエストを取り消す',red:true,go:off('取り消しました',`<b>リクエストを取り消しますか？</b>相手には伝わりません。`,'取り消す')});
   else items.push({label:f.received?'友だちになる':'フレンドリクエストを送る',go:()=>guardLite(async()=>{if(f.received&&!await friendOk(name))return;const r=await rpc('friend_request',{p_user:uid});const t=r.friend?'友だちになりました':'リクエストを送りました';if(view==='follows'){hush(t);re()}else tell(t)})});
-  sheet([...items,...extra]);
+  sheet([...items,...extra,{label:'通報',go:()=>setTimeout(()=>reportPerson(uid),260)}]);
 }
 // 友だち：届いたリクエスト・おすすめ・友だち・送ったリクエスト（2026-12-23 フォローをやめて、リクエストに）
 async function openFollows(){
@@ -1889,13 +1909,14 @@ function drawWriting(){
   snapPaper(app);  const ta=$('#ta');ta.value=ls.get(key,'');
   cur.ph=cur.ph&&cur.ph.code===code?cur.ph:{code,back:null};
   // 写真のボタンは紙の外に置く（紙の上だと罫線と重なって読みにくい）。つけた写真だけ紙の上に見せる
-  const drawPh=()=>{const x=$('#phx'),y=$('#phb');if(!x||!y)return;const ph=cur.ph;
-    if(d.mode==='random'){cur.ph.back=null;x.innerHTML='';y.innerHTML='<p class="empty">知らない人とのノートには、写真はつけられません。</p>';return}
+  let noPh=false;const drawPh=()=>{const x=$('#phx'),y=$('#phb');if(!x||!y)return;const ph=cur.ph;
+    if(d.mode==='random'||noPh){cur.ph.back=null;x.innerHTML='';y.innerHTML=`<p class="empty">${noPh?'このノート':'知らない人とのノート'}には、写真はつけられません。</p>`;return}
     x.innerHTML=ph.back?duo({back:ph.back},b=>URL.createObjectURL(b)):'';
     y.innerHTML=ph.back?'<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>':`<button type="button" class="btn sub" id="ph1">${IC.cam}写真をつける</button>`;
     $('#ph1').onclick=async()=>{try{const f=await shoot('environment');if(!f)return;cur.ph.back=await shrink(f);drawPh()}catch(e){tell(String(e))}};
     $('#ph0')&&($('#ph0').onclick=()=>{cur.ph={code,back:null};drawPh()});};
-  drawPh();
+  drawPh();if(d.mode!=='random')rpc('photo_ok',{p_diary:d.id}).then(ok=>{if(ok===false&&cur.d===d){noPh=true;drawPh()}},()=>{});
+  $('#phb').after(care(ta));
   // 1画面に収まる行数にする（6〜15行）
   {const c=$('.wpaper'),y=$('#phb'),g=28,safe=parseFloat(getComputedStyle(app).paddingBottom)||0;const over=c.getBoundingClientRect().bottom+scrollY+y.offsetHeight+24+safe-innerHeight;const n=Math.max(6,Math.min(15,Math.floor((ta.offsetHeight-over)/g)));ta.style.minHeight=ta.style.height=n*g+'px'}
   const upd=()=>{const cp=[...ta.value];if(cp.length>LIMIT)ta.value=cp.slice(0,LIMIT).join('');$('#cnt').textContent=`${Math.min(cp.length,LIMIT)}/${LIMIT}`;ls.set(key,ta.value)};upd();ta.addEventListener('input',upd);ta.focus();
@@ -1914,7 +1935,7 @@ function drawWriting(){
       // 送っている途中で別のノートへ移っても、書いたノートに届ける（2026-12-24 総点検74）
       const T=TEST&&d.test,as=T?($('#asw')?.value||null):null,tp=$('#ut')?.checked?topicFor(code,tday):null,body=[...text].slice(0,LIMIT).join('').trim();
       let photo=null;if(c.ph&&c.ph.back){tell('写真を送っています',{wait:1});photo=await upload(`pages/${d.id}/${me}`,c.ph.back)}
-      await sure('pg:'+d.id,()=>rpc('write_page',{p_diary:d.id,p_body:body,p_weather:wx||null,p_topic:tp,p_photo:photo,p_tz:myTz||null,p_cc:myCc||null,p_as:as,p_offset:TEST?TOFF:0}),
+      await sure('pg:'+d.id,()=>say('write_page',{p_diary:d.id,p_body:body,p_weather:wx||null,p_topic:tp,p_photo:photo,p_tz:myTz||null,p_cc:myCc||null,p_as:as,p_offset:TEST?TOFF:0}),
         async()=>{const r=await loadDiary(code),l=r&&r.pages[r.pages.length-1];return !!l&&l.author===(as||me)&&l.n>(pages.length?pages[pages.length-1].n:0)&&l.text===body});
       if(cur!==c||!c.writing||view!=='diary'){ls.set(key,'');c.ph=null;if(view==='diary'&&cur.reload&&cur.code===code)cur.reload();else if(view==='shelf')refreshInfo().then(drawShelf).catch(()=>{});return}
       ls.set(key,'');cur.ph=null;app.classList.add('sent');
@@ -2136,19 +2157,14 @@ async function openBook(btn,items,label,md,fin){
   d.querySelector('#bkX').onclick=close;d.onclick=e=>{if(e.target===d)close()};layer(d,close);
 }
 /* ---------- report ---------- */
-async function report(n){
-  let reason='';
-  const ok=await ask('<b>このページを通報</b>相手には伝わりません。','通報',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){tell('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
-  if(!ok)return;
-  guard(async()=>{await rpc('report_page',{p_diary:cur.d.id,p_n:n,p_reason:reason});tell('通報しました')});
-}
+const report=n=>askWhy('このページ','前後4ページずつの文も、管理人に届きます。',w=>rpc('report_page',{p_diary:cur.d.id,p_n:n,p_reason:w}));
 
 /* ---------- ひとこと紹介（Bio）（2026-12-20）：知らない人とのノートで、相手がどんな人か分かるように ---------- */
 const BIO_MAX=100;const bios={};
 async function getBio(id,fresh){if(!id)return '';if(!fresh&&id in bios)return bios[id];try{bios[id]=(await rpc('get_bio',{p_user:id}))||''}catch(e){if(!(id in bios))bios[id]=''}return bios[id]}
 function bioField(id,v,note=true){return `<textarea id="${id}" class="bio" maxlength="${BIO_MAX}" rows="3" placeholder="例：大学2年。朝の散歩と、古い映画が好きです。" aria-label="ひとこと紹介">${esc(v||'')}</textarea><div class="bioc"><span>${note?'本名・連絡先・住所は書かないでください。':''}</span><span id="${id}N">${[...(v||'')].length}/${BIO_MAX}</span></div>`}
 function bindBio(id,on){const t=$('#'+id);if(!t)return;const n=$('#'+id+'N');const up=()=>{const L=t.value.split('\n');if(L.length>3)t.value=L.slice(0,3).join('\n')+' '+L.slice(3).join(' ');if(n)n.textContent=[...t.value].length+'/'+BIO_MAX};t.oninput=()=>{up();on&&on(t.value)};up()}
-async function saveBio(v){const r=await rpc('save_bio',{p_bio:v||''});bios[me]=r||'';return bios[me]}
+async function saveBio(v){const r=await say('save_bio',{p_bio:v||''});bios[me]=r||'';return bios[me]}
 async function editBio(after){
   const v0=await getBio(me);let v=v0;
   const p=ask('<b>ひとこと紹介</b>友だちと、ノートの相手（知らない人とのノートも）に見えます。','保存する',{opts:bioField('bioE',v0),check:()=>{v=$('#bioE').value;return true}});bindBio('bioE');
@@ -2165,11 +2181,8 @@ async function editId(after){
   let v='';const p=ask('<b>ユーザーIDを決める</b>友だちが、このIDであなたをさがせます。','決める',{opts:idField('uidE',ids[me]),check:()=>{v=normId($('#uidE').value);const w=badId(v);if(w){tell(w);return false}return true}});
   if(!await p)return;guardLite(async()=>{const r=await saveId(v);hush('@'+r+' に決めました');after&&after(r)});
 }
-async function reportBio(uid){
-  let reason='';
-  const ok=await ask('<b>この紹介を通報</b>相手には伝わりません。','通報',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){tell('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
-  if(!ok)return;guard(async()=>{await rpc('report_bio',{p_user:uid,p_reason:reason});tell('通報しました')});
-}
+// 人そのものの通報（名前・アイコン・紹介。ノートからなら、グループの名前も）
+const reportPerson=(uid,d)=>askWhy('この人',w=>rpc('report_person',{p_user:uid,p_reason:w,p_diary:d?.id||null}));
 // ノートで自分の名前を押したとき：自分の紹介を書きかえる
 async function mySheet(d){
   const b=await getBio(me,true);
@@ -2232,7 +2245,7 @@ async function openPerson(uid,o={}){
   const m=el.querySelector('#pfM');if(m)m.onclick=()=>{if(!f){load();return}const later=fn=>()=>setTimeout(fn,260);
     sheet([...(o.extra||[]),
       ...(f.friend?[{label:f.restricted?'制限をやめる':'制限する（あなたの手紙を見せない）',go:()=>guardLite(async()=>{const on=!f.restricted;await rpc('restrict_user',{p_user:uid,p_on:on});f.restricted=on;changed=true;tell(on?'手紙を見せないようにしました':'制限をやめました')})}]:[]),
-      ...(bio?[{label:'通報',go:later(()=>reportBio(uid))}]:[]),
+      {label:'通報',go:later(()=>reportPerson(uid,d))},
       ...(f.friend||f.sent?[{label:f.friend?'友だちをやめる':'リクエストを取り消す',red:f.friend,go:later(async()=>{if(f.friend&&!await ask(`<b>${esc(name)}さんと友だちをやめますか？</b>おたがいの手紙が見えなくなります。相手には伝わりません。`,'友だちをやめる',{red:true,no:'とじる'}))return;guardLite(async()=>{await friendApi.remove(uid);changed=true;homeC=null;await load()})})}]:[]),
       {label:'ブロックする',red:true,go:later(block)}])};
   await load();
@@ -2240,6 +2253,8 @@ async function openPerson(uid,o={}){
 
 /* ---------- admin ---------- */
 let adm={};
+// 知らない人には、いつそこにいたかを細かく見せない（2026-12-24）
+const dago=t=>{const n=(Date.now()-t)/864e5;return n<7?'1週間以内':n<31?'1か月以内':'前'};
 const dday=t=>{if(!t)return '—';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}`};
 const dt=t=>{if(!t)return '—';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 function askText(msg,def){return ask(msg,'送る',{opts:`<textarea id="askT" class="ta" style="min-height:90px;background:var(--fill);border-radius:10px;padding:8px">${esc(def)}</textarea>`}).then(ok=>ok?($('#askT')?.value||'').trim()||null:null)}
@@ -2288,7 +2303,7 @@ const AIC=(()=>{const w=d=>`<svg viewBox="0 0 24 24" width="26" height="26" fill
  test:w('<path d="M9.5 3h5M10 3v6.2L4.8 18.5A1.7 1.7 0 0 0 6.3 21h11.4a1.7 1.7 0 0 0 1.5-2.5L14 9.2V3"/><path d="M7.4 14.5h9.2"/>'),
  export:w('<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4 16.5V20h16v-3.5"/>'),
  tour:w('<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>')}})();
-const ACT_L={close:'ノートをとじた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した',bio_clear:'ひとこと紹介を消した',letter_act:'手紙・コメントの表示を変えた'};
+const ACT_L={close:'ノートをとじた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した',bio_clear:'ひとこと紹介を消した',unwatch:'注視をやめた',letter_act:'手紙・コメントの表示を変えた'};
 let admSec='';
 function admShell(title,inner){
   app.innerHTML=`<div class="nav">${admSec?`<a class="nbtn l" href="#admin" aria-label="もどる">${IC.back}</a>`:''}<span class="t">${esc(title)}</span>${admSec?'<span class="nbtn"></span>':''}</div><div id="adm">${inner||'<p class="empty ld">読みこんでいます…</p>'}</div>`;
@@ -2320,12 +2335,12 @@ async function admMenu(){
 async function admReports(){
   const rr=await q(sb.from('reports').select('*').order('at',{ascending:false}).limit(300));
   const nq=await q(sb.from('bans').select('*'));banned=new Set(nq.filter(x=>!x.until||Date.parse(x.until)>Date.now()).map(x=>x.user_id));
-  const reps=rr.map(x=>({id:x.id,lmNote:x.lm_note,kind:x.kind,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,ref:x.ref,handled:x.handled,at:Date.parse(x.at)}));
-  if(reps.some(x=>x.diaryId)){const st=await rpc('admin_report_state');reps.forEach(x=>Object.assign(x,st.find(v=>v.id===x.id)||{}));await sign(reps.filter(x=>!x.handled).map(x=>x.photo))}
-  await loadProfiles([...new Set(reps.flatMap(x=>[x.by,x.author]).filter(Boolean))]);
+  const reps=rr.map(x=>({id:x.id,lmNote:x.lm_note,kind:x.kind,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,ctx:x.context||[],ref:x.ref,handled:x.handled,at:Date.parse(x.at)}));
+  if(reps.length){const st=await rpc('admin_report_state');reps.forEach(x=>Object.assign(x,st.find(v=>v.id===x.id)||{}));await sign(reps.filter(x=>!x.handled).map(x=>x.photo))}
+  await loadProfiles([...new Set(reps.flatMap(x=>[x.by,x.author,...x.ctx.map(c=>c.author)]).filter(Boolean))]);
   if(view!=='admin'||admSec!=='reports')return;
   const show=reps.filter(x=>!x.handled).concat(reps.filter(x=>x.handled).slice(0,30));
-  $('#adm').innerHTML=`<div class="grp">${show.length?show.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.kind==='letter'?'デイリーレター':x.kind==='comment'?'手紙へのコメント':x.kind==='bio'?'ひとこと紹介':x.lmNote?'みんなの日記':`ノートの${esc(x.n||'')}番目`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}${x.photo&&!x.handled?duo({back:x.photo},src,true):''}<span>書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.kind==='bio'&&x.author?`<button data-bioclr="${esc(x.author)}">紹介を消す</button>`:''}${x.kind==='letter'||x.kind==='comment'?`<button data-lta="${esc(x.id)}">${x.kind==='letter'?'表示を切り替える':'コメントを消す'}</button>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'表示にもどす':'非表示にする'}</button>`:''}${x.author?userBtns(x.author):''}${x.diaryId?(x.closed?`<button data-reopen="${esc(x.diaryId)}">ノートを再開する</button>`:`<button data-close="${esc(x.diaryId)}">ノートをとじる</button>`):''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join(''):'<p class="empty">知らせはありません。</p>'}</div>`;
+  $('#adm').innerHTML=`<div class="grp">${show.length?show.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.kind==='letter'?'デイリーレター':x.kind==='comment'?'手紙へのコメント':x.kind==='bio'?'ひとこと紹介':x.kind==='person'?'人の通報':x.kind==='watch'?'機械からの知らせ':x.lmNote?'みんなの日記':`ノートの${esc(x.n||'')}番目`}・${dt(x.at)}</span>${x.excerpt?`<q style="white-space:pre-line">${esc(x.excerpt)}</q>`:''}${x.ctx.length&&!x.handled?`<details class="rctx"><summary>前後のページ</summary>${x.ctx.map(c=>`<p><b>${esc(c.n)}・${esc(nameOf(c.author))}</b>${esc(c.body)}</p>`).join('')}</details>`:''}${x.photo&&!x.handled?duo({back:x.photo},src,true):''}<span>${x.kind==='person'?'通報された人':x.kind==='watch'?'本人':'書いた人'}：${esc(nameOf(x.author))}${banned.has(x.author)?'（停止中）':''}${x.kind==='watch'?'':`・知らせた人：${esc(nameOf(x.by))}`}</span><div class="row">${x.kind==='bio'&&x.author?`<button data-bioclr="${esc(x.author)}">紹介を消す</button>`:''}${x.kind==='watch'&&!x.handled?`<button data-unw="${esc(x.author)}">制限をやめる</button>`:''}${x.kind==='person'&&x.author?`<button data-perclr="${esc(x.author)}">名前・写真・紹介を消す</button>`:''}${x.kind==='letter'||x.kind==='comment'?`<button data-lta="${esc(x.id)}">${x.kind==='letter'?'表示を切り替える':'コメントを消す'}</button>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'表示にもどす':'非表示にする'}</button>`:''}${x.author?userBtns(x.author):''}${x.diaryId?(x.closed?`<button data-reopen="${esc(x.diaryId)}">ノートを再開する</button>`:`<button data-close="${esc(x.diaryId)}">ノートをとじる</button>`):''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join(''):'<p class="empty">知らせはありません。</p>'}</div>`;
   $('#adm').querySelectorAll('.duo').forEach(f=>f.onclick=()=>viewPhoto(f));
   bindAdmBtns();
 }
@@ -2343,6 +2358,8 @@ function bindAdmBtns(){
   app.querySelectorAll('[data-lh2]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_toggle_lm_note',{p_note:b.dataset.lh2}),'表示を切り替えました'));
   app.querySelectorAll('[data-lta]').forEach(b=>b.onclick=async()=>{const c=b.textContent==='コメントを消す';if(c&&!await ask('このコメントを消しますか？','消す',{red:true}))return;act(()=>rpc('admin_letter_act',{p_report:b.dataset.lta}),c?'コメントを消しました':'表示を切り替えました')});
   app.querySelectorAll('[data-bioclr]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人のひとこと紹介を消しますか？</b>本人はあとで書き直せます。','消す',{red:true}))act(()=>rpc('admin_clear_bio',{p_user:b.dataset.bioclr}),'ひとこと紹介を消しました')});
+  app.querySelectorAll('[data-unw]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_unwatch',{p_user:b.dataset.unw}),'知らない人とつながれるようにもどしました'));
+  app.querySelectorAll('[data-perclr]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人の名前・写真・紹介を消しますか？</b>名前は「名前なし」になります。本人はあとで書き直せます。','消す',{red:true}))act(()=>rpc('admin_clear_person',{p_user:b.dataset.perclr}),'名前・写真・紹介を消しました')});
   app.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_report_done',{p_report:b.dataset.done}),'対応済みにしました'));
 }
 async function admUsers(){
