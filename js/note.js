@@ -286,7 +286,6 @@ function entryHtml(p, d) {
   }
   return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
    ${p.photo && !hid ? duo(p.photo, src, !mine) : ''}
-   ${p.topic && !hid ? `<div class="ptopic">お題：${esc(p.topic)}</div>` : ''}
    ${hid ? '<div class="ptx sys">この日記は管理人によって非表示になりました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
    ${note ? `<p class="pnote">${note}</p>` : ''}
    ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}
@@ -728,7 +727,7 @@ function drawDiary() {
   }).join('');
 
   // だれも書かなかった日は、日付だけの白い紙
-  const blank = cs && !cs.es.length ? `<div class="ent"><div class="ptopic">${mdw(dateOfDay(cs.g))}</div></div>` : '';
+  const blank = cs && !cs.es.length ? `<div class="ent"><div class="pday">${mdw(dateOfDay(cs.g))}</div></div>` : '';
   const page = cs
     ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d))).join('')}</article>`
     : '';
@@ -1053,15 +1052,12 @@ function drawWriting() {
     { code, pages, d } = cur;
   cur.writing = true;
   app.classList.remove('fit');
-  let day = bymd(d),
-    tday;
+  let day = bymd(d);
   let today = dayOf(d, pages, bymd(d));
-  tday = today;
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
    <div class="page paper wpaper"><div class="ent me"><div id="phx"></div>
-    <label class="ptopic"><input type="checkbox" id="ut" ${d.mode === 'random' && today === 1 ? 'checked' : ''}><span class="tp">お題：${esc(topicFor(code, today))}</span></label>
     ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
     <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
       .map(
@@ -1166,7 +1162,7 @@ function drawWriting() {
     cur.writing = false;
     swap('paper', drawDiary);
   };
-  // 書いている途中で0時をすぎたら、紙の日づけ・何ページ目か・お題を今に合わせる。使うと決めたお題は変えない（2026-12-24 総点検76）
+  // 書いている途中で0時をすぎたら、紙の日づけ・何ページ目かを今に合わせる（2026-12-24 総点検76）
   const over = () => !(TEST && d.test) && !!startOf(d, pages) && dayOf(d, pages, bymd(d)) > totalOf(d, pages);
   let mv = null;
   const move = () =>
@@ -1196,10 +1192,6 @@ function drawWriting() {
     today = dayOf(d, pages, n);
     $('.wpaper .pd').textContent = mdw(n);
     app.querySelector('.nav .t').textContent = today + 'ページ目';
-    if (!$('#ut').checked) {
-      tday = today;
-      $('.wpaper .tp').textContent = 'お題：' + topicFor(code, today);
-    }
   };
   clearInterval(window._wrI);
   window._wrI = setInterval(() => {
@@ -1225,7 +1217,6 @@ function drawWriting() {
       // 送っている途中で別のノートへ移っても、書いたノートに届ける（2026-12-24 総点検74）
       const T = TEST && d.test,
         as = T ? $('#asw')?.value || null : null,
-        tp = $('#ut')?.checked ? topicFor(code, tday) : null,
         body = [...text].slice(0, LIMIT).join('').trim();
       let photo = null;
       if (c.ph && c.ph.back) {
@@ -1239,7 +1230,6 @@ function drawWriting() {
             p_diary: d.id,
             p_body: body,
             p_weather: wx || null,
-            p_topic: tp,
             p_photo: photo,
             p_tz: myTz || null,
             p_cc: myCc || null,
