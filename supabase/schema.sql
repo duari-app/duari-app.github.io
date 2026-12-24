@@ -4570,7 +4570,7 @@ begin
     foreach c in array tg_argv loop
       v := to_jsonb(new)->>c; o := case when tg_op = 'UPDATE' then to_jsonb(old)->>c end;
       if v is null or v is not distinct from o then continue; end if;
-      if _ng2(v) then raise exception '使えない言葉が入っています'; end if;
+      if _ng2(v) then raise exception using message = '使えない言葉が入っています', detail = case when v ~ '一緒に死' then '' else 'watch' end; end if;
       -- 7：運営に見える名前
       if c in ('name', 'gname') and me is not null and not is_admin()
          and regexp_replace(lower(normalize(v, NFKC)), '[\s・.。、,_*/|-]', '', 'g') ~ '管理人|管理者|運営|公式|事務局|duari|official|^admin' then
@@ -4578,7 +4578,7 @@ begin
       -- 知らない人に見える所には、連絡先と仕事のさそいを書けない
       if tg_table_name = 'landmark_notes' or c = 'bio' or (tg_table_name = 'pages' and exists(select 1 from diaries where id = (to_jsonb(new)->>'diary_id')::uuid and mode = 'random')) then
         if _contact(v) then raise exception 'ここには、連絡先を書けません'; end if;
-        if _job(v) then raise exception 'ここには、仕事のさそいを書けません'; end if;
+        if _job(v) then raise exception using message = 'ここには、仕事のさそいを書けません', detail = 'watch'; end if;
       end if;
     end loop;
     if tg_table_name = 'landmark_notes' and tg_op = 'INSERT' and not is_admin() then
@@ -4595,9 +4595,77 @@ begin
   create trigger safe before insert or update of name, bio on profiles for each row execute function _safe_guard('name', 'bio');
   create trigger safe before insert or update of gname on diaries for each row execute function _safe_guard('gname');
 
+  -- 注視（2026-12-24 ユーザー決定「注視＋通報で前後も読む」）：闇バイト・薬物などの文を止めた回数だけを数える。書いた文は残さない
+  -- 押し直しで増えないように、10分に1回まで。30日で3回になったら、知らない人とつながれなくして、管理人に知らせる
+  create table public.watch_hits(id bigint generated always as identity primary key, user_id uuid not null references auth.users(id) on delete cascade, at timestamptz not null default now());
+  create index watch_hits_u on public.watch_hits(user_id, at);
+  alter table public.watch_hits enable row level security;
+  revoke all on public.watch_hits from public, anon, authenticated;
+  create or replace function duari_in.watched(p uuid) returns boolean language sql stable security definer set search_path = public as $f$
+    select (select count(*) from watch_hits where user_id = p and at > now() - interval '30 days') >= 3 and not exists(select 1 from admins where user_id = p)
+  $f$;
+  create or replace function public._hit(p uuid) returns void language plpgsql security definer set search_path = public as $f$
+  begin
+    if p is null or not duari_in.keep_on() or exists(select 1 from admins where user_id = p) then return; end if;
+    perform pg_advisory_xact_lock(hashtext('hit' || p));
+    if exists(select 1 from watch_hits where user_id = p and at > now() - interval '10 minutes') then return; end if;
+    insert into watch_hits(user_id) values (p);
+    if duari_in.watched(p) and not exists(select 1 from reports where author = p and kind = 'watch' and not handled) then
+      insert into reports(reporter, author, reason, excerpt, kind) values (p, p, '闇バイト・薬物などの文を3回止めた', '知らない人とつながれないようにしました。書いた文は残っていません。', 'watch'); end if;
+  end $f$;
+  -- 書いて送るときの入口。止めた文の回数を数えるために、エラーを受けとめてから返す（エラーのままだと、数えた分も取り消されるため）
+  create or replace function public.say(p_fn text, p_args jsonb) returns jsonb language plpgsql security definer set search_path = public as $f$
+  declare a jsonb := coalesce(p_args, '{}'); r jsonb; m text; d text;
+  begin
+    begin
+      case p_fn
+        when 'write_page' then r := to_jsonb(write_page((a->>'p_diary')::uuid, a->>'p_body', a->>'p_weather', a->>'p_topic', a->>'p_photo', a->>'p_tz', a->>'p_cc', (a->>'p_as')::uuid, coalesce((a->>'p_offset')::int, 0)));
+        when 'post_today' then perform post_today(a->>'p_body', a->>'p_photo', a->>'p_tz');
+        when 'daily_comment' then perform daily_comment((a->>'p_post')::uuid, a->>'p_body');
+        when 'write_landmark_note' then perform write_landmark_note((a->>'p_id')::uuid, a->>'p_body');
+        when 'save_bio' then r := to_jsonb(save_bio(a->>'p_bio'));
+        else raise exception '使えません';
+      end case;
+    exception when raise_exception then
+      get stacked diagnostics m = message_text, d = pg_exception_detail;
+      if d is distinct from 'watch' then raise; end if;
+      perform _hit(auth.uid());
+      return jsonb_build_object('error', m);
+    end;
+    return jsonb_build_object('ok', r);
+  end $f$;
+  create or replace function public.admin_unwatch(p_user uuid) returns void language plpgsql security definer set search_path = public as $f$
+  begin
+    perform _need_admin();
+    delete from watch_hits where user_id = p_user;
+    update reports set handled = true where author = p_user and kind = 'watch';
+    perform _alog('unwatch', p_user, null, '知らない人とつながれるようにもどした');
+  end $f$;
+
+  -- ノートのページの通報には、前後4ページずつの文も届ける。通報した人が見られるページだけで、写真は入れない
+  alter table public.reports add column if not exists context jsonb;
+  create or replace function public._report_context() returns trigger language plpgsql security definer set search_path = public as $f$
+  begin
+    if new.diary_id is not null and new.page_n is not null and new.kind is null and duari_in.keep_on() then
+      select jsonb_agg(jsonb_build_object('n', p.n, 'author', p.author, 'body', p.body) order by p.n) into new.context from pages p
+        where p.diary_id = new.diary_id and p.n between new.page_n - 4 and new.page_n + 4 and p.n <> new.page_n and not p.hidden and (p.deliver_at <= now() or p.author = new.reporter);
+    end if;
+    return new;
+  end $f$;
+  create trigger ctx before insert on reports for each row execute function _report_context();
+
+  -- 同意の画面が変わったので、一度だけ聞き直す
+  create or replace function public.agree_watch() returns boolean language plpgsql security definer set search_path = public as $f$
+  begin
+    update agreements set ver = 3, at = now() where user_id = _me();
+    if not found then raise exception '先に利用規約への同意が要ります'; end if;
+    return true;
+  end $f$;
+
   -- 知らない人とつながれるのは1日3回まで
   create or replace function public._random_cap() returns trigger language plpgsql security definer set search_path = public as $f$
   begin
+    if duari_in.watched(new.user_id) and exists(select 1 from diaries where id = new.diary_id and mode = 'random' and prev_id is null) then raise exception 'いまは、知らない人とつながれません'; end if;
     if exists(select 1 from diaries where id = new.diary_id and mode = 'random' and not is_test) and not exists(select 1 from admins where user_id = new.user_id)
        and (select count(*) from diary_members m join diaries d on d.id = m.diary_id where m.user_id = new.user_id and d.mode = 'random' and d.prev_id is null and m.joined_at > now() - interval '1 day') >= 3
        and not exists(select 1 from diaries where id = new.diary_id and prev_id is not null) then
@@ -4724,13 +4792,17 @@ begin
     ('friend_request', '  back := exists(select 1 from follows where follower = p_user and followee = me);', '  back := exists(select 1 from follows where follower = p_user and followee = me);' || chr(10)
       || '  if not back and duari_in.mixed(me, p_user) and _adult(me) and not exists(select 1 from diary_members a join diary_members b on b.diary_id = a.diary_id where a.user_id = me and b.user_id = p_user) then raise exception ''この人には送れません''; end if;'),
     ('ask_exchange', 'if is_banned(n.author) then', 'if is_banned(n.author) or not (_adult(n.author) or exists(select 1 from admins z where z.user_id = n.author)) then'),
+    ('ask_exchange', '  select * into n from landmark_notes where id = p_note', '  if duari_in.watched(me) then raise exception ''いまは、知らない人とつながれません''; end if;' || chr(10) || '  select * into n from landmark_notes where id = p_note'),
+    ('my_status', 'ver >= 2', 'ver >= 3'),
+    ('_need_profile', 'ver >= 2', 'ver >= 3'),
+    ('join_open', 'ver >= 2', 'ver >= 3'),
     ('report_landmark_note', 'left(n.body, 120)', 'n.body'),
     ('delete_my_account', '  for r in select d.id, d.mode', '  perform duari_in.keep_user(me);' || chr(10) || '  for r in select d.id, d.mode'),
     ('photo_drop', 'gc = 0', 'gc = 0 and not exists(select 1 from public.kept k where k.photo = p_path)'),
     ('_photo_gc', 'and not exists(select 1 from public.profiles x where x.photo = o.path)', 'and not exists(select 1 from public.profiles x where x.photo = o.path) and not exists(select 1 from public.kept x where x.photo = o.path)'),
     ('_orphan_photos', 'and not exists(select 1 from profiles f where f.photo=o.name)', 'and not exists(select 1 from profiles f where f.photo=o.name) and not exists(select 1 from kept k where k.photo=o.name)'),
     ('_photo_get_ok', 'when ''daily'' then public.can_see_daily_photo(p)', 'when ''daily'' then public.can_see_daily_photo(p) or (public.is_admin() and public.admin_can_photo(p))'),
-    ('_tidy', 'delete from push_daily where', 'delete from kept where at < now() - interval ''1 year''; delete from push_daily where')
+    ('_tidy', 'delete from push_daily where', 'delete from kept where at < now() - interval ''1 year''; delete from watch_hits where at < now() - interval ''30 days''; update reports set context = null where context is not null and at < now() - interval ''1 year''; delete from push_daily where')
   ) v(f, a, b) loop
     select pg_get_functiondef(p.oid) into strict d from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = r.f;
     n := replace(d, r.a, r.b);
@@ -4745,14 +4817,16 @@ begin
     or ((storage.foldername(name))[1] = 'pages' and public.can_see_page_photo(name))
     or ((storage.foldername(name))[1] = 'daily' and public.can_see_daily_photo(name))));
 
-  revoke execute on function public._ng2(text), public._contact(text), public._job(text), public._safe_guard(), public._random_cap(), public._keep(), public._ban_mail(), public._report_mail() from public, anon, authenticated;
+  revoke execute on function public._ng2(text), public._contact(text), public._job(text), public._safe_guard(), public._random_cap(), public._keep(), public._ban_mail(), public._report_mail(), public._hit(uuid), public._report_context() from public, anon, authenticated;
   revoke execute on function duari_in.rep_photo(public.reports) from public, anon, authenticated;
   revoke execute on function public.photo_ok(uuid), public.report_person(uuid, text, uuid), public.admin_clear_person(uuid) from public, anon;
+  revoke execute on function public.say(text, jsonb), public.agree_watch(), public.admin_unwatch(uuid) from public, anon;
+  grant execute on function public.say(text, jsonb), public.agree_watch(), public.admin_unwatch(uuid) to authenticated;
   grant execute on function public.photo_ok(uuid), public.report_person(uuid, text, uuid), public.admin_clear_person(uuid) to authenticated;
   -- 場所を最初にひらいた人の番号は、だれにも見せない
   revoke select on public.landmarks from anon, authenticated;
   grant select (id, okey, name, lat, lng, radius_m, created_at) on public.landmarks to authenticated;
   insert into announcements(key, title, body, pushed) values ('2027-01-03-safety', '安心して使うための直し',
-    '1月3日から、利用規約とプライバシーポリシーが変わります。知らない人とのノートなどで、仕事にさそうことを禁止します。通報に関わる記録は、消したあとも1年残します。管理人は、通報された手紙の写真も、対応が終わるまで見られます。くわしくは、設定の「このアプリについて」から読めます。', false);
+    '1月3日から、利用規約とプライバシーポリシーが変わります。知らない人とのノートなどで、仕事にさそうことを禁止します。闇バイトや薬物などの文を止めた回数を数え、くり返す人は知らない人とつながれなくします。ノートのページが通報されたときは、前後4ページずつの文も管理人が読みます。通報に関わる記録は、消したあとも1年残します。くわしくは、設定の「このアプリについて」から読めます。', false);
 end $x$;
 select 'できました' as kekka;
