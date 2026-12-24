@@ -685,7 +685,7 @@ const STOPP=[[0,'長押しで、はじめる'],[7.6,'長押しで、次へ'],[13
 let T=0,pi=0,paused=false,holding=false,h0=0,last=0,doneF=false;const HOLD=650,RC=163.4;const hint=document.getElementById('hint'),ht=document.getElementById('ht'),rf=document.getElementById('rf');
 
 // ---- sound (original, generated) ----
-let AC=null,MG=null,muted=false,nextBeat=0,beat=0;const BPM=84,SPB=60/BPM/2;
+let AC=null,MG=null,muted=(()=>{try{return localStorage.getItem('duari:snd')==='0'}catch(_){return false}})(),nextBeat=0,beat=0;const BPM=84,SPB=60/BPM/2;
 const PROG=[[53,57,60,64],[55,59,62,65],[52,55,59,62],[57,60,64,67]];const NIGHTP=[[50,53,57,60],[48,52,55,59],[45,48,52,55],[47,50,53,57]];
 const mtof=m=>440*Math.pow(2,(m-69)/12);
 function tone(f,t0,dur,vol,type='sine',dest){const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;gn.gain.setValueAtTime(0,t0);gn.gain.linearRampToValueAtTime(vol,t0+.012);gn.gain.exponentialRampToValueAtTime(vol*.35,t0+.25);gn.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(gn);gn.connect(dest||MG);o.start(t0);o.stop(t0+dur+.05)}
@@ -702,7 +702,7 @@ function noise(t0,dur,vol,fq){const n=AC.createBuffer(1,AC.sampleRate*dur,AC.sam
 function sfxPage(){if(!AC||muted)return;noise(AC.currentTime,.28,.14,2400)}
 function sfxOpen(){if(!AC||muted)return;const t0=AC.currentTime;[72,76,79,84,88].forEach((m,i)=>tone(mtof(m),t0+i*.07,1.4,.05,'sine',AC.destination))}
 const SFX=[[4.0,sfxPage],[5.3,sfxPage],[10.5,sfxPage],[11.4,sfxPage],[12.1,sfxPage],[17.2,sfxPage],[18.5,sfxPage],[23.2,sfxStamp],[28.5,sfxOpen]];let sfxI=0;
-document.getElementById('snd').onclick=e=>{e.stopPropagation();muted=!muted;e.currentTarget.classList.toggle('off',muted);if(AC){MG.gain.cancelScheduledValues(AC.currentTime);MG.gain.linearRampToValueAtTime(muted?0:.55,AC.currentTime+.3)}};
+document.getElementById('snd').classList.toggle('off',muted);document.getElementById('snd').onclick=e=>{e.stopPropagation();muted=!muted;e.currentTarget.classList.toggle('off',muted);if(AC){MG.gain.cancelScheduledValues(AC.currentTime);MG.gain.linearRampToValueAtTime(muted?0:.55,AC.currentTime+.3)}};
 const FIRST=new URLSearchParams(location.search).get('first')==='1',IN=document.getElementById('intro');
 if(FIRST){let n='';try{n=JSON.parse(localStorage.getItem('duari:myname')||'""')}catch(_){}IN.querySelector('p').textContent=(n?n+'さん、':'')+'ようこそ。';IN.hidden=false;STOPP[STOPP.length-1][1]='長押しで、次へ'}
 const finish=()=>{if(doneF)return;doneF=true;if(AC){MG.gain.linearRampToValueAtTime(0,AC.currentTime+.4)}if(window.parent!==window){try{parent.postMessage({duariStory:'done'},'*')}catch(_){}}else{setTimeout(()=>location.replace(FIRST?'./#storydone':'./#settings'),450)}};
