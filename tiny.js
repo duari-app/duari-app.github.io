@@ -54,7 +54,20 @@ function rxCheck(){document.querySelectorAll('.rx').forEach(r=>{if(!live(r))retu
   if(was)items.forEach(x=>{if(!was.has(x.dataset.rxinfo)){const i=x.querySelector('.rxi');i&&i.animate([{transform:'scale(.3)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.6},{transform:'scale(1)',opacity:1}],{duration:460,easing:'ease-out',fill:'backwards'})}});
   rxSeen.set(key,now)})}
 
-let tm=0;const look=()=>{tm=0;bellCheck();rxCheck()};
+
+/* 7. 押したボタンがサーバーの返事を待っているあいだ、ゆっくり息をするように薄くなったり戻ったりする（0.35秒より早く終われば何も出ない） */
+let hitB=null,hitT=0;
+addEventListener('click',e=>{hitB=e.target.closest&&e.target.closest('button');hitT=Date.now()},true);
+new MutationObserver(ms=>ms.forEach(m=>{const b=m.target;if(b.tagName!=='BUTTON')return;
+  if(b.disabled){if(m.oldValue===null&&b===hitB&&Date.now()-hitT<400){clearTimeout(b._tnw);b._tnw=setTimeout(()=>{if(b.disabled&&live(b))b.classList.add('tnyw')},350)}}
+  else{clearTimeout(b._tnw);b.classList.remove('tnyw')}}))
+  .observe(document.body,{subtree:true,attributes:true,attributeFilter:['disabled'],attributeOldValue:true});
+
+/* 8. 「読みこんでいます…」の「…」が、ひとつずつ順に浮かぶ */
+function dots(){document.querySelectorAll('.ld:not([data-tnd])').forEach(e=>{e.dataset.tnd=1;const t=e.lastChild;if(!t||t.nodeType!==3||!t.data.endsWith('…'))return;
+  t.data=t.data.slice(0,-1);const d=document.createElement('span');d.className='ldd';d.setAttribute('aria-hidden','true');d.innerHTML='<i></i><i></i><i></i>';e.append(d)})}
+
+let tm=0;const look=()=>{tm=0;bellCheck();rxCheck();dots()};
 const app=document.getElementById('app');
 if(app)new MutationObserver(()=>{if(!tm)tm=requestAnimationFrame(look)}).observe(app,{childList:true,subtree:true});
 })();
