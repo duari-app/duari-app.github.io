@@ -338,7 +338,23 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 #app.mv{position:relative;z-index:3;min-height:100dvh;background:var(--bg);will-change:transform}
 /* 読みこみの文字は、待たせたときだけ出す（一瞬だけ出て消えるのを防ぐ） */
 .ld{animation:fadeIn .3s .4s both}
-.btn,.tbar button,.nbtn,#tabbar a,.nr,.rx button,.tile2,.atile,.arow,.chips button,.send,.hmore,.linkbtn,.tnc[data-lt],.shero .pic{transition:transform .18s ease,opacity .18s ease,background-color .2s,color .2s,box-shadow .2s}
+.btn,.tbar button,.nbtn,#tabbar a,.nr,.rx button,.tile2,.atile,.arow,.chips button,.send,.hmore,.linkbtn,.tnc[data-lt],.shero .pic,.wx button{transition:transform .45s cubic-bezier(.34,1.56,.64,1),opacity .18s ease,background-color .2s,color .2s,box-shadow .2s}
+/* 小さな動き（2026-12-24、tiny.js と組）：押すとすっと縮み、離すとばねで少し行きすぎて戻る */
+:is(.btn,.tbar button,.nbtn,#tabbar a,.nr,.rx button,.tile2,.atile,.arow,.chips button,.send,.hmore,.linkbtn,.tnc[data-lt],.shero .pic,.wx button):active{transition:transform .12s ease-out,opacity .12s ease-out,background-color .2s,color .2s,box-shadow .2s}
+.rx button:active,.wx button:active,.nav .send:active{transform:scale(.9)}
+/* スイッチ：押しているあいだ、つまみが横にのびる。離すと、ばねでとなりへ */
+.tgl::after{transition:transform .4s cubic-bezier(.34,1.56,.64,1),width .2s ease,background-color .22s}
+.srw:active>.tgl::after{width:28px}[aria-checked=true]:active>.tgl::after{transform:translateX(12px)}
+/* えらぶ板：白い板が前の所から次の所へすべる（.segp は tiny.js が一瞬だけ置く） */
+.seg{position:relative}.seg>label,.seg>button{position:relative;z-index:1}
+.seg>button{flex:1;border:0;background:none;font-size:14px;padding:7px 4px;border-radius:7px;min-height:0}.seg>button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0002}
+.seg>.segp{position:absolute;z-index:0;border-radius:7px;background:var(--card);box-shadow:0 1px 3px #0002;pointer-events:none}
+.seg.sl>label:has(input:checked),.seg.sl>button.on{background:none;box-shadow:none}
+/* お気に入りに入れたときに散る小さな光 */
+.tnyb{position:fixed;width:0;height:0;z-index:40;pointer-events:none}.tnyb i{position:absolute;left:0;top:0;width:5px;height:5px;border-radius:50%;background:currentColor}
+/* 確認の小窓：ばねで少しふくらんで止まる */
+#dlg.on .box{transition:transform .36s cubic-bezier(.34,1.4,.64,1)}
+@media (prefers-reduced-motion:reduce){.segp,.tnyb{display:none}.tgl::after{transition:none}#dlg.on .box{transition:none}}
 .btn:active,.nr:active,.tile2:active,.atile:active,.tnc[data-lt]:active,.chips button:active{transform:scale(.97);opacity:.85}
 #tabbar a:active,.nbtn:active,.shero .pic:active{transform:scale(.9)}
 .tabbar{transition:transform .34s cubic-bezier(.32,.72,0,1),visibility 0s}.tabbar.off{transform:translateY(110%);visibility:hidden;transition:transform .28s cubic-bezier(.4,0,.8,.4),visibility 0s .28s}
@@ -1227,7 +1243,8 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798092536"></script>
+<script src="app.js?v=1798093284"></script>
+<script src="tiny.js?v=1798093284"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
 </html>
