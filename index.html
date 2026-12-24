@@ -914,7 +914,7 @@ textarea.bio{min-height:0;line-height:1.55;resize:none;padding:10px 12px}
 #pf .suid[hidden],#pf .sbio[hidden]{display:none}#pf .pft{font-size:13px;color:var(--sub)}
 #pf #pfA:empty{display:none}#pf #pfA{width:100%;max-width:300px;margin-top:18px}#pf .pfn{margin:0;font-size:14px;color:var(--sub)}
 #pf.in{animation:sideIn .4s cubic-bezier(.32,.72,0,1)}#pf.bye{animation:sideOut .32s cubic-bezier(.32,.72,0,1) both}
-body:has(#pf) :is(.dim,.dlg){z-index:850!important}body:has(#lt) :is(.dim,.dlg),body:has(.fxbook) :is(.dim:not(.fx),.dlg){z-index:850!important}body:has(#pf) .fxbook{z-index:840}
+body:has(#pf) :is(.dim:not(.fx),.dlg){z-index:850!important}body:has(#lt) :is(.dim,.dlg),body:has(.fxbook) :is(.dim:not(.fx),.dlg){z-index:850!important}body:has(#pf) .fxbook{z-index:840}
 .who{cursor:pointer}button.nm.who{border:0;background:none;color:inherit;font:inherit;padding:6px 12px;margin:-6px 0}
 body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 .ai .abio{margin:4px 0 2px;font-size:14px;line-height:1.55;white-space:pre-line}
@@ -1249,7 +1249,7 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798093864"></script>
+<script src="app.js?v=1798094517"></script>
 <script src="tiny.js?v=1798093864"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
