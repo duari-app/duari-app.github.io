@@ -30,7 +30,10 @@ export function drawPaper(c, x, { g = 28, rb = 24, rt = 84, scale = 2, gutter = 
 export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target, shine: useShine = true }) {
   let ringReady; const ready = new Promise(r => { ringReady = r; });
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(w, h);
+  // 画面の細かさ（2026-12-24）：3倍の画面では3倍で描き、はじめの十数コマが重ければ2倍に下げる
+  r.setPixelRatio(Math.min(3, devicePixelRatio || 1));
+  let fq = [], fl = 0, fn = 0;
+  const slow = () => { const n = performance.now(); if (fl && ++fn > 4 && fq.length < 12) { fq.push(n - fl); if (fq.length === 12 && [...fq].sort((a, b) => a - b)[6] > 22 && r.getPixelRatio() > 2) { r.setPixelRatio(2); r.setSize(w, h); } } fl = n; }; r.setSize(w, h);
   r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = .95; r.outputColorSpace = T.SRGBColorSpace;
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.setClearColor(0x000000, 0);
   r.domElement.className = 'gl'; stage.appendChild(r.domElement);
@@ -226,7 +229,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   };
   const run = (on) => new Promise(res => {
     const t0 = performance.now();
-    const tick = () => { const t = performance.now() - t0; stateAt(Math.min(t, END)); on && on(t); t < END ? requestAnimationFrame(tick) : res(); };
+    const tick = () => { const t = performance.now() - t0; slow(); stateAt(Math.min(t, END)); on && on(t); t < END ? requestAnimationFrame(tick) : res(); };
     requestAnimationFrame(tick);
   });
   const dispose = () => { r.dispose(); pm.dispose(); r.domElement.remove(); };
