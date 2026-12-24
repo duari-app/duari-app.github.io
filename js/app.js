@@ -1,0 +1,492 @@
+// いちばん最後に読みこむ：アドレス（#…）に合わせて画面を出し、アプリを始める
+
+// いま画面に出ているものと、次に出すものの深さで、動く向きを決める（2026-12-23）
+let shown = null;
+const depth = h =>
+  /^(account|stranger|admin-.+|set-.+)$/.test(h)
+    ? 2
+    : /^(d-|lm-|news|asks|start|settings|follows|admin|today)/.test(h)
+      ? 1
+      : 0;
+function route() {
+  const h = location.hash.slice(1),
+    a = shown,
+    b = h || 'home';
+  if (swapEnd) swapEnd();
+  // 手紙を書く画面は、読みこんでから自分で画面を出す（openToday）。もどるときは、紙が元の場所に戻る動きを openHome がつける
+  if (b === 'today' && ready && me) {
+    route0();
+    return;
+  }
+  const kind =
+    a == null || a === b
+      ? null
+      : a === 'today'
+        ? $('.tdw.sealing')
+          ? 'fade'
+          : b === 'home' && !RM && !swiped
+            ? null
+            : 'down'
+        : depth(b) > depth(a)
+          ? 'push'
+          : depth(b) < depth(a)
+            ? 'pop'
+            : 'fade';
+  shown = b;
+  swap(kind, () => {
+    app.classList.remove('fit', 'sent');
+    $('#full')?.remove();
+    route0(a === b);
+  });
+}
+function route0(same) {
+  const h = location.hash.slice(1);
+  const m = h.match(/^d-([A-Za-z0-9]{6})$/);
+  if (/access_token=|error_description=/.test(h)) return;
+  if (!same) window.scrollTo(0, 0);
+  if (ready && me && !myProf().name && h !== 'me') {
+    if (m || FL.test(h)) ls.set('after', h);
+    location.hash = 'me';
+    return;
+  }
+  if (m && ready && me) return openDiary(m[1].toUpperCase());
+  if (FL.test(h) && ready && me) return openGuest(h.slice(2));
+  const lm = h.match(/^lm-([0-9a-f-]{36})$/);
+  if (lm && ready && me) return openLandmark(lm[1]);
+  if (h === 'news' && ready && me) return openNews();
+  if (h === 'places') return openPlaces();
+  if (h === 'shelf') return openShelf();
+  if (h === 'asks' && ready && me) return openAsks();
+  if (h === 'start') return openStart();
+  if (h === 'write' && ready && me) return openWrite();
+  if (h === 'today' && ready && me) return openToday();
+  if (h === 'follows' && ready && me) return openFollows();
+  if (h === 'stranger') return openStranger();
+  if (h === 'me' && ready && me) return openMe();
+  if (h === 'about') {
+    location.replace('#settings');
+    return;
+  }
+  if (h === 'settings' && ready && me) return openSettings();
+  if (h === 'account' && ready && me) return openAccount();
+  const st = {
+    'set-push': openSetPush,
+    'set-privacy': openSetPrivacy,
+    'set-data': openSetData,
+    'set-about': openSetAbout
+  }[h];
+  if (st && ready && me) return st();
+  if (/^admin(-[a-z]+)?$/.test(h) && isOwner) return openAdmin(h.slice(6));
+  openHome();
+}
+window.addEventListener('hashchange', route);
+['contextmenu', 'dragstart', 'selectstart'].forEach(ev =>
+  document.addEventListener(ev, e => {
+    if (e.target && e.target.classList && e.target.classList.contains('ns')) e.preventDefault();
+  })
+);
+pull($('#sheet'), '.sheet', () => $('#sheet').classList.remove('on'));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    $('#sheet').classList.remove('on');
+  }
+});
+// 電波がもどったら、読めなかった画面だけ読み直す
+addEventListener('online', () => {
+  if (!ready) return;
+  if (view === 'home' && ($('#hmR') || Object.values(urls).includes(null))) openHome();
+  else if (view === 'me') $('#mems .tnr')?.click();
+  document.querySelectorAll('[data-re]').forEach(b => b.click());
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !ready) return;
+  syncTz().then(wake);
+});
+function wake() {
+  if (view === 'shelf')
+    refreshInfo()
+      .then(drawShelf)
+      .catch(() => {});
+  else if (
+    view === 'home' &&
+    (!homeC || homeC.k !== homeKey() || Date.now() - homeAt > 6e4) &&
+    !paperOn &&
+    !document.querySelector('.tne.op')
+  )
+    openHome();
+  else if (view === 'diary' && !cur.writing && cur.reload) cur.reload();
+}
+openHome();
+
+// ===== はじめての人向けの使い方案内（1画面ずつ「次へ」で進む）=====
+// 最初の流れ（2026-12-22 ユーザー決定）：アカウント → ペンネーム →「1日を見てみよう」（物語の1枚目）→ 物語 → 輪を長押し →「使い方を説明するね！」→ 説明書の基本編
+const intro = { ring: false };
+const introOn = () => !!ls.get('intro', 0) && !ls.get('tourSeen', 0);
+function startStory() {
+  location.href = 'story.html?first=1&v=' + Date.now();
+}
+function showRing() {
+  // 最初のようこそ案内と同じ、封ろうにスタンプを押しこむ動き（見た目は #tour .seal の決まりをそのまま使う。2026-12-22 ユーザー決定）
+  intro.ring = true;
+  const el = document.createElement('div');
+  el.id = 'wel';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'はじめる');
+  el.innerHTML = `<h1 class="w1">ここからは、<br>あなたの番。</h1><div id="tour" class="inw"><div class="seal" role="button" tabindex="0" aria-label="長押しして、はじめる"><div class="core"><img class="rk" src="mark.png" alt=""><img class="wx" src="img/wax-a.webp" alt=""><div class="stp"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div></div><p class="wh">長押し</p><p class="w2" role="status"></p>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  const seal = el.querySelector('.seal'),
+    DROP = 420,
+    DUR = 1150;
+  let t0 = 0,
+    raf = 0,
+    hit = false,
+    done = false,
+    held = false,
+    lastTick = 0;
+  const setF = f => {
+    seal.style.setProperty('--fx', f % 6);
+    seal.style.setProperty('--fy', (f / 6) | 0);
+  };
+  const tick = now => {
+    if (!hit) setF(Math.max(0, Math.min(29, Math.floor(((now - t0) / DROP) * 30))));
+    if (!hit && now - t0 >= DROP) {
+      hit = true;
+      hap(2);
+      seal.classList.add('hit');
+    }
+    const p = Math.max(0, Math.min(1, (now - t0 - DROP) / DUR));
+    seal.style.setProperty('--p', p);
+    if (navigator.vibrate && hit && now - lastTick > 150 - 110 * p) {
+      lastTick = now;
+      navigator.vibrate(8);
+    }
+    if (p >= 1) {
+      fin();
+      return;
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  const down = e => {
+    if (done || held) return;
+    if (e.cancelable) e.preventDefault();
+    held = true;
+    hit = false;
+    setF(0);
+    seal.classList.remove('hit');
+    seal.classList.add('hold');
+    el.classList.add('hold');
+    t0 = performance.now();
+    raf = requestAnimationFrame(tick);
+  };
+  const up = () => {
+    if (done || !held) return;
+    held = false;
+    cancelAnimationFrame(raf);
+    hit = false;
+    seal.classList.remove('hold', 'hit');
+    el.classList.remove('hold');
+    seal.style.setProperty('--p', 0);
+  };
+  const fin = () => {
+    done = true;
+    hap(3);
+    ls.set('tourSeen', 1);
+    ls.set('intro', 0);
+    el.classList.remove('hold');
+    el.classList.add('go');
+    const t1 = performance.now() + 80,
+      lift = n => {
+        const u = Math.max(0, (n - t1) / 380);
+        setF(Math.max(0, 29 - Math.floor(u * u * 30)));
+        if (u < 1) requestAnimationFrame(lift);
+      };
+    requestAnimationFrame(lift);
+    seal.classList.add('pop');
+    setTimeout(
+      () => {
+        el.querySelector('.w2').textContent = '使い方を説明するね！';
+        el.classList.add('say');
+      },
+      RM ? 0 : 640
+    );
+    setTimeout(() => el.classList.add('bye'), 2500);
+    setTimeout(() => {
+      location.href = 'guide.html?first=1';
+    }, 2850);
+  };
+  el.addEventListener('touchstart', down, { passive: false });
+  el.addEventListener('touchend', up);
+  el.addEventListener('touchcancel', up);
+  el.addEventListener('mousedown', e => {
+    if (!('ontouchstart' in window)) down(e);
+  });
+  addEventListener('mouseup', () => {
+    if (!('ontouchstart' in window)) up();
+  });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  seal.onkeydown = e => {
+    if ((e.key === 'Enter' || e.key === ' ') && !done) {
+      e.preventDefault();
+      cancelAnimationFrame(raf);
+      seal.classList.add('hit');
+      fin();
+    }
+  };
+}
+
+if ((/^#d-[A-Za-z0-9]{6}$/.test(location.hash) || FL.test(location.hash.slice(1))) && !ls.get('tourSeen', 0))
+  ls.set('after', location.hash.slice(1));
+if (location.hash === '#storydone') {
+  dropHash();
+  showRing();
+} else if (location.hash === '#guidedone') dropHash();
+
+(async () => {
+  if (!CFG.url || !CFG.key || !window.supabase) {
+    failMsg = window.supabase ? NOSETUP : NOCONN;
+    route();
+    return;
+  }
+  sb = window.supabase.createClient(CFG.url, CFG.key, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  try {
+    let {
+      data: { session }
+    } = await sb.auth.getSession();
+    // 前のアドレス：まだメールのない人は、ここで先にアカウントをつくる（記録がこの端末のログインにしか結びついていないため）。それから新しいほうへ
+    if (MOVED) {
+      const anon = !!session?.user?.is_anonymous;
+      if (anon) {
+        hideSplash();
+        await authGate(session);
+      }
+      if (anon || STANDALONE) {
+        hideSplash();
+        movedGate();
+      } else location.replace(MOVED + location.hash);
+      return;
+    }
+    if (!session || session.user?.is_anonymous) {
+      if (!session) await guestPeek();
+      hideSplash();
+      session = await authGate(session);
+    }
+    user = session.user;
+    me = user.id;
+  } catch (e) {
+    console.error(e);
+    failMsg = NOCONN + '（ログインできませんでした）';
+    route();
+    hideSplash();
+    return;
+  }
+  sb.auth.onAuthStateChange((ev, s) => {
+    if (s?.user) {
+      user = s.user;
+      if (s.user.id !== me) location.reload();
+    } else if (ev === 'SIGNED_OUT' && me) {
+      forgetPhotos().finally(() => location.replace(location.pathname));
+    }
+  });
+  if (/access_token=|error_description=/.test(location.hash)) dropHash();
+  let needTerms = false,
+    hasBirth = false;
+  // 電波が弱くて読めないときに、はじめての人とまちがえない。読めるまで先に進まない（2026-12-24 総点検72）
+  for (let n = 0; ; n++) {
+    try {
+      const [stt, bn, ok, rd] = await Promise.all([
+        rpc('my_status'),
+        sb.from('bans').select('*').eq('user_id', me).maybeSingle(),
+        loadProfiles([me], true),
+        rpc('my_reads').catch(() => null)
+      ]);
+      if (!stt || bn.error || !ok) throw NETERR;
+      isOwner = !!stt.admin;
+      noAdminYet = !stt.has_admin;
+      approved = !!stt.approved;
+      needTerms = stt.terms === false || stt.words === false;
+      hasBirth = !!stt.birth;
+      mergeReads(rd);
+      if (bn.data) {
+        amBanned = !bn.data.until || Date.parse(bn.data.until) > Date.now();
+        banUntil = bn.data.until ? Date.parse(bn.data.until) : null;
+      }
+      break;
+    } catch (e) {
+      console.warn(e);
+      if (n < 2) {
+        await wait(700 * (n + 1));
+        continue;
+      }
+      hideSplash();
+      await new Promise(r => {
+        const o = document.createElement('div');
+        o.id = 'maint';
+        o.innerHTML =
+          '<b>つながりませんでした</b><button class="btn" style="width:auto;padding:0 24px;margin-top:8px">もう一度読みこむ</button>';
+        document.body.append(o);
+        const go = () => {
+          removeEventListener('online', go);
+          o.remove();
+          r();
+        };
+        o.querySelector('button').onclick = go;
+        addEventListener('online', go);
+      });
+      n = 0;
+    }
+  }
+  if (needTerms) {
+    hideSplash();
+    await termsGate(hasBirth);
+  }
+  // だれでも使える：同意まで済んだ人をその場で入れる。サーバーの直しがまだのときは、今までどおり合言葉が要る
+  if (!approved) {
+    try {
+      approved = !!(await rpc('join_open'));
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+  try {
+    await loadAdmins();
+  } catch (e) {}
+  loadDays().then(refreshTop);
+  if (!isOwner) {
+    try {
+      const mt = await maintRow();
+      const v = mt.data?.value;
+      if (v && v.on) {
+        document.body.insertAdjacentHTML(
+          'beforeend',
+          `<div id="maint"><b>ただいまメンテナンス中です</b><p>${esc(v.msg || 'しばらくしてからひらいてください。')}</p></div>`
+        );
+      }
+    } catch (e) {}
+  }
+  if (isOwner && ls.get('testmode', false)) {
+    TEST = true;
+    TOFF = +ls.get('testoff', 0) || 0;
+    try {
+      await rpc('admin_test_off', { p_off: TOFF });
+    } catch (e) {}
+    if (TOFF) Date.now = () => _realNow() + TOFF * 864e5;
+    document.body.insertAdjacentHTML(
+      'afterbegin',
+      `<div class="testbar">テストモード中${TOFF ? `・${TOFF}日後の世界` : ''}</div>`
+    );
+  }
+  syncTz();
+  if (pushIsOn() || (ls.get('pushWas', '') === me && PUSH_OK && Notification.permission === 'granted'))
+    pushSave(false).catch(e => console.warn(e));
+  ls.set('pushWas', '');
+  try {
+    const bl = await q(sb.from('blocks').select('blocked').eq('blocker', me));
+    blocks = bl.map(x => x.blocked);
+  } catch (e) {}
+  try {
+    const ns = await q(sb.from('notices').select('*').eq('user_id', me).eq('seen', false).order('at'));
+    if (ns.length) {
+      setTimeout(async () => {
+        rpc('mark_notices_seen', { p_ids: ns.map(x => x.id) }).catch(() => {});
+        await explain(
+          ns
+            .map(
+              x =>
+                '<b>' +
+                esc(
+                  {
+                    nudge: 'あなたの番です',
+                    invite: 'ノートへの招待',
+                    info: 'ノートのお知らせ',
+                    warn: '管理人からの注意',
+                    result: 'お知らせへの対応',
+                    ban: '利用の停止',
+                    unban: '利用の再開'
+                  }[x.kind] || '管理人から'
+                ) +
+                '</b>' +
+                esc(x.body)
+            )
+            .join('<br><br>')
+        );
+        showNews();
+      }, 600);
+    } else setTimeout(showNews, 600);
+  } catch (e) {
+    setTimeout(showNews, 600);
+  }
+  if (myProf().name && !ls.get('intro', 0)) ls.set('tourSeen', 1);
+  ready = true;
+  if (!introOn()) {
+    const af = ls.get('after', '');
+    if (af && myProf().name) {
+      ls.set('after', '');
+      if (!/^[df]-/.test(location.hash.slice(1))) history.replaceState(null, '', '#' + af);
+    }
+  }
+  route();
+  hideSplash();
+  if (introOn() && !intro.ring && myProf().name && !FL.test(location.hash.slice(1))) startStory();
+})();
+// 書いている途中・写真を選んでいる途中・動きの途中は、新しい版に読みこみ直さない（下の check が見る。2026-12-24 総点検71）
+window.__busy = () => {
+  const a = document.activeElement;
+  return (
+    (view === 'diary' && !!cur.writing) ||
+    view === 'today' ||
+    view === 'first' ||
+    !!document.querySelector('#lt,#crp,#wel,#dlg.on,#sheet.on,.fx') ||
+    [...document.querySelectorAll('#gate input')].some(e => e.value) ||
+    !!actBtn ||
+    !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value)
+  );
+};
+
+// 手元での試験用（公開した所では動かない）
+if (location.hostname === 'localhost')
+  window.__dbg = {
+    openLetter,
+    openPerson,
+    setRpc: f => {
+      rpc = f;
+    }
+  };
+
+// 新しい版が出ていたら自動で読みこみ直す（ホーム画面のアプリに古い版が残らないように）
+(function () {
+  const mine = (document.querySelector('script[src*="js/app.js?v="]') || {}).getAttribute?.('src') || '';
+  let busy = false;
+  async function check() {
+    if (busy || !mine.includes('?v=')) return;
+    busy = true;
+    try {
+      const t = await (await fetch('./?u=' + Date.now(), { cache: 'no-store' })).text();
+      const m = t.match(/app\.js\?v=(\d+)/);
+      const mv = +((mine.match(/v=(\d+)/) || [])[1] || 0);
+      if (m && +m[1] > mv && !sessionStorage.getItem('upd:' + m[0])) {
+        if (writing()) {
+          pending = true;
+        } else {
+          pending = false;
+          sessionStorage.setItem('upd:' + m[0], '1');
+          location.replace(location.pathname + '?r=' + Date.now() + location.hash);
+        }
+      }
+    } catch (e) {}
+    busy = false;
+  }
+  // 書いている途中（日記・デイリーレター・コメント・小窓）は読みこみ直さず、画面を移ったときにもう一度見る（2026-12-22）
+  let pending = false;
+  const writing = () => !window.__busy || window.__busy();
+  addEventListener('hashchange', () => {
+    if (pending) setTimeout(check, 600);
+  });
+  setTimeout(check, 1500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') check();
+  });
+})();

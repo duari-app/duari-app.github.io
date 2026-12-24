@@ -1,0 +1,449 @@
+// 写真：撮る・えらぶ、丸く切りぬく、大きく見る
+
+// 写真は長い辺800まで。1枚の大きさが半分くらいになり、0円で使える人数が増える（2026-12-24 ユーザー「お願いします」）
+function shrink(file, max = 800) {
+  return new Promise((ok, ng) => {
+    const u = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * k);
+      c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      c.toBlob(b => (b ? ok(b) : ng('写真を読みこめませんでした')), 'image/jpeg', 0.75);
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(u);
+      ng('写真を読みこめませんでした');
+    };
+    im.src = u;
+  });
+}
+function shoot(face) {
+  return new Promise(ok => {
+    const i = document.createElement('input');
+    i.type = 'file';
+    i.accept = 'image/*';
+    i.setAttribute('capture', face);
+    i.style.display = 'none';
+    document.body.appendChild(i);
+    i.onchange = () => {
+      ok(i.files?.[0] || null);
+      i.remove();
+    };
+    i.click();
+  });
+}
+const duo = (ph, s = src, ns = false) =>
+  ph && ph.back && s(ph.back)
+    ? `<figure class="duo"><img class="bk${ns ? ' ns' : ''}" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front && s(ph.front) ? `<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">` : ''}</figure>`
+    : '';
+function pickFile() {
+  return new Promise(ok => {
+    const i = document.createElement('input');
+    i.type = 'file';
+    i.accept = 'image/*';
+    i.style.display = 'none';
+    document.body.appendChild(i);
+    i.onchange = () => {
+      ok(i.files?.[0] || null);
+      i.remove();
+    };
+    i.click();
+  });
+}
+/* 写真を丸に合わせる画面（2026-12-24 ユーザー「アイコンにする時にズームしたりできないのが残念」）
+   1本の指で動かす・2本の指で大きさ・2回たたくと寄る／もどる。丸の外は暗くするだけで、線は付けない。
+   「この写真にする」を押すと、丸の中がそのまま縮んで、アイコンの場所（at が返す要素）におさまる。やめたら null */
+const CROP_MAX = 4;
+async function cropPhoto(file, size, at) {
+  const u = URL.createObjectURL(file),
+    im = new Image();
+  try {
+    im.src = u;
+    await im.decode();
+  } catch (e) {
+    URL.revokeObjectURL(u);
+    throw '写真を読みこめませんでした';
+  }
+  const iw = im.naturalWidth,
+    ih = im.naturalHeight,
+    pv = document.createElement('canvas'),
+    z = Math.min(1, 2000 / Math.max(iw, ih));
+  pv.width = Math.max(1, Math.round(iw * z));
+  pv.height = Math.max(1, Math.round(ih * z));
+  pv.getContext('2d').drawImage(im, 0, 0, pv.width, pv.height);
+  waited();
+  return new Promise(ok => {
+    const o = document.createElement('div');
+    o.id = 'crp';
+    o.setAttribute('role', 'dialog');
+    o.setAttribute('aria-label', '写真を合わせる');
+    o.innerHTML = `<div class="crs"><i class="crm"></i></div><button class="nbtn" id="crx" aria-label="やめる">${IC.close}</button><p>2本の指で大きさを変える</p><button class="btn" id="cro">この写真にする</button>`;
+    const st = o.querySelector('.crs'),
+      mk = o.querySelector('.crm');
+    st.prepend(pv);
+    let D = 0,
+      cx = 0,
+      cy = 0,
+      W = 0,
+      H = 0,
+      k = 1,
+      x = 0,
+      y = 0; // D=丸の直径、W・H=等倍のときの写真の大きさ、k・x・y=いま見えている大きさと位置
+    const lim = q => [Math.max(0, (W * q - D) / 2), Math.max(0, (H * q - D) / 2)],
+      clamp = (v, m) => Math.max(-m, Math.min(m, v));
+    // 端より先は重くなる（指をはなすと戻る）。un はその逆
+    const soft = (v, m) => {
+        const c = clamp(v, m);
+        return c + (v - c) * 0.4;
+      },
+      un = (v, m) => {
+        const c = clamp(v, m);
+        return c + (v - c) / 0.4;
+      };
+    const softK = q => (q < 1 ? 1 - (1 - q) * 0.4 : q > CROP_MAX ? CROP_MAX + (q - CROP_MAX) * 0.25 : q),
+      unK = q => (q < 1 ? 1 - (1 - q) / 0.4 : q > CROP_MAX ? CROP_MAX + (q - CROP_MAX) / 0.25 : q);
+    const put = t => {
+      pv.style.transition = t || 'none';
+      pv.style.transform = `translate(${x}px,${y}px) scale(${k})`;
+    };
+    const fit = () => {
+      const w = st.clientWidth,
+        h = st.clientHeight,
+        d = Math.max(120, Math.min(w - 32, h - 250, 460)),
+        r = D ? d / D : 1;
+      D = d;
+      x *= r;
+      y *= r;
+      cx = w / 2;
+      cy = h / 2 - 24;
+      const s = D / Math.min(iw, ih);
+      W = iw * s;
+      H = ih * s;
+      pv.style.width = W + 'px';
+      pv.style.height = H + 'px';
+      pv.style.left = cx - W / 2 + 'px';
+      pv.style.top = cy - H / 2 + 'px';
+      mk.style.width = mk.style.height = D + 'px';
+      mk.style.left = cx - D / 2 + 'px';
+      mk.style.top = cy - D / 2 + 'px';
+      put();
+    };
+    const P = new Map();
+    let g = null,
+      tr = [],
+      tap = null,
+      moved = 0;
+    const now = () => performance.now(),
+      pts = () => {
+        const a = [...P.values()],
+          n = a.length;
+        return {
+          mx: a.reduce((s, p) => s + p.x, 0) / n - cx,
+          my: a.reduce((s, p) => s + p.y, 0) / n - cy,
+          d: n > 1 ? Math.max(20, Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)) : 0
+        };
+      };
+    // 指の数が変わるたびに、いまの見た目を出発点にし直す（とばないように）
+    const base = () => {
+      const M = new DOMMatrix(getComputedStyle(pv).transform);
+      k = M.a;
+      x = M.e;
+      y = M.f;
+      put();
+      tr = [];
+      if (!P.size) {
+        g = null;
+        return;
+      }
+      const [a, b] = lim(k);
+      g = { ...pts(), k, rk: unK(k), x: un(x, a), y: un(y, b) };
+    };
+    const settle = (t, ms = 420, e = EASE) => {
+      k = t.k;
+      const [a, b] = lim(k);
+      x = clamp(t.x, a);
+      y = clamp(t.y, b);
+      put(RM ? 'none' : `transform ${ms}ms ${e}`);
+    };
+    const zoomAt = (q, mx, my) => settle({ k: q, x: mx - ((mx - x) * q) / k, y: my - ((my - y) * q) / k });
+    st.addEventListener(
+      'touchstart',
+      e => {
+        if (e.cancelable && (e.touches.length > 1 || e.touches[0].clientX >= 28)) e.preventDefault();
+      },
+      { passive: false }
+    );
+    st.addEventListener('pointerdown', e => {
+      if (P.size > 1 || e.button > 0) return;
+      try {
+        st.setPointerCapture(e.pointerId);
+      } catch (_) {}
+      if (!P.size) moved = 0;
+      else moved = 99;
+      P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      base();
+      g.t = now();
+      g.ox = e.clientX;
+      g.oy = e.clientY;
+    });
+    st.addEventListener('pointermove', e => {
+      if (!P.has(e.pointerId) || !g) return;
+      P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const q = pts();
+      if (q.d) k = softK((g.rk * q.d) / g.d);
+      const [a, b] = lim(k);
+      x = soft(q.mx - ((g.mx - g.x) * k) / g.k, a);
+      y = soft(q.my - ((g.my - g.y) * k) / g.k, b);
+      put();
+      if (g.ox != null) moved = Math.max(moved, Math.hypot(e.clientX - g.ox, e.clientY - g.oy));
+      const t = now();
+      tr.push([t, q.mx, q.my]);
+      while (tr.length > 2 && t - tr[0][0] > 90) tr.shift();
+    });
+    const up = e => {
+      if (!P.has(e.pointerId)) return;
+      const one = P.size === 1,
+        t = now(),
+        T = tr,
+        g0 = g;
+      P.delete(e.pointerId);
+      base();
+      if (P.size) return;
+      if (one && e.type === 'pointerup' && moved < 8 && t - (g0.t || 0) < 260) {
+        const c = { t, x: e.clientX, y: e.clientY };
+        if (tap && t - tap.t < 320 && Math.hypot(tap.x - c.x, tap.y - c.y) < 40) {
+          tap = null;
+          zoomAt(k > 1.05 ? 1 : 2.5, c.x - cx, c.y - cy);
+          return;
+        }
+        tap = c;
+      } else tap = null;
+      if (k < 1 || k > CROP_MAX) {
+        const q = k < 1 ? 1 : CROP_MAX;
+        settle({ k: q, x: (x * q) / k, y: (y * q) / k });
+        return;
+      }
+      // 払ったときは、その速さのまま少しすべって止まる
+      const a = T[0],
+        z = T[T.length - 1],
+        dt = z && z[0] - a[0];
+      if (one && dt > 8 && t - z[0] < 60)
+        settle(
+          { k, x: x + ((z[1] - a[1]) / dt) * 171, y: y + ((z[2] - a[2]) / dt) * 171 },
+          600,
+          'cubic-bezier(.2,.7,.2,1)'
+        );
+      else settle({ k, x, y });
+    };
+    st.addEventListener('pointerup', up);
+    st.addEventListener('pointercancel', up);
+    st.addEventListener(
+      'wheel',
+      e => {
+        e.preventDefault();
+        base();
+        const q = Math.max(1, Math.min(CROP_MAX, k * Math.exp(-e.deltaY * 0.002)));
+        const mx = e.clientX - cx,
+          my = e.clientY - cy,
+          [a, b] = lim(q);
+        x = clamp(mx - ((mx - x) * q) / k, a);
+        y = clamp(my - ((my - y) * q) / k, b);
+        k = q;
+        put();
+      },
+      { passive: false }
+    );
+    const end = v => {
+      removeEventListener('resize', fit);
+      URL.revokeObjectURL(u);
+      ok(v);
+    };
+    const close = () => {
+      if (o._bye) return;
+      bye(o, 340);
+      end(null);
+    };
+    o.querySelector('#crx').onclick = close;
+    o.querySelector('#cro').onclick = async () => {
+      if (o._ok) return;
+      o._ok = 1;
+      P.clear();
+      base();
+      {
+        const [a, b] = lim((k = Math.max(1, Math.min(CROP_MAX, k))));
+        x = clamp(x, a);
+        y = clamp(y, b);
+        put();
+      } // すべっている途中でも、いま見えている所で切りぬく
+      const s = Math.min(iw, ih) / k,
+        c = document.createElement('canvas'),
+        r = iw / W / k;
+      c.width = c.height = size;
+      const cc = c.getContext('2d');
+      cc.imageSmoothingQuality = 'high';
+      cc.drawImage(
+        im,
+        Math.max(0, Math.min(iw - s, iw / 2 - s / 2 - x * r)),
+        Math.max(0, Math.min(ih - s, ih / 2 - s / 2 - y * r)),
+        s,
+        s,
+        0,
+        0,
+        size,
+        size
+      );
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+      if (o._bye) return;
+      if (!b) {
+        o._ok = 0;
+        tell('写真を読みこめませんでした');
+        return;
+      }
+      await cropLand(o, c, { left: cx - D / 2, top: cy - D / 2, width: D }, b, at && at());
+      end(b);
+    };
+    document.body.appendChild(o);
+    layer(o, close);
+    fit();
+    addEventListener('resize', fit);
+  });
+}
+// 切りぬいた丸が、アイコンの場所まで縮んでいく。場所が画面に見えていなければ、画面ごと下にしまう
+async function cropLand(o, c, A, b, to) {
+  const q = to && to.isConnected && to.getBoundingClientRect(),
+    see = q && q.width && q.bottom > 0 && q.top < innerHeight;
+  if (!see) {
+    bye(o, 340);
+    return;
+  }
+  const im = new Image();
+  im.alt = '';
+  im.src = URL.createObjectURL(b);
+  await im.decode().catch(() => {});
+  const land = () => {
+    if (!to.isConnected) return;
+    if (to.matches('.gi')) {
+      to.replaceChildren(im);
+      to.classList.add('ph');
+    } else {
+      im.className = to.className;
+      to.replaceWith(im);
+    }
+  };
+  if (RM || swiped) {
+    land();
+    o._bye = 1;
+    o.remove();
+    return;
+  }
+  c.className = 'crf';
+  c.style.cssText = `left:${A.left}px;top:${A.top}px;width:${A.width}px;height:${A.width}px`;
+  document.body.append(c);
+  const cam = to.parentElement.querySelector('.cam'),
+    s = q.width / A.width;
+  o.classList.add('ok');
+  bye(o, 300);
+  await c
+    .animate([{ transform: 'none' }, { transform: `translate(${q.left - A.left}px,${q.top - A.top}px) scale(${s})` }], {
+      duration: 480,
+      easing: EASE,
+      fill: 'forwards'
+    })
+    .finished.catch(() => {});
+  land();
+  c.remove();
+  if (cam)
+    cam.animate(
+      [
+        { opacity: 0, transform: 'scale(.6)' },
+        { opacity: 1, transform: 'none' }
+      ],
+      { duration: 220, easing: EASE }
+    );
+}
+function viewPhoto(f) {
+  const im = f.querySelector('img.bk');
+  if (!im) return;
+  $('#pview')?.remove();
+  const v = document.createElement('div');
+  v.id = 'pview';
+  v.innerHTML = `<i class="pvb"></i><span class="pvo"><span class="pvw"><img class="${im.classList.contains('ns') ? 'ns' : ''}" src="${esc(im.src)}" alt="写真" draggable="false"></span></span><button class="nbtn" id="pvx" aria-label="とじる">${IC.close}</button>`;
+  // 貼ってある写真が、そのまま手前に大きくなる。閉じると元の場所に戻る（2026-12-23）
+  const b = v.querySelector('img'),
+    pw = b.parentElement,
+    po = pw.parentElement,
+    mv = open => {
+      const q = im.getBoundingClientRect(),
+        A = {
+          left: q.left + q.width / 2 - im.offsetWidth / 2,
+          top: q.top + q.height / 2 - im.offsetHeight / 2,
+          bottom: q.bottom,
+          width: im.offsetWidth,
+          height: im.offsetHeight
+        },
+        B = b.getBoundingClientRect(),
+        M = new DOMMatrix(getComputedStyle(f).transform),
+        rot = (Math.atan2(M.b, M.a) * 180) / Math.PI;
+      if (!B.width || !A.width || A.bottom < 0 || A.top > innerHeight)
+        return fade(v, open ? 0 : 1, open ? 1 : 0, { fill: 'both' }).finished;
+      const s = Math.max(A.width / B.width, A.height / B.height),
+        ix = (B.width - A.width / s) / 2,
+        iy = (B.height - A.height / s) / 2,
+        o = { duration: open ? 400 : 340, easing: EASE, fill: 'both', direction: open ? 'normal' : 'reverse' };
+      im.style.visibility = 'hidden';
+      fade(v.querySelector('#pvx'), 0, 1, o);
+      fade(v.querySelector('.pvb'), 0, 1, o);
+      // 切り抜きは、外の枠を縮めて中の写真を同じだけ広げて作る（clip-path は1コマごとに描き直しになる）
+      const x0 = 1 - (2 * ix) / B.width,
+        y0 = 1 - (2 * iy) / B.height,
+        ko = [],
+        kw = [],
+        kb = [],
+        n = 24,
+        dx = A.left + A.width / 2 - B.left - B.width / 2,
+        dy = A.top + A.height / 2 - B.top - B.height / 2;
+      for (let i = 0; i <= n; i++) {
+        const e = i / n,
+          u = 1 - e,
+          x = x0 + (1 - x0) * e,
+          y = y0 + (1 - y0) * e;
+        ko.push({ transform: `translate(${dx * u}px,${dy * u}px) rotate(${rot * u}deg) scale(${s + (1 - s) * e})` });
+        kw.push({ transform: `scale(${x},${y})` });
+        kb.push({ transform: `scale(${1 / x},${1 / y})` });
+      }
+      pw.animate(kw, o);
+      b.animate(kb, o);
+      return po.animate(ko, o).finished;
+    };
+  const close = () => {
+    if (v._bye) return;
+    if (RM || swiped || !im.isConnected) {
+      im.style.visibility = '';
+      bye(v);
+      return;
+    }
+    v._bye = 1;
+    v.classList.add('bye');
+    v.getAnimations({ subtree: true }).forEach(x => x.cancel());
+    mv(false)
+      .catch(() => {})
+      .then(() => {
+        im.style.visibility = '';
+        v.remove();
+      });
+  };
+  layer(v, close);
+  document.body.appendChild(v);
+  v.onclick = close;
+  if (!RM) {
+    v.style.opacity = 0;
+    Promise.race([b.decode().catch(() => {}), wait(400)]).then(() => {
+      v.style.opacity = '';
+      if (!v._bye) mv(true).catch(() => {});
+    });
+  }
+}

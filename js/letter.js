@@ -1,0 +1,1436 @@
+// 「手紙」の画面：デイリーレターを書く・ひらく、20時の開封
+
+// 手紙の画面と便せんの行き来：同じ1枚の紙が、大きくなって手前に来る・元の場所に戻る（2026-12-23）
+let paperGo = null,
+  paperOn = null;
+const paperMini = v =>
+  `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><p class="${v ? '' : 'nt'}">${v ? esc(v) : '今日あったことを、ひとこと。'}</p>${IC.pen}`;
+// いまの画面をそのまま上に重ねておく（下で次の画面に描きかえて、重ねた分をうすくして消す）
+function paperKeep() {
+  const a = app.getBoundingClientRect(),
+    l = document.createElement('div'),
+    m = document.createElement('main');
+  l.className = 'pfl';
+  l.setAttribute('aria-hidden', 'true');
+  Object.assign(m.style, {
+    position: 'absolute',
+    boxSizing: 'border-box',
+    margin: 0,
+    left: a.left + 'px',
+    top: a.top + 'px',
+    width: a.width + 'px',
+    maxWidth: 'none'
+  });
+  const old = [...app.childNodes];
+  l.appendChild(m);
+  m.append(...old);
+  l.inert = true;
+  document.body.appendChild(l);
+  return l;
+}
+// S=小さい便せんの場所、L=書く画面の便せんの場所。grow=大きくなる向き。to=着いた先の本物の紙（動いている間はかくす）
+function paperFly(l, S, L, grow, to, text) {
+  const k = S.width / L.width,
+    H = S.height / k,
+    D = grow ? 460 : 400,
+    F = document.createElement('div');
+  F.className = 'pfly';
+  Object.assign(F.style, { width: L.width + 'px', height: L.height + 'px' });
+  F.innerHTML = `<div class="tnw" style="width:${S.width}px;height:${S.height}px;transform:scale(${1 / k})">${paperMini(text)}</div><div class="tdcard"><div class="tdd">${new Date().getMonth() + 1}月${new Date().getDate()}日</div><textarea tabindex="-1" readonly placeholder="今日あったことを、ひとこと。"></textarea><span class="tdn">${[...text].length} / 200</span></div>`;
+  F.querySelector('textarea').value = text;
+  F.inert = true;
+  F.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(F);
+  to.style.visibility = 'hidden';
+  const src0 = l.querySelector(grow ? '#tnW' : '#tdCard');
+  if (src0) src0.style.visibility = 'hidden';
+  const n = 30,
+    mj = u => u * u * u * (10 - 15 * u + 6 * u * u),
+    ks = [],
+    o = { duration: D, fill: 'both', easing: 'linear' };
+  for (let i = 0; i <= n; i++) {
+    const e = mj(i / n),
+      q = grow ? e : 1 - e,
+      z = k + (1 - k) * q;
+    ks.push({
+      transform: `translate(${S.left + (L.left - S.left) * q}px,${S.top + (L.top - S.top) * q}px) scale(${z})`,
+      clipPath: `inset(0 0 ${(L.height - H) * (1 - q)}px 0 round ${6 / z}px)`
+    });
+  }
+  const big = F.querySelector('.tdcard'),
+    small = F.querySelector('.tnw');
+  big.animate(
+    grow
+      ? [{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }]
+      : [{ opacity: 1 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }],
+    o
+  );
+  small.animate(
+    grow
+      ? [{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }]
+      : [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }],
+    o
+  );
+  l.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D * 0.7, fill: 'both', easing: 'ease-out' });
+  const p = (paperOn = Promise.race([F.animate(ks, o).finished.catch(() => {}), wait(D + 400)]).then(() => {
+    to.style.visibility = '';
+    F.remove();
+    l.remove();
+    if (paperOn === p) paperOn = null;
+  }));
+  return p;
+}
+const cdNow = () => {
+  const n = new Date(),
+    t = new Date(n);
+  t.setHours(20, 0, 0, 0);
+  if (t <= n) t.setDate(t.getDate() + 1);
+  const x = Math.min(86399, Math.ceil((t - n) / 1000));
+  return [(x / 3600) | 0, ((x % 3600) / 60) | 0, x % 60].map(v => String(v).padStart(2, '0')).join(':');
+}; // 次の20時まで。切り上げ：0になるのが、ちょうど20時
+const homeKey = () => ymd() + (new Date().getHours() >= 20); // 日づけか20時をまたぐと変わる
+const AHEAD = '時差のぶん、あとでひらきます'; // 国を移った日は、前の国の20時まで待つ（2026-12-24 総点検62）
+let homeC = null,
+  homeAt = 0; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
+async function openHome() {
+  const back =
+    view === 'today' && !RM && !swiped && $('#tdCard') && !$('.tdw.sealing')
+      ? { r: $('#tdCard').getBoundingClientRect(), v: $('#tdB').value, l: paperKeep() }
+      : null;
+  view = 'home';
+  stopSubs();
+  app.innerHTML = `${topNav()}
+   <h1 class="big">${TN}</h1>
+   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読み込んでいます…'}</div>` : ''}
+   <div id="pa"></div><div id="hm"></div>`;
+  // iPhoneのSafariで使っている人に、通知はホーム画面から、と一度だけ伝える（2026-12-24 点検17）
+  if (ready && me && approved && IS_IOS && !STANDALONE && !ls.get('iosHomeTip', 0)) {
+    $('#pa').innerHTML =
+      `<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知を受けとるには</h3><p>Safariの共有ボタンから「ホーム画面に追加」して、そちらからひらくと、番が来たときなどに通知が届きます。</p></div><button class="nbtn" id="iosN" aria-label="とじる" style="color:var(--sub)">${IC.close}</button></div></div>`;
+    $('#iosN').onclick = () => {
+      ls.set('iosHomeTip', 1);
+      $('#pa').innerHTML = '';
+    };
+  }
+  if (
+    ready &&
+    me &&
+    approved &&
+    PUSH_OK &&
+    Notification.permission === 'default' &&
+    !ls.get('pushAsk', 0) &&
+    (STANDALONE || !IS_IOS)
+  ) {
+    $('#pa').innerHTML =
+      `<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知をオンにしますか？</h3><p>${PUSH_WHAT}</p></div><button class="btn sml" id="paY">オン</button><button class="nbtn" id="paN" aria-label="あとで" style="color:var(--sub)">${IC.close}</button></div></div>`;
+    $('#paY').onclick = e =>
+      guardLite(async () => {
+        ls.set('pushAsk', 1);
+        await pushSave(true);
+        paBye('通知をオンにしました');
+      }, e.currentTarget);
+    $('#paN').onclick = () => {
+      ls.set('pushAsk', 1);
+      paBye('プロフィールの設定で、オンにできます');
+    };
+    const paBye = t => {
+      const c = $('#pa').firstElementChild,
+        h = c.querySelector('h3');
+      hush(t);
+      c.style.pointerEvents = 'none';
+      c.querySelectorAll('p,button').forEach(e =>
+        e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: RM ? 1 : 200, fill: 'forwards' })
+      );
+      h.classList.add('swt');
+      inPlace(h, t);
+      setTimeout(() => shrinkOut(c), 1900);
+    };
+  }
+  tabs('home');
+  if (!ready || !me) {
+    back?.l.remove();
+    return;
+  }
+  // 前に読んだ分があれば先に見せる（ホームに戻るたびに、手紙が消えて出なおすのを防ぐ）
+  let hk = homeKey();
+  const hc = homeC && homeC.k === hk && homeC.me === me ? homeC : null;
+  let tn = hc ? hc.tn : [],
+    ln = hc ? hc.ln : [],
+    got = !!hc,
+    bad = false,
+    show = false,
+    late1 = false,
+    zero = false,
+    gone = null,
+    fl = null,
+    tickOn = null;
+  const hm0 = $('#hm'),
+    here = () => view === 'home' && $('#hm') === hm0; // show：20時の動きの最中（描き直しは終わってから）。zero：数字を0で止めておく。
+  // bad：通信できず、今日の手紙が読めていない（書いていないとは言わない。2026-12-24 総点検68）
+  // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
+  // 封をひらいただけでは手紙の画面に進まない。その場で開封済みのカードになり、もう一度押すと手紙の画面（2026-12-22 ユーザー決定）
+  const sealed = x => x.opened && !x.mine && !!x.id && !ltRead(x.id);
+  // まだ読んでいない手紙は、封をして送り出すときと同じ封筒で見せる（2026-12-22 ユーザー決定）。go=いま押してひらける
+  const envCard = (x, go) =>
+    `<div class="tne${go ? ' go' : ''}" data-id="${esc(x.id || '')}"${go ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''} aria-label="${esc(x.name)}の手紙、${go ? '未開封。押すとひらきます' : 'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="fi" src="img/env-flapin.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""><img class="wx r" src="img/wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author, x.name, x.photo_av)}<div><b>${esc(x.name)}</b>${go ? '' : '<small>まだひらけません</small>'}</div></div></div>`;
+  // ひらいた手紙と自分の手紙は、封筒から出した便せんそのもの。並び（だれ・写真・文）は、押して大きくしたときの紙と同じ（2026-12-23 見本）
+  const tcard = x => {
+    if (!x.mine && (!x.opened || sealed(x))) return envCard(x, x.opened);
+    const ph = x.photo && src(x.photo),
+      op = x.opened && !x.mine,
+      rx = x.rx || x.cm;
+    return `<div class="tnc ltpaper${ph ? ' wp' : ''}${op || rx ? ' ft' : ''}"${x.id ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''}>${letterIn(x, ph)}${op || rx ? `<div class="lpf">${op ? `<span class="opd">${IC.opened}開封済み</span>` : ''}<span class="tcm">${x.rx ? `♡ ${x.rx}` : ''}${x.rx && x.cm ? '　' : ''}${x.cm ? `💬 ${x.cm}` : ''}</span></div>` : ''}</div>`;
+  };
+  const more = {}; // 「ほか○人」を押して、残りも出したか
+  let late0 = false; // 封をひらいている最中の描き直しは、動きが終わってから
+  const draw = force => {
+    if (!here()) return;
+    if (show && !force) {
+      late1 = true;
+      return;
+    }
+    if (document.querySelector('.tne.op')) {
+      late0 = true;
+      return;
+    }
+    if (paperOn) {
+      paperOn.then(() => draw());
+      return;
+    }
+    const tw = tn.some(x => x.mine);
+    const codes = Object.keys(info).filter(c => !info[c].d.place);
+    const gos = codes.filter(c => info[c].go);
+    const cd = () => (zero ? '00:00:00' : cdNow());
+    const late = new Date().getHours() >= 20;
+    // 今日まだ書いていなければ、自分の便せんがいちばん前。押すとそのまま書く画面になる
+    const wr = got && !tw,
+      ns = wr ? 3 : 4;
+    // 4枚までは1画面に。残りは「ほか○人」を押すと、その下に出る（2026-12-24 総点検56）
+    const rest = (L, n, k) =>
+      L.length <= n
+        ? ''
+        : more[k]
+          ? `<div class="tng tnm${L[0].opened ? ' op' : ''}">${L.slice(n).map(tcard).join('')}</div>`
+          : `<button class="tnn tnr" data-more="${k}">ほか${L.length - n}人${IC.chev}</button>`;
+    $('#hm').innerHTML =
+      `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : '開封まで'}</div>${late && !tw ? '' : `<div class="t" id="cdT">${cd()}</div>`}${late && !bad ? `<div class="d" id="cdD">${late && tw ? (tn.some(sealed) ? '開封の時間です' : tn.some(x => !x.mine && !x.opened) ? AHEAD : '今日の封はひらきました') : '書いて封をすると、すぐに読めます'}</div>` : ''}</div>
+      ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件あります</a>` : ''}
+      ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件あります</a>` : ''}
+      <div class="sec">Today${tn.length ? `<span style="float:right;font-weight:600">${tn.length}人が書きました</span>` : ''}</div>
+      ${tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
+      ${tn.length ? `${rest(tn, ns, 't')}${tn[0].opened || !tw ? `<p class="tnn" id="tnF">${tn[0].opened ? (tn.some(sealed) ? 'ひらけるのは、次の日の20:00まで' : '今日の封は、ぜんぶひらきました') : '友だちの今日は、あなたも書くと読めます'}</p>` : ''}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読みこむ</button>' : '<p class="empty ld">読みこんでいます…</p>'}
+      ${noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちをさそう</a>' : ''}
+      ${ln.length ? `<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened ? ' op' : ''}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}${ln[0].opened ? '' : `<p class="tnn">${ln[0].wrote ? AHEAD : '昨日は書かなかったので、封のままです'}</p>`}` : ''}
+      ${gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
+    const bind = el => {
+      const x = [...tn, ...ln].find(y => y.id === el.dataset.lt);
+      if (!x) return;
+      const go = async () => {
+        if (!sealed(x)) {
+          openLetter(
+            x,
+            () => {
+              if (view === 'home') route();
+            },
+            el
+          );
+          return;
+        }
+        if (el._op) return;
+        el._op = 1;
+        ltRead(x.id, true);
+        const html = tcard(x);
+        await letterOut(el, html);
+        if (!el.isConnected) return;
+        const w = document.createElement('div');
+        w.innerHTML = html;
+        const n = w.firstElementChild;
+        await Promise.race([
+          Promise.all([...n.querySelectorAll('img')].map(i => i.decode().catch(() => {}))),
+          wait(800)
+        ]); // 1px未満のずれも見えないよう、重ねてから入れかえる
+        if (el.classList.contains('op')) {
+          n.classList.add('ov');
+          el.appendChild(n);
+          await n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'both' }).finished.catch(() => {});
+          if (!el.isConnected) return;
+          n.getAnimations().forEach(a => a.cancel());
+          n.classList.remove('ov');
+        }
+        el.replaceWith(n);
+        bind(n);
+        if (!document.querySelector('.tne.op')) {
+          if (late0) {
+            late0 = false;
+            draw();
+          } else if (!tn.some(sealed)) {
+            const d = $('#cdD'),
+              f = $('#tnF');
+            if (d && tn.some(y => y.mine) && new Date().getHours() >= 20) d.textContent = '今日の封はひらきました';
+            if (f && tn[0]?.opened) f.textContent = '今日の封は、ぜんぶひらきました';
+          }
+        }
+      };
+      el.onclick = go;
+      el.onkeydown = e => {
+        if (e.key === 'Enter') go();
+      };
+    };
+    $('#hm').querySelectorAll('[data-lt]').forEach(bind);
+    const shut = root => root.querySelectorAll('.tne:not(.go)').forEach(shutTap);
+    $('#hm')
+      .querySelectorAll('[data-more]')
+      .forEach(
+        b =>
+          (b.onclick = () => {
+            const k = b.dataset.more,
+              w = document.createElement('div');
+            more[k] = 1;
+            w.innerHTML = k === 't' ? rest(tn, ns, k) : rest(ln, 4, k);
+            const m = w.firstElementChild;
+            b.after(m);
+            m.querySelectorAll('[data-lt]').forEach(bind);
+            shut(m);
+            phrase(m);
+            grow(m);
+            shrinkOut(b);
+          })
+      );
+    $('#hmR') && ($('#hmR').onclick = () => openHome());
+    const pw = $('#tnW');
+    if (pw)
+      pw.onkeydown = e => {
+        if (e.key === 'Enter') pw.click();
+      };
+    if (pw)
+      pw.onclick = () => {
+        if (paperOn) return;
+        if (swapEnd) swapEnd();
+        if (approved && !RM)
+          paperGo = { r: pw.getBoundingClientRect(), v: ls.get('tdraft-' + ymd(), ''), l: paperKeep() };
+        location.hash = 'today';
+      };
+    const shutTap = e =>
+      (e.onclick = () => {
+        const c = e.querySelector('.cap small');
+        c.classList.add('swt');
+        const o = [...tn, ...ln].filter(x => !x.mine),
+          x = o.find(y => y.id === e.dataset.id) || {},
+          td = tn.includes(x);
+        tell(
+          td && !tw
+            ? 'あなたも書くと読めます'
+            : td && !late
+              ? '20:00にひらきます'
+              : x.wrote
+                ? AHEAD
+                : '書かなかった日の分です',
+          { el: c }
+        );
+        if (!RM)
+          e.querySelector('.evp').animate(
+            [0, -1.6, 1.3, -0.8, 0.4, 0].map(a => ({ transform: `rotate(${a}deg)` })),
+            { duration: 420, easing: 'ease-out' }
+          );
+      });
+    shut($('#hm'));
+    // 1秒ごとの数字。残り10秒からは紙のようにめくれ、0になったら open20（2026-12-24）
+    const fx = !RM && window.LFX,
+      tick = () => {
+        const e = $('#cdT');
+        if (!e || !here() || zero) return;
+        const v = cd(),
+          n = /^00:00:(\d\d)$/.test(v) ? +v.slice(6) : 99,
+          big = fx && !late && !document.hidden;
+        if (homeKey() !== hk) {
+          if (big && got && new Date().getHours() === 20 && fl && fl.el === e) {
+            open20(tw);
+            return;
+          }
+          setTimeout(
+            () => {
+              if (here()) route();
+            },
+            1000 + Math.random() * 2500
+          );
+          return;
+        } /* 全員が同じ瞬間に読みに行かないよう、少しずらす（2026-12-22） */
+        if (big && n <= 10 && n > 0 && got && !$('.tne.op')) {
+          if (!fl || fl.el !== e) {
+            fl?.end();
+            e.textContent = v;
+            fl = LFX.flip(e);
+          } else fl.to(v);
+          if (tw && !gone && !busy()) {
+            show = true;
+            gone = LFX.away(leave());
+          }
+        } else {
+          if (fl) {
+            fl.end();
+            fl = null;
+          }
+          e.textContent = v;
+        }
+        next();
+      },
+      next = () => {
+        clearTimeout(window._cdI);
+        window._cdI = setTimeout(tick, 1000 - (Date.now() % 1000) + 12);
+      };
+    clearTimeout(window._cdI);
+    tickOn = next;
+    if (!zero) next();
+    [...tn, ...ln]
+      .filter(x => sealed(x) && x.photo && src(x.photo))
+      .slice(0, 8)
+      .forEach(x => {
+        new Image().src = src(x.photo);
+      });
+    tabs('home');
+  };
+  const busy = () => !!(paperOn || document.querySelector('#lt,#pf,#sheet.on,#dlg.on,.fxbook,.tne.op'));
+  // さがっていくもの：友だちの封筒と、その下ぜんぶ。自分の手紙だけが残る
+  const leave = () => {
+    const t = $('#tnToday');
+    if (!t) return [];
+    const L = [...t.querySelectorAll('.tne')];
+    for (let e = t.nextElementSibling; e; e = e.nextElementSibling) L.push(...(e.matches('.tng') ? e.children : [e]));
+    return L;
+  };
+  // 友だちの手紙は、画面に出る3通だけ新しいものを届いた順に（新しい封筒がいつも最後に並ぶ）。残りは「ほか○人」
+  const order = L => {
+    const f = L.filter(x => !x.mine).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    return [...L.filter(x => x.mine), ...f.slice(0, 3).reverse(), ...f.slice(3)];
+  };
+  const dated = () =>
+    [
+      [tn, 0],
+      [ln, 1]
+    ].forEach(([L, b]) =>
+      L.forEach(x => {
+        x.day = hk.slice(0, 10);
+        if (b) {
+          const d = new Date(x.day + 'T12:00');
+          d.setDate(d.getDate() - 1);
+          x.day = ymd(d);
+        }
+      })
+    );
+  const tonight = async () => {
+    const L = order((await rpc('tonight', { p_tz: myTz || null })) || []);
+    await sign(L.flatMap(x => [x.photo, x.photo_av]));
+    return L;
+  };
+  // 20時ちょうど（2026-12-24）：数字を0で止め、手紙を読みに行き、封筒を1通ずつすべりこませる。並んだら、次の開封までの数字へめくれる。封は今までどおり自分で押してひらく
+  const open20 = async tw => {
+    show = zero = true;
+    const t0 = Date.now(),
+      f0 = fl.to('00:00:00'),
+      out = () => {
+        zero = show = false;
+        fl?.end();
+        fl = null;
+      };
+    try {
+      if (!tw) {
+        await wait(1000 + Math.random() * 1500);
+        out();
+        if (here()) route();
+        return;
+      }
+      gone = gone || LFX.away(leave(), { D: 600 });
+      await wait(Math.random() * 900); // 全員が同じ瞬間に読みに行かないように
+      // 端末の時計が少し進んでいると、サーバーではまだ20時前のことがある。そのときは少し待ってもう一度
+      let L = null;
+      for (let i = 0; i < 3 && here(); i++) {
+        if (i) await wait(1300);
+        L = await tonight().catch(() => null);
+        if (L && (L.every(x => x.mine) || L.some(x => !x.mine && x.opened))) break;
+      }
+      await Promise.all([f0, gone]);
+      if (!here()) {
+        return;
+      }
+      if (!L) {
+        out();
+        route();
+        return;
+      }
+      if (paperOn) await paperOn;
+      const y0 = $('#tnToday')?.getBoundingClientRect().top,
+        k0 = $('.cdn .k')?.textContent,
+        nx = $('#hm');
+      tn = L;
+      ln = [];
+      hk = homeKey();
+      dated();
+      homeC = { k: hk, me, tn, ln };
+      homeAt = Date.now();
+      draw(true);
+      phrase(nx);
+      fl.end();
+      fl = LFX.flip($('#cdT'));
+      fl.hold();
+      const g = $('#tnToday'),
+        dy = g && y0 != null ? y0 - g.getBoundingClientRect().top : 0,
+        k = $('.cdn .k'),
+        k1 = k.textContent;
+      if (k0 && k0 !== k1) {
+        k.textContent = k0;
+        LFX.swap(k, k1);
+      }
+      fade($('#cdD'), 0, 1, { duration: 400, delay: 300 });
+      for (let e = $('.cdn').nextElementSibling; e; e = e.nextElementSibling) {
+        LFX.shift(e, 0, dy);
+        if (g && g.compareDocumentPosition(e) & 4) fade(e, 0, 1, { duration: 500, delay: 1900 });
+      }
+      const R = [-9, 8, -6],
+        X = [-26, 22, -14];
+      await Promise.all(
+        [...(g ? g.querySelectorAll('.tne') : [])].map((e, i) =>
+          LFX.slideIn(e, { rot: R[i % 3], x: X[i % 3], delay: 120 + i * 210 })
+        )
+      );
+      await wait(Math.max(0, t0 + 3000 - Date.now()));
+      if (!here()) return;
+      await fl.to(cdNow(), { stag: 48 });
+      out();
+      if (late1) {
+        late1 = false;
+        draw();
+      } else tickOn();
+    } catch (e) {
+      console.error(e);
+      out();
+      if (here()) route();
+    }
+  };
+  // 開いているあいだに、友だちの手紙が届いたかを見る（2026-12-24）
+  const peek = async () => {
+    if (document.hidden || !here() || show || !got || busy() || homeKey() !== hk) return;
+    const L = await tonight().catch(() => null);
+    if (!L || !here() || show || busy() || homeKey() !== hk) return;
+    homeAt = Date.now();
+    const sig = A => JSON.stringify(A.map(x => [x.id, x.opened, x.rx, x.cm, x.name, x.photo_av]));
+    if (sig(L) === sig(tn)) return;
+    const fresh = new Set(L.filter(x => !x.mine && !tn.some(y => y.id === x.id)).map(x => x.id)),
+      g0 = $('#tnToday'),
+      id = e => e.id || e.dataset.id || e.dataset.lt,
+      was = new Map(),
+      box = e => e.getBoundingClientRect();
+    if (g0) for (const e of g0.children) was.set(id(e), [box(e), e]);
+    const sec = () =>
+        [...document.querySelectorAll('#hm>*')].filter(
+          e => $('#tnToday') && $('#tnToday').compareDocumentPosition(e) & 4
+        ),
+      s0 = sec().find(e => e.matches('.sec')),
+      y0 = s0 && box(s0).top,
+      c0 = $('#hm .sec span')?.textContent || '';
+    tn = L;
+    dated();
+    homeC = { k: hk, me, tn, ln };
+    draw();
+    const g = $('#tnToday');
+    if (!fresh.size || RM || !window.LFX || !g) return;
+    phrase($('#hm'));
+    hush(
+      `${L.filter(x => fresh.has(x.id))
+        .map(x => x.name)
+        .join('、')}の手紙が届きました`
+    );
+    const s1 = sec().find(e => e.matches('.sec'));
+    if (s1 && y0 != null) {
+      const d = y0 - box(s1).top;
+      sec().forEach(e => LFX.shift(e, 0, d));
+    }
+    let i = 0;
+    const now = new Set();
+    for (const e of [...g.children]) {
+      const k = id(e),
+        b = box(e),
+        o = was.get(k);
+      now.add(k);
+      if (o) {
+        LFX.shift(e, o[0].left - b.left, o[0].top - b.top);
+        continue;
+      }
+      if (!fresh.has(k) || !e.matches('.tne')) continue;
+      const go = e.matches('.go'),
+        sm = e.querySelector('.cap small'),
+        lt = go ? null : LFX.lit(e);
+      if (sm) sm.textContent = 'いま届きました';
+      LFX.slideIn(e, { rot: -8, x: -20, delay: 120 + 210 * i++ }).then(async () => {
+        lt?.land();
+        await wait(1450);
+        if (sm?.isConnected) LFX.swap(sm, 'まだひらけません');
+        lt?.off();
+      });
+    }
+    // 並びきらなくなった手紙は、下へさがって「ほか○人」に入る
+    for (const [k, [b, e]] of was)
+      if (!now.has(k) && e.matches('.tne')) {
+        e.classList.add('pst');
+        Object.assign(e.style, {
+          left: b.left + 'px',
+          top: b.top + 'px',
+          width: b.width + 'px',
+          height: b.height + 'px'
+        });
+        document.body.append(e);
+        LFX.away([e], { D: 800 }).then(() => e.remove());
+      }
+    const c = $('#hm .sec span'),
+      m0 = c0.match(/^\d+/),
+      m1 = c?.textContent.match(/^\d+/);
+    if (m0 && m1 && m0[0] !== m1[0] && m0[0].length === m1[0].length) {
+      const n = document.createElement('span'),
+        rest = c.textContent.slice(m1[0].length);
+      n.className = 'cnt';
+      n.textContent = m0[0];
+      c.textContent = rest;
+      c.prepend(n);
+      const f = LFX.flip(n);
+      wait(1150)
+        .then(() => f.to(m1[0]))
+        .then(() => f.end());
+    }
+  };
+  draw();
+  if (back) {
+    const w = $('#tnW');
+    if (w) paperFly(back.l, w.getBoundingClientRect(), back.r, false, w, back.v);
+    else
+      fade(back.l, 1, 0, { fill: 'both' }).finished.then(
+        () => back.l.remove(),
+        () => back.l.remove()
+      );
+  }
+  let ok0 = false,
+    ok1 = false;
+  try {
+    await Promise.all([
+      refreshInfo().catch(() => {}),
+      loadAsks(),
+      loadDays(),
+      favSet.size ? null : loadFavs(),
+      tonight()
+        .then(L => {
+          tn = L;
+          ok0 = true;
+        })
+        .catch(() => {}),
+      rpc('last_night', { p_tz: myTz || null })
+        .then(async r => {
+          ln = r || [];
+          ok1 = true;
+          await sign(ln.flatMap(x => [x.photo, x.photo_av]));
+        })
+        .catch(() => {})
+    ]);
+  } catch (e) {}
+  if (ok0 && !ls.get('hasFr', 0) && !noFr)
+    rpc('my_friends')
+      .then(L => {
+        if ((L || []).some(x => x.friend)) {
+          ls.set('hasFr', 1);
+          return;
+        }
+        noFr = true;
+        if (view === 'home') draw();
+      })
+      .catch(() => {});
+  got = ok0 || !!hc;
+  bad = !got;
+  homeAt = ok0 && ok1 ? Date.now() : 0;
+  dated();
+  if ((ok0 && ok1) || hc) homeC = { k: hk, me, tn, ln };
+  draw();
+  refreshTop();
+  const bl = document.querySelector('.nav .bell');
+  if (bl && (asksN || frN) && !bl.querySelector('.bd')) bl.insertAdjacentHTML('beforeend', '<span class="bd"></span>');
+  if (here()) {
+    const pk = setInterval(peek, 3e4);
+    unsub.push(() => clearInterval(pk));
+  }
+  unsub.push(
+    live([['diary_members', 'user_id=eq.' + me], ['pages'], ['diaries']], async () => {
+      if (view !== 'home') return;
+      try {
+        await refreshInfo();
+        draw();
+      } catch (e) {}
+    })
+  );
+}
+// 読んだ手紙の印（この端末に、新しい200通ぶんだけ残す）（2026-12-22）
+function ltRead(id, set) {
+  const L = ls.get('ltRead', []);
+  if (set && !L.includes(id)) {
+    ls.set('ltRead', [...L, id].slice(-200));
+    markRead([id]);
+  }
+  return L.includes(id);
+}
+// 封をひらく動き（2026-12-22 ユーザー方針「現実に起こりうる動き・滑らかさ。急に切りかえない」）
+// 封ろうがふたに付いたまま持ち上がる→三つ折りの手紙を引き出す→手前に持ってきて広げる→広げた紙の内側が、そのまま開封済みのカード。
+// 紙の内側は本物のカード（html）を3つに切って貼ったものなので、最後に入れかえても見た目は変わらない。封筒は fx3d.js と同じ3Dを部品ごとに撮った絵
+async function letterOut(c, html) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ev = c.querySelector('.evp'),
+    fp = c.querySelector('.fp');
+  if (!ev || !fp.animate) return;
+  const cr = c.getBoundingClientRect(),
+    er = ev.getBoundingClientRect(),
+    S = cr.width,
+    H = cr.height,
+    h = H / 3,
+    eh = er.height,
+    top = er.top - cr.top;
+  const sh = document.createElement('div');
+  sh.className = 'sheet';
+  Object.assign(sh.style, { top: -top + 'px', width: S + 'px', height: H + 'px' });
+  sh.innerHTML =
+    [1, 2, 0]
+      .map(
+        i =>
+          `<div class="pn p${i}" style="top:${i * h}px;height:${h}px"><div class="in"><div class="cv" style="top:${-i * h}px;width:${S}px;height:${H}px">${html}</div><i class="dk"></i></div>${i === 1 ? '' : '<i class="ou"></i>'}</div>`
+      )
+      .join('') + `<div class="fl">${html}</div>`;
+  sh.querySelectorAll('[data-lt]').forEach(e => {
+    e.removeAttribute('data-lt');
+    e.removeAttribute('tabindex');
+    e.removeAttribute('role');
+  });
+  await Promise.race([Promise.all([...sh.querySelectorAll('img')].map(i => i.decode().catch(() => {}))), wait(1500)]);
+  if (!c.isConnected) return;
+  c.classList.add('op');
+  ev.appendChild(sh);
+  // なめらかに動き出して、なめらかに止まる（手の動きに近い最小躍度の曲線）。動きどうしを重ねて、途中で止まらないようにする
+  const D = 2850,
+    mj = (t, a, b) => {
+      const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
+      return u * u * u * (10 - 15 * u + 6 * u * u);
+    },
+    hump = (t, a, m, b) => mj(t, a, m) * (1 - mj(t, m, b));
+  const run = (e, f) => {
+    const n = 95,
+      k = [];
+    for (let i = 0; i <= n; i++) k.push(f((D * i) / n));
+    return e.animate(k, { duration: D, fill: 'both', easing: 'linear' }).finished;
+  };
+  const flap = t => 0.04 * mj(t, 0, 260) + 0.96 * mj(t, 160, 900);
+  const y0 = top + eh * 0.53 - H / 2,
+    up = eh * 0.5 + h * 0.45 + 12,
+    down = Math.max(0, eh * 0.63 - top + 8);
+  const a0 = t => 0.94 * mj(t, 1650, 2330) + 0.06 * mj(t, 2000, D),
+    a2 = t => 0.94 * mj(t, 1850, 2520) + 0.06 * mj(t, 2150, D);
+  const q = k => sh.querySelector(k),
+    dk = a => ({ opacity: 0.5 * Math.sin(Math.PI * a) ** 0.8 * (1 - a) + 0.28 * (1 - a) });
+  await Promise.all(
+    [
+      run(fp, t => ({
+        transform: `translateY(${down * mj(t, 1150, 2050)}px) translateZ(${-5 - 8 * flap(t)}px) rotateX(${180 * flap(t)}deg)`
+      })),
+      ...['.eb', '.ef'].map((k, i) =>
+        run(ev.querySelector(k), t => ({
+          transform: `translateY(${down * mj(t, 1150, 2050)}px) translateZ(${i ? -6 : -14}px)`
+        }))
+      ),
+      run(ev.querySelector('.fs'), t => ({
+        opacity: 0.5 * (1 - mj(t, 160, 620)),
+        transform: `translateY(${2 + 14 * mj(t, 160, 620)}px) translateZ(-5.6px)`
+      })),
+      run(sh, t => {
+        const u = mj(t, 700, 1480),
+          v = mj(t, 1240, 2080);
+        return {
+          transform: `translateY(${(y0 - up * u) * (1 - v)}px) translateZ(${-11 * (1 - mj(t, 1300, 1500)) + 58 * hump(t, 1300, 1800, 2700)}px) rotateZ(${-2.4 * hump(t, 760, 1450, 2200)}deg) rotateX(${-9 * hump(t, 1250, 1750, 2500)}deg) scale(${0.9 + 0.1 * mj(t, 1300, 2200)})`
+        };
+      }),
+      run(q('.p0'), t => ({ transform: `translateZ(${1.2 * (1 - a0(t))}px) rotateX(${-180 * (1 - a0(t))}deg)` })),
+      run(q('.p2'), t => ({ transform: `translateZ(${0.6 * (1 - a2(t))}px) rotateX(${180 * (1 - a2(t))}deg)` })),
+      run(q('.fl'), t => ({ opacity: mj(t, 2520, 2800) })), // 折り目が消えて、1枚のカードになる
+      run(q('.p0 .dk'), t => dk(a0(t))),
+      run(q('.p2 .dk'), t => dk(a2(t))),
+      run(q('.p1 .dk'), t => ({ opacity: 0.3 * (1 - 0.5 * a0(t) - 0.5 * a2(t)) }))
+    ].map(p => p.catch(() => {}))
+  );
+}
+// デイリーレターをひらいた画面：リアクション（絵文字）とコメント（2026-12-20）。自撮りは2026-12-24にやめた（送るボタンだけ外し、前に送られた写真は見える）
+const ltAv = (id, name, ph, c = '') =>
+  `<span class="ltca ${c}" style="background:${COLORS[hue(id) % COLORS.length]}">${ph && src(ph) ? `<img src="${esc(src(ph))}" alt="">` : esc(ch1(name || '?'))}</span>`;
+// 便せんの中身。小さいカードと大きい紙で同じものを使う
+const letterIn = (x, ph) =>
+  `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i><p>${esc(x.body || '')}</p></div>`;
+// 手紙・コメントを管理人に知らせる／自分の手紙を消す（2026-12-24 総点検63）
+async function reportLetter(post, comment) {
+  askWhy(comment ? 'このコメント' : 'この手紙', w =>
+    rpc('report_letter', { p_post: post, p_comment: comment || null, p_reason: w })
+  );
+}
+async function deleteLetter(x, after) {
+  if (
+    !(await ask('<b>この手紙を消しますか？</b>コメントとリアクションも消えて、もとにはもどせません。', '消す', {
+      red: true
+    }))
+  )
+    return;
+  // 先に手紙を消す。消せなかったのに、写真だけがなくなることがないように（2026-12-24 総点検75）
+  guardLite(async () => {
+    await rpc('delete_my_letter', { p_day: x.day });
+    if (x.photo)
+      (onCf(x.photo) ? sb.rpc('photo_drop', { p_path: x.photo }) : sb.storage.from('photos').remove([x.photo])).then(
+        () => {},
+        () => {}
+      );
+    homeC = memC = null;
+    hush('手紙を消しました');
+    after();
+  });
+}
+async function openLetter(x, onClose, card) {
+  document.getElementById('lt')?.remove();
+  const el = document.createElement('div');
+  el.id = 'lt';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'デイリーレター');
+  let rkOn = false,
+    th = { reactions: [], comments: [] },
+    changed = false,
+    loaded = false,
+    first = true,
+    thBad = false;
+  // iPhoneでキーボードが出たら、見えている範囲に画面を合わせて、下のコメント欄が隠れないようにする（2026-12-21）
+  const vv = window.visualViewport;
+  const fit = () => {
+    if (!vv) return;
+    el.style.top = vv.offsetTop + 'px';
+    el.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px';
+  };
+  if (vv) {
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+  }
+  const close = () => {
+    if (vv) {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+    }
+    if (el._bye) return;
+    if (changed && onClose) onClose();
+    const c = [...document.querySelectorAll('#hm [data-lt]')].find(e => e.dataset.lt === x.id);
+    if (!RM && !swiped && c && el._open) {
+      el._bye = 1;
+      el.classList.add('bye');
+      letterMorph(el, c, false).then(() => el.remove());
+    } else bye(el);
+  };
+  layer(el, close);
+  document.body.appendChild(el);
+  const draw = () => {
+    const mine = th.reactions.find(r => r.user_id === me);
+    const cnt = {};
+    th.reactions.forEach(r => {
+      if (r.kind) cnt[r.kind] = (cnt[r.kind] || 0) + 1;
+    });
+    const old = el.querySelector('.ltw'),
+      st = el.querySelector('.ltb')?.scrollTop || 0;
+    const html = `<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><button class="nbtn r" id="ltM" aria-label="そのほかの操作">${IC.more}</button></div>
+    <div class="ltb"><div class="ltl ltpaper">${letterIn(x, x.photo && src(x.photo))}</div>
+    <div class="ltr" role="group" aria-label="リアクション">${Object.entries(RX)
+      .map(
+        ([k, v]) =>
+          `<button data-rk="${k}" aria-pressed="${mine?.kind === k}" class="${mine?.kind === k ? 'on' : ''}">${v}${cnt[k] ? `<i>${cnt[k]}</i>` : ''}</button>`
+      )
+      .join('')}</div>
+    ${th.reactions.length ? `<div class="ltx">${th.reactions.map((r, i) => `<button data-rv="${i}"><span class="ltxi${r.photo && src(r.photo) ? ' ph' : ''}">${r.photo && src(r.photo) ? `<img src="${esc(src(r.photo))}" alt="自撮り">` : ltAv(r.user_id, r.name, r.photo_av) + `<i>${r.kind ? RX[r.kind] || '' : ''}</i>`}</span><small>${esc(r.user_id === me ? 'あなた' : r.name)}</small></button>`).join('')}</div>` : ''}
+    ${
+      !loaded
+        ? ''
+        : thBad
+          ? RETRY
+          : `<div class="sec lts">${IC.talk}コメント${th.comments.length ? ` ${th.comments.length}` : ''}</div>
+    ${th.comments.length ? th.comments.map(c => `<div class="ltc">${ltAv(c.user_id, c.name, c.photo_av)}<div><b>${esc(c.user_id === me ? 'あなた' : c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id === me ? `<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>` : `<button class="nbtn lmo" data-cm="${esc(c.id)}" aria-label="${esc(c.name)}さんのコメントのそのほかの操作">${IC.more}</button>`}</div>`).join('') : '<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`
+    }
+    </div><div class="ltf">${ltAv(me, myProf().name, myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
+    // 描き直すのは、紙より下のリアクションとコメントだけ。入力らんは作り直さない（打っている途中で切れないように。2026-12-24 総点検83）
+    if (!old) el.insertAdjacentHTML('beforeend', html);
+    else {
+      const t = document.createElement('template');
+      t.innerHTML = html;
+      const nb = t.content.querySelector('.ltb'),
+        ob = old.querySelector('.ltb');
+      [...ob.children].forEach(e => e.classList.contains('ltl') || e.remove());
+      [...nb.children].forEach(e => e.classList.contains('ltl') || ob.append(e));
+      ob.scrollTop = st;
+      old.querySelector('.ltf .ltca').replaceWith(t.content.querySelector('.ltf .ltca'));
+    }
+    const inp = el.querySelector('#ltIn');
+    el.querySelectorAll('[data-re]').forEach(
+      b =>
+        (b.onclick = () => {
+          b.disabled = true;
+          load();
+        })
+    );
+    el.querySelector('#ltX').onclick = close;
+    // 名前やアイコンを押すと、その人のプロフィール
+    const who = (b, uid, o) => {
+      if (!b || uid === me) return;
+      b.classList.add('who');
+      b.setAttribute('role', 'button');
+      b.tabIndex = 0;
+      b.onclick = () => openPerson(uid, { ...o, from: b.querySelector('.ltca') || b });
+      b.onkeydown = e => {
+        if (e.key === 'Enter') b.onclick();
+      };
+    };
+    who(el.querySelector('.ltl .lph'), x.author, { name: x.name, photo: x.photo_av });
+    el.querySelectorAll('.ltc').forEach((r, i) => {
+      const c = th.comments[i],
+        o = { name: c.name, photo: c.photo_av };
+      who(r.querySelector('.ltca'), c.user_id, o);
+      const n = r.querySelector('b');
+      who(n, c.user_id, o);
+      if (c.user_id !== me) n.onclick = () => r.querySelector('.ltca').onclick();
+    });
+    el.querySelectorAll('[data-rk]').forEach(
+      b =>
+        (b.onclick = () =>
+          !(mine?.kind !== b.dataset.rk && stopped()) &&
+          guardLite(async () => {
+            if (rkOn) return;
+            rkOn = true;
+            const k = b.dataset.rk,
+              on = mine?.kind !== k;
+            let s = null;
+            try {
+              if (on && !RM && window.LFX) s = LFX.stamp(el.querySelector('.ltl'), b, k, RX[k]);
+              await Promise.all([rpc('daily_react', { p_post: x.id, p_kind: on ? k : null }), s?.hit]);
+              changed = true;
+              await load();
+            } catch (e) {
+              s?.undo();
+              throw e;
+            } finally {
+              rkOn = false;
+            }
+          }))
+    );
+    // 自分のリアクションは、便せんにハンコとして残る（2026-12-24）
+    const pl = el.querySelector('.ltl'),
+      mk = [...pl.querySelectorAll('.rkm')].pop();
+    if (mine?.kind !== mk?.dataset.k && window.LFX) {
+      if (mk) RM ? mk.remove() : LFX.lift(mk);
+      if (mine?.kind) {
+        const m = LFX.mark(mine.kind, RX[mine.kind]);
+        pl.append(m);
+        if (!RM) fade(m, 0, 0.93);
+      }
+    }
+    el.querySelectorAll('[data-rv]').forEach(
+      b =>
+        (b.onclick = () => {
+          const r = th.reactions[+b.dataset.rv];
+          if (r.user_id !== me && !(r.photo && src(r.photo))) {
+            openPerson(r.user_id, { name: r.name, photo: r.photo_av, from: b.querySelector('.ltca') });
+            return;
+          }
+          ltView(th.reactions[+b.dataset.rv], async () => {
+            await rpc('daily_react', { p_post: x.id, p_kind: null });
+            changed = true;
+            await load();
+          });
+        })
+    );
+    const del = id =>
+      guardLite(async () => {
+        if (!(await ask('このコメントを消しますか？', '消す'))) return;
+        await rpc('daily_comment_delete', { p_id: id });
+        changed = true;
+        await load();
+      });
+    el.querySelectorAll('[data-cd]').forEach(b => (b.onclick = () => del(b.dataset.cd)));
+    el.querySelectorAll('[data-cm]').forEach(
+      b =>
+        (b.onclick = () =>
+          sheet([
+            { label: '通報', go: () => reportLetter(x.id, b.dataset.cm) },
+            ...(x.mine ? [{ label: '消す', red: true, go: () => del(b.dataset.cm) }] : [])
+          ]))
+    );
+    el.querySelector('#ltM').onclick = () =>
+      sheet([
+        x.mine
+          ? {
+              label: '消す',
+              red: true,
+              go: () =>
+                deleteLetter(x, () => {
+                  changed = false;
+                  el._open = 0;
+                  close();
+                  if (view === 'home') openHome();
+                })
+            }
+          : { label: '通報', go: () => reportLetter(x.id) }
+      ]);
+    const send = () =>
+      !stopped() &&
+      guardLite(async () => {
+        const v = inp.value.trim();
+        if (!v) return;
+        const same = c => c.filter(k => k.user_id === me && k.body === v).length,
+          n0 = same(th.comments);
+        await sure(
+          'dc:' + x.id + v,
+          () => say('daily_comment', { p_post: x.id, p_body: v }),
+          async () => same((await rpc('daily_thread', { p_post: x.id })).comments || []) > n0
+        );
+        inp.value = '';
+        changed = true;
+        await load();
+        const b = el.querySelector('.ltb');
+        b && (b.scrollTop = b.scrollHeight);
+      }, el.querySelector('#ltS'));
+    el.querySelector('#ltS').onclick = send;
+    inp.onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        send();
+      }
+    };
+  };
+  let got = false;
+  const tx = e => e.textContent.replace(/\u200b/g, '');
+  /* 文節の改行で入る見えない字は、くらべるときに外す */ const load = async () => {
+    try {
+      th = (await rpc('daily_thread', { p_post: x.id })) || th;
+      await sign(
+        [...th.comments, ...th.reactions].flatMap(c => [c.photo_av, c.photo]).concat(x.photo_av, myProf().photo)
+      );
+      got = true;
+      thBad = false;
+    } catch (e) {
+      if (got) tell(e);
+      else thBad = true;
+    }
+    await opened;
+    if (el._bye) return;
+    const f0 = first;
+    loaded = true;
+    const had = new Set([...el.querySelectorAll('.ltc,.ltx>button')].map(tx)),
+      k0 = el.querySelector('.ltr .on')?.dataset.rk;
+    draw();
+    arrive([...el.querySelectorAll('.ltc,.ltx>button')].filter(e => !had.has(tx(e))));
+    const on = el.querySelector('.ltr .on');
+    if (f0) {
+      first = false;
+      arrive(el.querySelectorAll('.lts,.ltb>.empty'));
+    } else if (on && on.dataset.rk !== k0 && !RM && !window.LFX)
+      on.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.4 }, { transform: 'scale(1)' }], {
+        duration: 320,
+        easing: 'ease-out'
+      });
+  };
+  draw();
+  // 押したカードが、そのまま手紙の紙に広がる。閉じるときは同じカードに戻る（2026-12-23）
+  const opened = (
+    !RM && card && card.isConnected ? letterMorph(el, card, true) : fade(el, 0, 1).finished.catch(() => {})
+  ).then(() => {
+    el._open = 1;
+  });
+  await load();
+}
+// 手紙を開く・閉じる：カードがそのまま広がって紙になる。形（場所・大きさ・角の丸み）は外側の1枚だけで決め、中身はその中で入れかわる（2026-12-23）
+async function letterMorph(el, card, open) {
+  phrase(el);
+  const p = el.querySelector('.ltl');
+  if (open) el.querySelector('.ltb').scrollTop = 0;
+  const px = devicePixelRatio || 1,
+    sn = e => {
+      const r = e.getBoundingClientRect(),
+        f = v => Math.round(v * px) / px;
+      return { left: f(r.left), top: f(r.top), width: r.width, height: r.height, bottom: r.bottom };
+    }; // 止まっているときの場所は画面の点にそろうので、動きの両はしもそろえる
+  const A = sn(card),
+    B = sn(p),
+    D = open ? 600 : 520,
+    N = 36,
+    mj = u => u * u * u * (10 - 15 * u + 6 * u * u),
+    mix = (a, b, q) => a + (b - a) * q;
+  const w = document.createElement('div'),
+    F = document.createElement('div');
+  w.className = 'tng cgw';
+  w.inert = true;
+  w.setAttribute('aria-hidden', 'true');
+  F.className = 'lfly ltpaper';
+  w.append(F);
+  const FH = Math.max(B.height, A.height);
+  Object.assign(F.style, { width: B.width + 'px', height: FH + 'px' });
+  const back = p.cloneNode(true),
+    c = card.cloneNode(true);
+  c.removeAttribute('data-lt');
+  c.removeAttribute('tabindex');
+  c.classList.add('cg');
+  back.style.height = B.height + 'px';
+  Object.assign(c.style, { width: A.width + 'px', height: A.height + 'px' });
+  F.append(back, c);
+  el.append(w);
+  const L = [],
+    go = (e, f) =>
+      e &&
+      L.push(
+        e.animate(
+          Array.from({ length: N + 1 }, (_, i) => f(open ? i / N : 1 - i / N)),
+          { duration: D, fill: 'both', easing: 'linear' }
+        )
+      ),
+    seg = (u, a, b) => Math.min(1, Math.max(0, (u - a) / (b - a))),
+    fd = (a, b, x, y) => u => ({ opacity: x + (y - x) * seg(u, a, b) });
+  // 紙は引きのばさず、ふちだけが広がる。だから角の丸みも文字も、途中でゆがまない
+  go(F, u => {
+    const q = mj(u);
+    return {
+      transform: `translate(${mix(A.left, B.left, q)}px,${mix(A.top, B.top, q)}px)`,
+      clipPath: `inset(0px ${(B.width - A.width) * (1 - q)}px ${FH - mix(A.height, B.height, q)}px 0px round 6px)`
+    };
+  });
+  // 紙が長い・スクロールしてあるとき、題名や入力らんの上に急にかぶさらないように、見えている枠もいっしょに広げる・せばめる
+  const V = el.querySelector('.ltb').getBoundingClientRect();
+  if (B.top < V.top || B.bottom > V.bottom)
+    go(w, u => ({ clipPath: `inset(${V.top * mj(u)}px 0px ${(innerHeight - V.bottom) * mj(u)}px 0px)` }));
+  const f0 = F.getBoundingClientRect(),
+    at = e => {
+      const r = e.getBoundingClientRect();
+      return { x: r.left - f0.left, y: r.top - f0.top, w: r.width, h: r.height };
+    },
+    q1 = k => [c.querySelector(k), back.querySelector(k)];
+  const move = (e, a, b, kx, ky = kx) =>
+    go(e, u => {
+      const q = mj(u);
+      return {
+        transform: `translate(${(a.x - b.x) * (1 - q)}px,${(a.y - b.y) * (1 - q)}px) scale(${mix(kx, 1, q)},${mix(ky, 1, q)})`
+      };
+    });
+  // アイコン・名前・時刻・罫線・折り目は、それぞれ同じ1つの物として、カードの場所から紙の場所へ動く
+  for (const k of ['.ltca', '.lph b', '.lph small']) {
+    const [m, n] = q1(k),
+      a = at(m),
+      b = at(n);
+    move(n, a, b, a.h / b.h);
+    if (k === '.lph b' && m.scrollWidth > m.clientWidth + 1) {
+      go(n, fd(0.3, 0.6, 0, 1));
+      go(m, fd(0, 0.4, 1, 0));
+    } else m.style.visibility = 'hidden';
+  }
+  for (const k of ['.lpr', '.lpc']) {
+    const [m, n] = q1(k),
+      a = at(m),
+      b = at(n);
+    move(
+      n,
+      a,
+      b,
+      a.w / b.w,
+      k === '.lpr'
+        ? parseFloat(getComputedStyle(m).backgroundSize.split(' ')[1]) /
+            parseFloat(getComputedStyle(n).backgroundSize.split(' ')[1])
+        : a.h / b.h
+    );
+    m.style.visibility = 'hidden';
+  }
+  const [i0, i1] = q1('.lpp');
+  if (i0 && i1) {
+    const a = at(i0),
+      b = at(i1),
+      z0 = a.w / b.w;
+    i0.style.visibility = 'hidden';
+    go(i1, u => {
+      const q = mj(u),
+        z = mix(z0, 1, q),
+        cut = Math.max(0, (b.h - mix(a.h, b.h, q) / z) / 2);
+      return {
+        transform: `translate(${(a.x - b.x) * (1 - q)}px,${mix(a.y, b.y, q) - b.y - cut * z}px) scale(${z})`,
+        clipPath: `inset(${cut}px 0px round ${3 / z}px)`
+      };
+    });
+  }
+  // 文は、1行目の頭がずっと同じ場所にいるまま、行が長くなる。2行目からは、消えてから書きなおされる
+  const [t0, t1] = q1('.lpt p'),
+    fc = e => {
+      const t = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = t.nextNode()))
+        if (n.data.trim()) {
+          const i = n.data.search(/\S/),
+            r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + 1);
+          return at(r);
+        }
+    };
+  const a = fc(t0),
+    b = fc(t1);
+  if (a && b) {
+    const fs = e => parseFloat(getComputedStyle(e).fontSize),
+      k = fs(t0) / fs(t1),
+      o0 = at(t0),
+      o1 = at(t1),
+      rest = t0.cloneNode(true),
+      row = parseFloat(getComputedStyle(t0).lineHeight);
+    Object.assign(rest.style, { position: 'absolute', left: 0, top: 0, width: '100%' });
+    t0.after(rest);
+    const one = o0.h < row * 1.5 && t0.scrollHeight > o0.h + 4;
+    t0.style.clipPath = `inset(0px 0px ${Math.max(0, o0.h - row)}px 0px)`;
+    rest.style.clipPath = `inset(${row}px 0px 0px 0px)`;
+    if (one) {
+      t0.style.display = 'block';
+      t0.style.height = row + 'px';
+      let x = 0;
+      const t = document.createTreeWalker(t0, NodeFilter.SHOW_TEXT),
+        g = document.createRange();
+      let n;
+      while ((n = t.nextNode()))
+        for (let i = 0; i < n.data.length; i++) {
+          g.setStart(n, i);
+          g.setEnd(n, i + 1);
+          const z = at(g);
+          if (z.y < a.y + row / 2) x = Math.max(x, z.x + z.w);
+        }
+      rest.style.clipPath = `inset(0px 0px 0px ${Math.max(0, x - o0.x)}px)`;
+    } // 1行だけのときは「…」だけを先に消す
+
+    const tr = (o, z, s) => {
+      const x = (z === a ? a : b).x - o.x,
+        y = (z === a ? a : b).y - o.y;
+      return u => {
+        const q = mj(u),
+          e = s(q);
+        return `translate(${mix(a.x, b.x, q) - o.x - x * e}px,${mix(a.y, b.y, q) - o.y - y * e}px) scale(${e})`;
+      };
+    };
+    const m0 = tr(o0, a, q => mix(1, 1 / k, q)),
+      m1 = tr(o1, b, q => mix(k, 1, q));
+    go(t0, u => ({ transform: m0(u), opacity: 1 - seg(u, 0.84, 0.9) }));
+    go(rest, u => ({ transform: m0(u), opacity: 1 - seg(u, 0.02, 0.3) }));
+    go(t1, u => ({
+      transform: m1(u),
+      opacity: seg(u, 0.5, 0.84),
+      clipPath: `inset(0px ${(B.width - A.width) * (1 - mj(u))}px 0px 0px)`
+    }));
+  }
+  go(c.querySelector('.lpf'), fd(0, 0.28, 1, 0));
+  go(back.querySelector('.rkm'), fd(0.5, 0.9, 0, 0.93));
+  const k = document.createElement('i');
+  k.className = 'lfk';
+  el.prepend(k);
+  el.style.background = 'none';
+  go(k, fd(0, 0.6, 0, 1));
+  el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)').forEach(e => go(e, fd(0.55, 1, 0, 1)));
+  card.style.visibility = p.style.visibility = 'hidden';
+  await Promise.race([Promise.all(L.map(x => x.finished)).catch(() => {}), wait(D + 400)]);
+  L.forEach(x => {
+    try {
+      x.finish();
+    } catch (e) {}
+  });
+  card.style.visibility = '';
+  if (open) {
+    p.style.visibility = '';
+    el.style.background = '';
+  }
+  // 1px未満のずれも見えないよう、本物の紙に重ねたまま消す
+  await Promise.race([
+    w.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'both' }).finished.catch(() => {}),
+    wait(300)
+  ]);
+  if (open) {
+    L.forEach(x => x.cancel());
+    w.remove();
+    k.remove();
+  }
+}
+// リアクションを大きく見る。自分の分はここで取り消せる（2026-12-22）
+function ltView(r, del) {
+  $('#rxs')?.remove();
+  const o = document.createElement('div');
+  o.id = 'rxs';
+  o.className = 'top';
+  const my = r.user_id === me,
+    u = r.photo && src(r.photo);
+  o.innerHTML = `<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i><div class="bigc${u ? ' ph' : ''}">${u ? `<img src="${esc(u)}" alt="自撮り" draggable="false">` : `<span class="em">${RX[r.kind] || ''}</span>`}</div>${my ? '<b class="nm">あなた</b>' : `<button class="nm who">${esc(r.name)}</button>`}<span class="tm">${r.at ? esc(dt(Date.parse(r.at))) : ''}</span>${my ? '<button class="linkb" style="color:var(--red)">取り消す</button>' : ''}</div>`;
+  const close = () => bye(o);
+  layer(o, close);
+  document.body.appendChild(o);
+  o.onclick = close;
+  pull(o, '.sh', close);
+  o.querySelector('.sh').onclick = e => e.stopPropagation();
+  const w = o.querySelector('.who');
+  if (w)
+    w.onclick = () => {
+      close();
+      openPerson(r.user_id, { name: r.name, photo: r.photo_av });
+    };
+  const b = o.querySelector('.linkb');
+  if (b)
+    b.onclick = () =>
+      guardLite(async () => {
+        await del();
+        close();
+      }, b);
+}
+async function openToday() {
+  if (!approved) {
+    location.replace('#start');
+    tell('先に、合言葉でノートに参加してください');
+    return;
+  }
+  loadFx3d().catch(() => {});
+  const go = paperGo;
+  paperGo = null;
+  view = 'today';
+  // もう書いてあれば手紙の画面へ。便せんを押して来たときは待たずに出し、確かめるのは後ろで
+  const wrote = async () => {
+    try {
+      const L = (await rpc('tonight', { p_tz: myTz || null })) || [];
+      if (view !== 'today' || $('.tdw.sealing')) return true;
+      if (L.some(x => x.mine)) {
+        homeC = null;
+        location.replace('#home');
+        tell(
+          new Date().getHours() >= 20
+            ? '今日のデイリーレターは、もうひらいています'
+            : '今日のデイリーレターは書きました。20:00にひらきます'
+        );
+        return true;
+      }
+    } catch (e) {}
+    return view !== 'today';
+  };
+  if (!go && (await wrote())) return;
+  stopSubs();
+  let photo = null,
+    blob = null;
+  const dlOf = () => {
+      const n = new Date();
+      return `${n.getMonth() + 1}月${n.getDate()}日`;
+    },
+    noteOf = () =>
+      `友だち全員への手紙です。${new Date().getHours() >= 20 ? '今日はもう20時をすぎたので、封をするとすぐにひらきます。' : '20時に、いっせいにひらきます。'}`;
+  let dl = dlOf(),
+    dk = 'tdraft-' + ymd();
+  // 書いているあいだに0時や20時をまたいだら、紙の日づけ・下書き・下の一言を今に合わせる（届くのは封をした日の手紙。2026-12-24 総点検70）
+  const today = () => {
+    const c = $('#tdCard');
+    if (view !== 'today' || !c || $('.tdw.sealing')) return;
+    const k = 'tdraft-' + ymd();
+    if (k !== dk) {
+      ls.set(k, $('#tdB').value);
+      ls.set(dk, '');
+      dk = k;
+      dl = dlOf();
+      c.querySelector('.tdd').textContent = dl;
+    }
+    const p = $('.tdnote'),
+      t = noteOf();
+    if (p.dataset.t !== t) {
+      p.dataset.t = t;
+      p.textContent = t;
+      phrase(p);
+    }
+  };
+  clearInterval(window._tdI);
+  window._tdI = setInterval(() => (view === 'today' ? today() : clearInterval(window._tdI)), 2000);
+  const draw = () => {
+    const v = $('#tdB')?.value || ls.get(dk, '');
+    const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
+      LH = Math.round(LW * 1.32);
+    app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
+   <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="400" placeholder="今日あったことを、ひとこと。" aria-label="デイリーレター"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
+   <div class="tdf">${blob ? `<div class="tdph"><img src="${URL.createObjectURL(blob)}" alt=""><button class="linkbtn" id="tdR">写真を外す</button></div>` : ''}
+   <div class="tdbs">${blob ? '' : `<button class="btn sub" id="tdP">写真をつける</button>`}<button class="btn" id="tdS">封をする</button></div>
+   <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
+    const t = $('#tdB');
+    t.value = v;
+    $('#tdC').textContent = [...t.value].length + ' / 200';
+    t.oninput = () => {
+      const cp = [...t.value];
+      if (cp.length > 200) t.value = cp.slice(0, 200).join('');
+      $('#tdC').textContent = Math.min(cp.length, 200) + ' / 200';
+      ls.set(dk, t.value);
+    };
+    $('.tdf').prepend(care(t));
+    $('#tdP') &&
+      ($('#tdP').onclick = () =>
+        guardLite(async () => {
+          const f = await pickFile();
+          if (!f) return;
+          blob = await shrink(f);
+          photo = null;
+          draw();
+        }));
+    $('#tdR') &&
+      ($('#tdR').onclick = () => {
+        blob = photo = null;
+        draw();
+      }); // 送りかけた写真も忘れる（2026-12-24 総点検69）
+    $('#tdS').onclick = e =>
+      guardLite(async () => {
+        today();
+        const b = $('#tdB').value.trim();
+        if (!b) throw 'なにか書いてから封をしましょう';
+        const card = $('#tdCard');
+        if (blob && !photo) photo = await upload('daily/' + me, blob);
+        await sure(
+          'td:' + dk,
+          () => say('post_today', { p_body: b, p_photo: photo, p_tz: myTz || null }),
+          async () => ((await rpc('tonight', { p_tz: myTz || null })) || []).some(x => x.mine)
+        );
+        ls.set(dk, '');
+        homeC = null;
+        // 送っている途中で画面を離れていたら、動きは見せずに終える（2026-12-24 総点検73）
+        if (view !== 'today' || !card.isConnected) {
+          await loadDays();
+          refreshTop();
+          if (view === 'home') openHome();
+          else if (view === 'today') location.replace('#home');
+          return;
+        }
+        const kb = document.activeElement === $('#tdB');
+        $('#tdB').blur();
+        $('.tdw').classList.add('sealing');
+        await wait(kb ? 450 : 320);
+        stkWas = myDays ? streakN() : null;
+        await loadDays();
+        let moved = false;
+        const under = () => {
+          if (!moved) {
+            moved = true;
+            location.hash = 'home';
+          }
+        };
+        await sealFx(b, { card: $('#tdCard'), date: dl, under });
+        under();
+        await wait(60);
+        rollStreak();
+      }, e.currentTarget);
+  };
+  if (go) {
+    // 便せんを押して来た：同じ紙が大きくなる動きだけにして、画面全体の動きは重ねない
+    draw();
+    shown = 'today';
+    tabs('');
+    const c = $('#tdCard'),
+      L = c.getBoundingClientRect();
+    wrote();
+    await paperFly(go.l, go.r, L, true, c, go.v);
+    return;
+  }
+  if (shown === 'today') draw();
+  else swap(shown == null ? null : 'up', draw);
+  shown = 'today';
+  tabs('');
+}

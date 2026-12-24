@@ -1,0 +1,285 @@
+// どの画面でも使う道具：日付・文字・アイコンの絵・いまの状態（どの画面か、だれか）
+
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s =>
+  String(s ?? '').replace(
+    /[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
+const ls = {
+  get(k, v) {
+    try {
+      const x = localStorage.getItem('duari:' + k);
+      return x == null ? v : JSON.parse(x);
+    } catch (e) {
+      return v;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem('duari:' + k, JSON.stringify(v));
+    } catch (e) {}
+  }
+};
+const ymd = (d = new Date()) =>
+  d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const WD = '日月火水木金土';
+// 名前の1文字目。絵文字は2つ分の文字でできているので、切らずに取る（2026-12-24 総点検81）
+const ch1 = n => {
+  n = String(n || '');
+  try {
+    for (const x of new Intl.Segmenter('ja').segment(n)) return x.segment;
+  } catch (e) {}
+  return [...n][0] || '';
+};
+const jd = s => {
+  const [y, m, d] = String(s).split('-').map(Number);
+  return `${m}月${d}日（${WD[new Date(y, m - 1, d).getDay()]}）`;
+};
+const LIMIT = 400;
+let TEST = false,
+  TOFF = 0,
+  banned = new Set(),
+  amBanned = false,
+  banUntil = null;
+const _realNow = Date.now.bind(Date);
+const per = d => Math.max(2, (d && d.max) || 2);
+const dnum = ymdS => {
+  const [y, m, dd] = String(ymdS).split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, dd) / 864e5);
+};
+const startOf = (d, pages) => d.start || (pages && pages[0] && pages[0].date) || null;
+const dayOf = (d, pages, date) => {
+  const st = startOf(d, pages);
+  return st ? dnum(date) - dnum(st) + 1 : 1;
+};
+// 日記がどのページ（何日目）に入るか：書いた時刻を、いまのノートの日付の基準の日付にして決める（基準を変えたら並べ直る。2026-12-20）
+const pDay = (p, d, pages) => {
+  if (p.at && isFinite(p.at) && startOf(d, pages)) {
+    const x = dayOf(d, pages, ymdIn(baseTz(d), p.at));
+    return Math.max(1, Math.min(totalOf(d, pages), x));
+  }
+  return p.day || dayOf(d, pages, p.date);
+};
+const ymdIn = (tz, t = Date.now()) => {
+  try {
+    const pr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz || undefined,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date(t));
+    const g = k => pr.find(x => x.type === k).value;
+    return `${g('year')}-${g('month')}-${g('day')}`;
+  } catch (e) {
+    return ymd(new Date(t));
+  }
+};
+const baseTz = d => (d && d.tz) || (d && prof[(d.members || [])[0]]?.tz) || myTz;
+const baseCc = d => (d && d.cc) || (d && prof[(d.members || [])[0]]?.cc) || TZC[baseTz(d)] || '';
+const bymd = d => ymdIn(baseTz(d));
+const totalOf = (d, pages) => {
+  const st = startOf(d, pages) || bymd(d);
+  const [y, m, dd] = st.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate() - dd + 1;
+};
+const monthOf = (d, pages) => {
+  const st = startOf(d, pages) || bymd(d);
+  return +st.split('-')[1];
+};
+const TOPICS = [
+  '今日いちばん長く見ていたもの',
+  '最近ちょっと笑ったこと',
+  '子どものころ好きだった味',
+  'いま窓の外に見えるもの',
+  '最近買ってよかったもの',
+  '行ってみたい場所とその理由',
+  '今週がんばったこと',
+  '眠る前によく考えること',
+  '好きな季節の匂い',
+  '最近聴いている音楽',
+  'ひとつだけ魔法が使えたら',
+  '今日の天気と気分',
+  '最近覚えた言葉',
+  'もらってうれしかった言葉',
+  '休みの日の理想の過ごし方',
+  'いまの自分に点数をつけるなら',
+  '最近気になっているもの',
+  '昔の自分に言いたいこと',
+  '好きな道や景色',
+  '明日楽しみにしていること'
+];
+const topicFor = (code, n) => {
+  let h = 0;
+  for (const c of code + n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return TOPICS[h % TOPICS.length];
+};
+const WX = { sun: ['晴れ', '☀️'], cloud: ['くもり', '☁️'], rain: ['雨', '☔️'], snow: ['雪', '❄️'] };
+const COLORS = ['#9a4a4f', '#a07c45', '#4f7a68', '#4c6488', '#75618c', '#a0687a', '#4f7f8a', '#77736c'];
+const GCOLORS = ['#2f2f2f', '#6b5a48', '#27395c', '#8e2430', '#3f7d6e', '#8a5cb0'];
+const MODE = { pair: '2人', group: 'グループ', random: '知らない人' };
+// 通報の理由（2026-12-24 ユーザー「7つとも直す」で足した）。「命が心配」「18歳未満が心配」は、管理人へのメールが【急ぎ】になる（SQL の _report_mail と同じ言葉）
+const WHY = [
+  'いやがらせ・脅し',
+  '性的な内容',
+  '18歳未満が心配',
+  '命が心配',
+  '個人情報を聞かれた・書かれた',
+  '闇バイト・薬物などのさそい',
+  'その他'
+];
+// 通報の理由を聞いて送る。通報の入口は、どれもこれを使う
+async function askWhy(what, send, more = '') {
+  let why = '';
+  if (
+    !(await ask(`<b>${what}を通報</b>相手には伝わりません。${more}`, '通報', {
+      opts: WHY.map((w, i) => `<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),
+      check: () => {
+        const e = document.querySelector('input[name=why]:checked');
+        if (!e) {
+          tell('理由を選んでください');
+          return false;
+        }
+        why = WHY[+e.value];
+        return true;
+      }
+    }))
+  )
+    return;
+  guardLite(async () => {
+    await send(why);
+    if (why === '命が心配')
+      explain(
+        '<b>通報しました</b>いま命があぶないときは、待たずに警察（110）か救急（119）へ。日本の外では、その国の番号へ電話してください。'
+      );
+    else tell('通報しました');
+  });
+}
+// つらい気持ちが書かれたとき、止めずに、話せるところをそっと出す。端末の中だけで見て、記録もだれかに知らせることもしない
+const CARE =
+  /死にたい(?!(くらい|ぐらい|ほど))|しにたい(?!(くらい|ぐらい|ほど))|消えてしまいたい|消えたい|いなくなりたい|自殺したい|リストカット|リスカ|自分を傷つけ/;
+function care(ta) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'linkbtn care';
+  b.textContent = '話を聞いてくれるところ';
+  b.hidden = true;
+  b.onclick = () =>
+    explain(
+      '<b>話を聞いてくれるところ</b>電話は無料です。<span class="tels"><a href="tel:0120061338">#いのちSOS<i>0120-061-338</i></a><a href="tel:0120279338">よりそいホットライン<i>0120-279-338</i></a><a href="tel:0120997777">チャイルドライン（18歳まで）<i>0120-99-7777</i></a><a href="https://findahelpline.com/" target="_blank" rel="noopener">日本の外にいるとき<i>findahelpline.com</i></a></span>'
+    );
+  const f = () => {
+    b.hidden = !CARE.test(ta.value);
+  };
+  ta.addEventListener('input', f);
+  f();
+  return b;
+}
+const hue = id => {
+  let h = 0;
+  for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h;
+};
+const left = ms => {
+  const h = Math.floor(ms / 36e5),
+    m = Math.ceil((ms % 36e5) / 6e4);
+  return h ? `${h}時間${m}分` : `${m}分`;
+};
+const when = t => {
+  if (!t) return '';
+  const d = new Date(t),
+    n = new Date();
+  if (ymd(d) === ymd(n)) return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  const y = new Date(n);
+  y.setDate(n.getDate() - 1);
+  if (ymd(d) === ymd(y)) return '昨日';
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+};
+const IC = {
+  letter:
+    '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M3 7.6V18a1.6 1.6 0 0 0 1.6 1.6h14.8A1.6 1.6 0 0 0 21 18V7.6l-9 6.3z" fill="currentColor"/><path d="M3.3 5.5a1.6 1.6 0 0 1 1.3-.7h14.8a1.6 1.6 0 0 1 1.3.7L12 11.6z" fill="currentColor"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M15.2 4.3a2.6 2.6 0 0 1 3.7 0l.8.8a2.6 2.6 0 0 1 0 3.7L9.2 19.3 4 20.5l1.2-5.2z" fill="currentColor"/><path d="M13.6 5.9l4.5 4.5" stroke="#fff" stroke-width="1.6"/></svg>',
+
+  note: '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" fill="currentColor"/><path d="M5 17a3 3 0 0 1 3-3h11" stroke="var(--bg)" stroke-width="1.6" fill="none"/></svg>',
+
+  user: '<svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21a8 8 0 0 1 16 0z" fill="currentColor"/></svg>',
+  add: '<svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+
+  back: '<svg class="i" viewBox="0 0 12 20" width="12" height="20"><path d="M10.5 1.5 2 10l8.5 8.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  more: '<svg class="i" viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="7.3" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="16.7" cy="12" r="1.5" fill="currentColor"/></svg>',
+
+  close:
+    '<svg class="i" viewBox="0 0 16 16" width="16" height="16"><path d="M2 2l12 12M14 2 2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+
+  search:
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 20.5 20.5"/></svg>',
+  place:
+    '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 21.5s-7-6.2-7-11.6a7 7 0 0 1 14 0c0 5.4-7 11.6-7 11.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="9.8" r="2.6" fill="currentColor"/></svg>',
+
+  bell: '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.7h-15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  talk: '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 5h16v11.5h-8.5L7 20.2v-3.7H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  opened:
+    '<svg viewBox="0 0 24 24" width="13" height="13"><path d="M3.5 10 12 3.8l8.5 6.2v10h-17zM3.8 10.4 12 15.6l8.2-5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  rxface:
+    '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><path d="M8.3 14.2c1 1.4 2.2 2 3.7 2s2.7-.6 3.7-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="#fff" stroke-width="1.9"/></svg>',
+  env: '<svg viewBox="0 0 48 36" width="56" height="42"><rect x="2" y="2" width="44" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m3 4 21 16L45 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></svg>',
+  pin: '<svg viewBox="0 0 16 16" width="13" height="13"><path d="M5 1.5h6l-1 4 2.5 2.5h-9L6 5.5zM8 8v6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+  star: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>',
+  starOn:
+    '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.5-4.2 6.1-.8z"/></svg>',
+  chev: '<svg viewBox="0 0 8 14" width="8" height="14"><path d="m1 1 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const hideSplash = () => window.hideSplash && window.hideSplash(); // 起動画面の動きは index.html の #splash のすぐ下
+const logo = `<span class="logo"><img class="lgm" src="mark.png" alt=""><span class="lgt">Duari</span></span>`;
+
+const CFG = window.DUARI_CONFIG || {};
+const APP_URL = CFG.appUrl || location.origin + location.pathname;
+const NOSETUP = 'まだ準備ができていません（config.js に Supabase の情報が入っていません）。';
+const NOCONN = 'つながりませんでした。ひらき直してください。';
+let sb = null,
+  ready = false,
+  failMsg = '',
+  user = null,
+  me = '',
+  isOwner = false,
+  noAdminYet = false,
+  approved = false;
+let view = '',
+  unsub = [],
+  tick = null,
+  cur = {},
+  info = {},
+  prof = {},
+  blocks = [],
+  query = '';
+const myProf = () => prof[me] || {};
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent),
+  STANDALONE = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const IOS_BROWSER = IS_IOS && !STANDALONE;
+// アドレスの # から後ろを消す（履歴は増やさない）
+const dropHash = () => history.replaceState(null, '', location.pathname + location.search);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const report = n =>
+  askWhy(
+    'このページ',
+    w => rpc('report_page', { p_diary: cur.d.id, p_n: n, p_reason: w }),
+    '前後4ページずつの文も、管理人に届きます。'
+  );
+
+// 知らない人には、いつそこにいたかを細かく見せない（2026-12-24）
+const dago = t => {
+  const n = (Date.now() - t) / 864e5;
+  return n < 7 ? '1週間以内' : n < 31 ? '1か月以内' : '前';
+};
+const dday = t => {
+  if (!t) return '—';
+  const d = new Date(t);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+};
+const dt = t => {
+  if (!t) return '—';
+  const d = new Date(t);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
