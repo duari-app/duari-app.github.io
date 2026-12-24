@@ -220,7 +220,7 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 .sw button{width:34px;height:34px;border-radius:9px;border:0}
 .sw button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
 .prof{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0 16px}
-.prof .wrap{position:relative}
+.prof .wrap{position:relative}.prof .wrap .av{vertical-align:top}
 .prof .cam{position:absolute;right:0;bottom:0;width:34px;height:34px;border-radius:50%;background:var(--acc);display:grid;place-items:center;border:3px solid var(--bg)}
 .linkbtn{background:none;border:0;color:var(--acc);font-weight:600;font-size:15px;min-height:40px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:6px}
@@ -1033,7 +1033,17 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 .pgt .fr,.pgt .bk{-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .pgt .bk{left:10px;transform-origin:0 50%;transform:rotateY(180deg) translateX(-100%);background:linear-gradient(270deg,#cdbfa6,#e9dfcc 9%,#f2eadb 40%);border-radius:10px 3px 3px 10px}
 .pgt i{position:absolute;inset:0 0 0 10px;border-radius:3px 10px 10px 3px;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(40,25,10,.9),rgba(40,25,10,.25))}
-@media (prefers-reduced-motion:reduce){.bye,.ld,#full,#tzp,#pf,#rxs,#rxs .sh{animation:none!important}}
+/* 写真を丸に合わせる画面（2026-12-24）：丸の外は暗くするだけ。線は付けない */
+#crp{position:fixed;inset:0;z-index:60;overflow:hidden;background:var(--bg);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;animation:crIn .46s cubic-bezier(.32,.72,0,1)}
+@keyframes crIn{from{transform:translateY(100%)}}@keyframes crOut{to{transform:translateY(100%)}}
+#crp.bye{animation:crOut .32s cubic-bezier(.32,.72,0,1) both}#crp.ok.bye{animation:fadeOut .28s ease both}#crp.ok .crm{background:var(--bg)}
+.crs{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}.crs canvas{position:absolute;max-width:none;will-change:transform}
+.crm{position:absolute;border-radius:50%;box-shadow:0 0 0 200vmax rgba(10,9,9,.74);pointer-events:none}
+#crp #crx{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;color:#fff}#crp #crx svg{width:20px;height:20px}
+#crp p{position:absolute;left:0;right:0;bottom:calc(88px + env(safe-area-inset-bottom));margin:0;text-align:center;font-size:14px;color:#fff;pointer-events:none}
+#crp #cro{position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));width:auto;margin:0}
+.crf{position:fixed;z-index:61;border-radius:50%;transform-origin:0 0;will-change:transform;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.bye,#crp,.ld,#full,#tzp,#pf,#rxs,#rxs .sh{animation:none!important}}
 /* 手紙の紙（2026-12-23 見本）：カード・大きい紙・書く紙・封筒から出る紙を、同じクリーム色の便せんにそろえる。三つ折りの折り目つき */
 :root{--lp:#f7f0e2;--lpi:#2a2124;--lps:#7a6a5e;--lpn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .35 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 .ltpaper,.tnw,.tdcard,.pfly{background:var(--lp) var(--lpn)!important;color:var(--lpi);border-radius:6px!important}.pfly>.tdcard,.pfly>.tnw,.lfly>.ltpaper{background:none!important}
@@ -1204,7 +1214,7 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798074599"></script>
+<script src="app.js?v=1798074952"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
 </html>
