@@ -1,0 +1,1001 @@
+// 画面の部品：知らせる・たずねる小窓、下のタブ、上の帯、名前とアイコン、国と時刻
+
+// 知らせ方（2026-12-23 ユーザー決定：画面の下に浮く吹き出しは使わない）
+//  見れば分かること … 何も出さない（hush で読み上げだけ）
+//  それ以外 … tell。確認の小窓が開いていればその中、押したボタンに入る長さならボタンの字、ほかは画面の見出しの字が、しばらく入れかわる
+const plain = t =>
+  String(t)
+    .replace(/<[^>]+>/g, ' ')
+    .trim();
+const hush = t => {
+  const e = $('#live');
+  e.textContent = '';
+  setTimeout(() => {
+    e.textContent = plain(t);
+  }, 60);
+};
+let said = null,
+  actBtn = null;
+function tell(t, o = {}) {
+  t = plain(t);
+  if (!t) return;
+  hush(t);
+  const el = o.el || (actBtn && actBtn.isConnected ? actBtn : null),
+    hold = o.wait ? 0 : Math.max(2400, 1200 + 110 * t.length);
+  if ($('#dlg').classList.contains('on') && !$('#dlgSay').hidden) {
+    unsay(true);
+    const e = $('#dlgSay');
+    e.textContent = t;
+    if (!RM)
+      e.animate(
+        [
+          { opacity: 0, transform: 'translateY(-4px)' },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: 220, easing: EASE }
+      );
+    return;
+  }
+  if (said && said.at && said.at === el && inPlace(el, t)) said.t = t;
+  else {
+    unsay(true);
+    if (el && inPlace(el, t)) said = { t, at: el };
+    else {
+      said = { t };
+      headline(t, true);
+    }
+  }
+  said.wait = !!o.wait;
+  clearTimeout(tell.tm);
+  if (hold) {
+    said.end = Date.now() + hold;
+    tell.tm = setTimeout(() => unsay(), hold);
+  }
+}
+// 待っているあいだの一言は、仕事が終わったら引っこめる
+const waited = () => {
+  if (said && said.wait) unsay();
+};
+function unsay(now) {
+  if (!said) return;
+  const x = said;
+  said = null;
+  clearTimeout(tell.tm);
+  const quick = now || RM;
+  if (x.at) {
+    backPlace(x.at, quick);
+    return;
+  }
+  const e = x.line,
+    hs = x.hid;
+  if (!e) return;
+  if (quick || !e.isConnected) {
+    e.remove();
+    hs.forEach(h => h.getAnimations().forEach(a => a.id === 'say' && a.cancel()));
+    return;
+  }
+  e.animate(
+    [
+      { opacity: 1, transform: 'none' },
+      { opacity: 0, transform: 'translateY(6px)' }
+    ],
+    { duration: 150, easing: 'ease-in', fill: 'forwards' }
+  ).finished.then(
+    () => e.remove(),
+    () => {}
+  );
+  hs.forEach(h =>
+    h
+      .getAnimations()
+      .filter(a => a.id === 'say')
+      .forEach(a => {
+        a.cancel();
+        h.animate(
+          [
+            { opacity: 0, transform: 'translateY(-6px)' },
+            { opacity: 1, transform: 'none' }
+          ],
+          { duration: 280, delay: 140, easing: EASE, fill: 'backwards' }
+        );
+      })
+  );
+}
+// 押したものの字を、その場で入れかえる。入りきらない・画面の外なら false
+function inPlace(el, t) {
+  const q = el.getBoundingClientRect();
+  if (
+    !q.width ||
+    q.top < 0 ||
+    q.bottom > (window.visualViewport?.height || innerHeight) ||
+    el.classList.contains('nud')
+  )
+    return false;
+  if (!el.matches('.btn,.suid,.swt')) return false;
+  let a = el._swa,
+    b;
+  const had = !!a;
+  if (!had) {
+    a = document.createElement('span');
+    a.className = 'swa';
+    a.append(...el.childNodes);
+    b = document.createElement('span');
+    b.className = 'swb nobx';
+    b.append(document.createElement('span'));
+    el.append(a, b);
+    el.classList.add('swp');
+    el._swa = a;
+    el._swb = b;
+  }
+  b = el._swb;
+  const c = b.firstChild,
+    was = c.textContent;
+  c.textContent = t;
+  b.getAnimations().forEach(x => x.cancel());
+  if (
+    c.offsetWidth >
+    Math.max(
+      el.clientWidth - (el.matches('.btn') ? 20 : 0),
+      el.matches('.swt')
+        ? (el.closest('.cap,.pa') || el.parentNode).getBoundingClientRect().right - q.left
+        : el.matches('.suid')
+          ? 200
+          : 0
+    )
+  ) {
+    if (had) c.textContent = was;
+    else unwrap(el);
+    return false;
+  }
+  if (!RM) {
+    if (!had)
+      a.animate(
+        [
+          { opacity: 1, transform: 'none' },
+          { opacity: 0, transform: 'translateY(-7px)' }
+        ],
+        { duration: 150, easing: 'ease-in' }
+      );
+    b.animate(
+      [
+        { opacity: 0, transform: 'translateY(7px)' },
+        { opacity: 1, transform: 'none' }
+      ],
+      { duration: 280, delay: had ? 0 : 140, easing: EASE, fill: 'backwards' }
+    );
+  }
+  return true;
+}
+function unwrap(el) {
+  const a = el._swa;
+  if (!a) return;
+  el._swa = null;
+  if (a.isConnected) a.replaceWith(...a.childNodes);
+  el._swb.remove();
+  el.classList.remove('swp');
+}
+function backPlace(el, quick) {
+  const a = el._swa,
+    b = el._swb;
+  if (!a) return;
+  if (quick || !el.isConnected) {
+    unwrap(el);
+    return;
+  }
+  b.animate(
+    [
+      { opacity: 1, transform: 'none' },
+      { opacity: 0, transform: 'translateY(7px)' }
+    ],
+    { duration: 150, easing: 'ease-in', fill: 'forwards' }
+  );
+  a.animate(
+    [
+      { opacity: 0, transform: 'translateY(-7px)' },
+      { opacity: 1, transform: 'none' }
+    ],
+    { duration: 280, delay: 140, easing: EASE, fill: 'both' }
+  ).finished.then(
+    () => {
+      if (el._swa === a) unwrap(el);
+    },
+    () => {}
+  );
+}
+// 見出しの字を入れかえる。プロフィールは名前の所、見出しのない画面はいちばん上の余白に、字だけ出す
+function headline(t, anim) {
+  const e = document.createElement('div');
+  e.className = 'sayl nobx';
+  const me1 = view === 'me' && $('.shero .snm'),
+    g = $('#gate .gl') || me1;
+  const top = n => {
+    const q = n.getBoundingClientRect(),
+      c = q.width && document.elementFromPoint(innerWidth / 2, q.top + q.height / 2);
+    return c && n.contains(c);
+  };
+  const nav =
+    !g &&
+    [...document.querySelectorAll('.nav')]
+      .filter(n => !n.closest('.gho'))
+      .reverse()
+      .find(top);
+  let h = null;
+  const s = document.createElement('span');
+  s.textContent = t;
+  e.append(s);
+  if (g) {
+    h = g;
+    e.classList.add('g');
+    g.parentNode.insertBefore(e, g);
+    e.style.top = g.offsetTop + 'px';
+    const u = me1 === g && $('#myId'),
+      z = u && u.offsetHeight ? u : g;
+    e.style.minHeight = z.offsetTop + z.offsetHeight - g.offsetTop + 'px';
+    if (z !== g) h = [g, z];
+  } else if (nav) {
+    h = nav.querySelector('.t') || nav.querySelector('.logo');
+    const r = nav.getBoundingClientRect(),
+      q = h && h.getBoundingClientRect();
+    if (h && h.matches('.logo')) {
+      const z = nav.querySelector('.bell');
+      e.classList.add('l');
+      e.style.left = q.left - r.left + 'px';
+      e.style.right = r.right - (z ? z.getBoundingClientRect().left : r.right - 16) + 'px';
+    } else if (h) {
+      e.style.left = q.left - r.left + 'px';
+      e.style.right = r.right - q.right + 'px';
+    }
+    nav.append(e);
+  } else {
+    e.classList.add('free');
+    document.body.append(e);
+  }
+  said.line = e;
+  said.hid = h = h ? [].concat(h) : [];
+  said.nav = nav || g || null;
+  h.forEach(n => {
+    const a = n.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'translateY(-6px)' }
+      ],
+      { duration: anim && !RM ? 150 : 1, easing: 'ease-in', fill: 'forwards' }
+    );
+    a.id = 'say';
+  });
+  if (anim && !RM)
+    s.animate(
+      [
+        { opacity: 0, transform: 'translateY(6px)' },
+        { opacity: 1, transform: 'none' }
+      ],
+      { duration: 280, delay: 140, easing: EASE, fill: 'backwards' }
+    );
+}
+// 知らせている途中で画面が描き直されたら、新しい見出しに引きつぐ
+new MutationObserver(() => {
+  const x = said;
+  if (
+    !x ||
+    x.wait ||
+    (x.at
+      ? app.contains(x.at) || !x.at.closest || (x.at.isConnected && !x.at.closest('.gho'))
+      : !x.nav || (x.nav.isConnected && !x.nav.closest('.gho')))
+  )
+    return;
+  if (x.at) unwrap(x.at);
+  else x.line.remove();
+  said = { t: x.t, end: x.end };
+  headline(x.t, false);
+}).observe($('#app'), { childList: true });
+function ask(html, yes = 'はい', o = {}) {
+  return new Promise(r => {
+    $('#dlgMsg').innerHTML = html;
+    $('#dlgOpts').innerHTML = o.opts || '';
+    $('#dlgYes').textContent = yes;
+    $('#dlgYes').className = o.red ? 'red' : '';
+    $('#dlgNo').hidden = !!o.single;
+    $('#dlgNo').textContent = o.no || 'やめる';
+    $('#dlgSay').hidden = !o.check;
+    $('#dlgSay').textContent = o.say || '';
+    $('#dlg').classList.add('on');
+    $('#dlgYes').focus();
+    layer(
+      $('#dlg'),
+      () => done(o.single ? true : false),
+      () => $('#dlg').classList.contains('on')
+    );
+    const done = v => {
+      $('#dlg').classList.remove('on');
+      r(v);
+    };
+    $('#dlgYes').onclick = () => {
+      if (o.check && !o.check()) return;
+      done(true);
+    };
+    $('#dlgNo').onclick = () => done(false);
+  });
+}
+const explain = html => ask(html, 'わかった', { single: true });
+function sheet(items) {
+  $('#sheetBox').innerHTML =
+    `<div class="grp">${items.map((x, i) => (x.html ? `<div class="shd">${x.html}</div>` : x.hint ? `<div class="hint">${esc(x.hint)}</div>` : `<button data-i="${i}" class="${x.red ? 'red' : ''}">${esc(x.label)}</button>`)).join('')}</div><button id="shNo">とじる</button>`;
+  $('#sheet').classList.add('on');
+  const close = () => $('#sheet').classList.remove('on');
+  layer($('#sheet'), close, () => $('#sheet').classList.contains('on'));
+  $('#shNo').onclick = close;
+  $('#sheet').onclick = e => {
+    if (e.target.id === 'sheet') close();
+  };
+  $('#sheetBox')
+    .querySelectorAll('[data-i]')
+    .forEach(
+      b =>
+        (b.onclick = () => {
+          close();
+          items[+b.dataset.i].go();
+        })
+    );
+}
+// 重ねて開く画面（2026-12-21）：iPhoneの「左端から右へスワイプ」（戻る）で、アプリ全体を戻さずにその画面だけを閉じる。
+// 開くときに同じURLの履歴を1つ足し、戻る操作が来たら画面を閉じる。ボタンなどで閉じたときは、足した履歴を戻しておく。
+const LAYERS = [];
+let layerSelfBack = 0,
+  layerSeq = 0;
+// 下からのメニュー（#sheet）と確認の小窓（#dlg）は、消さずに .on を付け外しする画面なので、on() で開いているかを見る（2026-12-21）
+function layer(el, close, on) {
+  if (!on)
+    on = () => {
+      if (el._bye) return false;
+      if (el.isConnected) return (el._in = true);
+      return !el._in;
+    };
+  const old = el.id && LAYERS.find(x => x.el.id === el.id);
+  if (old) {
+    old.el = el;
+    old.close = close;
+    old.on = on;
+    return;
+  }
+  const id = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    seq = ++layerSeq;
+  LAYERS.push({ id, seq, el, close, on });
+  if (on && !el._lo) {
+    el._lo = 1;
+    new MutationObserver(layerGone).observe(el, { attributes: true, attributeFilter: ['class'] });
+  }
+  try {
+    history.pushState({ layer: id, seq }, '', location.href);
+  } catch (e) {}
+}
+function layerGone() {
+  for (let i = LAYERS.length - 1; i >= 0; i--) {
+    const L = LAYERS[i];
+    if (L.on ? L.on() : L.el.isConnected) continue;
+    LAYERS.splice(i, 1);
+    if (history.state && history.state.layer === L.id) {
+      layerSelfBack++;
+      history.back();
+    }
+  }
+}
+new MutationObserver(layerGone).observe(document.body, { childList: true });
+window.addEventListener('popstate', e => {
+  if (layerSelfBack) {
+    layerSelfBack--;
+    return;
+  }
+  const st = e.state || {},
+    seq = st.seq || 0;
+  for (let i = LAYERS.length - 1; i >= 0; i--) {
+    const L = LAYERS[i];
+    if (L.seq <= seq) continue;
+    LAYERS.splice(i, 1);
+    if (L.on ? L.on() : L.el.isConnected) L.close();
+  }
+  // 閉じたあとに残った古い履歴（もう開いていない画面のもの）に戻ったときは、もう1つ戻して空振りをなくす
+  if (st.layer && !LAYERS.some(L => L.id === st.layer)) {
+    layerSelfBack++;
+    history.back();
+  }
+});
+function stopSubs() {
+  clearTimeout(tick);
+  if (typeof lmap !== 'undefined' && lmap) {
+    const m = lmap;
+    lmap = null;
+    clus = null;
+    setTimeout(() => {
+      try {
+        m.remove();
+      } catch (e) {}
+    }, 950);
+  }
+  unsub.forEach(f => {
+    try {
+      f();
+    } catch (e) {}
+  });
+  unsub = [];
+}
+// 1つ目のタブは「手紙」（旧ホーム）。真ん中の「書く」はなくし、手紙は手紙の画面の自分の便せんから書く（2026-12-23 ユーザー決定）。行き先の名前は #home のまま
+const TN = '手紙';
+function tabs(on) {
+  const t = [
+    ['home', TN, IC.letter],
+    ['shelf', 'ノート', IC.note],
+    [
+      'places',
+      'みんなの日記',
+      '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>'
+    ],
+    ['me', 'プロフィール', IC.user]
+  ];
+  const turn = Object.values(info).some(i => i && i.go && !i.d.place),
+    pturn = Object.values(info).some(i => i && i.go && i.d.place);
+  const bar = $('#tabbar'),
+    dot = k => (k === 'shelf' && turn && on !== 'shelf') || (k === 'places' && pturn && on !== 'places');
+  bar.classList.toggle('off', !on);
+  if (bar.children.length) {
+    [...bar.children].forEach((e, i) => {
+      const k = t[i][0],
+        h = e.querySelector('.bd');
+      if (on) {
+        e.classList.toggle('on', k === on);
+        if (k === on) e.setAttribute('aria-current', 'page');
+        else e.removeAttribute('aria-current');
+      }
+      if (dot(k)) {
+        if (!h) e.insertAdjacentHTML('beforeend', '<span class="bd"></span>');
+      } else h && h.remove();
+    });
+    return;
+  }
+  bar.innerHTML = t
+    .map(
+      ([k, l, ic]) =>
+        `<a href="#${k}" class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''}>${ic}${l}${dot(k) ? '<span class="bd"></span>' : ''}</a>`
+    )
+    .join('');
+}
+/* 上の帯：ロゴ・ベル・日数 */
+let myDays = null;
+async function loadDays() {
+  if (!me) return;
+  try {
+    const r = await rpcAll('my_days', { p_tz: myTz || null });
+    myDays = new Set(r.map(x => (typeof x === 'string' ? x : x.my_days)));
+  } catch (e) {}
+}
+function ymdOf(d) {
+  const t = new Date(d);
+  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+}
+function streakN() {
+  if (!myDays) return 0;
+  let d = new Date(),
+    n = 0;
+  if (!myDays.has(ymdOf(d))) d.setDate(d.getDate() - 1);
+  while (myDays.has(ymdOf(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+// 手紙を届けたら、右上の「連続○日目」の数字がくるっと1つ進む
+let stkWas = null;
+function rollStreak() {
+  const e = $('#stkN'),
+    a = stkWas,
+    b = streakN();
+  stkWas = null;
+  if (!e) return;
+  if (!myDays) {
+    e.textContent = stkT();
+    return;
+  }
+  hush('連続' + b + '日目');
+  if (a == null || a === b || RM) {
+    e.textContent = b;
+    return;
+  }
+  const lab = e.previousElementSibling,
+    x0 = lab.getBoundingClientRect().left,
+    B = String(b),
+    A = String(a).padStart(B.length, ' ').slice(-B.length);
+  e.innerHTML = [...B]
+    .map((c, i) =>
+      c === A[i] ? `<span>${c}</span>` : `<span class="rl"><i>${c}</i><i aria-hidden="true">${A[i].trim()}</i></span>`
+    )
+    .join('');
+  const T = { duration: 760, delay: 260, easing: 'cubic-bezier(.5,0,.15,1)', fill: 'both' };
+  const dx = x0 - lab.getBoundingClientRect().left;
+  if (dx) lab.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], T);
+  const an = [...e.querySelectorAll('.rl')].flatMap(r => [
+    r.children[0].animate([{ transform: 'translateY(110%)' }, { transform: 'none' }], T),
+    r.children[1].animate([{ transform: 'none' }, { transform: 'translateY(-110%)' }], T)
+  ]);
+  Promise.all(an.map(x => x.finished)).then(
+    () => {
+      e.querySelectorAll('.rl').forEach(r => {
+        const c = document.createElement('span');
+        c.className = 'rd';
+        c.textContent = r.firstChild.textContent;
+        r.replaceWith(c);
+      });
+    },
+    () => {}
+  );
+}
+function topNav() {
+  const bd = asksN || frN || unseenNews().length;
+  return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd ? '<span class="bd"></span>' : ''}</a><span class="stk" aria-label="つづけた日数"><small>連続</small><b id="stkN">${stkWas ?? stkT()}</b><small>日目</small></span></div>`;
+}
+const stkT = () => (myDays ? streakN() : '–'); // 読めていないときに「0」とは言わない
+function refreshTop() {
+  const e = $('#stkN');
+  if (e && stkWas == null) e.textContent = stkT();
+}
+
+/* ---------- 名前とアイコン ---------- */
+let ADMINS = new Set();
+const admB = id =>
+  ADMINS.has(id)
+    ? '<svg class="admb" viewBox="0 0 24 24" role="img" aria-label="管理人"><title>管理人</title><path d="m12 2 8.5 3.4v6.3c0 5.1-3.6 9.2-8.5 10.6-4.9-1.4-8.5-5.5-8.5-10.6V5.4z" fill="var(--wine)"/><path d="m8.2 12.2 2.6 2.6 5-5.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '';
+function nameOf(id, d) {
+  return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : 'だれか');
+}
+function av(id, d, size = '') {
+  const n = nameOf(id, d);
+  const p = prof[id]?.photo;
+  const hidePhoto = d?.mode === 'random' && id !== me;
+  if (p && !hidePhoto && src(p)) return `<img class="av ${size}" src="${esc(src(p))}" alt="${esc(n)}">`;
+  return `<span class="av ${size}" style="--c:${COLORS[hue(id) % COLORS.length]}" aria-label="${esc(n)}">${esc(ch1(n))}</span>`;
+}
+function gIcon(d, size = '') {
+  const n = d.gname || 'グループ';
+  const c = /^#[0-9a-fA-F]{6}$/.test(d.gcolor || '') ? d.gcolor : GCOLORS[0];
+  const u = d.id && gPh[d.id];
+  if (d.id) setTimeout(() => loadGPhoto(d), 0);
+  return `<span class="av gi ${size}${u ? ' ph' : ''}" style="--c:${c}" aria-label="${esc(n)}" data-gid="${esc(d.id || '')}">${u ? `<img src="${esc(u)}" alt="">` : esc(ch1(n))}</span>`;
+}
+// グループの写真（2026-12-20）：メンバーだけが見られる pages/{ノート}/{メンバー}/ に gicon-{時刻}.jpg を置き、いちばん新しいものを使う。gicon-off-{時刻}.png は「写真なし」の印
+const gPh = {},
+  gPhAsk = {};
+async function loadGPhoto(d, force) {
+  if (!d || !d.id || d.mode !== 'group' || (gPhAsk[d.id] && !force)) return;
+  gPhAsk[d.id] = 1;
+  // 次の月のノートにまだ写真がなければ、前の月のノートの写真を使う（2026-12-24 総点検108）。写真を決めた人がぬけても残す（総点検113）
+  const find = async id => {
+    const o = id === d.id ? d : Object.values(info).find(i => i.d.id === id)?.d || d;
+    const L = await Promise.all(
+      [...new Set([...(d.members || []), ...(o.members || []), ...(o.left || []).map(x => x.id)])]
+        .map(u =>
+          sb.storage
+            .from('photos')
+            .list(`pages/${id}/${u}`, { search: 'gicon-', limit: 100 })
+            .then(r => {
+              if (r.error) throw r.error;
+              return (r.data || []).filter(f => /^gicon-/.test(f.name)).map(f => `pages/${id}/${u}/${f.name}`);
+            })
+        )
+        .concat(
+          sb.rpc('photo_gicons', { p_diary: id }).then(r => {
+            if (r.error && r.error.code !== 'PGRST202') throw r.error;
+            return r.data || [];
+          })
+        )
+    );
+    return L.flat()
+      .map(path => {
+        const n = path.split('/').pop();
+        return { path, t: +((n.match(/^gicon-(?:off-)?(\d+)/) || [])[1] || 0), off: /^gicon-off-/.test(n) };
+      })
+      .sort((x, y) => y.t - x.t)[0];
+  };
+  try {
+    let top = null;
+    for (let id = d.id, p = d.prevId, k = 0; id && k < 24 && !(top = await find(id)); k++) {
+      id = p;
+      p = Object.values(info).find(i => i.d.id === id)?.d.prevId;
+    }
+    if (!top || top.off) gPh[d.id] = null;
+    else {
+      await sign([top.path]);
+      gPh[d.id] = src(top.path) || null;
+      if (!gPh[d.id]) gPhAsk[d.id] = 0;
+    }
+    document.querySelectorAll(`[data-gid="${d.id}"]`).forEach(x => {
+      const u = gPh[d.id];
+      if (u) {
+        x.innerHTML = `<img src="${esc(u)}" alt="">`;
+        x.classList.add('ph');
+      } else {
+        x.textContent = ch1(d.gname || 'グループ');
+        x.classList.remove('ph');
+      }
+    });
+  } catch (e) {
+    gPhAsk[d.id] = 0;
+    console.warn(e);
+  }
+}
+async function loadProfiles(ids, force) {
+  const need = [...new Set(ids)].filter(id => id && (force || !(id in prof)));
+  if (!need.length) return true;
+  need.forEach(id => {
+    if (!(id in prof)) prof[id] = null;
+  });
+  try {
+    const rows = await rpc('get_profiles', { p_ids: need });
+    (rows || []).forEach(r => (prof[r.id] = { name: r.name, photo: r.photo, tz: r.tz, cc: r.cc }));
+    await sign((rows || []).map(r => r.photo));
+    return true;
+  } catch (e) {
+    need.forEach(id => {
+      if (prof[id] === null) delete prof[id];
+    });
+    return false;
+  }
+}
+
+/* ---------- 時差・国旗 ---------- */
+const TZC = {
+  'Asia/Tokyo': 'JP',
+  'Asia/Seoul': 'KR',
+  'Asia/Shanghai': 'CN',
+  'Asia/Hong_Kong': 'HK',
+  'Asia/Taipei': 'TW',
+  'Asia/Singapore': 'SG',
+  'Asia/Bangkok': 'TH',
+  'Asia/Manila': 'PH',
+  'Asia/Jakarta': 'ID',
+  'Asia/Ho_Chi_Minh': 'VN',
+  'Asia/Saigon': 'VN',
+  'Asia/Kuala_Lumpur': 'MY',
+  'Asia/Kolkata': 'IN',
+  'Asia/Calcutta': 'IN',
+  'Asia/Dubai': 'AE',
+  'Australia/Sydney': 'AU',
+  'Australia/Melbourne': 'AU',
+  'Australia/Brisbane': 'AU',
+  'Australia/Perth': 'AU',
+  'Australia/Adelaide': 'AU',
+  'Pacific/Auckland': 'NZ',
+  'Pacific/Honolulu': 'US',
+  'Europe/London': 'GB',
+  'Europe/Dublin': 'IE',
+  'Europe/Paris': 'FR',
+  'Europe/Berlin': 'DE',
+  'Europe/Madrid': 'ES',
+  'Europe/Rome': 'IT',
+  'Europe/Amsterdam': 'NL',
+  'Europe/Brussels': 'BE',
+  'Europe/Zurich': 'CH',
+  'Europe/Vienna': 'AT',
+  'Europe/Stockholm': 'SE',
+  'Europe/Oslo': 'NO',
+  'Europe/Copenhagen': 'DK',
+  'Europe/Helsinki': 'FI',
+  'Europe/Warsaw': 'PL',
+  'Europe/Prague': 'CZ',
+  'Europe/Lisbon': 'PT',
+  'Europe/Athens': 'GR',
+  'Europe/Istanbul': 'TR',
+  'Europe/Moscow': 'RU',
+  'America/New_York': 'US',
+  'America/Chicago': 'US',
+  'America/Denver': 'US',
+  'America/Phoenix': 'US',
+  'America/Los_Angeles': 'US',
+  'America/Anchorage': 'US',
+  'America/Detroit': 'US',
+  'America/Boise': 'US',
+  'America/Toronto': 'CA',
+  'America/Vancouver': 'CA',
+  'America/Edmonton': 'CA',
+  'America/Winnipeg': 'CA',
+  'America/Halifax': 'CA',
+  'America/St_Johns': 'CA',
+  'America/Regina': 'CA',
+  'America/Cambridge_Bay': 'CA',
+  'America/Yellowknife': 'CA',
+  'America/Whitehorse': 'CA',
+  'America/Iqaluit': 'CA',
+  'America/Mexico_City': 'MX',
+  'America/Sao_Paulo': 'BR',
+  'America/Argentina/Buenos_Aires': 'AR',
+  'America/Santiago': 'CL',
+  'America/Lima': 'PE',
+  'America/Bogota': 'CO',
+  'Africa/Cairo': 'EG',
+  'Africa/Johannesburg': 'ZA',
+  'Africa/Lagos': 'NG',
+  'Africa/Nairobi': 'KE'
+};
+const tzNow = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch (e) {
+    return '';
+  }
+};
+const ccNow = tz =>
+  /^(UTC|Etc\/|GMT)/.test(tz || '')
+    ? ''
+    : TZC[tz] || ((navigator.language || '').split('-')[1] || '').toUpperCase().slice(0, 2) || '';
+let myTz = tzNow(),
+  myCc = ccNow(myTz);
+// ひらいたまま国を移ったときも、戻ってきたら今の国の時刻に合わせる（2026-12-24 総点検78）
+async function syncTz() {
+  const t = tzNow();
+  if (t && t !== myTz) {
+    myTz = t;
+    myCc = ccNow(t);
+    homeC = null;
+  }
+  const p = myProf();
+  if (!p.name || (p.tz === (myTz || null) && p.cc === (myCc || null))) return;
+  try {
+    await rpc('touch_profile', { p_tz: myTz || null, p_cc: myCc || null });
+    prof[me] = { ...prof[me], tz: myTz || null, cc: myCc || null };
+  } catch (e) {}
+}
+const flag = cc =>
+  /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(c => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
+const tzTime = (t, tz, withDate) => {
+  try {
+    const o = { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz || undefined };
+    if (withDate) {
+      o.month = 'numeric';
+      o.day = 'numeric';
+    }
+    const parts = new Intl.DateTimeFormat('en-US', o).formatToParts(new Date(t));
+    const g = k => parts.find(x => x.type === k)?.value || '';
+    const hm = `${g('hour') === '24' ? '00' : g('hour')}:${g('minute')}`;
+    return withDate ? `${g('month')}/${g('day')} ${hm}` : hm;
+  } catch (e) {
+    return '';
+  }
+};
+
+/* ---------- ボタンの仕事をする ---------- */
+function notReady() {
+  explain(failMsg ? esc(failMsg) : 'まだ準備中です。少し待ってからもう一度押してください。');
+}
+// 押したボタンの仕事をする。終わるまでボタンを止め、だめなら理由を出す
+async function run(fn, btn) {
+  if (btn) btn.disabled = true;
+  actBtn = btn || null;
+  try {
+    await fn();
+  } catch (e) {
+    console.error(e);
+    tell(errText(e), { el: btn });
+  }
+  waited();
+  if (actBtn === btn) actBtn = null;
+  if (btn) btn.disabled = false;
+}
+const errText = (e, other = NETERR) => (typeof e === 'string' ? e : other);
+async function guard(fn, btn) {
+  if (!ready || !me) {
+    notReady();
+    return;
+  }
+  if (amBanned && !isOwner) {
+    explain(
+      `管理人によって利用が止められています（${banUntil ? dt(banUntil) + ' まで' : '期限なし'}）。いまは日記を書けません。`
+    );
+    return;
+  }
+  if (!myProf().name) {
+    location.hash = 'me';
+    return;
+  }
+  return run(fn, btn);
+}
+const stopped = () => {
+  if (!amBanned || isOwner) return false;
+  explain(
+    `管理人によって利用が止められています（${banUntil ? dt(banUntil) + ' まで' : '期限なし'}）。いまは書けません。`
+  );
+  return true;
+};
+async function guardLite(fn, btn) {
+  if (!ready || !me) {
+    notReady();
+    return;
+  }
+  return run(fn, btn);
+}
+// 日付の基準にできる国と都市（2026-12-20：メンバーに関係なく、いろいろな国から選べるように）
+const TZL = [
+  ['日本', 'JP', 'Asia/Tokyo'],
+  ['韓国', 'KR', 'Asia/Seoul'],
+  ['中国', 'CN', 'Asia/Shanghai'],
+  ['台湾', 'TW', 'Asia/Taipei'],
+  ['香港', 'HK', 'Asia/Hong_Kong'],
+  ['モンゴル', 'MN', 'Asia/Ulaanbaatar'],
+  ['フィリピン', 'PH', 'Asia/Manila'],
+  ['ベトナム', 'VN', 'Asia/Ho_Chi_Minh'],
+  ['タイ', 'TH', 'Asia/Bangkok'],
+  ['カンボジア', 'KH', 'Asia/Phnom_Penh'],
+  ['マレーシア', 'MY', 'Asia/Kuala_Lumpur'],
+  ['シンガポール', 'SG', 'Asia/Singapore'],
+  ['インドネシア（ジャカルタ）', 'ID', 'Asia/Jakarta'],
+  ['インドネシア（バリ）', 'ID', 'Asia/Makassar'],
+  ['インド', 'IN', 'Asia/Kolkata'],
+  ['ネパール', 'NP', 'Asia/Kathmandu'],
+  ['スリランカ', 'LK', 'Asia/Colombo'],
+  ['バングラデシュ', 'BD', 'Asia/Dhaka'],
+  ['パキスタン', 'PK', 'Asia/Karachi'],
+  ['アラブ首長国連邦（ドバイ）', 'AE', 'Asia/Dubai'],
+  ['サウジアラビア', 'SA', 'Asia/Riyadh'],
+  ['カタール', 'QA', 'Asia/Qatar'],
+  ['イスラエル', 'IL', 'Asia/Jerusalem'],
+  ['トルコ', 'TR', 'Europe/Istanbul'],
+  ['エジプト', 'EG', 'Africa/Cairo'],
+  ['モロッコ', 'MA', 'Africa/Casablanca'],
+  ['ケニア', 'KE', 'Africa/Nairobi'],
+  ['ナイジェリア', 'NG', 'Africa/Lagos'],
+  ['南アフリカ', 'ZA', 'Africa/Johannesburg'],
+  ['イギリス', 'GB', 'Europe/London'],
+  ['アイルランド', 'IE', 'Europe/Dublin'],
+  ['フランス', 'FR', 'Europe/Paris'],
+  ['ドイツ', 'DE', 'Europe/Berlin'],
+  ['イタリア', 'IT', 'Europe/Rome'],
+  ['スペイン', 'ES', 'Europe/Madrid'],
+  ['ポルトガル', 'PT', 'Europe/Lisbon'],
+  ['オランダ', 'NL', 'Europe/Amsterdam'],
+  ['ベルギー', 'BE', 'Europe/Brussels'],
+  ['スイス', 'CH', 'Europe/Zurich'],
+  ['オーストリア', 'AT', 'Europe/Vienna'],
+  ['デンマーク', 'DK', 'Europe/Copenhagen'],
+  ['スウェーデン', 'SE', 'Europe/Stockholm'],
+  ['ノルウェー', 'NO', 'Europe/Oslo'],
+  ['フィンランド', 'FI', 'Europe/Helsinki'],
+  ['アイスランド', 'IS', 'Atlantic/Reykjavik'],
+  ['ポーランド', 'PL', 'Europe/Warsaw'],
+  ['チェコ', 'CZ', 'Europe/Prague'],
+  ['ハンガリー', 'HU', 'Europe/Budapest'],
+  ['ギリシャ', 'GR', 'Europe/Athens'],
+  ['ウクライナ', 'UA', 'Europe/Kiev'],
+  ['ロシア（モスクワ）', 'RU', 'Europe/Moscow'],
+  ['アメリカ（ニューヨーク）', 'US', 'America/New_York'],
+  ['アメリカ（シカゴ）', 'US', 'America/Chicago'],
+  ['アメリカ（デンバー）', 'US', 'America/Denver'],
+  ['アメリカ（ロサンゼルス）', 'US', 'America/Los_Angeles'],
+  ['アメリカ（アラスカ）', 'US', 'America/Anchorage'],
+  ['アメリカ（ハワイ）', 'US', 'Pacific/Honolulu'],
+  ['カナダ（トロント）', 'CA', 'America/Toronto'],
+  ['カナダ（バンクーバー）', 'CA', 'America/Vancouver'],
+  ['カナダ（カルガリー）', 'CA', 'America/Edmonton'],
+  ['カナダ（レジャイナ）', 'CA', 'America/Regina'],
+  ['カナダ（ウィニペグ）', 'CA', 'America/Winnipeg'],
+  ['カナダ（ハリファックス）', 'CA', 'America/Halifax'],
+  ['メキシコ', 'MX', 'America/Mexico_City'],
+  ['ブラジル（サンパウロ）', 'BR', 'America/Sao_Paulo'],
+  ['アルゼンチン', 'AR', 'America/Argentina/Buenos_Aires'],
+  ['チリ', 'CL', 'America/Santiago'],
+  ['ペルー', 'PE', 'America/Lima'],
+  ['コロンビア', 'CO', 'America/Bogota'],
+  ['オーストラリア（シドニー）', 'AU', 'Australia/Sydney'],
+  ['オーストラリア（メルボルン）', 'AU', 'Australia/Melbourne'],
+  ['オーストラリア（ブリスベン）', 'AU', 'Australia/Brisbane'],
+  ['オーストラリア（アデレード）', 'AU', 'Australia/Adelaide'],
+  ['オーストラリア（パース）', 'AU', 'Australia/Perth'],
+  ['ニュージーランド', 'NZ', 'Pacific/Auckland'],
+  ['グアム', 'GU', 'Pacific/Guam'],
+  ['フィジー', 'FJ', 'Pacific/Fiji']
+];
+const tzName = tz => {
+  const l = TZL.find(x => x[2] === tz);
+  if (l) return l[0];
+  const c = TZC[tz];
+  const n = {
+    JP: '日本',
+    KR: '韓国',
+    CN: '中国',
+    TW: '台湾',
+    HK: '香港',
+    US: 'アメリカ',
+    CA: 'カナダ',
+    GB: 'イギリス',
+    FR: 'フランス',
+    DE: 'ドイツ',
+    AU: 'オーストラリア',
+    NZ: 'ニュージーランド',
+    SG: 'シンガポール',
+    TH: 'タイ',
+    PH: 'フィリピン',
+    VN: 'ベトナム',
+    ID: 'インドネシア',
+    MY: 'マレーシア',
+    IN: 'インド',
+    BR: 'ブラジル',
+    MX: 'メキシコ',
+    IT: 'イタリア',
+    ES: 'スペイン'
+  }[c];
+  const city = String(tz || '')
+    .split('/')
+    .pop()
+    .replace(/_/g, ' ');
+  return n ? `${n}（${city}）` : city || 'この端末';
+};
+const tzOff = tz => {
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' })
+      .formatToParts(new Date())
+      .find(x => x.type === 'timeZoneName')
+      .value.replace('GMT', 'UTC');
+  } catch (e) {
+    return '';
+  }
+};
+function tzPicker() {
+  const { d } = cur;
+  const now = baseTz(d);
+  $('#tzp')?.remove();
+  const ok = tz => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+  const top = [];
+  const seen = new Set();
+  const add = (tz, cc, who) => {
+    if (!tz || seen.has(tz) || !ok(tz)) return;
+    seen.add(tz);
+    top.push({ tz, cc: cc || TZL.find(x => x[2] === tz)?.[1] || TZC[tz] || '', name: tzName(tz), who });
+  };
+  (d.members || []).forEach(id => add(prof[id]?.tz, prof[id]?.cc, id === me ? 'あなた' : nameOf(id, d) + ' さん'));
+  add(myTz, myCc, 'この端末');
+  const all = TZL.filter(x => ok(x[2])).map(([name, cc, tz]) => ({ tz, cc, name }));
+  const row = x =>
+    `<button class="tzr${x.tz === now ? ' on' : ''}" data-tz="${esc(x.tz)}" data-cc="${esc(x.cc || '')}"><span class="fl">${esc(flag(x.cc)) || '🌐'}</span><span class="nm"><b>${esc(x.name)}</b>${x.who ? `<small>${esc(x.who)}</small>` : ''}</span><span class="tm">${esc(tzTime(Date.now(), x.tz))}<small>${esc(tzOff(x.tz))}</small></span>${x.tz === now ? '<span class="ck">✓</span>' : ''}</button>`;
+  const o = document.createElement('div');
+  o.id = 'tzp';
+  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="とじる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
+   <input type="search" id="tzq" placeholder="国や都市の名前でさがす" aria-label="国や都市の名前でさがす" autocomplete="off">
+   <div class="tzl" id="tzl"></div>`;
+  const close = () => bye(o, 340);
+  layer(o, close);
+  document.body.appendChild(o);
+  const draw = () => {
+    const q = ($('#tzq').value || '').trim().toLowerCase();
+    const hit = x => !q || x.name.toLowerCase().includes(q) || x.tz.toLowerCase().replace(/_/g, ' ').includes(q);
+    const t = top.filter(hit),
+      r = all.filter(x => hit(x) && !seen.has(x.tz));
+    $('#tzl').innerHTML =
+      (t.length ? `<div class="sec">メンバーとこの端末</div><div class="grp">${t.map(row).join('')}</div>` : '') +
+      (r.length ? `<div class="sec">国と都市</div><div class="grp">${r.map(row).join('')}</div>` : '') +
+      (!t.length && !r.length ? '<p class="empty">見つかりませんでした</p>' : '');
+    $('#tzl')
+      .querySelectorAll('[data-tz]')
+      .forEach(
+        b =>
+          (b.onclick = () => {
+            const tz = b.dataset.tz,
+              cc = b.dataset.cc || null;
+            if (tz === now) {
+              close();
+              return;
+            }
+            guard(async () => {
+              await rpc('set_diary_tz', { p_diary: d.id, p_tz: tz, p_cc: cc });
+              close();
+              tell(`日付の基準を ${flag(cc)} ${tzName(tz)} にしました`);
+              cur.reload();
+            });
+          })
+      );
+  };
+  $('#tzq').oninput = draw;
+  $('#tzx').onclick = close;
+  draw();
+}
