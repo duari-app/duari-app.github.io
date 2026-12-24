@@ -1,0 +1,10 @@
+{
+  // Cloudflareの置き場所の設定（2026-12-24 引っ越し）。画面のファイルをそのまま配る
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "app",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "html_handling": "auto-trailing-slash"
+  }
+}
