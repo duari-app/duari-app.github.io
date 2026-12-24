@@ -1,0 +1,7 @@
+{
+  "appId": "app.duari.duari",
+  "appName": "Duari",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "ios": { "contentInset": "never" }
+}

@@ -282,7 +282,11 @@ function swap(kind, draw) {
   setTimeout(end, 900);
   return r;
 }
-// 震え（Androidのみ。iPhoneのブラウザは震わせられない）
+// 震え（Androidとアプリ版のみ。iPhoneのブラウザは震わせられない）
 function hap(n = 1) {
+  if (NATIVE) {
+    Capacitor.Plugins.Haptics?.impact({ style: n > 2 ? 'HEAVY' : n > 1 ? 'MEDIUM' : 'LIGHT' }).catch(() => {});
+    return;
+  }
   if (navigator.vibrate) navigator.vibrate(n > 1 ? [18, 40, 30] : 10);
 }

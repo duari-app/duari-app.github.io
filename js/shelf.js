@@ -121,7 +121,7 @@ async function loadAsks() {
     return v;
   };
   const [a, v, f] = await Promise.all([
-    rpc('my_asks').catch(no(null)),
+    STRANGERS ? rpc('my_asks').catch(no(null)) : [],
     rpc('my_diary_invites').catch(no(null)),
     rpc('friend_asks').catch(no(null))
   ]);
@@ -330,7 +330,7 @@ function openStart() {
     str: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'
   };
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">はじめる</span><span class="nbtn"></span></div>
-   <div class="stiles">
+   <div class="stiles"${STRANGERS ? '' : ' hidden'}>
     <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜6人で</span></button>
     <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
    </div>
@@ -413,6 +413,8 @@ function openStart() {
       })
   );
   $('#bJoin').onclick = e => joinByCode($('#jc').value, e.currentTarget);
+  // えらぶものが1つなら、はじめからひらいておく
+  if (!STRANGERS) $('.tile2[data-k]').click();
 }
 function openStranger() {
   view = 'stranger';

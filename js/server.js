@@ -213,7 +213,7 @@ async function sign(paths) {
     if (r.status === 'rejected') console.warn(r.reason);
   });
 }
-const CFP = '/p/',
+const CFP = (NATIVE ? CFG.appUrl : '/') + 'p/',
   onCf = p => /\.c\d+\.(jpg|png)$/.test(p || '');
 // 写真を置いて、その名前を返す。サーバーが Cloudflare に置くと決めたときは印をもらって送り、そうでなければ Supabase に置く
 async function putPhoto(dir, blob, kind = '') {
