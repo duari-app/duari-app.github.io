@@ -61,7 +61,7 @@ function route0(same) {
   if (h === 'write' && ready && me) return openWrite();
   if (h === 'today' && ready && me) return openToday();
   if (h === 'follows' && ready && me) return openFollows();
-  if (h === 'stranger') return openStranger();
+  if (h === 'stranger' && STRANGERS) return openStranger();
   if (h === 'me' && ready && me) return openMe();
   if (h === 'about') {
     location.replace('#settings');

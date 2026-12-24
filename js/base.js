@@ -257,6 +257,8 @@ let view = '',
 const myProf = () => prof[me] || {};
 // iPhoneアプリ版（app/）の中で動いているか
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+// 知らない人とのノートと、みんなの日記からの申しこみ。最初のアプリ版には入れない（2026-12-24 ユーザー「一回それで行こう」）
+const STRANGERS = !NATIVE;
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent),
   STANDALONE = NATIVE || !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const IOS_BROWSER = IS_IOS && !STANDALONE;
