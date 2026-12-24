@@ -4121,7 +4121,7 @@ begin
 end $x$;
 
 
--- Duari 法律まわりの直し 1/2：管理人が読めるのは、通報されて対応が終わっていないノートだけ（2026-12-24 ユーザー決定）
+-- Duari 法律まわりの直し 1/3：管理人が読めるのは、通報されて対応が終わっていないノートだけ（2026-12-24 ユーザー決定）
 do $x$
 declare r record; d text; n text;
 begin
@@ -4163,7 +4163,7 @@ begin
 end $x$;
 
 
--- Duari 法律まわりの直し 2/2：きまりへの同意・年齢（13歳から）・使えない言葉（2026-12-24 ユーザー決定）
+-- Duari 法律まわりの直し 2/3：きまりへの同意・年齢（13歳から）・使えない言葉を止める所（2026-12-24 ユーザー決定）
 do $x$
 declare d text; n text;
 begin
@@ -4202,12 +4202,10 @@ begin
     if n = d then raise exception '合わない所: _need_profile'; end if;
     execute n;
   end if;
-  -- 使えない言葉。止めるだけで、内容は残さず、だれにも知らせない
-  create or replace function public._ng(p text) returns boolean
-  language sql immutable set search_path to 'public' as $f$
-    select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '[\s・.。、,_*○◯/|-]', '', 'g') ~
-      '(?<!必)死ね(?![なるばど])|殺すぞ|殺してやる|自殺しろ|首吊れ|援交|援助交際|パパ活|ママ活|裏垢|セフレ|児童ポルノ|児ポ|レイプ|(?<!だ)まんこ|(?<!ぱ)ちんこ(?!ま)|セックス|オナニー|(裸|下着|えっち|エッチ)な?の?(写真|画像|動画|自撮り)を?(送|見せ|ちょうだい|くれ|売)|(大麻|覚醒剤|コカイン)を?(売|買)|killyourself|fuckyou'
-  $f$;
+  -- 使えない言葉を止める所。言葉の一覧は terms-3.sql で入れる
+  if to_regprocedure('public._ng(text)') is null then
+    create function public._ng(p text) returns boolean language sql immutable as 'select false';
+  end if;
   create or replace function public._ng_guard() returns trigger
   language plpgsql security definer set search_path to 'public' as $f$
   declare c text; v text;
@@ -4228,3 +4226,11 @@ begin
   create or replace trigger ng before insert or update of name, bio on public.profiles for each row execute function public._ng_guard('name', 'bio');
   create or replace trigger ng before insert or update of gname on public.diaries for each row execute function public._ng_guard('gname');
 end $x$;
+
+
+-- Duari 法律まわりの直し 3/3：使えない言葉の一覧。止めるだけで、内容は残さず、だれにも知らせない（2026-12-24 ユーザー決定）
+create or replace function public._ng(p text) returns boolean
+language sql immutable set search_path to 'public' as $f$
+  select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '[\s・.。、,_*○◯/|-]', '', 'g') ~
+    '(?<!必)死ね(?![なるばど])|殺すぞ|殺してやる|自殺しろ|首吊れ|援交|援助交際|パパ活|ママ活|裏垢|セフレ|児童ポルノ|児ポ|レイプ|(?<!だ)まんこ|(?<!ぱ)ちんこ(?!ま)|セックス|オナニー|(裸|下着|えっち|エッチ)な?の?(写真|画像|動画|自撮り)を?(送|見せ|ちょうだい|くれ|売)|(大麻|覚醒剤|コカイン)を?(売|買)|killyourself|fuckyou'
+$f$;
