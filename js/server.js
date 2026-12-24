@@ -260,7 +260,6 @@ async function upload(dir, blob, kind) {
   urls[path] = URL.createObjectURL(blob);
   return path;
 }
-const mapPlace = p => ({ name: p.name, lat: p.lat, lng: p.lng, radius: p.radius_m });
 function mapD(r) {
   const ms = [...(r.diary_members || [])].sort((a, b) => a.pos - b.pos);
   const nick = {};
@@ -407,14 +406,8 @@ async function refreshInfo() {
       const p = mapP(h);
       if (!lastBy[h.diary_id] || lastBy[h.diary_id].n < p.n) lastBy[h.diary_id] = p;
     });
-    let pls = [];
-    try {
-      pls = await q(sb.from('diary_places').select('diary_id,name,lat,lng,radius_m').in('diary_id', ids));
-    } catch (e) {}
     for (const r of ds) {
       const d = mapD(r);
-      const pl = pls.find(x => x.diary_id === d.id);
-      if (pl) d.place = mapPlace(pl);
       const last = lastBy[d.id] || null;
       next[d.code] = { d, last, st: state(d, last ? [last] : []) };
     }

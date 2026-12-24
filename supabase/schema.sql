@@ -138,7 +138,7 @@ create table public.handle_finds(
 create table public.diaries(
   id uuid default gen_random_uuid() primary key,
   code text not null unique check (code ~ '^[A-Z0-9]{6}$'),
-  mode text not null check (mode in ('pair', 'group', 'random', 'solo')),
+  mode text not null check (mode in ('pair', 'group', 'random')),
   max_members int not null default 2 check ((max_members >= 1) and (max_members <= 6)),
   delivery text not null default 'now' check (delivery in ('now', 'slow')),
   vol int not null default 1,
@@ -596,31 +596,6 @@ create table public.admin_test(
   user_id uuid primary key,
   started_at timestamptz not null default now(),
   off int not null default 0
-);
-
-
--- =============================================================
--- 表：場所のノート（画面からは外した。仕組みだけ残す）
--- =============================================================
-
--- 場所に置く日記：ノートの場所（ノートとは別に持つ。公開範囲は今は members のみ。あとで public を足せる）
-create table public.diary_places(
-  diary_id uuid primary key references public.diaries(id) on delete cascade,
-  name text not null check ((char_length(name) >= 1) and (char_length(name) <= 30)),
-  lat float8 not null check ((lat >= ('-90'::integer)::double precision) and (lat <= (90)::double precision)),
-  lng float8 not null check ((lng >= ('-180'::integer)::double precision) and (lng <= (180)::double precision)),
-  radius_m int not null default 200 check ((radius_m >= 50) and (radius_m <= 5000)),
-  visibility text not null default 'members' check (visibility in ('members', 'public')),
-  set_by uuid,
-  at timestamptz not null default now()
-);
-
--- その場所の近くにいると確かめられた記録（30分有効）
-create table public.place_presence(
-  diary_id uuid not null references public.diaries(id) on delete cascade,
-  user_id uuid not null,
-  until timestamptz not null,
-  primary key (diary_id, user_id)
 );
 
 -- 先に作った表から、あとの表を指すもの
@@ -1083,7 +1058,7 @@ begin
   perform duari_in.keep_user(me);
   for r in select d.id, d.mode from diary_members m join diaries d on d.id = m.diary_id where m.user_id = me for update of d loop
     select count(*) into cnt from diary_members where diary_id = r.id;
-    if r.mode = 'solo' or (cnt <= 1 and not exists(select 1 from pages where diary_id = r.id and author <> me)) then
+    if cnt <= 1 and not exists(select 1 from pages where diary_id = r.id and author <> me) then
       delete from diaries where id = r.id;
     elsif r.mode = 'group' then
       update diaries set left_members = coalesce(left_members, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
@@ -1106,7 +1081,6 @@ begin
   delete from lm_reactions where user_id = me;
   delete from lm_favs where user_id = me;
   delete from landmark_presence where user_id = me;
-  delete from place_presence where user_id = me;
   delete from follows where follower = me or followee = me;
   delete from restricts where owner = me or target = me;
   delete from suggest_hides where owner = me or target = me;
@@ -1313,7 +1287,7 @@ language plpgsql security definer set search_path = public as $$
 declare d diaries;
 begin
   insert into diaries(code, mode, max_members, delivery, created_by, tz, cc, gname, gcolor, is_test)
-  values (_gen_code(), p_mode, case when p_mode = 'solo' then 1 else greatest(2, least(6, coalesce(p_max, 2))) end,
+  values (_gen_code(), p_mode, greatest(2, least(6, coalesce(p_max, 2))),
           case when p_mode = 'random' then 'slow' else coalesce(p_delivery, 'now') end,
           p_by, _valid_tz(p_tz), case when _valid_tz(p_tz) is null then null else left(p_cc, 2) end,
           case when p_mode = 'group' then coalesce(nullif(left(trim(p_gname), 16), ''), 'グループ') end,
@@ -1484,7 +1458,6 @@ begin
     raise exception 'このノートのメンバーではありません'; end if;
   if d.closed then raise exception 'このノートは終わっています'; end if;
   if b = '' then raise exception 'なにか書いてから届けましょう'; end if;
-  if not place_ok(d.id) and not adm then raise exception 'このノートは、決めた場所の近くでだけ書けます'; end if;
   tst := d.is_test and adm;
   if adm then off := coalesce(p_offset, 0); end if;
   if off <> 0 and not d.is_test then raise exception 'テストモードで日付を進めているあいだは、本物のノートには書けません'; end if;
@@ -1498,7 +1471,7 @@ begin
     raise exception 'このノートは%月の分を書き終わりました。次の月のノートへどうぞ', extract(month from st); end if;
   select count(*) into cnt from diary_members where diary_id = d.id;
   select * into last from pages where diary_id = d.id order by n desc limit 1;
-  if cnt < 2 and d.mode <> 'solo' and (last.id is not null or d.mode = 'random') then raise exception 'まだ相手がいません'; end if;
+  if cnt < 2 and (last.id is not null or d.mode = 'random') then raise exception 'まだ相手がいません'; end if;
   if not tst then
     if last.id is not null then
       if last.deliver_at > now() then raise exception 'まだ日記が届いていません'; end if;
@@ -1676,25 +1649,19 @@ begin
   insert into notices(url, user_id, kind, body) values ('#d-' || d.code, holder, 'nudge', t || 'で、あなたの番です。' || nm || ' さんが日記を待っています。');
 end $$;
 
-create or replace function public.react_page(p_page bigint, p_kind text, p_photo text default NULL) returns void
+create or replace function public.react_page(p_page bigint, p_kind text) returns void
 language plpgsql security definer set search_path = public as $$
-declare me uuid := _me(); pg pages; md text;
+declare me uuid := _me(); pg pages;
 begin
   perform _need_profile();
   select * into pg from pages where id = p_page;
-  select mode into md from diaries where id = pg.diary_id;
   if not found or not is_member(pg.diary_id) then raise exception 'このノートのメンバーではありません'; end if;
   if pg.author = me then raise exception '自分の日記にはリアクションできません'; end if;
   if pg.deliver_at > now() or pg.hidden then raise exception 'この日記にはリアクションできません'; end if;
-  if not place_ok(pg.diary_id) then raise exception 'このノートは、決めた場所の近くでだけ開けます'; end if;
-  if p_kind is null and p_photo is null then delete from page_reactions where page_id = p_page and user_id = me; return; end if;
-  if p_photo is not null then
-    if md = 'random' then raise exception '知らない人とのノートでは、写真のリアクションは使えません'; end if;
-    if p_photo not like 'pages/' || pg.diary_id || '/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
-    p_kind := null;
-  elsif p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'リアクションが正しくありません'; end if;
-  insert into page_reactions(page_id, user_id, kind, photo) values (p_page, me, p_kind, p_photo)
-  on conflict (page_id, user_id) do update set kind = excluded.kind, photo = excluded.photo, at = now();
+  if p_kind is null then delete from page_reactions where page_id = p_page and user_id = me; return; end if;
+  if p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'リアクションが正しくありません'; end if;
+  insert into page_reactions(page_id, user_id, kind) values (p_page, me, p_kind)
+  on conflict (page_id, user_id) do update set kind = excluded.kind, photo = null, at = now();
 end $$;
 
 -- 印の形は「合言葉:ページ」か、手紙のid。ノートは自分が入っている物だけ
@@ -1944,9 +1911,9 @@ begin
     case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me,
     x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
   from (select me as u union select f.followee from follows f where f.follower = me) c
-    join daily_posts x on x.author = c.u and x.day = d0
+    join daily_posts x on x.author = c.u
     left join profiles pr on pr.id = x.author
-  where not x.hidden and can_see_today(x.author)
+  where x.day = d0 and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.at desc;
@@ -1968,9 +1935,9 @@ begin
     case when o or x.author = me then x.body end, case when o or x.author = me then x.photo end, o, w, x.author = me,
     x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
   from (select me as u union select f.followee from follows f where f.follower = me) c
-    join daily_posts x on x.author = c.u and x.day = d1
+    join daily_posts x on x.author = c.u
     left join profiles pr on pr.id = x.author
-  where not x.hidden and can_see_today(x.author)
+  where x.day = d1 and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.at desc;
@@ -2007,18 +1974,16 @@ begin
       where c.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = c.user_id) or (b.blocker = c.user_id and b.blocked = me))), '[]'::json));
 end $$;
 
-create or replace function public.daily_react(p_post uuid, p_kind text default NULL, p_photo text default NULL) returns void
+create or replace function public.daily_react(p_post uuid, p_kind text default NULL) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
-begin if p_kind is not null or p_photo is not null then perform _need_profile(); end if; if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
-  if p_kind is null and p_photo is null then delete from daily_reactions where post_id = p_post and user_id = me; return; end if;
-  if p_photo is not null then
-    if p_photo not like 'daily/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
-    if exists(select 1 from daily_posts x where x.id = p_post and x.author = me) then raise exception '自分の手紙には、自撮りでリアクションできません'; end if;
-    p_kind := null;
-  elsif p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'このリアクションは使えません'; end if;
-  insert into daily_reactions(post_id, user_id, kind, photo) values (p_post, me, p_kind, p_photo)
-    on conflict (post_id, user_id) do update set kind = excluded.kind, photo = excluded.photo, at = now();
+begin
+  if p_kind is not null then perform _need_profile(); end if;
+  if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  if p_kind is null then delete from daily_reactions where post_id = p_post and user_id = me; return; end if;
+  if p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'このリアクションは使えません'; end if;
+  insert into daily_reactions(post_id, user_id, kind) values (p_post, me, p_kind)
+  on conflict (post_id, user_id) do update set kind = excluded.kind, photo = null, at = now();
 end $$;
 
 create or replace function public.daily_comment(p_post uuid, p_body text) returns void
@@ -2337,21 +2302,6 @@ begin
   insert into reports(reporter, author, reason, excerpt, kind, ref) values (me, a, left(coalesce(p_reason, 'その他'), 60), b, k, r);
 end $$;
 
--- ひとこと紹介を管理人に知らせる
-create or replace function public.report_bio(p_user uuid, p_reason text) returns void
-language plpgsql security definer set search_path = public as $$
-declare me uuid := _me(); b text;
-begin
-  if p_user = me then raise exception '自分の紹介は知らせられません'; end if;
-  if not public.can_see_bio(p_user) then raise exception 'この人の紹介は見られません'; end if;
-  select bio into b from profiles where id = p_user;
-  if b is null then raise exception 'ひとこと紹介はありません'; end if;
-  if exists(select 1 from reports where reporter = me and author = p_user and kind = 'bio' and not handled) then return; end if;
-  perform _report_ok(me);
-  insert into reports(reporter, author, reason, excerpt, kind)
-  values (me, p_user, left(coalesce(p_reason, 'その他'), 60), left(b, 120), 'bio');
-end $$;
-
 -- 4：人そのものを通報する。名前・紹介・アイコン（ノートからなら、グループの名前も）の写しをつける
 create or replace function public.report_person(p_user uuid, p_reason text, p_diary uuid default NULL::uuid) returns void
 language plpgsql security definer set search_path = public as $$
@@ -2518,7 +2468,7 @@ begin
   if array_length(f, 1) is distinct from 4 or f[1] <> 'pages' then return false; end if;
   if f[3] = auth.uid()::text then return true; end if;
   begin dg := f[2]::uuid; exception when others then return false; end;
-  if not is_member(dg) or not place_ok(dg) then return false; end if;
+  if not is_member(dg) then return false; end if;
   if f[4] like 'gicon-%' then return true; end if;
   return exists(select 1 from pages p where p.diary_id = dg and p.photo = p_name and not duari_in.mixed(auth.uid(), p.author) and p.deliver_at <= now() and not p.hidden)
       or exists(select 1 from page_reactions r join pages p on p.id = r.page_id where p.diary_id = dg and r.photo = p_name and not duari_in.mixed(auth.uid(), r.user_id));
@@ -2609,7 +2559,7 @@ end $$;
 create or replace function public.photo_gicons(p_diary uuid) returns setof text
 language sql stable security definer set search_path = '' as $$
   select path from public.photo_files where path like 'pages/' || p_diary || '/%' and split_part(path, '/', 4) like 'gicon-%' and gc = 0
-    and public._has_account() and public.is_member(p_diary) and public.place_ok(p_diary)
+    and public._has_account() and public.is_member(p_diary)
 $$;
 
 -- 自分の手紙を消したとき、つけた写真も次の片づけで消す。送りそこねたグループの写真も一覧から外す
@@ -3296,7 +3246,7 @@ begin
     'profiles', (select coalesce(jsonb_agg(to_jsonb(p) - 'photo'), '[]') from profiles p),
     'diaries', (select coalesce(jsonb_agg(to_jsonb(d) - 'code'), '[]') from diaries d),
     'members', (select coalesce(jsonb_agg(to_jsonb(m)), '[]') from diary_members m),
-    'pages', (select coalesce(jsonb_agg(case when d.mode = 'solo' then jsonb_build_object('diary_id', g.diary_id, 'n', g.n, 'author', g.author, 'date', g.date, 'at', g.at, 'solo', true) else to_jsonb(g) - 'body' - 'photo' end), '[]')
+    'pages', (select coalesce(jsonb_agg(to_jsonb(g) - 'body' - 'photo'), '[]')
               from pages g join diaries d on d.id = g.diary_id),
     'letters', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'author', x.author, 'day', x.day, 'at', x.at, 'hidden', x.hidden)), '[]') from daily_posts x), 'letter_comments', (select coalesce(jsonb_agg(jsonb_build_object('post_id', c.post_id, 'user_id', c.user_id, 'at', c.at)), '[]') from daily_comments c), 'landmarks', (select coalesce(jsonb_agg(to_jsonb(l)), '[]') from landmarks l),
     'landmark_notes', (select coalesce(jsonb_agg(to_jsonb(n)), '[]') from landmark_notes n),
@@ -3512,85 +3462,6 @@ begin
   return json_build_object('diaries', nd, 'pages', np, 'memos', nm, 'reactions', nr);
 end $$;
 
-
--- =============================================================
--- 仕組み：画面からは外した仕組み（場所のノート・前のフォロー）
--- =============================================================
-
--- 場所つきのノートなら、近くにいると確かめられているか（場所なしなら常に true）
-create or replace function public.place_ok(p_diary uuid) returns boolean
-language sql stable security definer set search_path = public as $$
-  select not exists(select 1 from diary_places where diary_id = p_diary)
-    or exists(select 1 from place_presence where diary_id = p_diary and user_id = auth.uid() and until > now())
-$$;
-
-create or replace function public.place_ok_txt(p text) returns boolean
-language sql stable security definer set search_path = public as $$
-  select case when p ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-    then public.place_ok(p::uuid) else false end
-$$;
-
-create or replace function public.set_place(p_diary uuid, p_name text, p_lat double precision, p_lng double precision, p_here boolean default true) returns void
-language plpgsql security definer set search_path = public as $$
-declare me uuid := _me(); d diaries;
-begin
-  select * into d from diaries where id = p_diary;
-  if not found or not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
-  if d.mode = 'random' then raise exception '知らない人とのノートには場所をつけられません'; end if;
-  if p_lat is null or p_lng is null then raise exception '場所が分かりませんでした'; end if;
-  insert into diary_places(diary_id, name, lat, lng, set_by)
-  values (p_diary, coalesce(nullif(left(trim(p_name), 30), ''), '決めた場所'), p_lat, p_lng, me)
-  on conflict (diary_id) do update set name = excluded.name, lat = excluded.lat, lng = excluded.lng, set_by = me, at = now();
-  -- いまいる場所に置いた人は、そのまま開ける（名前でさがして置いたときは開かない）
-  if not coalesce(p_here, true) then return; end if;
-  insert into place_presence(diary_id, user_id, until) values (p_diary, me, now() + interval '30 minutes')
-  on conflict (diary_id, user_id) do update set until = excluded.until;
-end $$;
-
-create or replace function public.clear_place(p_diary uuid) returns void
-language plpgsql security definer set search_path = public as $$
-begin
-  perform _me();
-  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
-  delete from diary_places where diary_id = p_diary;
-  delete from place_presence where diary_id = p_diary;
-end $$;
-
--- いまの場所で開く：近ければ30分のあいだ読み書きできる。距離（メートル）を返す
-create or replace function public.enter_place(p_diary uuid, p_lat double precision, p_lng double precision) returns json
-language plpgsql security definer set search_path = public as $$
-declare me uuid := _me(); pl diary_places; dist double precision;
-begin
-  if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
-  select * into pl from diary_places where diary_id = p_diary;
-  if not found then return json_build_object('ok', true, 'dist', 0); end if;
-  dist := _dist_m(pl.lat, pl.lng, p_lat, p_lng);
-  -- 管理人のテストモード中は、距離に関係なく開ける
-  if dist <= pl.radius_m or (is_admin() and exists(select 1 from admin_test where user_id = me)) then
-    insert into place_presence(diary_id, user_id, until) values (p_diary, me, now() + interval '30 minutes')
-    on conflict (diary_id, user_id) do update set until = excluded.until;
-    return json_build_object('ok', true, 'dist', round(dist));
-  end if;
-  return json_build_object('ok', false, 'dist', round(dist));
-end $$;
-
--- 前の版の画面がまだ開いている人のために、名前を残して同じ動きにする
-create or replace function public.follow_user(p_user uuid, p_on boolean default true) returns void
-language plpgsql security definer set search_path = public as $$
-begin if p_on then perform friend_request(p_user); else perform friend_remove(p_user); end if; end $$;
-
-create or replace function public.my_follows() returns table(id uuid, name text, photo text, i_follow boolean, follows_me boolean, restricted boolean)
-language sql stable security definer set search_path = public as $$
-  select f.id, f.name, f.photo, f.friend or f.sent, f.friend or f.received, f.restricted from public.my_friends() f
-$$;
-
-create or replace function public.follow_state(p_user uuid) returns json
-language sql stable security definer set search_path = public as $$
-  select json_build_object('i_follow', (s->>'friend')::boolean or (s->>'sent')::boolean,
-    'follows_me', (s->>'friend')::boolean or (s->>'received')::boolean, 'restricted', (s->>'restricted')::boolean)
-  from (select public.friend_state(p_user) s) x
-$$;
-
 set check_function_bodies = on;
 
 
@@ -3641,7 +3512,6 @@ create policy r on public.bans for select to public using ((user_id = (select au
 create policy r on public.blocks for select to public using ((blocker = (select auth.uid())) or is_admin());
 create policy r on public.diaries for select to public using (is_member(id) or admin_can(id));
 create policy r on public.diary_members for select to public using (is_member(diary_id) or admin_can(diary_id));
-create policy r on public.diary_places for select to public using (is_member(diary_id) or admin_can(diary_id));
 create policy r on public.hidden_pages for select to public using (exists (select 1 from pages p where ((p.id = hidden_pages.page_id) and admin_can(p.diary_id))));
 create policy r on public.landmark_notes for select to public
   using (
@@ -3660,10 +3530,7 @@ create policy r on public.notices for select to public using ((user_id = (select
 create policy r on public.page_reactions for select to public
   using (
     exists (select 1 from pages p where ((p.id = page_reactions.page_id) and (is_member(p.diary_id) or admin_can(p.diary_id)))));
-create policy r on public.pages for select to public
-  using (
-    admin_can(diary_id) or (is_member(diary_id) and place_ok(diary_id) and ((author = (select auth.uid())) or (deliver_at <= now()))));
-create policy r on public.place_presence for select to public using ((user_id = (select auth.uid())) or is_admin());
+create policy r on public.pages for select to public using (admin_can(diary_id) or (is_member(diary_id) and ((author = (select auth.uid())) or (deliver_at <= now()))));
 create policy r on public.profiles for select to public using ((id = (select auth.uid())) or is_admin());
 create policy r on public.reports for select to public using ((reporter = (select auth.uid())) or is_admin());
 
@@ -3694,10 +3561,10 @@ create policy duari_photos_select on storage.objects for select to authenticated
 do $$ declare t text; begin
   foreach t in array array[
     'admin_invite_codes', 'admin_log', 'admin_secret', 'admin_test', 'admins', 'announcements', 'app_invites', 'app_members',
-    'app_settings', 'bans', 'blocks', 'daily_comments', 'daily_posts', 'daily_reactions', 'diaries', 'diary_members', 'diary_places',
-    'exchange_asks', 'follows', 'hidden_pages', 'join_fails', 'landmark_notes', 'landmark_presence', 'landmarks', 'lm_favs',
-    'lm_reactions', 'match_waits', 'notices', 'nudges', 'page_reactions', 'pages', 'place_presence', 'pois', 'pois_removed',
-    'profiles', 'push_daily', 'push_daily_k', 'push_subs', 'reports', 'restricts'
+    'app_settings', 'bans', 'blocks', 'daily_comments', 'daily_posts', 'daily_reactions', 'diaries', 'diary_members', 'exchange_asks',
+    'follows', 'hidden_pages', 'join_fails', 'landmark_notes', 'landmark_presence', 'landmarks', 'lm_favs', 'lm_reactions',
+    'match_waits', 'notices', 'nudges', 'page_reactions', 'pages', 'pois', 'pois_removed', 'profiles', 'push_daily', 'push_daily_k',
+    'push_subs', 'reports', 'restricts'
   ] loop
     execute format('create policy duari_require_account on public.%I as restrictive for all to authenticated using ((select _has_account())) with check ((select _has_account()))', t);
   end loop;
@@ -3709,11 +3576,10 @@ revoke all on all tables in schema public from anon, authenticated;
 grant select on
   public.admin_log, public.admin_secret, public.admin_test, public.admins, public.announcements, public.app_invites,
   public.app_members, public.app_settings, public.bans, public.blocks, public.daily_comments, public.daily_posts,
-  public.daily_reactions, public.diaries, public.diary_invites, public.diary_members, public.diary_places, public.exchange_asks,
-  public.follows, public.hidden_pages, public.join_fails, public.landmark_notes, public.landmark_presence, public.lm_favs,
-  public.lm_reactions, public.match_waits, public.notices, public.nudges, public.page_reactions, public.pages,
-  public.place_presence, public.pois, public.pois_removed, public.profiles, public.push_daily, public.push_daily_k,
-  public.push_subs, public.reports, public.restricts, public.suggest_hides
+  public.daily_reactions, public.diaries, public.diary_invites, public.diary_members, public.exchange_asks, public.follows,
+  public.hidden_pages, public.join_fails, public.landmark_notes, public.landmark_presence, public.lm_favs, public.lm_reactions,
+  public.match_waits, public.notices, public.nudges, public.page_reactions, public.pages, public.pois, public.pois_removed,
+  public.profiles, public.push_daily, public.push_daily_k, public.push_subs, public.reports, public.restricts, public.suggest_hides
   to anon, authenticated;
 -- 見つけた人（だれが場所を足したか）は、読めない列にしておく
 grant select (id, okey, name, lat, lng, radius_m, created_at) on public.landmarks to authenticated;
@@ -3740,20 +3606,19 @@ grant execute on function
   public.page_heads(uuid[]), public.page_last(uuid[]), public.write_page(uuid, text, text, text, text, text, text, uuid, int),
   public.next_volume(uuid, int), public.set_group(uuid, text, text), public.set_diary_tz(uuid, text, text),
   public.close_diary(uuid), public.reopen_diary(uuid), public.leave_diary(uuid), public.nudge(uuid),
-  public.react_page(bigint, text, text), public.mark_read(text[]), public.my_reads(), public.invitable_friends(uuid),
+  public.react_page(bigint, text), public.mark_read(text[]), public.my_reads(), public.invitable_friends(uuid),
   public.invite_to_diary(uuid, uuid), public.my_diary_invites(), public.answer_diary_invite(uuid, boolean),
   public.cancel_diary_invite(uuid, uuid), public.ask_exchange(uuid), public.my_asks(), public.answer_ask(uuid, boolean, text, text),
   public.post_today(text, text, text), public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text),
   public.last_night(text), public.friend_letters(uuid), public.my_posts(), public.daily_thread(uuid),
-  public.daily_react(uuid, text, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
+  public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
   public.delete_my_letter(date), public.is_friend(uuid), public.is_friend_txt(text), public.friend_state(uuid),
   public.friend_request(uuid), public.friend_remove(uuid), public.my_friends(), public.friend_asks(), public.friend_suggestions(),
   public.hide_suggestion(uuid), public.restrict_user(uuid, boolean), public.my_friend_link(boolean),
   public.friend_link_accept(text), public.block_user(uuid, uuid), public.block_person(uuid), public.unblock_person(uuid),
-  public.report_page(uuid, int, text), public.report_letter(uuid, uuid, text), public.report_bio(uuid, text),
-  public.report_person(uuid, text, uuid), public.report_landmark_note(uuid, text),
-  public.open_landmark(text, text, double precision, double precision), public.landmark_counts(),
-  public.enter_landmark(uuid, double precision, double precision), public.write_landmark_note(uuid, text),
+  public.report_page(uuid, int, text), public.report_letter(uuid, uuid, text), public.report_person(uuid, text, uuid),
+  public.report_landmark_note(uuid, text), public.open_landmark(text, text, double precision, double precision),
+  public.landmark_counts(), public.enter_landmark(uuid, double precision, double precision), public.write_landmark_note(uuid, text),
   public.delete_my_lm_note(uuid), public.react_lm(uuid, text), public.toggle_lm_fav(uuid), public.poi_all(),
   public.can_see_photo(uuid), public.can_see_photo_txt(text), public.can_see_page_photo(text), public.can_see_daily_photo(text),
   public.admin_can_photo(text), public.photo_ok(uuid), public.photo_put(text, int, text), public.photo_links(text[]),
@@ -3770,10 +3635,7 @@ grant execute on function
   public.admin_delete_announcement(uuid), public.admin_log_list(int), public.admin_export(),
   public.admin_poi_add(text, double precision, double precision, text), public.admin_poi_del(text), public.admin_poi_find(text),
   public.admin_make_test(int, text, text), public.admin_make_wait(), public.admin_clear_test(), public.admin_test_start(),
-  public.admin_test_do(text, int, text), public.admin_test_off(int), public.admin_test_end(), public.place_ok(uuid),
-  public.place_ok_txt(text), public.set_place(uuid, text, double precision, double precision, boolean), public.clear_place(uuid),
-  public.enter_place(uuid, double precision, double precision), public.follow_user(uuid, boolean), public.my_follows(),
-  public.follow_state(uuid)
+  public.admin_test_do(text, int, text), public.admin_test_off(int), public.admin_test_end()
   to authenticated;
 grant execute on function
   duari_in.lm_blocked(uuid)

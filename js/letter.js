@@ -198,7 +198,7 @@ async function openHome() {
       return;
     }
     const tw = tn.some(x => x.mine);
-    const codes = Object.keys(info).filter(c => !info[c].d.place);
+    const codes = Object.keys(info);
     const gos = codes.filter(c => info[c].go);
     const cd = () => (zero ? '00:00:00' : cdNow());
     const late = new Date().getHours() >= 20;

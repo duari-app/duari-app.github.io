@@ -16,50 +16,6 @@ function whereAmI() {
     );
   });
 }
-const isHere = d => !d.place || cur.admin || (d.hereUntil || 0) > _realNow();
-async function enterPlace(btn) {
-  guard(async () => {
-    tell('いまの場所を確かめています', { wait: 1 });
-    const c = await whereAmI();
-    const r = await rpc('enter_place', { p_diary: cur.d.id, p_lat: c.latitude, p_lng: c.longitude });
-    if (r.ok) {
-      hush('ひらきました（30分）');
-      await cur.reload();
-    } else
-      explain(
-        `<b>まだ遠いようです</b>「${esc(cur.d.place.name)}」まで あと約${distTxt(r.dist)}。${cur.d.place.radius}m以内に近づくとひらけます。`
-      );
-  }, btn);
-}
-async function setPlace() {
-  const { d } = cur;
-  const ok = await ask(`<b>${d.place ? '場所を変える' : 'このノートを場所に置く'}</b>`, 'さがす', {
-    opts: `<input type="text" id="plN" maxlength="30" value="${esc(d.place?.name || '')}" placeholder="場所の名前（例：渋谷駅）" aria-label="場所の名前">`,
-    check: () => {
-      if (!($('#plN')?.value || '').trim()) {
-        tell('場所の名前を入れてください');
-        return false;
-      }
-      return true;
-    }
-  });
-  if (!ok) return;
-  const name = ($('#plN')?.value || '').trim();
-  guard(async () => {
-    if (!name) throw '場所の名前を入れてください';
-    let c = await choosePlace(name, true);
-    if (!c) return;
-    let here = c === 'here';
-    if (here) {
-      tell('いまの場所を確かめています', { wait: 1 });
-      const g = await whereAmI();
-      c = { lat: g.latitude, lng: g.longitude };
-    }
-    await rpc('set_place', { p_diary: d.id, p_name: name, p_lat: c.lat, p_lng: c.lng, p_here: here });
-    hush('場所を決めました');
-    await cur.reload();
-  });
-}
 
 /* ---------- 地図 ---------- */
 let here = null,
@@ -148,10 +104,11 @@ function localLm(name) {
     .sort((x, y) => (normLm(x.name) === q ? 0 : 1) - (normLm(y.name) === q ? 0 : 1) || x.name.length - y.name.length)
     .slice(0, 8);
 }
-function choosePlace(name, withHere) {
+// lm：もう日記のある場所も候補に入れる（みんなの日記でさがすとき）
+function choosePlace(name, lm) {
   return new Promise(async (ok, ng) => {
     let list;
-    const loc = withHere === 'lm' ? localLm(name) : [];
+    const loc = lm ? localLm(name) : [];
     tell('さがしています', { wait: 1 });
     try {
       list = await searchPlace(name);
@@ -165,9 +122,8 @@ function choosePlace(name, withHere) {
         ...list.filter(c => !loc.some(o => normLm(o.name) === normLm(c.name) && distM(o, c) < 1500))
       ].slice(0, 10);
     sheet([
-      { hint: withHere === 'lm' ? 'どの場所の日記を見ますか？' : 'どこに置きますか？' },
-      ...list.map(c => ({ label: c.label, go: () => ok(c) })),
-      ...(withHere === true ? [{ label: 'いまいる場所にする', go: () => ok('here') }] : [])
+      { hint: lm ? 'どの場所の日記を見ますか？' : 'どこに置きますか？' },
+      ...list.map(c => ({ label: c.label, go: () => ok(c) }))
     ]);
     const done = () => {
       if (!$('#sheet').classList.contains('on')) ok(null);
@@ -388,7 +344,7 @@ async function openPoi(key, name, lat, lng) {
     location.hash = 'lm-' + id;
   });
 }
-function drawMap(codes, lmList) {
+function drawMap() {
   const el = $('#pmap');
   if (!el) return;
   loadLeaflet()
@@ -423,21 +379,7 @@ function drawMap(codes, lmList) {
           });
       lmap.addLayer(clus);
       const pts = [];
-      codes.forEach(c => {
-        const d = info[c].d,
-          pl = d.place;
-        if (pl.lat == null) return;
-        L.circle([pl.lat, pl.lng], { radius: pl.radius || 200, color: '#1a1819', weight: 1, fillOpacity: 0.06 }).addTo(
-          lmap
-        );
-        clus.addLayer(
-          L.marker([pl.lat, pl.lng], { icon: pinIcon('mine'), title: d.place.name }).on('click', () => {
-            location.hash = 'd-' + c;
-          })
-        );
-        pts.push([pl.lat, pl.lng]);
-      });
-      (lmList || []).forEach(l => {
+      lms.forEach(l => {
         clus.addLayer(
           L.marker([l.lat, l.lng], { icon: pinIcon('lm', l.n), title: l.name }).on('click', () => {
             location.hash = 'lm-' + l.id;
@@ -543,26 +485,15 @@ async function openPlaces() {
     if ($('#lmQ') && $('#pmap') && (document.activeElement === $('#lmQ') || $('#lmQ').value)) {
       $('#pfav').innerHTML = favH();
       favB();
-      drawMap(
-        Object.keys(info).filter(c => info[c].d.place),
-        lms
-      );
+      drawMap();
       return;
     }
     const keepQ = $('#lmQ')?.value || '';
-    const codes = Object.keys(info).filter(c => info[c].d.place);
-    const dist = c => (here ? distM(here, info[c].d.place) : null);
-    codes.sort((a, b) =>
-      here
-        ? dist(a) - dist(b)
-        : (info[b].last?.at || info[b].d.created || 0) - (info[a].last?.at || info[a].d.created || 0)
-    );
-
     app.innerHTML = `${topNav()}
      <h1 class="big">みんなの日記</h1>
      <div class="joinrow" style="margin-bottom:12px"><input type="text" id="lmQ" maxlength="40" enterkeyhint="search" placeholder="駅・名所" aria-label="さがす場所の名前"><button class="btn sub icb" id="lmS" aria-label="さがす">${IC.search}</button></div>
      <div id="pfav">${favH()}</div>
-     <div id="pmap" class="pmap" role="img" aria-label="場所のノートの地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:var(--sub)"></p><div id="pnear"></div>
+     <div id="pmap" class="pmap" role="img" aria-label="みんなの日記の地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:var(--sub)"></p><div id="pnear"></div>
 `;
 
     $('#lmQ').value = keepQ;
@@ -578,14 +509,14 @@ async function openPlaces() {
         if (!approved) throw INVITE_ONLY;
         const name = $('#lmQ').value.trim();
         if (!name) throw '場所の名前を入れてください';
-        const c = await choosePlace(name, 'lm');
+        const c = await choosePlace(name, true);
         if (!c) return;
         if (!c.key && !c.lmid) throw 'ここには置けません';
         $('#lmQ').blur();
         flyToLm({ ...c, name: c.name || name });
       }, e.currentTarget);
     tabs('places');
-    drawMap(codes, lms);
+    drawMap();
   };
   draw();
   if (!ready || !me) return;
