@@ -53,9 +53,9 @@ function drawShelf() {
   // まだ相手がいないノートは一覧に並べず、下に1行でまとめる（2026-12-21 ユーザー「邪魔」）
   const waitC = Object.keys(info).filter(c => {
     const d = info[c].d;
-    return !d.place && !d.closed && (d.members || []).length < 2;
+    return !d.closed && (d.members || []).length < 2;
   });
-  const mineC = () => Object.keys(info).filter(c => !info[c].d.place && !waitC.includes(c));
+  const mineC = () => Object.keys(info).filter(c => !waitC.includes(c));
   let codes = mineC();
   if (query) {
     const qq = query.toLowerCase();
@@ -451,7 +451,7 @@ async function openWrite() {
     await refreshInfo();
   } catch (e) {}
   if (view !== 'write') return;
-  const gos = Object.keys(info).filter(c => info[c].go && !info[c].d.place);
+  const gos = Object.keys(info).filter(c => info[c].go);
   location.replace(gos.length === 1 ? '#d-' + gos[0] : '#shelf');
 }
 function askText(msg, def) {
