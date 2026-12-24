@@ -21,7 +21,8 @@ canvas{position:fixed;inset:0}
 <div id="fin"><img src="mark.png"><b>Duari</b><span>書くまで、ひらかない。</span><span class="l">友だちとも、恋人とも、街の人とも。<br>さあ、今日を書こう。</span></div>
 <script src="story-sprites.js"></script>
 <script>
-const cv=document.getElementById('c'),W=innerWidth,H=innerHeight,DPR=Math.min(2,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
+const cv=document.getElementById('c'),DPR=Math.min(2,devicePixelRatio||1);let W=innerWidth,H=innerHeight;
+const fitCv=()=>{cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px'};fitCv();
 let g=cv.getContext('2d');
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k,eo=x=>1-Math.pow(1-cl(x),3);
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
@@ -152,7 +153,7 @@ function trunk(s,h,col='#5e4a3e'){const gr=g.createLinearGradient(-3*s,0,3*s,0);
 const ROOF=['#8e2430','#3a3a44','#b5503a','#5b4a42','#2f3340','#6c7a86'];
 const WALL=['#f3efe8','#e9e2d6','#efe1cf','#dfe3e2','#f1e6d8'];
 const AW=['#c4283f','#2f6b8f','#3f5a45','#e09a3a'];
-const R=1100,CX=W/2,CY0=H*0.8+R,PXS=118,BS=2.1;
+const R=1100,PXS=118,BS=2.1;let CX=W/2,CY0=H*0.8+R;
 let k=1;const nk=()=>(k+=13);
 const mk={house:()=>({type:'house',w:40+rnd()*20,h:44+rnd()*26,roof:ROOF[(rnd()*6)|0],wall:WALL[(rnd()*5)|0],chim:rnd()<.4}),
  apt:()=>({type:'apt',w:56+rnd()*20,h:110+rnd()*70,wall:WALL[(rnd()*5)|0],trim:['#c8bfb2','#9aa3ab','#b89b86'][(rnd()*3)|0]}),
@@ -583,6 +584,8 @@ function drawClouds(t,top,bot){const dusk=ss(19,24,t)*(1-NIGHT);for(const c of c
 const NZ=document.createElement('canvas');NZ.width=NZ.height=256;{const q=NZ.getContext('2d'),d=q.createImageData(256,256);for(let i=0;i<d.data.length;i+=4){const v=(Math.random()*255)|0;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}q.putImageData(d,0,0)}
 function post(t){g.save();g.globalAlpha=.05;g.globalCompositeOperation='overlay';const ox=-((t*977)%256),oy=-((t*613)%256);for(let x=ox;x<W;x+=256)for(let y=oy;y<H;y+=256)g.drawImage(NZ,x,y);g.restore();
  const vg=g.createRadialGradient(W/2,H*.48,H*.3,W/2,H*.5,H*.78);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(8,6,18,.32)');g.fillStyle=vg;g.fillRect(0,0,W,H)}
+// 途中でスマホの向きを変えたら、絵の大きさを画面に合わせ直す。星と雲も同じ割合の場所へ（2026-12-24 総点検93）
+addEventListener('resize',()=>{const w=innerWidth,h=innerHeight;if(!w||!h||(w===W&&h===H))return;const kx=w/W,ky=h/H;stars.forEach(s=>{s[0]*=kx;s[1]*=ky});clouds.forEach(c=>{c.x*=kx;c.y*=ky});W=w;H=h;CX=W/2;CY0=H*0.8+R;fitCv();window.render&&window.render(AT)});
 let AT=0,STILL=0;
 window.render=function(t){
  TT=AT;if(t>TEND+3&&window._e0==null)window._e0=AT;const D=dist(t)+(t>TEND?eo((t-TEND)/3)*1.2:0)+(t>TEND+3&&window._e0!=null?(AT-window._e0)*.06:0);TH=SPEED*D;P=cl(t/30.4);NIGHT=ss(25.1,27.5,t);
