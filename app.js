@@ -737,16 +737,16 @@ async function openLandmark(id){
     $('#lmIn')&&($('#lmIn').onclick=e=>guard(async()=>{tell('いまの場所を確かめています',{wait:1});const c=await whereAmI();const r=await rpc('enter_landmark',{p_id:id,p_lat:c.latitude,p_lng:c.longitude});
       if(r.ok){hush('ひらきました（30分）');await load()}else explain(`<b>まだ遠いようです</b>「${esc(l.name)}」まで あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくとひらけます。`)},e.currentTarget));
     $('#lmW')&&($('#lmW').onclick=e=>guard(async()=>{const t=$('#lmT').value.trim();if(!t)throw 'なにか書いてから置きましょう';await rpc('write_landmark_note',{p_id:id,p_body:t});hush('日記を書きました');await load()},e.currentTarget));
-    const reportNote=async nid=>{const ok=await ask('<b>この日記を管理人に知らせますか？</b>理由を選んでください。書いた人には伝わりません。','知らせる',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
-      const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:nid,p_reason:w});tell('管理人に知らせました')})};
+    const reportNote=async nid=>{const ok=await ask('<b>この日記を通報</b>相手には伝わりません。','通報',{opts:WHY.map((w,i)=>`<label class="why"><input type="radio" name="lwhy" value="${i}" ${i?'':'checked'}> ${esc(w)}</label>`).join('')});if(!ok)return;
+      const w=WHY[+(document.querySelector('input[name=lwhy]:checked')?.value||0)];guard(async()=>{await rpc('report_landmark_note',{p_note:nid,p_reason:w});tell('通報しました')})};
     app.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async()=>{const nm=b.dataset.exn;const n=ns.find(x=>x.id===b.dataset.ex);if(!n)return;
       const ex=[{label:`${nm}さんに交換日記を申しこむ`,go:async()=>{if(!await ageGate())return;if(!await ask(`<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,'申しこむ'))return;guardLite(async()=>{await rpc('ask_exchange',{p_note:b.dataset.ex});tell('申しこみました')})}}];
       // 友だちならプロフィール。友だちでない人は、見せられるものがないので今までどおり
       const f=await friendApi.state(n.author).catch(()=>null);if(view==='lm')f&&f.friend?openPerson(n.author,{name:nm,extra:ex}):followSheet(n.author,nm,ex)});
     const block=async uid=>{if(!await ask('<b>この人をブロックしますか？</b>この人の日記が見えなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:uid});tell('ブロックしました');await load()})};
     app.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{const n=ns.find(x=>x.id===b.dataset.lo);if(!n)return;
-      if(n.author===me){sheet([{label:'この日記を消す',red:true,go:async()=>{if(!await ask('<b>この日記を消しますか？</b>もとにはもどせません。','消す',{red:true}))return;guardLite(async()=>{await rpc('delete_my_lm_note',{p_note:n.id});hush('日記を消しました');await load()})}}]);return}
-      sheet([{label:'この日記を管理人に知らせる',go:()=>reportNote(n.id)},isOwner?{label:n.hidden?'表示にもどす':'非表示にする',go:()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:n.id});await load()})}:{label:'この人をブロック',red:true,go:()=>block(n.author)}])});
+      if(n.author===me){sheet([{label:'消す',red:true,go:async()=>{if(!await ask('<b>この日記を消しますか？</b>もとにはもどせません。','消す',{red:true}))return;guardLite(async()=>{await rpc('delete_my_lm_note',{p_note:n.id});hush('日記を消しました');await load()})}}]);return}
+      sheet([{label:'通報',go:()=>reportNote(n.id)},isOwner?{label:n.hidden?'表示にもどす':'非表示にする',go:()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:n.id});await load()})}:{label:'この人をブロック',red:true,go:()=>block(n.author)}])});
   };
   load();
 }
@@ -924,8 +924,8 @@ const letterIn=(x,ph)=>`<i class="lpc"></i><div class="lph">${ltAv(x.author,x.na
 // 手紙・コメントを管理人に知らせる／自分の手紙を消す（2026-12-24 総点検63）
 async function reportLetter(post,comment){
   let reason='';
-  const ok=await ask(`<b>この${comment?'コメント':'手紙'}を管理人に知らせる</b>相手には伝わりません。`,'送る',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{const e=document.querySelector('input[name=why]:checked');if(!e){tell('理由を選んでください');return false}reason=WHY[+e.value];return true}});
-  if(ok)guardLite(async()=>{await rpc('report_letter',{p_post:post,p_comment:comment||null,p_reason:reason});tell('管理人に知らせました')});
+  const ok=await ask(`<b>この${comment?'コメント':'手紙'}を通報</b>相手には伝わりません。`,'通報',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{const e=document.querySelector('input[name=why]:checked');if(!e){tell('理由を選んでください');return false}reason=WHY[+e.value];return true}});
+  if(ok)guardLite(async()=>{await rpc('report_letter',{p_post:post,p_comment:comment||null,p_reason:reason});tell('通報しました')});
 }
 async function deleteLetter(x,after){
   if(!await ask('<b>この手紙を消しますか？</b>コメントとリアクションも消えて、もとにはもどせません。','消す',{red:true}))return;
@@ -962,8 +962,8 @@ async function openLetter(x,onClose,card){
     el.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>{const r=th.reactions[+b.dataset.rv];if(r.user_id!==me&&!(r.photo&&src(r.photo))){openPerson(r.user_id,{name:r.name,photo:r.photo_av,from:b.querySelector('.ltca')});return}ltView(th.reactions[+b.dataset.rv],async()=>{await rpc('daily_react',{p_post:x.id,p_kind:null});changed=true;await load()})});
     const del=id=>guardLite(async()=>{if(!await ask('このコメントを消しますか？','消す'))return;await rpc('daily_comment_delete',{p_id:id});changed=true;await load()});
     el.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>del(b.dataset.cd));
-    el.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>sheet([{label:'このコメントを管理人に知らせる',go:()=>reportLetter(x.id,b.dataset.cm)},...(x.mine?[{label:'このコメントを消す',red:true,go:()=>del(b.dataset.cm)}]:[])]));
-    el.querySelector('#ltM').onclick=()=>sheet([x.mine?{label:'この手紙を消す',red:true,go:()=>deleteLetter(x,()=>{changed=false;el._open=0;close();if(view==='home')openHome()})}:{label:'この手紙を管理人に知らせる',go:()=>reportLetter(x.id)}]);
+    el.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>sheet([{label:'通報',go:()=>reportLetter(x.id,b.dataset.cm)},...(x.mine?[{label:'消す',red:true,go:()=>del(b.dataset.cm)}]:[])]));
+    el.querySelector('#ltM').onclick=()=>sheet([x.mine?{label:'消す',red:true,go:()=>deleteLetter(x,()=>{changed=false;el._open=0;close();if(view==='home')openHome()})}:{label:'通報',go:()=>reportLetter(x.id)}]);
     const send=()=>!stopped()&&guardLite(async()=>{const v=inp.value.trim();if(!v)return;await rpc('daily_comment',{p_post:x.id,p_body:v});inp.value='';changed=true;await load();const b=el.querySelector('.ltb');b&&(b.scrollTop=b.scrollHeight)},el.querySelector('#ltS'));
     el.querySelector('#ltS').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send()}};
   };
@@ -1189,7 +1189,7 @@ function openSetAbout(){
   const v=+(document.querySelector('script[src*="app.js?v="]')?.src.split('v=')[1]||0),d=v?new Date(v*1000):null;
   const c=(n,w,u)=>`<a class="srw" href="${u}" target="_blank" rel="noopener"><b>${n}</b><span class="sv">${w}</span>${IC.chev}</a>`;
   app.innerHTML=`${sNav('このアプリについて','#settings')}<div class="abt"><img src="mark.png" alt=""><b>Duari</b><span>書くまで、ひらかない。</span>${d?`<small>${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日の版</small>`:''}</div>
-   <div class="sec">使わせてもらっているもの</div><div class="grp">${c('OpenStreetMap','地図','https://www.openstreetmap.org/copyright')}${c('Wikidata','駅と名所','https://www.wikidata.org/')}${c('Leaflet','地図の表示','https://leafletjs.com/')}${c('three.js','立体の動き','https://threejs.org/')}${c('BudouX','文の改行','https://github.com/google/budoux')}</div><div class="sec">預かっているもの</div><div class="card abtx"><p>ログイン用のメールアドレス、ペンネームとアイコン、ひとこと紹介、書いた日記と手紙、つけた写真を預かっています。知らない人とのノートを使う人は、生まれた年と月も預かります。これは18歳以上かを確かめるためだけに使い、相手には見えません。</p><p>写真は送る前に小さくし、撮った場所の情報は消しています。名所の「みんなの日記」で使ういまいる場所は、近いかどうかを確かめるだけで、保存しません。</p></div><div class="sec">だれが読めるか</div><div class="card abtx"><p>ノートの日記は、そのノートのメンバーが読めます。デイリーレターは、その日に自分も書いた友だちが20時から読めます。みんなの日記は、その名所に来た人みんなが読めます。</p><p>管理人は、困ったことに対応するために、すべてのノートと通報を読めます。</p></div><div class="sec">預け先</div><div class="card abtx"><p>データは、Supabaseのサーバー（東京）に保存しています。通知は、AppleやGoogleの通知のしくみを通って届きます。</p></div><div class="sec">消すとき</div><div class="card abtx"><p>「アカウント」の「アカウントを消す」で、いつでも消せます。デイリーレター、みんなの日記、写真、プロフィール、メールアドレスは消えます。ノートの日記は、相手のノートに穴があかないよう「退会した人」の名前で残ります。</p></div><div class="sec">利用のきまり</div><div class="card abtx"><p>悪口や、いやがらせ、性的なもの、人の住所や電話番号などの個人情報は書かないでください。知らない人とのノートは18歳から使えます。</p><p>きまりに合わないものは、管理人が非表示にしたり、注意したり、利用を止めたりすることがあります。困ったときは「管理人に知らせる」か、「意見を送る」から連絡してください。</p></div>`;tabs('me');
+   <div class="sec">使わせてもらっているもの</div><div class="grp">${c('OpenStreetMap','地図','https://www.openstreetmap.org/copyright')}${c('Wikidata','駅と名所','https://www.wikidata.org/')}${c('Leaflet','地図の表示','https://leafletjs.com/')}${c('three.js','立体の動き','https://threejs.org/')}${c('BudouX','文の改行','https://github.com/google/budoux')}</div><div class="sec">預かっているもの</div><div class="card abtx"><p>ログイン用のメールアドレス、ペンネームとアイコン、ひとこと紹介、書いた日記と手紙、つけた写真を預かっています。知らない人とのノートを使う人は、生まれた年と月も預かります。これは18歳以上かを確かめるためだけに使い、相手には見えません。</p><p>写真は送る前に小さくし、撮った場所の情報は消しています。名所の「みんなの日記」で使ういまいる場所は、近いかどうかを確かめるだけで、保存しません。</p></div><div class="sec">だれが読めるか</div><div class="card abtx"><p>ノートの日記は、そのノートのメンバーが読めます。デイリーレターは、その日に自分も書いた友だちが20時から読めます。みんなの日記は、その名所に来た人みんなが読めます。</p><p>管理人は、困ったことに対応するために、すべてのノートと通報を読めます。</p></div><div class="sec">預け先</div><div class="card abtx"><p>データは、Supabaseのサーバー（東京）に保存しています。通知は、AppleやGoogleの通知のしくみを通って届きます。</p></div><div class="sec">消すとき</div><div class="card abtx"><p>「アカウント」の「アカウントを消す」で、いつでも消せます。デイリーレター、みんなの日記、写真、プロフィール、メールアドレスは消えます。ノートの日記は、相手のノートに穴があかないよう「退会した人」の名前で残ります。</p></div><div class="sec">利用のきまり</div><div class="card abtx"><p>悪口や、いやがらせ、性的なもの、人の住所や電話番号などの個人情報は書かないでください。知らない人とのノートは18歳から使えます。</p><p>きまりに合わないものは、管理人が非表示にしたり、注意したり、利用を止めたりすることがあります。困ったときは「通報」か、「意見を送る」から連絡してください。</p></div>`;tabs('me');
 }
 function openAccount(){
   view='account';stopSubs();const mail=user?.email||'';
@@ -1644,7 +1644,7 @@ function moreMenu(st,cp){
   const others=(d.members||[]).filter(v=>v!==me);
   if(others.length)items.push({label:'メンバー',go:sub(others.map(v=>({label:`${nameOf(v,d)}`,go:()=>setTimeout(()=>openPerson(v,{d}),260)})))});
   const help=[];
-  if(cp&&cp.author!==me)help.push({label:'このページを管理人に知らせる',go:()=>report(cp.n)});
+  if(cp&&cp.author!==me)help.push({label:'通報',go:()=>report(cp.n)});
   if(d.mode==='random'&&pid&&!d.closed)help.push({label:`${nameOf(pid,d)} さんをブロック`,red:true,go:()=>blockPartner(pid)});
   if(!d.closed&&st.k!=='full'&&(d.members||[]).length>1)help.push({label:grp?'このノートからぬける':'この交換日記を終わりにする',red:true,go:endDiary});
   if(!d.closed&&d.mode==='solo'&&pages.length)help.push({label:'この日記を終わりにする',red:true,go:endDiary});
@@ -1924,15 +1924,15 @@ async function openBook(btn,items,label,md,fin){
   const close=async()=>{if(closing)return;closing=true;d.classList.add('shut');if(at>0&&!RM){lf.forEach(e=>{clearTimeout(e._t);e.classList.remove('turned')});rd.style.transform='';await wait(330);lf.forEach((e,k)=>{e.style.zIndex=n+2-k});await wait(400)}lf.forEach((e,k)=>{e.classList.add('nt');e.classList.remove('turned');e.style.zIndex=n+2-k});rd.classList.remove('slide');rd.style.transform='';at=0;
     await wait(RM?0:60);d.classList.remove('flat');await wait(RM?0:120);const r2=img.getBoundingClientRect();d.classList.remove('go');fly.style.transform=`translate(${r2.left-X0}px,${r2.top-Y}px) scale(${r2.width/W},${r2.height/H})`;d.classList.remove('dim');ap&&ap.classList.remove('recede');await wait(RM?0:560);img.style.visibility='';d.remove()};
   // いま開いているページの手紙を、消す（自分）・管理人に知らせる（友だち）
-  d.querySelector('.bkm').onclick=()=>{const x=L[at-1];if(x)sheet([fin?{label:'この手紙を管理人に知らせる',go:()=>reportLetter(x.id)}:{label:'この手紙を消す',red:true,go:()=>deleteLetter(x,async()=>{await close();if(view==='me')loadMems()})}])};
+  d.querySelector('.bkm').onclick=()=>{const x=L[at-1];if(x)sheet([fin?{label:'通報',go:()=>reportLetter(x.id)}:{label:'消す',red:true,go:()=>deleteLetter(x,async()=>{await close();if(view==='me')loadMems()})}])};
   d.querySelector('#bkX').onclick=close;d.onclick=e=>{if(e.target===d)close()};layer(d,close);
 }
 /* ---------- report ---------- */
 async function report(n){
   let reason='';
-  const ok=await ask('<b>管理人に知らせる</b>相手には伝わりません。','送る',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){tell('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
+  const ok=await ask('<b>このページを通報</b>相手には伝わりません。','通報',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){tell('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
   if(!ok)return;
-  guard(async()=>{await rpc('report_page',{p_diary:cur.d.id,p_n:n,p_reason:reason});tell('管理人に知らせました。ありがとうございます')});
+  guard(async()=>{await rpc('report_page',{p_diary:cur.d.id,p_n:n,p_reason:reason});tell('通報しました')});
 }
 
 /* ---------- ひとこと紹介（Bio）（2026-12-20）：知らない人とのノートで、相手がどんな人か分かるように ---------- */
@@ -1959,8 +1959,8 @@ async function editId(after){
 }
 async function reportBio(uid){
   let reason='';
-  const ok=await ask('<b>この紹介を管理人に知らせる</b>相手には伝わりません。','送る',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){tell('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
-  if(!ok)return;guard(async()=>{await rpc('report_bio',{p_user:uid,p_reason:reason});tell('管理人に知らせました。ありがとうございます')});
+  const ok=await ask('<b>この紹介を通報</b>相手には伝わりません。','通報',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{if(!document.querySelector('input[name=why]:checked')){tell('理由を選んでください');return false}reason=WHY[+document.querySelector('input[name=why]:checked').value];return true}});
+  if(!ok)return;guard(async()=>{await rpc('report_bio',{p_user:uid,p_reason:reason});tell('通報しました')});
 }
 // ノートで自分の名前を押したとき：自分の紹介を書きかえる
 async function mySheet(d){
@@ -2024,7 +2024,7 @@ async function openPerson(uid,o={}){
   const m=el.querySelector('#pfM');if(m)m.onclick=()=>{if(!f){load();return}const later=fn=>()=>setTimeout(fn,260);
     sheet([...(o.extra||[]),
       ...(f.friend?[{label:f.restricted?'制限をやめる':'制限する（あなたの手紙を見せない）',go:()=>guardLite(async()=>{const on=!f.restricted;await rpc('restrict_user',{p_user:uid,p_on:on});f.restricted=on;changed=true;tell(on?'手紙を見せないようにしました':'制限をやめました')})}]:[]),
-      ...(bio?[{label:'この紹介を管理人に知らせる',go:later(()=>reportBio(uid))}]:[]),
+      ...(bio?[{label:'通報',go:later(()=>reportBio(uid))}]:[]),
       ...(f.friend||f.sent?[{label:f.friend?'友だちをやめる':'リクエストを取り消す',red:f.friend,go:later(async()=>{if(f.friend&&!await ask(`<b>${esc(name)}さんと友だちをやめますか？</b>おたがいの手紙が見えなくなります。相手には伝わりません。`,'友だちをやめる',{red:true,no:'とじる'}))return;guardLite(async()=>{await friendApi.remove(uid);changed=true;homeC=null;await load()})})}]:[]),
       {label:'ブロックする',red:true,go:later(block)}])};
   await load();
@@ -2062,7 +2062,7 @@ function bindTest(act){
   $('#tClr')&&($('#tClr').onclick=async()=>{if(await ask('<b>テスト用のデータを全部消しますか？</b>テストノートとテスト相手が消えます。本物のノートは消えません。','消す',{red:true}))act(async()=>{const n=await rpc('admin_clear_test');tell(n+'冊のテストノートとテスト相手を消しました')},'消しました')});
 }
 const ADM_MENU=[
- ['reports','知らせ（通報）','通報'],['lm','みんなの日記の見回り','日記の見回り'],['notes','ノート','ノート'],['log','対応の記録','対応の記録'],
+ ['reports','通報','通報'],['lm','みんなの日記の見回り','日記の見回り'],['notes','ノート','ノート'],['log','対応の記録','対応の記録'],
  ['users','利用者','利用者'],['invites','招待の合言葉','招待の合言葉'],['admins','管理人','管理人'],['news','お知らせを出す','お知らせ'],
  ['pois','地図の名所','地図の名所'],['maint','メンテナンス中の表示','メンテナンス'],['test','テストモード','テストモード'],['export','データの書き出し','書き出し'],
  ['stats','数字','数字']];
