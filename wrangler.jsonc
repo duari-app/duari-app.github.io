@@ -3,8 +3,14 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "app",
   "compatibility_date": "2026-12-01",
+  "main": "worker/index.js", // 写真の保存と受け取り。/p/ のほかは、これまでどおりファイルをそのまま配る
   "assets": {
     "directory": "./",
+    "run_worker_first": ["/p/*"],
     "html_handling": "auto-trailing-slash"
-  }
+  },
+  // 写真の箱。450MBをこえそうになったら PH2 を足して、_photo_cfg の boxes を増やす。合い鍵 PHOTO_KEY は管理画面の Secret に入れる（ここには書かない）
+  "d1_databases": [
+    { "binding": "PH1", "database_name": "duari-photos-1", "database_id": "138cb7a7-1cb5-42ce-9888-6522ac4875a0" }
+  ]
 }

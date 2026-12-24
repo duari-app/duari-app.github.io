@@ -30,7 +30,8 @@ const PH = 'duari-photos', PH_MAX = 400, PH_PATH = '/storage/v1/object/sign/phot
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
-  if (!u.hostname.endsWith('.supabase.co') || !u.pathname.startsWith(PH_PATH) || !u.searchParams.get('token')) return;
+  const cf = u.origin === self.location.origin && u.pathname.startsWith('/p/') && u.searchParams.get('s'); // Cloudflare に置いた写真（worker/index.js）
+  if (!cf && (!u.hostname.endsWith('.supabase.co') || !u.pathname.startsWith(PH_PATH) || !u.searchParams.get('token'))) return;
   e.respondWith((async () => {
     const key = u.origin + u.pathname;
     let c = null;
