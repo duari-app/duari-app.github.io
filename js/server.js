@@ -1,0 +1,448 @@
+// サーバー（Supabase）とのやりとり：関数を呼ぶ、写真を置く・読む、通知の登録、ノートの番の数え方
+
+const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!CFG.vapid;
+let swReg = null;
+if ('serviceWorker' in navigator)
+  navigator.serviceWorker
+    .register('sw.js')
+    .then(r => (swReg = r))
+    .catch(e => console.warn(e));
+const b64u = x => {
+  const b = atob((x + '='.repeat((4 - (x.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(b, c => c.charCodeAt(0));
+};
+const pushIsOn = () => PUSH_OK && Notification.permission === 'granted' && !!ls.get('push', 0);
+async function pushSave(ask) {
+  if (!PUSH_OK)
+    throw IS_IOS && !STANDALONE
+      ? 'ホーム画面のDuariからオンにできます'
+      : 'このスマホのブラウザは通知に対応していません';
+  if (ask) {
+    const r = await Notification.requestPermission();
+    if (r !== 'granted') throw 'スマホの設定アプリで、Duariの通知を許可してください';
+  }
+  const reg = swReg || (await navigator.serviceWorker.ready);
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(CFG.vapid) });
+  const j = sub.toJSON();
+  await rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  ls.set('push', 1);
+}
+async function pushOff() {
+  ls.set('push', 0);
+  try {
+    const reg = swReg || (await navigator.serviceWorker.ready);
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await rpc('delete_push_sub', { p_endpoint: sub.endpoint }).catch(() => {});
+      await sub.unsubscribe();
+    }
+  } catch (e) {
+    console.warn(e);
+  }
+}
+// ログアウト：書きかけを端末に残さない。通知も止める。同じ人がまたログインしたら、通知は元にもどす（2026-12-24 総点検86）
+const DRAFT = /^duari:(tdraft|draft|wx|lmd)-/,
+  lsKeys = re => {
+    try {
+      return Object.keys(localStorage).filter(k => re.test(k));
+    } catch (e) {
+      return [];
+    }
+  };
+const hasDraft = () => lsKeys(/^duari:(tdraft|draft|lmd)-/).some(k => ls.get(k.slice(6), ''));
+async function leaveDev() {
+  lsKeys(DRAFT).forEach(k => localStorage.removeItem(k));
+  if (readsOK) lsKeys(/^duari:(opened-|ltRead$)/).forEach(k => localStorage.removeItem(k));
+  if (!pushIsOn()) return;
+  ls.set('pushWas', me);
+  ls.set('push', 0);
+  try {
+    const sub = await (swReg || (await navigator.serviceWorker.ready)).pushManager.getSubscription();
+    if (sub) await rpc('delete_push_sub', { p_endpoint: sub.endpoint }).catch(() => sub.unsubscribe());
+  } catch (e) {
+    console.warn(e);
+  }
+}
+// 読んだ印をサーバーにも残し、スマホを変えても未読に戻らないようにする（2026-12-24 総点検87）。サーバーが古いあいだは、端末の印だけで動く
+let readsOK = false;
+const markRead = keys => {
+  if (readsOK && keys.length) rpc('mark_read', { p_keys: keys }).catch(() => {});
+};
+function mergeReads(r) {
+  if (!r) return;
+  readsOK = true;
+  const up = [],
+    sn = r.n || {},
+    sl = r.l || [];
+  lsKeys(/^duari:opened-/).forEach(k => {
+    const c = k.slice(13);
+    Object.keys(ls.get(k.slice(6), {})).forEach(n => {
+      if (!(sn[c] || []).includes(+n)) up.push(c + ':' + n);
+    });
+  });
+  const L = ls.get('ltRead', []);
+  L.forEach(i => {
+    if (!sl.includes(i)) up.push(i);
+  });
+  for (const c in sn) {
+    const o = ls.get('opened-' + c, {});
+    sn[c].forEach(n => {
+      o[n] = 1;
+    });
+    ls.set('opened-' + c, o);
+  }
+  ls.set('ltRead', [...new Set([...L, ...sl])].slice(-200));
+  for (let i = 0; i < up.length; i += 300) markRead(up.slice(i, i + 300));
+}
+const PUSH_WHAT = 'あなたの番や、日記が届いたときに知らせます。';
+
+/* ---------- 呼び出しと写真 ---------- */
+const NETERR = 'うまくいきませんでした。もう一度どうぞ';
+// サーバーが理由を返したらその文、それ以外は決まった文
+const rpcErr = (fn, error) => {
+  console.error(fn, error);
+  return error.code === 'P0001' ? error.message : NETERR;
+};
+async function rpc(fn, args = {}) {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw rpcErr(fn, error);
+  if (data && typeof data === 'object' && data.error) throw data.error;
+  return data;
+}
+// 何通あっても全部読む（サーバーは1回に1,000行までしか返さない）
+// 書いて送るときの入口。サーバーが、止めた文の回数を数える（2026-12-24 ユーザー決定「注視＋通報で前後も読む」）。SQL を入れる前は、そのまま送る
+async function say(fn, args) {
+  const { data, error } = await sb.rpc('say', { p_fn: fn, p_args: args });
+  if (error?.code === 'PGRST202') return rpc(fn, args);
+  if (error) throw rpcErr(fn, error);
+  if (data.error) throw data.error;
+  return data.ok;
+}
+async function rpcAll(fn, args = {}) {
+  const R = [];
+  for (;;) {
+    const { data, error } = await sb.rpc(fn, args).range(R.length, R.length + 999);
+    if (error) throw rpcErr(fn, error);
+    R.push(...(data || []));
+    if ((data || []).length < 1000) return R;
+  }
+}
+// 返事だけが切れて「失敗」に見えたとき、届いていたかを確かめてから決める。同じ物が2つできないように（2026-12-24 総点検85）
+const unsure = {};
+async function sure(key, fn, chk) {
+  if (unsure[key]) {
+    const r = await chk();
+    delete unsure[key];
+    if (r) return r;
+  }
+  try {
+    return await fn();
+  } catch (e) {
+    if (e !== NETERR) throw e;
+    unsure[key] = 1;
+    await wait(600);
+    let r = null;
+    try {
+      r = await chk();
+      delete unsure[key];
+    } catch (_) {
+      throw e;
+    }
+    if (r) return r;
+    throw e;
+  }
+}
+const RETRY = '<button class="tnn tnr" data-re>もう一度読みこむ</button>';
+const retry = (o, fn) => {
+  const b = o && o.querySelector('[data-re]');
+  if (b)
+    b.onclick = () => {
+      b.disabled = true;
+      fn();
+    };
+};
+async function q(p) {
+  const { data, error } = await p;
+  if (error) {
+    console.error(error);
+    throw NETERR;
+  }
+  return data;
+}
+const urls = {},
+  urlAt = {};
+async function sign(paths) {
+  // 合い鍵は6時間で切れるので、ひらいたまま日をまたいだときは取り直す
+  const now = Date.now(),
+    need = [...new Set(paths.filter(p => p && !(urlAt[p] > now - 5 * 36e5)))];
+  if (!need.length) return;
+  need.forEach(p => {
+    if (!(p in urls)) urls[p] = null;
+  });
+  // 写真の置き場所は2つ。名前が .c1.jpg のように終わるものは Cloudflare（worker/index.js）、ほかは Supabase
+  const cf = need.filter(onCf),
+    sp = need.filter(p => !onCf(p)),
+    jobs = [];
+  if (sp.length)
+    jobs.push(
+      (async () => {
+        const { data, error } = await sb.storage.from('photos').createSignedUrls(sp, 3600 * 6);
+        if (error) throw error; // 読めなかった写真は、次にまた取りに行く（2026-12-24 総点検79）
+        sp.forEach(p => {
+          urlAt[p] = now;
+        });
+        (data || []).forEach(x => {
+          if (x.signedUrl) urls[x.path] = x.signedUrl;
+        });
+      })()
+    );
+  for (let i = 0; i < cf.length; i += 200) {
+    const part = cf.slice(i, i + 200);
+    jobs.push(
+      (async () => {
+        const l = await rpc('photo_links', { p_paths: part });
+        part.forEach(p => {
+          urlAt[p] = now;
+          if (l[p]) urls[p] = CFP + p + l[p];
+        });
+      })()
+    );
+  }
+  (await Promise.allSettled(jobs)).forEach(r => {
+    if (r.status === 'rejected') console.warn(r.reason);
+  });
+}
+const CFP = '/p/',
+  onCf = p => /\.c\d+\.(jpg|png)$/.test(p || '');
+// 写真を置いて、その名前を返す。サーバーが Cloudflare に置くと決めたときは印をもらって送り、そうでなければ Supabase に置く
+async function putPhoto(dir, blob, kind = '') {
+  let t = null;
+  const { data, error } = await sb.rpc('photo_put', { p_dir: dir, p_size: blob.size, p_kind: kind || null });
+  if (error && error.code !== 'PGRST202') throw error;
+  t = data;
+  if (t) {
+    for (let k = 0; ; k++) {
+      let r = null;
+      try {
+        r = await fetch(CFP + t.path + t.q, { method: 'PUT', body: blob });
+      } catch (e) {}
+      if (r && (r.ok || r.status === 409)) return t.path; // 409 は、返事が届く前に置けていたとき
+      if (k || (r && r.status < 500)) {
+        if (kind) await sb.rpc('photo_drop', { p_path: t.path });
+        throw Error('photo ' + (r ? r.status : 'net'));
+      }
+      await wait(800);
+    }
+  }
+  const path = `${dir}/${kind ? kind + '-' : ''}${Date.now()}${kind ? '' : '-' + Math.random().toString(36).slice(2, 8)}.${kind === 'gicon-off' ? 'png' : 'jpg'}`;
+  const r = await sb.storage
+    .from('photos')
+    .upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+  if (r.error) throw r.error;
+  return path;
+}
+const src = p => urls[p] || '';
+// 端末に残した写真（sw.js）を消す。ログアウトのとき
+const forgetPhotos = async () => {
+  try {
+    await caches.delete('duari-photos');
+  } catch (e) {}
+};
+async function upload(dir, blob, kind) {
+  let path;
+  try {
+    path = await putPhoto(dir, blob, kind);
+  } catch (e) {
+    console.error(e);
+    throw '写真を送れませんでした';
+  }
+  urls[path] = URL.createObjectURL(blob);
+  return path;
+}
+const mapPlace = p => ({ name: p.name, lat: p.lat, lng: p.lng, radius: p.radius_m });
+function mapD(r) {
+  const ms = [...(r.diary_members || [])].sort((a, b) => a.pos - b.pos);
+  const nick = {};
+  (Array.isArray(r.left_members) ? r.left_members : []).forEach(l => {
+    if (l && l.id) nick[l.id] = l.nick;
+  });
+  ms.forEach(m => (nick[m.user_id] = m.nick));
+  return {
+    id: r.id,
+    code: r.code,
+    mode: r.mode,
+    max: r.max_members,
+    delivery: r.delivery,
+    vol: r.vol,
+    prevId: r.prev_id,
+    nextId: r.next_id,
+    members: ms.map(m => m.user_id),
+    pos: Object.fromEntries(ms.map(m => [m.user_id, m.pos])),
+    left: Array.isArray(r.left_members) ? r.left_members : [],
+    skipDays: r.skip_days == null ? 0 : r.skip_days,
+    nick,
+    created: Date.parse(r.created_at),
+    closed: r.closed,
+    closedBy: r.closed_by_admin ? 'admin' : r.closed_by,
+    closedReason: r.closed_reason,
+    tz: r.tz,
+    cc: r.cc,
+    gname: r.gname,
+    gcolor: r.gcolor,
+    start: r.start_date,
+    test: r.is_test
+  };
+}
+function mapP(r) {
+  return {
+    id: r.id,
+    n: r.n,
+    day: r.day,
+    author: r.author,
+    text: r.body ?? null,
+    date: r.date,
+    at: Date.parse(r.at),
+    deliverAt: Date.parse(r.deliver_at),
+    topic: r.topic || null,
+    weather: r.weather || null,
+    tz: r.tz || null,
+    cc: r.cc || null,
+    photo: r.photo ? { back: r.photo } : null,
+    hidden: !!r.hidden,
+    ai: !!r.ai,
+    full: r.body !== undefined
+  };
+}
+const DSEL = '*,diary_members(user_id,nick,pos)';
+function live(specs, cb) {
+  let t = null;
+  const fire = () => {
+    clearTimeout(t);
+    t = setTimeout(cb, 250);
+  };
+  const ch = sb.channel('l' + Math.random().toString(36).slice(2));
+  specs.forEach(([table, filter]) =>
+    ch.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, fire)
+  );
+  ch.subscribe();
+  return () => {
+    clearTimeout(t);
+    sb.removeChannel(ch);
+  };
+}
+
+/* ---------- ノートの番と一覧 ---------- */
+function holderOf(d, last) {
+  const m = d.members || [];
+  if (!last || !m.length) return null;
+  const pos = d.pos || {};
+  let lp = pos[last.author];
+  if (lp == null) {
+    const l = (d.left || []).filter(x => x.id === last.author).pop();
+    lp = l ? l.pos : null;
+  }
+  let base = 0;
+  if (lp != null) {
+    const i = m.findIndex(id => pos[id] > lp);
+    base = i < 0 ? 0 : i;
+  }
+  const steps =
+    d.skipDays > 0 && last.date ? Math.max(0, Math.floor((dnum(bymd(d)) - dnum(last.date) - 1) / d.skipDays)) : 0;
+  return m[(base + steps) % m.length];
+}
+function state(d, pages) {
+  const ms = d.members || [];
+  if (d.closed) return { k: 'closed' };
+  if (ms.length < 2) return { k: 'wait', canFirst: !pages.length && d.mode !== 'random' };
+  if (TEST && d.test) {
+    const t = dayOf(d, pages, bymd(d));
+    if (startOf(d, pages) && t > totalOf(d, pages)) return { k: 'full' };
+    return { k: 'mine', today: t, as: holderOf(d, pages[pages.length - 1]) || me };
+  }
+  const today = dayOf(d, pages, bymd(d));
+  if (startOf(d, pages) && today > totalOf(d, pages)) return { k: 'full' };
+  const last = pages[pages.length - 1];
+  if (last && (last.deliverAt || 0) > Date.now())
+    return { k: 'transit', mine: last.author === me, to: holderOf(d, last), today };
+  const h = holderOf(d, last);
+  if (h && h !== me) return { k: 'theirs', holder: h, today };
+  if (d.mode !== 'pair' && d.mode !== 'group' && pages.some(p => p.author === me && p.date === bymd(d)))
+    return { k: 'tomorrow', today };
+  return { k: 'mine', today };
+}
+const go = code => {
+  if (location.hash === '#d-' + code) route();
+  else location.hash = 'd-' + code;
+};
+function joinByCode(v, btn) {
+  guard(async () => {
+    const c = String(v || '')
+      .replace(/\s/g, '')
+      .toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(c)) throw '6文字の合言葉を入れてください';
+    const r = await rpc('join_diary', { p_code: c });
+    approved = true;
+    if (r.invite) {
+      tell('ようこそ。ノートをはじめられるようになりました');
+      location.hash = 'start';
+      return;
+    }
+    go(r.code);
+  }, btn);
+}
+// 招待制はやめた（2026-12-24 ユーザー決定）。これが出るのは、管理人が新しい登録を止めているときと、上限の人数に届いたときだけ
+const INVITE_ONLY = '<b>いまは新しい登録を止めています</b>友だちからノートのリンクか合言葉が届いた人は、使えます。';
+
+// いちばん新しいページの見出しだけを読む（2026-12-22）。サーバーにまだ無いときは、前の読み方にもどす
+const lastPages = ids => rpc('page_last', { p_ids: ids }).catch(() => rpc('page_heads', { p_ids: ids }));
+async function refreshInfo() {
+  const mine = await q(sb.from('diary_members').select('diary_id').eq('user_id', me));
+  const ids = mine.map(x => x.diary_id);
+  const next = {};
+  if (ids.length) {
+    const [ds, heads] = await Promise.all([q(sb.from('diaries').select(DSEL).in('id', ids)), lastPages(ids)]);
+    const lastBy = {};
+    (heads || []).forEach(h => {
+      const p = mapP(h);
+      if (!lastBy[h.diary_id] || lastBy[h.diary_id].n < p.n) lastBy[h.diary_id] = p;
+    });
+    let pls = [];
+    try {
+      pls = await q(sb.from('diary_places').select('diary_id,name,lat,lng,radius_m').in('diary_id', ids));
+    } catch (e) {}
+    for (const r of ds) {
+      const d = mapD(r);
+      const pl = pls.find(x => x.diary_id === d.id);
+      if (pl) d.place = mapPlace(pl);
+      const last = lastBy[d.id] || null;
+      next[d.code] = { d, last, st: state(d, last ? [last] : []) };
+    }
+  }
+  // 一番上への固定は、次の月のノートへ1回だけ引きつぐ（2026-12-24 総点検108）
+  {
+    const mv = ls.get('pinmv', {});
+    let pins = ls.get('pins', []),
+      ch = false;
+    for (const c of [...pins]) {
+      const n = next[c] && Object.keys(next).find(k => next[k].d.id === next[c].d.nextId);
+      if (!n || mv[c]) continue;
+      mv[c] = 1;
+      ch = true;
+      pins = [...new Set(pins.map(x => (x === c ? n : x)))];
+    }
+    if (ch) {
+      ls.set('pins', pins);
+      ls.set('pinmv', mv);
+    }
+  }
+  info = next;
+  await loadProfiles(Object.values(info).flatMap(i => i.d.members || []));
+  for (const [c, i] of Object.entries(info)) {
+    const op = ls.get('opened-' + c, {});
+    const l = i.last;
+    const unread = l && l.author !== me && (l.deliverAt || 0) <= Date.now() && !op[l.n];
+    i.unread = unread;
+    i.go = i.st.k === 'mine' || !!unread;
+  }
+}
