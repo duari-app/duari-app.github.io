@@ -133,19 +133,6 @@ main {
   line-height: 1.15;
   margin: 6px 4px 14px;
 }
-.ent .duo {
-  float: right;
-  margin: 4px 0 4px 10px;
-  width: 56px;
-}
-#full .ent .duo {
-  width: 96px;
-}
-.ent .duo.big {
-  float: none;
-  width: min(280px, 100%);
-  margin: 6px 0;
-}
 .rxi {
   width: 34px !important;
   height: 34px !important;
@@ -713,13 +700,6 @@ textarea {
   color: var(--sub);
   margin-top: 6px;
 }
-.turn {
-  border-radius: 14px;
-}
-.turn p {
-  margin: 2px 0 0;
-  color: var(--sub);
-}
 .code {
   font:
     700 30px/1 ui-monospace,
@@ -731,11 +711,6 @@ textarea {
   background: var(--fill);
   border-radius: 12px;
   padding: 16px 0 16px 0.3em;
-}
-.page {
-  background: var(--card);
-  border-radius: 14px;
-  padding: 12px 14px 8px;
 }
 .duo {
   position: relative;
@@ -785,9 +760,6 @@ textarea {
   border-radius: 0;
   box-shadow: none;
 }
-.phx {
-  margin-top: 12px;
-}
 .testbar {
   position: sticky;
   top: 0;
@@ -814,36 +786,6 @@ textarea {
   padding: 4px 30px 4px 10px;
   border-radius: 8px;
 }
-.ent {
-  padding: 10px 0 6px;
-  display: flow-root;
-}
-.ent:first-child {
-  padding-top: 0;
-}
-.ent + .ent {
-  border-top: 1px dashed var(--line);
-}
-.ent.blank {
-  color: var(--sub);
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 16px 0;
-}
-.env2 {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  text-align: center;
-  padding: 26px 0;
-}
-.env2 svg {
-  width: 44px;
-  height: 44px;
-}
 .ph {
   display: flex;
   align-items: center;
@@ -851,36 +793,6 @@ textarea {
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 2px;
-}
-.ph .pt {
-  font-weight: 400;
-  font-size: 12px;
-  color: var(--sub);
-}
-.ph .sp {
-  flex: 1;
-}
-.ptopic {
-  font-size: 13px;
-  color: var(--sub);
-  margin-top: 6px;
-}
-.ptx {
-  font-size: 15px;
-  line-height: 26px;
-  margin-top: 4px;
-  white-space: pre-wrap;
-  word-break: break-word;
-  background-image: repeating-linear-gradient(transparent 0 25px, var(--line) 25px 26px);
-  min-height: 52px;
-}
-.pf {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-  color: var(--sub);
-  margin-top: 10px;
 }
 .linkb {
   background: none;
@@ -911,56 +823,6 @@ textarea {
   color: var(--sub);
   font-size: 14px;
 }
-.flip {
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-  color: var(--sub);
-}
-.flip button {
-  border: 0;
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--acc);
-  display: grid;
-  place-items: center;
-}
-.flip button:disabled {
-  opacity: 0.35;
-}
-.dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: center;
-  margin: 4px auto 0;
-  max-width: 340px;
-}
-.dots i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--card);
-  box-shadow: inset 0 0 0 1.5px var(--sub);
-  cursor: pointer;
-}
-.dots i.me {
-  background: var(--ink);
-  box-shadow: none;
-}
-.dots i.new {
-  background: var(--acc);
-  box-shadow: none;
-}
-.dots i.b {
-  background: var(--line);
-  box-shadow: none;
-  cursor: default;
-}
-.dots i.on {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
-}
 .warn {
   background: var(--card);
   border-radius: 12px;
@@ -971,31 +833,6 @@ textarea {
 }
 .warn b {
   color: var(--ink);
-}
-.dock {
-  margin-top: 8px;
-}
-.ptx.clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--cl, 4);
-  overflow: hidden;
-  min-height: 0;
-}
-.ptx.more {
-  cursor: pointer;
-  position: relative;
-}
-.ptx.more::after {
-  content: '続きを読む';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  padding-left: 28px;
-  font-size: 13px;
-  line-height: 26px;
-  color: var(--acc);
-  background: linear-gradient(90deg, transparent, var(--card) 26px);
 }
 #rxs {
   position: fixed;
@@ -1163,30 +1000,7 @@ main.fit {
 main.fit > * {
   flex: none;
 }
-main.fit > #vw {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: 14px;
-}
 /* write */
-.wx {
-  display: flex;
-  gap: 4px;
-}
-.wx button {
-  border: 0;
-  background: none;
-  font-size: 20px;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  opacity: 0.45;
-}
-.wx button[aria-pressed='true'] {
-  opacity: 1;
-  background: var(--fill);
-}
 .ta,
 .ta:focus {
   box-shadow: none;
@@ -1938,8 +1752,7 @@ main.fit > #vw {
 .hmore,
 .linkbtn,
 .tnc[data-lt],
-.shero .pic,
-.wx button {
+.shero .pic {
   transition:
     transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
     opacity 0.18s ease,
@@ -1974,7 +1787,7 @@ main.fit > #vw {
     box-shadow 0.2s;
 }
 .rx button:active,
-.wx button:active,
+.wpaper .wx button:active,
 .nav .send:active {
   transform: scale(0.9);
 }
@@ -2421,8 +2234,6 @@ h1.big {
 .tile2 svg,
 .linkb,
 .env svg,
-.flip button,
-.ptx.more::after,
 .tabbar a.on,
 .sheet .grp button,
 .sheet > button,
@@ -4755,313 +4566,399 @@ html.spfly #gate h1 {
   opacity: 0.7;
 }
 
-/* 2026-12-20 友だちとのノート画面を「紙のノート」に（A）。
-   罫線は28pxのます目。紙の中の行・名前・写真・リアクションはすべてこのます目にそろえ、
-   各日記の高さはJS（snapPaper）で28pxの倍数に切り上げる。罫線の位置は端末の文字の下端に合わせて JS が --rb を決める。 */
+/* ノートの紙（2026-12-24）：紙はどれも白。だれの日記かは、名前の枠の色で分かる（相手＝黒、自分＝ワイン）。罫線はなく、短い文ほど字が大きい（js/note.js の fitPaper）。
+   アイコンと名前は、紙の下の太い枠（.ph）にまとめる。写真のまわりに線は付けない。読む・書く・続きを読む・3Dの動きで同じ紙を使う */
 .paper {
-  --g: 28px;
-  --rb: 24px;
-  position: relative;
-  color: var(--pi);
-  background-color: var(--pp);
-  padding: var(--g) 14px var(--g) 42px;
-}
-#vw > .paper {
-  min-height: 100%;
-}
-.paper::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--rt, var(--g));
-  bottom: 0;
-  pointer-events: none;
-}
-.paper::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 32px;
-  width: 1.5px;
-  pointer-events: none;
-}
-.paper > * {
-  position: relative;
-  z-index: 1;
-}
-.paper .ent {
-  padding: 0;
-  margin: 0 0 var(--g);
-  border: 0 !important;
-  display: flow-root;
-}
-.paper .ent:last-child {
-  margin-bottom: 0;
-}
-.paper .ph {
-  height: var(--g);
-  line-height: var(--g);
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--pi);
-}
-.paper .ph .pt {
-  color: var(--ps);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-.paper .ph .av.xs {
-  width: 20px;
-  height: 20px;
-  font-size: 10px;
-  line-height: 20px;
-}
-.paper .ptx {
-  font-size: 15px;
-  line-height: var(--g);
-  margin: 0;
-  min-height: var(--g);
-  background: none;
-  font-weight: 500;
-  color: var(--pi);
-}
-.paper .ptx.clamp {
-  min-height: 0;
-}
-.paper .ptx.more::after {
-  line-height: var(--g);
-  color: #b3213a;
-  font-weight: 700;
-  background: linear-gradient(90deg, transparent, var(--pp) 24px);
-}
-.paper .ptopic {
-  height: var(--g);
-  line-height: var(--g);
-  margin: 0;
-  color: var(--ps);
-  font-size: 13px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.paper .duo {
-  float: right;
-  width: 76px;
-  outline: 1px solid #0000000f;
-  aspect-ratio: auto;
-  height: calc(var(--g) * 4 - 4px);
-  margin: 2px -2px 0 12px;
-  padding: 4px 4px 16px;
-  background: #fff;
-  border-radius: 2px;
-  overflow: visible;
-  transform: rotate(2.5deg);
-  box-shadow: 0 3px 8px #0003;
-}
-.paper .duo .bk {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 0;
-}
-.paper .duo .fr {
-  left: 8px;
-  top: 8px;
-}
-.paper .duo::before {
-  content: '';
-  position: absolute;
-  z-index: 3;
-  top: -8px;
-  left: 50%;
-  width: 44px;
-  height: 16px;
-  margin-left: -22px;
-  background: #e6d5a2c4;
-  transform: rotate(-5deg);
-  box-shadow: 0 1px 2px #0002;
-}
-.paper .ent:nth-child(even) .duo {
-  transform: rotate(-2deg);
-}
-.paper .rx {
-  height: var(--g);
-  margin: 0;
-  gap: 6px;
-  overflow-y: hidden;
-}
-.paper .rxi {
-  width: 22px !important;
-  height: 22px !important;
-  font-size: 13px !important;
-}
-.paper .rxa {
-  width: 22px !important;
-  height: 22px !important;
-  border-color: #9b9187;
-  color: var(--ps);
-}
-.paper .rxa svg {
-  width: 14px;
-  height: 14px;
-}
-.paper .pf {
-  height: var(--g);
-  margin: 0;
-  color: var(--ps);
-}
-.paper .ent.blank {
-  display: flex;
-  align-items: center;
-  height: calc(var(--g) * 2);
-  padding: 0;
-  color: var(--ps);
-  font-size: 14px;
-  font-weight: 500;
-  gap: 8px;
-}
-.paper .ent.blank.go {
-  color: #b3213a;
-  font-weight: 700;
-}
-.paper .ent.blank .av {
-  opacity: 0.85;
-}
-.paper .ent.blank svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-.paper .ent.env2 {
+  --pp: #efedea;
+  --pi: #121011;
+  --ps: #6b6667;
+  --pl: #1210111f;
+  --plate: #121011;
+  --plate-i: #fff;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: var(--g) 0;
-  gap: 0;
+  min-height: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--pp);
   color: var(--pi);
 }
-.paper .ent.env2 svg {
-  color: #b3213a;
-  height: var(--g);
-  width: auto;
-}
-.paper .ent.env2 b {
-  line-height: var(--g);
-}
-.paper .admb {
-  width: 13px;
-  height: 13px;
-}
-#full .fbody.paper {
-  padding: var(--g) 14px var(--g) 42px;
+.paper .ent {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 14px;
   background-color: var(--pp);
-  border-radius: 4px 12px 12px 4px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  color: var(--pi);
 }
-#full .fbody.paper .duo {
-  width: 100px;
-  height: calc(var(--g) * 5 - 4px);
+.paper .ent.me {
+  --plate: var(--wine);
 }
-.turn {
-  background: none;
+.paper .ent + .ent {
+  box-shadow: inset 0 1px 0 var(--pl);
 }
-.turn b {
-  font-weight: 800;
-  letter-spacing: -0.01em;
+.ptx {
+  margin: 0 0 auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-break: strict;
+  font-size: 17px;
+  line-height: 28px;
+  font-weight: 600;
 }
-
-/* 2026-12-20 紙のノート：自分の日記は青いペン（文字が青・左の余白に青い線・うすい青の下じき・名前の横に「あなた」）。高さは変えないので罫線との合わせはそのまま */
-.paper .ent.me::before {
-  content: '';
+.ptx.sys {
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--ps);
+}
+.ptx.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--cl, 4);
+  overflow: hidden;
+}
+.ptx.more {
+  cursor: pointer;
+  position: relative;
+}
+.ptx.more::after {
+  content: '続きを読む';
   position: absolute;
-  z-index: -1;
-  left: -9px;
-  right: -14px;
-  top: 0;
+  right: 0;
   bottom: 0;
-  background: #26428b0f;
-  border-radius: 2px;
+  padding-left: 44px;
+  font-size: 14px;
+  font-weight: 800;
+  background: linear-gradient(90deg, transparent, var(--pp) 36px);
 }
-.paper .ent.me::after {
-  content: '';
-  position: absolute;
-  left: -20px;
-  top: 5px;
-  bottom: 5px;
-  width: 3px;
-  border-radius: 2px;
-  background: #26428b;
-}
-.paper .ent.me .ptx {
-  color: #26428b;
-}
-.paper .ent.me .ptx.more::after {
-  color: #26428b;
-  background: linear-gradient(90deg, transparent, #f2f4f9 24px);
-}
-.paper .ph .mine {
-  flex: none;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 16px;
-  padding: 0 6px;
-  border-radius: 99px;
-  background: #26428b;
-  color: #fff;
-  margin-left: 2px;
-}
-
-/* 2026-12-20 ノート画面をすっきり＋ノートを縦に広く：番の表示は1行、日付の見出しは1行、とじ穴・空きの行・下じき・「あなた」の札・ページ下の日付の文字をなくした。めくる点は矢印のあいだに */
-.paper.hd {
-  --rt: calc(12px + var(--g));
-}
-.paper .ent.me::before {
-  display: none;
-}
-.turn {
+.pday {
   margin: 0 0 8px;
-  padding: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ps);
 }
-.turn .row {
-  gap: 8px;
+.pnote {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ps);
+}
+/* アイコンと名前の枠 */
+.paper .ph {
+  flex: none;
+  display: flex;
   align-items: center;
-}
-.turn b {
-  font-size: 15px !important;
+  gap: 8px;
+  height: 58px;
+  margin: 14px -6px 0;
+  padding: 0 20px 0 7px;
+  border-radius: 99px;
+  background: var(--plate);
+  color: var(--plate-i);
   white-space: nowrap;
+}
+.paper .ph .av {
+  width: 44px;
+  height: 44px;
+  margin-right: 4px;
+  font-size: 18px;
+}
+.paper .ph b {
+  font-size: 17px;
+  font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.turn .tz {
-  margin-left: auto;
+.paper .ph .admb {
   flex: none;
+  width: 16px;
+  height: 16px;
+}
+.paper .ph .pt {
+  flex: none;
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 17px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.paper .ph .lo {
+  flex: none;
+  margin-left: auto;
   font-size: 12px;
-  color: var(--sub);
+  font-weight: 600;
+  opacity: 0.75;
+}
+.paper .ph .lo + .pt {
+  margin-left: 4px;
+}
+/* 写真は紙の上いっぱい。文が短いほど大きくなる */
+.duo {
+  position: relative;
+  width: 88px;
+  aspect-ratio: 3/4;
+  margin: 8px 0 2px;
+  border-radius: 12px;
+  background: var(--fill);
+  overflow: hidden;
+  cursor: pointer;
+}
+.paper .duo {
+  flex: 1 0 200px;
+  width: auto;
+  aspect-ratio: auto;
+  margin: -20px -20px 16px;
+  border-radius: 0;
+}
+.paper .duo .bk {
+  position: absolute;
+  inset: 0;
+}
+.paper .duo ~ .ptx {
+  margin-bottom: 0;
+}
+.paper .rx {
+  margin: 12px 0 0;
+}
+.paper .rxi {
+  background: var(--pl);
+}
+.paper .rxa {
+  border-color: var(--ps);
+  color: var(--ps);
+}
+/* 同じ日に2つ・3つ以上 */
+.paper.two .ent {
+  padding: 16px 20px 12px;
+}
+.paper.two .ph,
+.paper.many .ph {
+  height: 46px;
+  margin-top: 10px;
+  padding-left: 5px;
+}
+.paper.two .ph .av,
+.paper.many .ph .av {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+.paper.two .ph b,
+.paper.many .ph b {
+  font-size: 15px;
+}
+.paper.two .ph .pt,
+.paper.many .ph .pt {
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.paper.two .duo {
+  flex-basis: 110px;
+  margin: -16px -20px 12px;
+}
+.paper.many .ent {
+  padding: 12px 16px 10px;
+}
+.paper.many .duo {
+  flex-basis: 90px;
+  margin: -12px -16px 10px;
+}
+.paper.many .ph {
+  height: 40px;
+  margin-top: 6px;
+}
+.paper.many .ph .av {
+  width: 32px;
+  height: 32px;
+}
+.paper.two .rx,
+.paper.many .rx {
+  margin-top: 6px;
+}
+.paper.many .rxi,
+.paper.many .rxa {
+  width: 28px !important;
+  height: 28px !important;
+  font-size: 15px !important;
+}
+/* まだひらいていない日記 */
+.paper .env2 {
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 17px;
+}
+.paper .env2 svg {
+  width: 52px;
+  height: 52px;
+  color: var(--wine);
+}
+/* 書く画面：自分の紙に書く */
+.wpaper {
+  min-height: 0;
+}
+.wpaper .ent {
+  min-height: 0;
+  flex: 1 1 0;
+}
+.wpaper #phx {
+  display: contents;
+}
+.wpaper .duo {
+  flex: 1 1 120px;
+}
+.wpaper .ta,
+.wpaper .ta:focus {
+  flex: 1 1 0;
+  min-height: 60px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: var(--pi);
+  caret-color: var(--pi);
+  resize: none;
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+.wpaper .ta::placeholder {
+  color: var(--ps);
+  opacity: 0.8;
+}
+.wpaper .wx {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin: 8px 0 0 -8px;
+}
+.wpaper .wx button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 20px;
+  opacity: 0.75;
+  filter: drop-shadow(0 0 1px #000a); /* 白い紙でも、白い雲が見えるように */
+}
+.wpaper .wx button[aria-pressed='true'] {
+  opacity: 1;
+  background: var(--pl);
+}
+.wpaper .wx + .ph {
+  margin-top: 8px;
+}
+main.sent .wx {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.tsel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 13px;
   white-space: nowrap;
 }
-.turn p {
-  font-size: 13px;
+.tsel select {
+  flex: 1;
+  width: auto;
+  min-height: 32px;
+  padding: 2px 28px 2px 10px;
+  border-radius: 8px;
+  font-size: 16px;
+}
+/* 続きを読む */
+#full .fbody.paper {
+  min-height: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-radius: 18px;
+}
+#full .fbody.paper .duo {
+  flex-basis: 46vh;
+}
+/* 読む画面：紙は思い出の本のページと同じ形（2026-12-21 ユーザー決定）。紙と点を真ん中に、ボタンは下に置く */
+main.fit > #vw {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: 100%;
+  aspect-ratio: 1/1.5;
+  margin-top: auto;
+  border-radius: 18px;
 }
 .flip {
-  gap: 8px;
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 auto;
 }
-.flip button {
-  width: 36px;
-  height: 32px;
-  flex: none;
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 340px;
 }
-.flip .dots {
-  margin: 0;
-  gap: 5px;
-}
-.flip .dots i {
+.dots i {
   width: 7px;
   height: 7px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1.5px #8d888a;
+  cursor: pointer;
+}
+.dots i.me {
+  background: #8d888a;
+}
+.dots i.b {
+  background: var(--line);
+  box-shadow: none;
+  cursor: default;
+}
+.dots i.on {
+  width: 20px;
+  background: var(--ink);
+  box-shadow: none;
+}
+.dots i.new {
+  background: var(--acc);
+  box-shadow: none;
+}
+.dock {
+  margin-top: 14px;
+}
+/* ページめくりの面 */
+.pgv {
+  height: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  isolation: isolate;
+}
+.pgt > .ov > .bk,
+.pgt > * i {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  will-change: opacity;
+}
+.pgt > .ov > .bk {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform-origin: 0 50%;
+  transform: rotateY(180deg) translateX(-100%);
+  background: linear-gradient(270deg, #0003, #0000 40%) #e4e1dd;
+}
+.pgt > * i {
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, #000d, #0004);
 }
 
-/* 2026-12-20 ノート画面をもう一段すっきり：日付・番・相手の時刻はタイトルの下の1行に。紙の外の行は、めくる点だけ。日記の名前の行は名前と時刻だけ */
 .nav .t small {
   display: block;
   font-size: 11.5px;
@@ -5075,33 +4972,6 @@ html.spfly #gate h1 {
 }
 .nav .t:has(small) {
   line-height: 1.2;
-}
-.paper {
-  --rt: 10px;
-  padding-top: 10px;
-  padding-bottom: 10px;
-}
-#full .fbody.paper {
-  --rt: 10px;
-  padding-top: 10px;
-  padding-bottom: 10px;
-}
-.paper .ph {
-  gap: 6px;
-}
-.paper .ph .pt {
-  margin-left: auto;
-}
-.flip {
-  margin-top: 6px;
-  justify-content: center;
-}
-.flip .dots {
-  flex: none;
-  max-width: 100%;
-}
-main.fit .turn {
-  margin: 0 0 6px;
 }
 
 /* 2026-12-20 日付の基準：国と都市の一覧からさがして選ぶ */
@@ -5192,18 +5062,6 @@ main.fit .turn {
 }
 #tzp .tzr.on .nm b {
   color: var(--acc);
-}
-
-/* 2026-12-20 書いた人の国の日付がページの日付と違うときだけ、名前の行に小さく出す */
-.paper .ph .lo {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ps);
-  background: #00000008;
-  border-radius: 99px;
-  padding: 1px 6px;
-  margin-right: 6px;
-  white-space: nowrap;
 }
 
 /* 2026-12-20 グループの写真アイコン */
@@ -5620,157 +5478,6 @@ body:has(#full) .dlg {
   white-space: pre-line;
 }
 
-/* 2026-12-21 ノートの紙を3つ（読む・書く・届ける動き）でそろえる：クリーム色の紙・茶色の罫線・ワインの余白線・黒い革の背 */
-.paper {
-  --pp: #f2eadb;
-  --pi: #2a2238;
-  --ps: #7a6a58;
-  background-image:
-    linear-gradient(90deg, rgba(70, 45, 20, 0.2), rgba(70, 45, 20, 0) 22px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  border-radius: 3px 10px 10px 3px;
-  box-shadow:
-    -2px 0 0 #e2d6bf,
-    -4px 0 0 #cfc0a4,
-    -10px 0 0 #0d0c0d,
-    0 16px 34px rgba(0, 0, 0, 0.55);
-}
-.paper::before {
-  background: repeating-linear-gradient(
-    transparent 0 var(--rb),
-    rgba(140, 118, 90, 0.34) var(--rb) calc(var(--rb) + 1px),
-    transparent calc(var(--rb) + 1px) var(--g)
-  );
-}
-.paper::after {
-  background: rgba(125, 30, 43, 0.32);
-}
-#vw > .paper,
-.page.paper {
-  margin-left: 10px;
-}
-/* 書く画面 */
-.paper.wpaper {
-  --rt: calc(var(--g) * 3);
-  padding-top: var(--g);
-}
-.wpaper .ph {
-  height: calc(var(--g) * 2);
-  display: flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #7d1e2b;
-  border-bottom: 2px solid var(--pi);
-  box-sizing: border-box;
-}
-.wpaper .ph #cnt {
-  color: var(--ps) !important;
-  font-size: 12px;
-  font-weight: 600;
-}
-.wpaper .wx {
-  gap: 0;
-}
-.wpaper .wx button {
-  width: 32px;
-  height: 32px;
-  font-size: 18px;
-  opacity: 0.4;
-}
-.wpaper .wx button[aria-pressed='true'] {
-  opacity: 1;
-  background: rgba(125, 30, 43, 0.1);
-}
-.wpaper .ptopic {
-  color: var(--ps);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.wpaper .ptopic .tp {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.wpaper .ptopic:has(:checked) {
-  color: var(--pi);
-  font-weight: 600;
-}
-.wpaper .ptopic input {
-  appearance: none;
-  -webkit-appearance: none;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 1.5px solid #8a7a66;
-  border-radius: 5px;
-  background: #fffaf0;
-}
-.wpaper .ptopic input:checked {
-  border-color: #7d1e2b;
-  background: #7d1e2b
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='m4 9.4 3.3 3.2L14 5.8' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center/100% no-repeat;
-}
-.wpaper .tsel {
-  height: var(--g);
-  line-height: var(--g);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--ps);
-}
-.wpaper .tsel select {
-  min-height: 24px;
-  height: 24px;
-  font-size: 16px;
-  padding: 0 24px 0 8px;
-  flex: 1;
-  min-width: 0;
-  width: auto;
-  background-color: rgba(255, 255, 255, 0.5);
-  color: var(--pi);
-  border: 1px solid #cdbfa6;
-}
-.wpaper .ta,
-.wpaper .ta:focus {
-  display: block;
-  margin: 0;
-  padding: 0 !important;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: var(--g) !important;
-  color: var(--pi);
-  background: none !important;
-  min-height: calc(var(--g) * 10);
-  border: 0;
-  box-shadow: none;
-  resize: none;
-}
-.wpaper .ta::placeholder {
-  color: #a8977f;
-}
-.wpaper .phx {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  margin: 0;
-}
-.wpaper .phx .duo {
-  float: none;
-  margin: 0;
-}
 .phb {
   display: flex;
   gap: 10px;
@@ -5897,14 +5604,6 @@ main:has(#list .dmk2) .plusb {
   transition: opacity 0.45s;
 }
 
-/* 2026-12-21 紙のノート：自分の日記は青いインクだけ（左の線は余白線と重なるので消す）、続きのぼかしは紙の色 */
-.paper .ent.me::after {
-  display: none;
-}
-.paper .ptx.more::after,
-.paper .ent.me .ptx.more::after {
-  background: linear-gradient(90deg, rgba(242, 234, 219, 0), #f2eadb 24px);
-}
 .fxnote .stg3 canvas {
   transition: opacity 0.2s;
 }
@@ -5966,12 +5665,6 @@ main:has(#list .dmk2) .plusb {
 }
 .fxnote canvas.land {
   animation: fxLand 0.35s ease-out;
-}
-/* 読む画面の紙は、思い出の本のページと同じ形（2026-12-21 ユーザー決定）。長い日記は紙の中でスクロール */
-main.fit > #vw {
-  flex: 0 1 auto;
-  aspect-ratio: 1/1.5;
-  width: 100%;
 }
 @keyframes fxLand {
   0% {
@@ -6496,15 +6189,6 @@ main.fit > #vw {
 #vw {
   touch-action: pan-y;
 }
-.pgv {
-  height: 100%;
-  overflow: hidden;
-  border-radius: 14px;
-}
-.pgv > .paper {
-  min-height: 100%;
-  margin-left: 10px;
-}
 .pgv.hold {
   position: fixed;
   z-index: 5;
@@ -6517,57 +6201,33 @@ main.fit > #vw {
   perspective-origin: 50% 45%;
   pointer-events: none;
 }
-.pgt .un,
-.pgt .ov,
-.pgt .fr,
-.pgt .bk {
+.pgt > .un,
+.pgt > .ov,
+.pgt > .ov > .fr {
   position: absolute;
   inset: 0;
 }
 /* 紙の中の文字は z-index を持つので、紙ごとに重なりを閉じこめる。ないと、下のページの文字がめくれる紙の上に浮く */
 /* 動く面は先に1枚の絵にしておく（動いているあいだに描き直さない） */
-.pgt .un,
-.pgt .fr {
+.pgt > .un,
+.pgt > .ov > .fr {
   will-change: transform;
 }
-.pgt i,
-.pgt .bk {
-  will-change: opacity;
-}
-.pgt .un {
+.pgt > .un {
   z-index: 0;
   isolation: isolate;
 }
-.pgt .ov {
+.pgt > .ov {
   z-index: 1;
 }
-.pgv {
-  isolation: isolate;
-}
-.pgt .ov {
-  transform-origin: 10px 50%;
+.pgt > .ov {
+  transform-origin: 0 50%;
   transform-style: preserve-3d;
   will-change: transform;
 }
-.pgt .fr,
-.pgt .bk {
+.pgt > .ov > .fr {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-}
-.pgt .bk {
-  left: 10px;
-  transform-origin: 0 50%;
-  transform: rotateY(180deg) translateX(-100%);
-  background: linear-gradient(270deg, #cdbfa6, #e9dfcc 9%, #f2eadb 40%);
-  border-radius: 10px 3px 3px 10px;
-}
-.pgt i {
-  position: absolute;
-  inset: 0 0 0 10px;
-  border-radius: 3px 10px 10px 3px;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(90deg, rgba(40, 25, 10, 0.9), rgba(40, 25, 10, 0.25));
 }
 /* 写真を丸に合わせる画面（2026-12-24）：丸の外は暗くするだけ。線は付けない */
 #crp {
