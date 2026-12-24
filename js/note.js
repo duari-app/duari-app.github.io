@@ -21,16 +21,6 @@ async function loadDiary(code) {
       });
     } catch (e) {}
   }
-  try {
-    const [pl, pr] = await Promise.all([
-      q(sb.from('diary_places').select('*').eq('diary_id', d.id).maybeSingle()),
-      q(sb.from('place_presence').select('until').eq('diary_id', d.id).eq('user_id', me).maybeSingle())
-    ]);
-    if (pl) {
-      d.place = mapPlace(pl);
-      d.hereUntil = pr ? Date.parse(pr.until) : 0;
-    }
-  } catch (e) {}
   await loadProfiles(d.members || []);
   if (isOwner) {
     const hid = pages.filter(p => p.hidden && p.id);
@@ -692,16 +682,10 @@ function drawDiary() {
 
   const blank = '';
   const tp = cs ? cs.es.find(e => e.topic) : null;
-  const locked = !isHere(d);
-  const placeLine = d.place
-    ? `<div class="lt">場所：${esc(d.place.name)}${cur.admin ? '' : locked ? `（${d.place.radius}m以内でひらけます）` : `の近くにいます（${new Date(d.hereUntil).getHours()}:${String(new Date(d.hereUntil).getMinutes()).padStart(2, '0')}まで）`}</div>`
-    : '';
   const ymd = cs ? dateOfDay(cs.g).split('-').map(Number) : null;
-  const page = locked
-    ? ''
-    : cs
-      ? `<article class="page paper">${tp ? `<div class="ptopic">お題：${esc(tp.topic)}</div>` : ''}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d))).join('')}${blank}</article>`
-      : '';
+  const page = cs
+    ? `<article class="page paper">${tp ? `<div class="ptopic">お題：${esc(tp.topic)}</div>` : ''}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d))).join('')}${blank}</article>`
+    : '';
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="もどる">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
     [
       cs && ymd
@@ -722,16 +706,13 @@ function drawDiary() {
       .filter(Boolean)
       .join('・')
   )}</small></span>${cur.admin ? '<span class="nbtn"></span>' : `<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
-   ${placeLine ? `<div class="turn">${placeLine}</div>` : ''}
    ${st.k === 'wait' && d.mode !== 'random' ? `<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><p>リンクをひらくだけで参加できます。</p></div>` : ''}
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
-     locked
-       ? `<div class="env"><svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M12 21.5s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><b>「${esc(d.place.name)}」に置いてある日記です</b><p>${d.place.radius}m以内に来ると、読んだり書いたりできます。</p><button class="btn" id="bHere" style="max-width:280px">いまの場所でひらく</button></div>`
-       : page
-         ? `<div id="vw">${page}</div>${dock ? `<div class="dock">${dock}</div>` : ''}
+     page
+       ? `<div id="vw">${page}</div>${dock ? `<div class="dock">${dock}</div>` : ''}
     <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>`
-         : `${st.k === 'wait' && d.mode !== 'random' ? '' : '<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock ? `<div class="dock">${dock}</div>` : ''}`
+       : `${st.k === 'wait' && d.mode !== 'random' ? '' : '<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock ? `<div class="dock">${dock}</div>` : ''}`
    }
    ${st.k === 'transit' && !st.mine && last ? `<p class="empty">あと${esc(left(last.deliverAt - now))}で届きます。</p>` : ''}`;
   app.classList.remove('sent');
@@ -798,7 +779,6 @@ function drawDiary() {
         explain(esc(t).replace(/\n/g, '<br>'));
       }
     });
-  $('#bHere') && ($('#bHere').onclick = e => enterPlace(e.currentTarget));
   $('#dk') &&
     ($('#dk').onclick = e => {
       const a = e.currentTarget.dataset.a;
@@ -835,7 +815,8 @@ function drawDiary() {
     ($('#more').onclick = () =>
       moreMenu(st, cs ? cs.es.filter(e => !unread(e) && e.author !== me).slice(-1)[0] : null));
   clearTimeout(tick);
-  const nt = [...pages.map(p => p.deliverAt || 0), d.place && !cur.admin ? d.hereUntil || 0 : 0]
+  const nt = pages
+    .map(p => p.deliverAt || 0)
     .filter(t => t > now)
     .sort((a, b) => a - b)[0];
   if (nt)
@@ -864,7 +845,6 @@ function moreMenu(st, cp) {
       tell(pinned ? '固定をやめました' : '一番上に固定しました');
     }
   });
-  if (d.place && !d.closed) set.push({ label: `場所を変える（いま ${d.place.name}）`, go: setPlace });
   if (d.prev) set.push({ label: `${(d.vol || 2) - 1}冊目を読む`, go: () => (location.hash = 'd-' + d.prev) });
   items.push({ label: 'ノートの設定', go: sub(set) });
   if ((d.mode === 'pair' || d.mode === 'group') && !d.closed && (d.members || []).length < (d.max || 2))
@@ -1021,10 +1001,6 @@ async function nextVolume() {
 
 /* ---------- 書く ---------- */
 function startWriting() {
-  if (!isHere(cur.d)) {
-    enterPlace();
-    return;
-  }
   loadFxNote().catch(() => {});
   swap('paper', drawWriting);
 }

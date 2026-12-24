@@ -430,10 +430,9 @@ function tabs(on) {
     ],
     ['me', 'プロフィール', IC.user]
   ];
-  const turn = Object.values(info).some(i => i && i.go && !i.d.place),
-    pturn = Object.values(info).some(i => i && i.go && i.d.place);
+  const turn = Object.values(info).some(i => i && i.go);
   const bar = $('#tabbar'),
-    dot = k => (k === 'shelf' && turn && on !== 'shelf') || (k === 'places' && pturn && on !== 'places');
+    dot = k => k === 'shelf' && turn && on !== 'shelf';
   bar.classList.toggle('off', !on);
   if (bar.children.length) {
     [...bar.children].forEach((e, i) => {
