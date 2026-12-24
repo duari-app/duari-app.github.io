@@ -14,7 +14,9 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  // 通知の行き先は、サーバーに書いてあるアドレスではなく、このDuariがある場所にする（2026-12-24 引っ越し）
+  const to = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope);
+  const url = self.registration.scope + to.hash;
   e.waitUntil((async () => {
     const all = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of all) { if ('focus' in c) { await c.focus(); if ('navigate' in c) { try { await c.navigate(url); } catch (_) {} } return; } }
