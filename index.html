@@ -1107,6 +1107,15 @@ main.fit>#vw{flex:0 1 auto;aspect-ratio:1/1.5;width:100%}
 .tne .ou{background:linear-gradient(#efe6d4,#faf4e8)}.tne .p1 .in{top:-.8px;bottom:-.8px}.tne .p1 .cv{margin-top:.8px}/* 開く途中で、折り目のすき間から黒い線が見えないように */
 .tnw{padding:12px 14px 0}.tnw b{height:22px;line-height:22px}.tnw p{height:120px;line-height:24px;background:linear-gradient(transparent 23px,rgba(142,36,48,.22) 0) 0 0/100% 24px}
 @media(max-width:374px){.tnc.ltpaper{--n:4;--pn:2}.tnw p{height:96px}}
+/* 手紙の画面の動き（2026-12-24、letterfx.js と組） */
+.tne.in{z-index:4}.tne .shd{position:absolute;inset:6% 2% -4%;background:#000;filter:blur(9px);opacity:0;transform:translateZ(-22px)}
+.tne .lit{position:absolute;left:0;right:0;perspective:900px;z-index:1;pointer-events:none}.tne .lit .evp{filter:none!important}
+.tne.pst{position:fixed;z-index:3;pointer-events:none}
+.cnt{display:inline-block}
+.rkm,.rkf{position:absolute;display:grid;place-items:center;place-content:center;width:80px;height:80px;font-size:54px;line-height:1;font-style:normal;pointer-events:none}
+.rkm{right:14px;bottom:10px;transform:rotate(-11deg);opacity:.93;mix-blend-mode:multiply;filter:saturate(.92)}
+.rkf{left:-40px;top:-40px}.rkf.dm{left:-60px;top:-60px;width:120px;height:120px;background:radial-gradient(closest-side,rgba(70,45,20,.5),rgba(70,45,20,.18) 60%,transparent);opacity:0}.rkf.sh{opacity:0}.rkf.sh canvas{width:120px;height:120px}
+#lt .ltl.rk{z-index:3;transform-origin:30% 20%;outline:1px solid transparent}
 </style>
 </head>
 <body>
@@ -1251,8 +1260,9 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798097141"></script>
-<script src="tiny.js?v=1798096674"></script>
+<script src="letterfx.js?v=1798097430"></script>
+<script src="app.js?v=1798097430"></script>
+<script src="tiny.js?v=1798097430"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
 </html>
