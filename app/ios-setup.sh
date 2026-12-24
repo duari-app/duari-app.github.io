@@ -11,3 +11,7 @@ put UIRequiresFullScreen bool true
 put ITSAppUsesNonExemptEncryption bool false
 /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" -c "Add :UISupportedInterfaceOrientations array" -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$P"
 plutil -lint "$P"
+# アイコンと、ひらいた瞬間の黒い画面（そのあとに、画面のほうのロゴの動きが出る）
+A="$(dirname "$0")/ios/App/App/Assets.xcassets"
+for f in "$A"/AppIcon.appiconset/*.png; do cp "$(dirname "$0")/icon-1024.png" "$f"; done
+for f in "$A"/Splash.imageset/*.png; do cp "$(dirname "$0")/splash.png" "$f"; done
