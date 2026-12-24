@@ -4038,3 +4038,84 @@ begin
   end loop;
   return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
 end $function$;
+
+-- ===== 総点検56〜63（2026-12-24 ユーザー「全部直す」）=====
+begin;
+alter table public.reports add column if not exists ref uuid;
+alter table public.notices add column if not exists url text;
+alter table public.profiles add column if not exists tz_hold text, add column if not exists tz_hold_until timestamptz;
+create or replace function public._tz_hold() returns trigger language plpgsql set search_path = public as $f$
+begin
+  if new.tz <> old.tz then
+    new.tz_hold := old.tz;
+    if old.tz_hold_until > now() and now() at time zone old.tz_hold < now() at time zone old.tz then new.tz_hold := old.tz_hold; end if;
+    new.tz_hold_until := now() + interval '24 hours';
+  end if;
+  return new;
+end $f$;
+drop trigger if exists tz_hold on public.profiles;
+create trigger tz_hold before update of tz on public.profiles for each row execute function public._tz_hold();
+create or replace function public._opened(p_user uuid, p_day date) returns boolean language sql stable security definer set search_path = public as $f$
+  select coalesce(bool_and(_now() >= (p_day + time '20:00') at time zone z), false) from (
+    select coalesce(nullif(tz, ''), 'Asia/Tokyo') z from profiles where id = p_user
+    union all select tz_hold from profiles where id = p_user and tz_hold_until > now()) s
+$f$;
+create or replace function public.report_letter(p_post uuid, p_comment uuid, p_reason text) returns void language plpgsql security definer set search_path = public as $f$
+declare me uuid := _me(); a uuid; b text; k text := case when p_comment is null then 'letter' else 'comment' end; r uuid := coalesce(p_comment, p_post);
+begin
+  if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  if p_comment is null then select author, body into a, b from daily_posts where id = p_post;
+  else select user_id, body into a, b from daily_comments where id = p_comment and post_id = p_post; end if;
+  if a is null then raise exception 'もう消えています'; end if;
+  if a = me or exists(select 1 from reports where reporter = me and ref = r and not handled) then return; end if;
+  perform _report_ok(me);
+  insert into reports(reporter, author, reason, excerpt, kind, ref) values (me, a, left(coalesce(p_reason, 'その他'), 60), b, k, r);
+end $f$;
+create or replace function public.delete_my_letter(p_day date) returns void language sql security definer set search_path = public as $f$
+  delete from daily_posts where author = _me() and day = p_day
+$f$;
+create or replace function public.delete_my_lm_note(p_note uuid) returns void language sql security definer set search_path = public as $f$
+  delete from landmark_notes where author = _me() and id = p_note
+$f$;
+create or replace function public.admin_letter_act(p_report uuid) returns void language plpgsql security definer set search_path = public as $f$
+declare r reports;
+begin
+  perform _need_admin();
+  select * into r from reports where id = p_report;
+  if r.kind = 'letter' then update daily_posts set hidden = not hidden where id = r.ref;
+  elsif r.kind = 'comment' then delete from daily_comments where id = r.ref; end if;
+  perform _alog('letter_act', r.author, null, left(r.excerpt, 40));
+end $f$;
+drop policy if exists duari_photos_delete on storage.objects;
+create policy duari_photos_delete on storage.objects for delete to authenticated using (bucket_id = 'photos' and (storage.foldername(name))[1] = 'daily' and (storage.foldername(name))[2] = auth.uid()::text);
+revoke execute on function public._tz_hold(), public._opened(uuid, date) from public, anon, authenticated;
+revoke execute on function public.report_letter(uuid, uuid, text), public.delete_my_letter(date), public.delete_my_lm_note(uuid), public.admin_letter_act(uuid) from public, anon;
+grant execute on function public.report_letter(uuid, uuid, text), public.delete_my_letter(date), public.delete_my_lm_note(uuid), public.admin_letter_act(uuid) to authenticated;
+commit;
+do $x$
+declare r record; d text; n text;
+begin
+  perform 'public._opened(uuid,date)'::regprocedure; -- 1つめの文が先
+  for r in select * from (values
+    ('my_posts', ' limit 90', ''),
+    ('friend_letters', ' limit 90', ''),
+    ('my_days', ' and \w\.\w+ > current_date-70', ''),
+    ('daily_comment', 'begin\s+if not', 'begin perform _need_profile(); if not'),
+    ('daily_react', 'begin\s+if not', 'begin if p_kind is not null or p_photo is not null then perform _need_profile(); end if; if not'),
+    ('_can_view_post', 'select coalesce\(nullif\(tz.*''20:00'';', 'return _opened(p_viewer, x.day);'),
+    ('tonight', 'op := w and lt::time >= time ''20:00'';', 'op := w and lt::time >= time ''20:00'' and _opened(me, d0);'),
+    ('last_night', 'w boolean;', 'w boolean; o boolean;'),
+    ('last_night', 'x\.day = d1\);', 'x.day = d1); o := w and _opened(me, d1);'),
+    ('last_night', 'case when w then x\.body end, case when w then x\.photo end, w, w,', 'case when o or x.author = me then x.body end, case when o or x.author = me then x.photo end, o, w,'),
+    ('nudge', 'perform _notify\(holder, ''nudge'',', 'insert into notices(url, user_id, kind, body) values (''#d-'' || d.code, holder, ''nudge'','),
+    ('invite_to_diary', 'notices\(user_id, kind, body\) values \(', 'notices(url, user_id, kind, body) values (''#asks'', '),
+    ('_push_collect', 'notices\.kind, notices\.body\)', 'notices.kind, notices.body, notices.url)'),
+    ('_push_collect', 'end, app, ''n-''', 'end, app || coalesce(u.url, ''''), ''n-'''),
+    ('_push_collect', 'x\.day = lt::date\) then(\s+insert into push_daily_k values \(r\.user_id, lt::date, ''open'')', 'x.day = lt::date) and _opened(r.user_id, lt::date) then\1')
+  ) v(f, a, b) loop
+    select pg_get_functiondef(p.oid) into strict d from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = r.f;
+    n := regexp_replace(d, r.a, r.b, 'g');
+    if n = d then raise exception '合わない所: % %', r.f, r.a; end if;
+    execute n;
+  end loop;
+end $x$;

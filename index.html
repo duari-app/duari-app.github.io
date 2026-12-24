@@ -9,6 +9,15 @@
 <meta name="apple-mobile-web-app-title" content="Duari">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Duari">
+<meta property="og:title" content="Duari">
+<meta property="og:description" content="書くまで、ひらかない。">
+<meta property="og:url" content="https://duari-app.github.io/">
+<meta property="og:image" content="https://duari-app.github.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Duari</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
@@ -349,6 +358,8 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 .tnc .who{position:absolute;left:10px;right:10px;bottom:9px;z-index:2;color:#fff}.tnc .who b{font-size:14px;font-weight:700;display:block}.tnc .who small{font-size:11px;opacity:.7}
 .tnc .who p{font-size:12px;line-height:1.45;margin:3px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tnn{text-align:center;font-size:12px;color:var(--sub);margin:8px 0 0}
+.tnr{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;font-size:14px;font-weight:600;color:var(--ink)}.tnr svg{transform:rotate(90deg);width:7px;height:12px}
+.tng.tnm{margin-top:10px}
 
 .lgw{--dblue:#f5f3ef;--wine:#e03a4c}
 .btn{background:var(--ink);color:#000;border-radius:99px;font-weight:700}
@@ -622,7 +633,7 @@ h1.big{font-size:32px}
 .fx.fxbook.flat .rdi{opacity:1}
 .fx.fxbook .rdi b{font-size:15px;font-weight:700}.fx.fxbook .rdi span{font-size:11px;color:var(--sub)}
 .fx.fxbook .bkx{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s}
-.fx.fxbook.flat .bkx{opacity:1}
+.fx.fxbook.flat .bkx{opacity:1}.fx.fxbook .bkm{right:auto;left:14px}
 @media (prefers-reduced-motion: reduce){.fx *{animation:none!important;transition:none!important}}
 
 /* デイリーレター：便せん（2026-12-17。2026-12-20 ノートと同じ白に） */
@@ -756,7 +767,7 @@ html.spfly .logo>*,html.spfly #gate .gm,html.spfly #gate h1{opacity:0!important}
 .paper .ent:last-child{margin-bottom:0}
 .paper .ph{height:var(--g);line-height:var(--g);margin:0;font-size:14px;font-weight:700;color:var(--pi)}
 .paper .ph .pt{color:var(--ps);font-size:11.5px;font-weight:500}
-.paper .ph .av.xs{width:20px;height:20px;font-size:10px}
+.paper .ph .av.xs{width:20px;height:20px;font-size:10px;line-height:20px}
 .paper .ptx{font-size:15px;line-height:var(--g);margin:0;min-height:var(--g);background:none;font-weight:500;color:var(--pi)}
 .paper .ptx.clamp{min-height:0}
 .paper .ptx.more::after{line-height:var(--g);color:#b3213a;font-weight:700;background:linear-gradient(90deg,transparent,var(--pp) 24px)}
@@ -881,7 +892,7 @@ textarea.bio{min-height:0;line-height:1.55;resize:none;padding:10px 12px}
 #pf .suid[hidden],#pf .sbio[hidden]{display:none}#pf .pft{font-size:13px;color:var(--sub)}
 #pf #pfA:empty{display:none}#pf #pfA{width:100%;max-width:300px;margin-top:18px}#pf .pfn{margin:0;font-size:14px;color:var(--sub)}
 #pf.in{animation:sideIn .4s cubic-bezier(.32,.72,0,1)}#pf.bye{animation:sideOut .32s cubic-bezier(.32,.72,0,1) both}
-body:has(#pf) :is(.dim,.dlg){z-index:850!important}body:has(#pf) .fxbook{z-index:840}
+body:has(#pf) :is(.dim,.dlg){z-index:850!important}body:has(#lt) :is(.dim,.dlg),body:has(.fxbook) :is(.dim:not(.fx),.dlg){z-index:850!important}body:has(#pf) .fxbook{z-index:840}
 .who{cursor:pointer}button.nm.who{border:0;background:none;color:inherit;font:inherit;padding:6px 12px;margin:-6px 0}
 body:has(#full) .dim,body:has(#full) .dlg{z-index:50}
 .ai .abio{margin:4px 0 2px;font-size:14px;line-height:1.55;white-space:pre-line}
@@ -1216,7 +1227,7 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798090504"></script>
+<script src="app.js?v=1798092257"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
 </html>
