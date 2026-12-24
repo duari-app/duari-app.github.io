@@ -423,7 +423,8 @@ function state(d,pages){
 const go=code=>{if(location.hash==='#d-'+code)route();else location.hash='d-'+code};
 function joinByCode(v,btn){guard(async()=>{const c=String(v||'').replace(/\s/g,'').toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))throw '6文字の合言葉を入れてください';const r=await rpc('join_diary',{p_code:c});approved=true;
   if(r.invite){tell('ようこそ。ノートをはじめられるようになりました');location.hash='start';return}go(r.code)},btn)}
-const INVITE_ONLY='<b>Duariは招待制です</b>届いたリンクか合言葉で参加すると使えます。';
+// 招待制はやめた（2026-12-24 ユーザー決定）。これが出るのは、管理人が新しい登録を止めているときと、上限の人数に届いたときだけ
+const INVITE_ONLY='<b>いまは新しい登録を止めています</b>友だちからノートのリンクか合言葉が届いた人は、使えます。';
 // 年齢の確認（2026-12-22 ユーザー「18歳以上だけにする」「アカウントごと」）：知らない人とつながる前に生まれた年と月を一度だけ聞き、18歳未満は使えない。答えはアカウントに残り、あとから変えられない
 const TERMS_A='<a href="terms.html">利用規約</a>と<a href="privacy.html">プライバシーポリシー</a>';
 // 書いた文を機械で確かめることへの同意。規約とは別に、自分でチェックを入れてもらう（2026-12-24 ユーザー決定「2つとも直す」）
@@ -2239,7 +2240,7 @@ function bindTest(act){
 }
 const ADM_MENU=[
  ['reports','通報','通報'],['lm','みんなの日記の見回り','日記の見回り'],['log','対応の記録','対応の記録'],
- ['users','利用者','利用者'],['invites','招待の合言葉','招待の合言葉'],['admins','管理人','管理人'],['news','お知らせを出す','お知らせ'],
+ ['users','利用者','利用者'],['invites','新しい登録','新しい登録'],['admins','管理人','管理人'],['news','お知らせを出す','お知らせ'],
  ['pois','地図の名所','地図の名所'],['maint','メンテナンス中の表示','メンテナンス'],['test','テストモード','テストモード'],['export','データの書き出し','書き出し'],
  ['stats','数字','数字']];
 const ADM_GROUPS=[['見守る',['reports','lm','log']],['人とお知らせ',['users','invites','admins','news']],['アプリ',['pois','maint','test','export']]];
@@ -2327,10 +2328,12 @@ async function admUsers(){
     if(await ask(`<b>${esc(x.name)}さんを${to.toUpperCase()}にまとめますか？</b>${from.toUpperCase()}の日記・手紙・友だち・リアクション・お気に入りを移して、${from.toUpperCase()}はノートから外します。`,'まとめる'))admAct(()=>rpc('admin_merge_users',{p_from:x[from],p_to:x[to]}),'まとめました')});
 }
 async function admInvites(){
-  const iv=await rpc('admin_invites');
+  const [iv,sg,mc]=await Promise.all([rpc('admin_invites'),sb.from('app_settings').select('value').eq('key','signup').maybeSingle(),sb.from('app_members').select('user_id',{count:'exact',head:true})]);
+  const sv=sg.data?.value,sn=mc.count||0,full=!!sv&&sn>=sv.max,sOn=!!sv&&sv.open&&!full;
   if(view!=='admin'||admSec!=='invites')return;
-  $('#adm').innerHTML=`<div class="card"><div class="seg" id="ivN" role="radiogroup">${[1,5,20].map((n,i)=>`<button data-n="${n}" class="${i?'':'on'}">${n}人用</button>`).join('')}</div><button class="btn" id="bInv">招待の合言葉をつくる</button></div>
+  $('#adm').innerHTML=`${sv?`<div class="card"><h3>${sOn?'だれでも登録できます':full?'上限の人数になり、止まっています':'新しい登録を止めています'}</h3><p>${sn}人 / ${sv.max}人</p><button class="btn${sOn?' sub':''}" id="bSg">${sOn?'新しい登録を止める':full?'あと300人まで受けつける':'受けつける'}</button></div>`:''}<div class="card"><div class="seg" id="ivN" role="radiogroup">${[1,5,20].map((n,i)=>`<button data-n="${n}" class="${i?'':'on'}">${n}人用</button>`).join('')}</div><button class="btn${sv?' sub':''}" id="bInv">招待の合言葉をつくる</button></div>
    <div class="sec">これまでの合言葉</div><div class="grp">${iv.map(x=>`<div class="ai"><div class="h"><b style="letter-spacing:.08em">${esc(x.code)}</b><span class="pill ${x.left>0?'open':''}">${x.left>0?'あと'+x.left+'人':'使えません'}</span></div><span style="color:var(--sub)">${dt(Date.parse(x.at))}・${x.used.length?'入った人：'+x.used.map(u=>esc(u.name||'名前なし')).join('、'):'まだだれも使っていません'}</span>${x.left>0?`<div class="row"><button data-rv="${esc(x.code)}" style="color:#d70015">取り消す</button></div>`:''}</div>`).join('')||'<p class="empty">まだありません。</p>'}</div>`;
+  $('#bSg')&&($('#bSg').onclick=async()=>{if(sOn&&!await ask('<b>新しい登録を止めますか？</b>いま使っている人はそのままです。リンクや合言葉をもらった人は入れます。','止める',{red:true}))return;admAct(()=>rpc('admin_set_signup',{p_open:!sOn}),sOn?'止めました':'受けつけました')});
   let n=1;app.querySelectorAll('#ivN button').forEach(b=>b.onclick=()=>{n=+b.dataset.n;app.querySelectorAll('#ivN button').forEach(x=>x.classList.toggle('on',x===b))});
   $('#bInv').onclick=e=>guardLite(async()=>{const c=await rpc('admin_make_invite',{p_uses:n});const t=`Duariに招待します。\n${APP_URL}\niPhoneの人は、Safariでひらいて共有ボタンから「ホーム画面に追加」し、そのアイコンからひらいてください（通知も届きます）。\n「アカウントをつくる」でメールアドレスを登録したら、「はじめる」でこの合言葉を入れてください：${c}`;
     let cp='';try{await navigator.clipboard.writeText(t);cp='案内文をコピーしました。'}catch(_){}await explain(`<b>招待の合言葉：${esc(c)}</b>${cp}${n}人まで使えます。<br><br>${esc(t).replace(/\n/g,'<br>')}`);openAdmin('invites')},e.currentTarget);
@@ -2577,6 +2580,8 @@ else if(location.hash==='#guidedone')history.replaceState(null,'',location.pathn
       break}catch(e){console.warn(e);if(n<2){await wait(700*(n+1));continue}
       hideSplash();await new Promise(r=>{const o=document.createElement('div');o.id='maint';o.innerHTML='<b>つながりませんでした</b><button class="btn" style="width:auto;padding:0 24px;margin-top:8px">もう一度読みこむ</button>';document.body.append(o);const go=()=>{removeEventListener('online',go);o.remove();r()};o.querySelector('button').onclick=go;addEventListener('online',go)});n=0}}
   if(needTerms){hideSplash();await termsGate(hasBirth)}
+  // だれでも使える：同意まで済んだ人をその場で入れる。サーバーの直しがまだのときは、今までどおり合言葉が要る
+  if(!approved){try{approved=!!(await rpc('join_open'))}catch(e){console.warn(e)}}
   try{ADMINS=new Set((await rpc('admin_ids'))||[])}catch(e){}loadDays().then(refreshTop);
   if(!isOwner){try{const mt=await sb.from('app_settings').select('value').eq('key','maintenance').maybeSingle();const v=mt.data?.value;if(v&&v.on){document.body.insertAdjacentHTML('beforeend',`<div id="maint"><b>ただいまメンテナンス中です</b><p>${esc(v.msg||'しばらくしてからひらいてください。')}</p></div>`)}}catch(e){}}
   if(isOwner&&ls.get('testmode',false)){TEST=true;TOFF=+ls.get('testoff',0)||0;try{await rpc('admin_test_off',{p_off:TOFF})}catch(e){}if(TOFF)Date.now=()=>_realNow()+TOFF*864e5;document.body.insertAdjacentHTML('afterbegin',`<div class="testbar">テストモード中${TOFF?`・${TOFF}日後の世界`:''}</div>`)}
