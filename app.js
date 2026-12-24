@@ -1467,7 +1467,7 @@ function drawDiary(){
   else if(st.k==='full'&&!cur.admin)dock=d.next?`<a class="btn" href="#d-${esc(d.next)}">次の月のノートをひらく</a>`:`<button class="btn" id="dk" data-a="next">次の月のノートへ</button>`;
   // いつまでに書けば番が回らないか（holderOf と同じ数え方）
   if(st.k==='mine'&&!cu&&fu<0&&last&&!d.test&&d.skipDays>0&&ms.length>1){const e=dnum(bymd(d))-dnum(last.date),n=e<1?d.skipDays:d.skipDays-1-((e-1)%d.skipDays);dock+=`<p class="dn">${n?n===1?'明日中':n+'日後まで':'今日中'}に書かないと、${grp?'次の人':'相手'}の番</p>`}
-  if(st.k==='full'&&!cur.admin&&!d.next&&!cur.autoNext){cur.autoNext=true;setTimeout(()=>{if(view==='diary'&&cur.code===code)nextVolume().catch(()=>{})},50)}
+  if(st.k==='full'&&!cur.admin&&!d.next&&!cur.autoNext&&!(TEST&&TOFF&&!d.test)){cur.autoNext=true;setTimeout(()=>{if(view==='diary'&&cur.code===code)nextVolume().catch(()=>{})},50)}
   const dots=Array.from({length:totalOf(d,pages)},(_,i)=>{const si=i;const sh=sheets[si];if(!sh)return '<i class="b"></i>';const whoW=new Set(sh.es.map(e=>e.author));return `<i class="${whoW.size>=Math.min(P,(d.members||[]).length)?'me':''}${sh.es.some(unread)?' new':''}${si===pi?' on':''}" data-go="${si}"></i>`}).join('');
   const isToday=cs&&cs.g===(st.today||0);
   const missing=cs?(d.members||[]).filter(id=>!cs.es.some(e=>e.author===id)):[];
@@ -1649,7 +1649,8 @@ async function groupSettings(){
       await loadGPhoto(d,true);tell('写真を外しました');drawDiary()})}]:[])]);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#dlgOpts [data-c]');if(!b)return;document.querySelectorAll('#dlgOpts [data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
-async function nextVolume(){const r=await rpc('next_volume',{p_diary:cur.d.id,p_offset:TEST?TOFF:0});go(r.code)}
+// テストモードで日付を進めていても、本物のノートは本当の日付で判定する（テストノートだけ日付を進める。2026-12-24）
+async function nextVolume(){const r=await rpc('next_volume',{p_diary:cur.d.id,p_offset:TEST&&cur.d.test?TOFF:0});go(r.code)}
 
 /* ---------- write ---------- */
 function startWriting(){if(!isHere(cur.d)){enterPlace();return}loadFxNote().catch(()=>{});swap('paper',drawWriting)}
