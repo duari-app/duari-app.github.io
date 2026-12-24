@@ -2,35 +2,93 @@
 
 1日1ページ。相手が書くまで、次は開けない交換日記。
 
-- 画面：GitHub Pages（このリポジトリの `index.html` / `app.js`）
-- データ・ログイン・写真：Supabase（`supabase/schema.sql`）
+- アプリ：https://app.duari.workers.dev/
+- 前のアドレス https://duari-app.github.io/ は、新しいアドレスへの案内だけを出す（`config.js` の `movedTo`）
 
-## はじめの準備（1回だけ）
+## 置き場所
 
-### 1. Supabase
-1. https://supabase.com で「Start your project」→ GitHub でログイン
-2. 「New project」：名前 `duari`、Region は `Northeast Asia (Tokyo)`、Database Password は自動で作られたものを控えておく
-3. 左のメニュー「SQL Editor」→ `supabase/schema.sql` の中身を全部貼って「Run」
-4. 左のメニュー「Authentication」→「Sign In / Providers」→「Allow anonymous sign-ins」をオン →「Save changes」（アカウントをつくるときの確認メールの流れで使う。匿名のままでは何も使えない）
-5. 「Project Settings」→「API Keys」：Project URL と Publishable key（または anon public key）を `config.js` に入れる
+| もの | 場所 |
+|---|---|
+| 画面 | Cloudflare Workers（このリポジトリの `main` に入ると、約1分で公開される） |
+| データ・ログイン・前の写真 | Supabase（東京） |
+| 新しい写真 | Cloudflare D1（`worker/index.js` が出し入れする） |
+| 通知 | Supabase の Edge Function `push`（`supabase/functions/push`） |
 
-### 2. GitHub Pages
-1. リポジトリの「Settings」→「Pages」
-2. 「Source」を `Deploy from a branch`、Branch を `main` / `/(root)` にして「Save」
-3. 数分で `https://<ユーザー名>.github.io/duari/` が開けるようになる
+画面は、組み立ての作業なしで、そのまま配る。
 
-### 3. 管理人になる
-アプリを開いてペンネームを決めたら、右上のプロフィール →「わたしが管理人になる」。最初に押した1人だけが管理人になれます。
-2人目からは、管理人が管理人画面の「管理人」で「管理人の招待の合言葉」（1回だけ・24時間）をつくって渡し、もらった人がプロフィール右上の歯車→「アカウント」のいちばん下の「管理人の招待の合言葉を入れる」に入れると管理人になります。権限は同じで、最初の管理人は外せません。
+## ファイル
 
-## しくみのメモ
-- ログイン：はじめにメール＋パスワードのアカウントをつくるか、ログインするまで使えない（2026-12-20）。つくるときは、押した時点で一時的に匿名ログインし、メールの6けたの数字（email_change）で確かめてからパスワードを決める。匿名のままのユーザーは、REST・関数（pre-request の check_request）・各表とStorage（restrictive policy duari_require_account）のどれも使えない。前から匿名で使っていた人は、アカウントをつくると同じidのまま記録が引き継がれる。
-- 書き込みはすべて Supabase 側の関数（`write_page` など）を通す。番・1日1回・1か月の区切り・配達時間・場所の判定はサーバーで確かめる。
-- 読み取りは RLS（行ごとの決まり）で、自分のノートだけ。配達中（8時間後）の日記は、届くまで相手からは見えない。
-- 写真は Storage の `photos`（非公開）。アイコンは `avatars/{自分のid}/`、日記の写真は `pages/{ノートのid}/{自分のid}/`。知らない人モードだけの相手には、アイコン写真を見せない。
-- 一度見た写真は `sw.js` が端末に残し（400枚まで）、次からは通信しない。ログアウトで消える。
-- 通知：5分ごとに pg_cron が `_push_enqueue()` で送る分を `push_queue` に入れ、Edge Function `push` が少しずつ取り出して送る。
-- 場所に置く日記：ノートの場所は `diary_places`（公開範囲 `visibility` は今は `members` のみ）。近くにいると確かめた記録は `place_presence`（30分有効）。ブラウザの位置情報は ごまかせるので、厳密な判定ではない。
+| 場所 | 中身 |
+|---|---|
+| `index.html` | アプリの入口。起動画面の輪だけは、すぐ動くように中に書いてある |
+| `css/app.css` | アプリの見た目 |
+| `js/` | アプリの動き（下の表） |
+| `img/` | アプリの中で使う絵 |
+| `story.html` | 物語「ある1日」 |
+| `guide.html`・`guide/` | 説明書と、その図 |
+| `terms.html`・`privacy.html`・`legal.css` | 利用規約とプライバシーポリシー |
+| `legal/` | 規約とポリシーの前の版。**消さない** |
+| `config.js` | つなぎ先など。秘密の値は入れない |
+| `sw.js` | 通知を受け取る・見た写真を端末に残す |
+| `vendor/` | ほかの人が作った部品 |
+| `app/` | iPhoneアプリ版の入れ物。画面は同じファイルを `app/build.mjs` が集めて使う |
+| `worker/`・`wrangler.jsonc` | Cloudflare の設定と、写真の出し入れ |
+| `supabase/schema.sql` | データベースの設計書（本番と同じ内容） |
+| `supabase/history/` | 本番に流した SQL の記録 |
+| `tools/` | 公開のときに使う道具 |
 
-## 作り直しのとき
-`supabase/schema.sql` は何度実行しても大丈夫なように書いてあります。テーブルの形を変えたときは、変更分を SQL Editor で実行します。
+### js/（`index.html` に書いた順に読みこむ）
+
+どのファイルも同じ場所で動き、ほかのファイルの関数をそのまま呼べる。`import` は使わない（3D の2つだけは、使うときに読みこむ）。
+
+| ファイル | 中身 |
+|---|---|
+| `base.js` | どの画面でも使う小さな道具と、通報の入口 |
+| `server.js` | サーバーとのやりとり |
+| `motion.js` | 画面の切りかえの動き |
+| `ui.js` | 下のタブ・下から出るシート・確認の小窓 |
+| `signup.js` | 登録・ログイン・同意・はじめての流れ |
+| `photo.js` | 写真を選ぶ・小さくする・見る |
+| `letterfx.js`・`letter.js` | 封ろうなどの動き／手紙 |
+| `shelf.js`・`note.js` | ノートの一覧／ノートを読む・書く |
+| `map.js` | みんなの日記と地図 |
+| `profile.js`・`settings.js` | プロフィールと友だち／設定 |
+| `fx.js`・`fx3d.js`・`fxnote.js` | ノートを届けるときの 3D |
+| `admin.js` | 管理人の画面 |
+| `app.js` | はじまり。どの画面を出すかを決める。**いちばん最後** |
+| `tiny.js` | 小さな動きの仕上げ |
+| `story.js`・`story-sprites.js` | 物語（`story.html` だけで使う） |
+
+## 公開のしかた
+
+1. 直す
+2. `node tools/release.mjs`（読みこむファイルの `?v=` を上げる。忘れると、開いたままの端末に届かない）
+3. `main` に入れる
+
+形をそろえるには `npx prettier --write "js/*.js" css/app.css`。
+
+## データベースを直すとき
+
+1. 変える分だけの SQL を `supabase/日付-名前.sql` に作る
+2. Supabase の「SQL Editor」に貼って Run
+3. `supabase/schema.sql` も同じ形に直し、流した SQL は `supabase/history/` に移す
+
+`schema.sql` は、空のデータベースに1回だけ流して作るためのもの。本番には流さない（流しても、先頭で止まる）。
+
+## 新しい Supabase に作り直すとき
+
+1. 「Database」→「Extensions」で `pg_cron` と `pg_net` をオンにする
+2. 「SQL Editor」で `supabase/schema.sql`、続けて `supabase/pois_jp.sql`（駅と名所）を流す
+3. 「Authentication」→「Sign In / Providers」で「Allow anonymous sign-ins」をオンにする（登録の途中だけで使う。匿名のままでは何も使えない）
+4. Project URL と Publishable key を `config.js` に入れる
+5. `schema.sql` のいちばん下にまとめた、秘密の値を入れる
+
+## しくみ
+
+- **登録**：メール＋パスワード。押した時点で一時的に匿名でログインし、メールの6けたの数字で確かめてからパスワードを決める。管理人画面で、新しい登録を止められる。
+- **書きこみ**：すべてデータベースの関数を通す。番・1日1回・1か月の区切り・場所・使えない言葉は、サーバーで確かめる。
+- **読みとり**：表ごとの決まり（RLS）で、自分が見てよいものだけ。
+- **管理人**：読めるのは、通報された分だけ。2人目からは、管理人画面で作る「管理人の招待の合言葉」で増やす。
+- **写真**：だれでも見られる場所には置かない。サーバーが、見てよい人にだけ期限つきのアドレスを出す。一度見た写真は `sw.js` が端末に400枚まで残し、ログアウトで消す。
+- **通知**：5分ごとに `_push_enqueue()` が送る分を集め、Edge Function `push` が送る。
+- **毎日の片づけ**：日本時間 3:17 に `_tidy()` が、古くなった記録と、どこにも使われていない写真を消す。

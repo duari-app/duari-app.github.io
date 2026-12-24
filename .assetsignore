@@ -1,4 +1,5 @@
 # 画面に要らないファイルは配らない
+.prettierrc
 .git
 .github
 .assetsignore
@@ -9,6 +10,7 @@ package.json
 package-lock.json
 README.md
 app
+CLAUDE.md
 supabase
 tools
 worker

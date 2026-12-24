@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = join(here, '..'), www = join(here, 'www');
-const SKIP = new Set(['app', 'supabase', 'tools', 'worker', 'node_modules', 'README.md', 'wrangler.jsonc', 'sw.js', 'manifest.webmanifest']);
+const SKIP = new Set(['app', 'supabase', 'tools', 'worker', 'node_modules', 'README.md', 'CLAUDE.md', 'wrangler.jsonc', 'sw.js', 'manifest.webmanifest']);
 rmSync(www, { recursive: true, force: true });
 mkdirSync(www);
 for (const f of readdirSync(root)) if (!f.startsWith('.') && !SKIP.has(f)) cpSync(join(root, f), join(www, f), { recursive: true });

@@ -1,0 +1,1012 @@
+// 演出：手紙に封をする、ノートを閉じて届ける、本をひらく（3Dは fx3d.js と fxnote.js）
+
+// 3Dの道具も、このファイルと同じ版（?v=…）を読む
+const VER = new URL(document.currentScript.src).search;
+// 封ろうを押したときの風と湯気
+const SEAL_FX = `<div class="wnd"><b></b>${Array.from({ length: 14 }, (_, k) => `<i style="--a:${(k * 360) / 14 + (k % 2) * 9}deg;--l:${22 + (k % 3) * 12}px"></i>`).join('')}</div><div class="stm">${Array.from({ length: 9 }, (_, k) => `<i style="--a:${k * 40 + 12}deg;--dl:${(k % 3) * 0.35 + k * 0.05}s"></i>`).join('')}</div>`;
+function fxLayer(html, cls) {
+  const d = document.createElement('div');
+  d.className = 'fx ' + cls;
+  d.innerHTML = html;
+  document.body.appendChild(d);
+  return d;
+}
+let fx3d = null;
+const loadFx3d = () =>
+  fx3d ||
+  (fx3d = import('./fx3d.js' + VER).catch(e => {
+    fx3d = null;
+    throw e;
+  }));
+async function sealFx(text, o = {}) {
+  if (RM) return;
+  try {
+    const M = await Promise.race([
+      loadFx3d(),
+      wait(2500).then(() => {
+        throw 'slow';
+      })
+    ]);
+    return await sealFx3d(M, text, o);
+  } catch (e) {
+    console.warn('fx3d', e);
+  }
+  if (o.card) o.card.style.visibility = 'hidden';
+  return sealFxCss(text);
+}
+// 画面の便せんの書体と改行位置を、そのまま3Dの紙に写す
+function letterFonts(card) {
+  if (!card) return null;
+  const ta = card.querySelector('textarea'),
+    dt = card.querySelector('.tdd');
+  if (!ta) return null;
+  const f = e => {
+    const c = getComputedStyle(e);
+    return {
+      font: `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`,
+      ls: c.letterSpacing === 'normal' ? '0px' : c.letterSpacing
+    };
+  };
+  const c = getComputedStyle(ta),
+    m = document.createElement('div');
+  Object.assign(m.style, {
+    position: 'fixed',
+    left: '-9999px',
+    top: '0',
+    width: ta.clientWidth + 'px',
+    font: c.font,
+    letterSpacing: c.letterSpacing,
+    lineHeight: c.lineHeight,
+    whiteSpace: 'pre-wrap',
+    wordBreak: c.wordBreak,
+    overflowWrap: c.overflowWrap,
+    lineBreak: c.lineBreak,
+    fontFeatureSettings: c.fontFeatureSettings,
+    textAlign: 'left',
+    padding: '0',
+    border: '0'
+  });
+  const chs = [...ta.value];
+  m.innerHTML = chs.map(ch => (ch === '\n' ? '<br>' : `<span>${esc(ch)}</span>`)).join('');
+  document.body.appendChild(m);
+  const lines = [];
+  let cur = '',
+    top = null;
+  let k = 0;
+  for (const ch of chs) {
+    if (ch === '\n') {
+      lines.push(cur);
+      cur = '';
+      top = null;
+      continue;
+    }
+    const sp = m.querySelectorAll('span')[k++];
+    const t = sp.offsetTop;
+    if (top !== null && t > top + 2) {
+      lines.push(cur);
+      cur = '';
+    }
+    top = t;
+    cur += ch;
+  }
+  lines.push(cur);
+  m.remove();
+  return { date: dt ? f(dt) : null, body: f(ta), lines };
+}
+async function sealFx3d(M, text, o = {}) {
+  // 2026-12-21 ユーザー決定: 封筒は赤をやめクリーム色の紙。閉じ口に先にロウを垂らしておき、長押しでスタンプを押して封をして送る
+  const W = innerWidth,
+    H = innerHeight,
+    n = new Date(),
+    rc = o.card && o.card.getBoundingClientRect();
+  const LW = rc ? rc.width : Math.min(W * 0.68, 280);
+  const d = fxLayer(
+    `<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="img/wax-a.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div>
+   <p class="lhint">手紙は届けました。長押しで、スタンプを押す</p>
+   <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,
+    'fxseal fx3' + (rc ? ' inpl' : '')
+  );
+  const stg = d.querySelector('.stg3'),
+    hint = d.querySelector('.lhint');
+  let S;
+  try {
+    S = M.makeLetterScene(stg, {
+      w: W,
+      h: H,
+      LW,
+      LH: rc ? rc.height : 0,
+      cx: rc ? rc.left + rc.width / 2 - W / 2 : 0,
+      cy: rc ? rc.top + rc.height / 2 - H / 2 : 0,
+      inplace: !!rc,
+      fonts: rc ? letterFonts(o.card) : null,
+      text: text.slice(0, 200),
+      dateLabel: o.date || `${n.getMonth() + 1}月${n.getDate()}日`
+    });
+  } catch (e) {
+    d.remove();
+    throw e;
+  }
+  const wb = d.querySelector('.wxb3');
+  wb.style.left = W / 2 + S.tip.x + 'px';
+  wb.style.top = H / 2 + S.tip.y + 'px';
+  const sp = d.querySelector('.stp2'),
+    f = k => {
+      sp.style.setProperty('--fx', k % 6);
+      sp.style.setProperty('--fy', (k / 6) | 0);
+    };
+  f(0);
+  let fr = 0,
+    gen = 0;
+  const play = (b, ms) =>
+    new Promise(r => {
+      const a = fr,
+        t0 = performance.now(),
+        g = ++gen;
+      const st = () => {
+        if (g !== gen) return r();
+        const u = Math.min(1, (performance.now() - t0) / ms);
+        fr = Math.round(a + (b - a) * u);
+        f(fr);
+        u < 1 ? requestAnimationFrame(st) : r();
+      };
+      requestAnimationFrame(st);
+    });
+  d.classList.add('on');
+  if (rc)
+    requestAnimationFrame(() => {
+      o.card.style.visibility = 'hidden';
+    });
+  await S.run();
+  d.classList.add('drip');
+  await wait(380);
+  // 長押し：押すとスタンプが下り、ろうに当たったら押している間ぐっと沈む。途中で離すと持ち上がってやり直し
+  d.classList.add('stmp', 'ask');
+  await new Promise(res => {
+    let hold = false,
+      hit = false,
+      raf = 0,
+      t1 = 0,
+      done = false;
+    const HOLD = 900;
+    const sink = now => {
+      if (!hold || done) return;
+      const p = Math.min(1, (now - t1) / HOLD);
+      d.style.setProperty('--p', p);
+      if (p >= 1) {
+        fin();
+        return;
+      }
+      raf = requestAnimationFrame(sink);
+    };
+    const down = async e => {
+      if (done || hold) return;
+      e.preventDefault();
+      hold = true;
+      hint.classList.add('off');
+      d.style.setProperty('--p', 0);
+      await play(29, Math.max(140, (29 - fr) * 14));
+      if (!hold || done) return;
+      hit = true;
+      d.classList.add('hit');
+      try {
+        hap(2);
+      } catch (_) {}
+      sfxPatan();
+      t1 = performance.now();
+      raf = requestAnimationFrame(sink);
+    };
+    const up = async () => {
+      if (done || !hold) return;
+      hold = false;
+      cancelAnimationFrame(raf);
+      d.style.setProperty('--p', 0);
+      if (hit) {
+        hit = false;
+        d.classList.remove('hit');
+      }
+      hint.classList.remove('off');
+      await play(0, 260);
+    };
+    d.onpointerdown = down;
+    d.onpointerup = up;
+    d.onpointercancel = up;
+    d.onpointerleave = up;
+    d.oncontextmenu = e => e.preventDefault();
+    // 長押しができない人のために（2026-12-24 点検43）：キーボードのEnter・スペース、または少しあとに出る「スタンプを押す」ボタンでも進める
+    const fin = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf);
+      d.style.setProperty('--p', 1);
+      sk.remove();
+      removeEventListener('keydown', kd);
+      res();
+    };
+    const kd = e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fin();
+      }
+    };
+    addEventListener('keydown', kd);
+    const sk = document.createElement('button');
+    sk.type = 'button';
+    sk.textContent = 'スタンプを押す';
+    sk.setAttribute(
+      'style',
+      'position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:999px;padding:10px 18px;font-size:15px;opacity:0;transition:opacity .4s'
+    );
+    sk.onclick = fin;
+    d.appendChild(sk);
+    setTimeout(() => {
+      if (!done) sk.style.opacity = '1';
+    }, 3500);
+  });
+  d.onpointerdown = d.onpointerup = d.onpointercancel = d.onpointerleave = null;
+  try {
+    hap(3);
+  } catch (_) {}
+  d.classList.remove('ask');
+  d.classList.add('sealed');
+  await play(0, 380);
+  d.classList.add('lift');
+  await wait(380);
+  // 封をした手紙を、上へ送り出す
+  d.classList.add('send');
+  await wait(620);
+  d.classList.add('done');
+  await wait(1300);
+  d.classList.add('out');
+  await wait(260);
+  o.under && o.under();
+  await wait(260);
+  S.dispose();
+  d.remove();
+}
+async function sealFxCss(text) {
+  const LW = Math.min(innerWidth * 0.7, 260),
+    LH = Math.round(LW * 1.32),
+    h = LH / 3,
+    t = esc(text.slice(0, 200));
+  const tx = o =>
+    `<div class="tx" style="top:${-o}px;height:${LH}px"><span class="dt">${new Date().getMonth() + 1}月${new Date().getDate()}日</span><p>${t}</p></div>`;
+  const d = fxLayer(
+    `<div class="stg" style="--w:${LW}px;--h:${LH}px;--ph:${h}px">
+   <div class="ev"><div class="eb"></div><div class="lt"><div class="pn p2"><div class="fa">${tx(h)}</div></div><div class="pn p3"><div class="fa">${tx(2 * h)}</div><i class="bf"></i></div><div class="pn p1"><div class="fa">${tx(0)}</div><i class="bf"></i></div></div><div class="ef"></div><div class="fl"><i></i></div>
+    <div class="wxb"><img class="wx2" src="img/wax-a.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div></div>
+   <p class="fxt"><b>封をしました</b><span>20時に、いっせいにひらきます</span></p>`,
+    'fxseal'
+  );
+  const sp = d.querySelector('.stp2'),
+    f = k => {
+      sp.style.setProperty('--fx', k % 6);
+      sp.style.setProperty('--fy', (k / 6) | 0);
+    };
+  f(0);
+  const play = (a, b, ms) =>
+    new Promise(r => {
+      const t0 = performance.now();
+      const st = () => {
+        const u = Math.min(1, (performance.now() - t0) / ms);
+        f(Math.round(a + (b - a) * u));
+        u < 1 ? requestAnimationFrame(st) : r();
+      };
+      requestAnimationFrame(st);
+    });
+  await wait(30);
+  d.classList.add('on');
+  await wait(600);
+  d.classList.add('f3');
+  await wait(480);
+  d.classList.add('f1');
+  await wait(520);
+  d.classList.add('env');
+  await wait(560);
+  d.classList.add('ins');
+  await wait(450);
+  d.classList.add('cls');
+  await wait(560);
+  d.classList.add('stmp');
+  await play(0, 29, 420);
+  d.classList.add('hit');
+  try {
+    hap(2);
+  } catch (e) {}
+  await wait(420);
+  await play(29, 0, 380);
+  d.classList.add('done');
+  await wait(1300);
+  d.classList.add('out');
+  await wait(520);
+  d.remove();
+}
+async function sendFx(text) {
+  if (RM) return;
+  const d = fxLayer(
+    `<div class="fxc"><div class="fxp"><p>${esc(text.slice(0, 120))}</p><i class="ink"></i></div></div><p class="fxt"><b>届けました</b><span>次の人の番です</span></p>`,
+    'fxsend'
+  );
+  await wait(30);
+  d.classList.add('on');
+  await wait(2350);
+  d.classList.add('out');
+  await wait(480);
+  d.remove();
+}
+// ノートを書き終えたとき：書く画面の紙がそのままノートになり、しおりを挟んで閉じ、輪の印を押して次の人へ（2026-12-21 ユーザー決定 C）
+// 小さな効果音（iPhoneは最初のタップで音を使えるようにしておく）
+let FXA = null;
+const fxAudio = () => {
+  try {
+    if (!FXA) {
+      FXA = new (window.AudioContext || window.webkitAudioContext)();
+      const b = FXA.createBuffer(1, 1, 22050),
+        s = FXA.createBufferSource();
+      s.buffer = b;
+      s.connect(FXA.destination);
+      s.start(0);
+    }
+    if (FXA.state === 'suspended') FXA.resume();
+  } catch (e) {}
+  return FXA;
+};
+addEventListener(
+  'pointerdown',
+  () => {
+    if (!FXA) fxAudio();
+  },
+  { once: true, capture: true }
+);
+function sfxPatan() {
+  if (!sndOn()) return;
+  const A = fxAudio();
+  if (!A || A.state !== 'running') return;
+  const t = A.currentTime;
+  const o = A.createOscillator(),
+    g = A.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(140, t);
+  o.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  o.connect(g).connect(A.destination);
+  o.start(t);
+  o.stop(t + 0.2);
+  const n = A.createBuffer(1, A.sampleRate * 0.09, A.sampleRate),
+    d = n.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  const s = A.createBufferSource();
+  s.buffer = n;
+  const lp = A.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 1400;
+  const g2 = A.createGain();
+  g2.gain.value = 0.32;
+  s.connect(lp).connect(g2).connect(A.destination);
+  s.start(t);
+}
+let fxn = null;
+const loadFxNote = () =>
+  fxn ||
+  (fxn = import('./fxnote.js' + VER).catch(e => {
+    fxn = null;
+    throw e;
+  }));
+async function noteFx(text, o = {}) {
+  if (RM) return;
+  const card = $('.wpaper');
+  try {
+    if (!card) throw 'nocard';
+    const M = await Promise.race([
+      loadFxNote(),
+      wait(2500).then(() => {
+        throw 'slow';
+      })
+    ]);
+    return await noteFx3d(M, card, text, o);
+  } catch (e) {
+    console.warn('fxnote', e);
+  }
+  return sendFx(text);
+}
+// 3Dの紙に貼る絵の細かさ（2026-12-24）：3倍の画面では3倍で描く
+const TXS = Math.min(3, Math.max(2, devicePixelRatio || 1));
+function notePageCanvas(M, card, { gutter = 'left', head = null, lines = null, font = null } = {}) {
+  const r = card.getBoundingClientRect(),
+    S = TXS,
+    c = document.createElement('canvas');
+  c.width = Math.round(r.width * S);
+  c.height = Math.round(r.height * S);
+  const x = c.getContext('2d');
+  const cs = getComputedStyle(card),
+    g = parseFloat(cs.getPropertyValue('--g')) || 28,
+    rb = parseFloat(card.style.getPropertyValue('--rb')) || RB || 24;
+  M.drawPaper(c, x, { g, rb, rt: g * 3, scale: S, gutter });
+  x.save();
+  x.scale(S, S);
+  const pl = gutter === 'left' ? 42 : 14,
+    fam = getComputedStyle(document.body).fontFamily;
+  const hd = card.querySelector('.ph');
+  const hy = hd ? hd.offsetTop + hd.offsetHeight : g * 3;
+  x.fillStyle = '#2a2238';
+  x.fillRect(pl, hy - 2, r.width - pl - 14, 2);
+  x.textBaseline = 'alphabetic';
+  if (head) {
+    x.fillStyle = '#7d1e2b';
+    x.font = `700 14px ${fam}`;
+    x.fillText(head, pl, hy - g / 2 + 2);
+  }
+  const tp = card.querySelector('.ptopic .tp');
+  if (!head && hd) {
+    const pd = card.querySelector('.pd');
+    if (pd) {
+      const q = pd.getBoundingClientRect();
+      x.fillStyle = '#7d1e2b';
+      x.font = `700 14px ${fam}`;
+      x.fillText(pd.textContent, q.left - r.left, q.top - r.top + q.height * 0.72);
+    }
+    if (tp) {
+      const q = tp.getBoundingClientRect();
+      x.fillStyle = '#7a6a58';
+      x.font = `400 13px ${fam}`;
+      x.fillText(tp.textContent, q.left - r.left, q.top - r.top + q.height * 0.75);
+    }
+  }
+  if (lines) {
+    const ta = card.querySelector('textarea');
+    const top = ta ? ta.getBoundingClientRect().top - r.top : hy + g * (head ? 0 : 2);
+    x.fillStyle = '#2a2238';
+    x.font = font || `500 15px ${fam}`;
+    const max = Math.floor((r.height - top) / g);
+    lines.slice(0, max).forEach((l, i) => x.fillText(l, pl, top + i * g + rb - 3));
+  }
+  const im = card.querySelector('#phx img');
+  if (im && im.complete && imgSafe(im)) {
+    const q = im.getBoundingClientRect();
+    try {
+      x.drawImage(im, q.left - r.left, q.top - r.top, q.width, q.height);
+    } catch (e) {}
+  }
+  x.restore();
+  return c;
+}
+// 3D の本は左のページまで写る。画面の紙と入れかわる瞬間は紙の形に切りぬき、本が離れる（近づく）につれて広げる（しぼる）。t は動きの時刻
+function pageClip(cv, r, W, H, rad, t) {
+  const u = Math.min(1, Math.max(0, (t - 30) / 260)),
+    k = 1 - u * u * (3 - 2 * u);
+  cv.style.clipPath = k
+    ? `inset(${r.top * k}px ${(W - r.right) * k}px ${(H - r.bottom) * k}px ${r.left * k}px round ${rad * k}px)`
+    : '';
+}
+async function noteFx3d(M, card, text, o) {
+  const W = innerWidth,
+    H = innerHeight,
+    r = card.getBoundingClientRect(),
+    d = o.d;
+  const F = letterFonts(card);
+  const lines = F ? F.lines : [text];
+  const right = notePageCanvas(M, card, { lines, font: F && F.body ? F.body.font : null });
+  // 左のページ：前に書いた人の日記（読めるものだけ）
+  const op = ls.get('opened-' + (cur && cur.code), {});
+  const prev = (o.pages || [])
+    .filter(p => p.author !== o.writer && !p.hidden && (p.author === me || op[p.n] || cur.admin))
+    .slice(-1)[0];
+  const lc = document.createElement('canvas');
+  lc.width = right.width;
+  lc.height = right.height;
+  const lx = lc.getContext('2d');
+  M.drawPaper(lc, lx, {
+    g: parseFloat(getComputedStyle(card).getPropertyValue('--g')) || 28,
+    rb: RB || 24,
+    rt: 84,
+    scale: TXS,
+    gutter: 'right'
+  });
+  if (prev) {
+    lx.save();
+    lx.scale(TXS, TXS);
+    const fam = getComputedStyle(document.body).fontFamily;
+    lx.fillStyle = '#2a2238';
+    lx.fillRect(14, 82, r.width - 56, 2);
+    lx.fillStyle = '#7d1e2b';
+    lx.font = `700 14px ${fam}`;
+    lx.fillText(nameOf(prev.author, d), 14, 66);
+    lx.fillStyle = '#2a2238';
+    lx.font = F && F.body ? F.body.font : `500 15px ${fam}`;
+    const mw = r.width - 56;
+    const out = [];
+    for (const para of String(prev.text || '').split('\n')) {
+      let l = '';
+      for (const ch of [...para]) {
+        if (lx.measureText(l + ch).width > mw && l) {
+          out.push(l);
+          l = ch;
+        } else l += ch;
+      }
+      out.push(l);
+    }
+    out.slice(0, Math.floor((r.height - 84) / 28)).forEach((l, i) => lx.fillText(l, 14, 84 + i * 28 + (RB || 24) - 3));
+    lx.restore();
+  }
+  const next = holderOf(d, { author: o.writer }) || o.writer;
+  const mem = (d.members || []).slice(0, 6);
+  const f = fxLayer(
+    `<div class="stg3"></div><div class="nfa">${mem.map(id => `<span class="nfv${id === o.writer ? ' on' : ''}" data-id="${esc(id)}">${av(id, d)}<small>${esc(id === me ? 'あなた' : nameOf(id, d))}</small></span>`).join('')}</div>
+    <p class="fxt"><b>${esc(next === me ? 'あなた' : nameOf(next, d) + 'さん')}に渡しました</b><span>次は、${esc(next === me ? 'あなた' : nameOf(next, d) + 'さん')}の番です</span></p>`,
+    'fxnote fx3'
+  );
+  const tv = f.querySelector(`.nfv[data-id="${CSS.escape(next)}"]`);
+  let target = null;
+  if (tv) {
+    const q = tv.getBoundingClientRect();
+    target = { x: q.left + q.width / 2, y: q.top + q.height / 2 - 8 };
+  }
+  let S;
+  try {
+    S = M.makeNoteScene(f.querySelector('.stg3'), { w: W, h: H, rect: r, right, left: lc, target });
+  } catch (e) {
+    f.remove();
+    throw e;
+  }
+  const wv = f.querySelector(`.nfv[data-id="${CSS.escape(o.writer)}"]`);
+  let hit = false;
+  await Promise.race([S.ready, wait(500)]);
+  S.stateAt(0);
+  card.style.visibility = 'hidden';
+  f.classList.add('on');
+  const rad = parseFloat(getComputedStyle(card).borderTopRightRadius) || 0;
+  pageClip(S.canvas, r, W, H, rad, 0);
+  await wait(40); // 3Dの1枚目が画面に出てから動きはじめる
+  await S.run(t => {
+    pageClip(S.canvas, r, W, H, rad, t);
+    {
+      const A = Math.min(1, Math.max(0, t / 300));
+      f.style.background = `radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`;
+    }
+    f.style.setProperty('--ua', Math.min(1, Math.max(0, (t - 700) / 400)));
+    if (t > 740 && !hit) {
+      hit = true;
+      try {
+        sfxPatan();
+      } catch (e) {}
+    }
+  });
+  // 閉じた本がそのまま、光の筋を引いて次の人のアイコンへ一気に飛ぶ
+  const bx = S.bookBox(),
+    cv = S.canvas;
+  if (target) {
+    const cx = bx.x + bx.w / 2,
+      cy = bx.y + bx.h / 2,
+      dx = target.x - cx,
+      dy = target.y - cy,
+      L = Math.hypot(dx, dy);
+    const st = document.createElement('i');
+    st.className = 'streak';
+    Object.assign(st.style, {
+      left: cx + 'px',
+      top: cy + 'px',
+      width: L + 'px',
+      transform: `rotate(${Math.atan2(dy, dx)}rad)`
+    });
+    f.appendChild(st);
+    cv.style.transformOrigin = `${cx}px ${cy}px`;
+    cv.classList.add('fly');
+    await wait(20);
+    st.classList.add('go');
+    cv.style.transition = 'transform .52s cubic-bezier(.7,0,.25,1),opacity .16s .4s';
+    cv.style.transform = `translate(${dx}px,${dy}px) scale(.1) rotate(10deg)`;
+    cv.style.opacity = '0';
+  }
+  await wait(500);
+  if (tv) {
+    wv && wv.classList.remove('on');
+    tv.classList.add('on', 'got');
+  }
+  f.classList.add('done');
+  if (o.under) await Promise.all([wait(850), Promise.race([o.under(), wait(4000)])]);
+  else await wait(850);
+  f.classList.add('out');
+  await wait(380);
+  S.dispose();
+  f.remove();
+  card.style.visibility = '';
+}
+// 届いたノートをひらく（2026-12-21）：書き終えたときの逆。黒い本が届いて、横たわり、ひらいて、しおりが上がり、ページに近づく
+// よその場所の写真をそのまま描くと、canvas が「汚れて」3D のページが真っ黒になる（iPhoneで確認）。描いてよい写真か先に確かめる
+function imgSafe(im) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    const x = c.getContext('2d');
+    x.drawImage(im, 0, 0, 1, 1);
+    x.getImageData(0, 0, 1, 1);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+// 写真は crossOrigin で読み直して描く（Supabase の写真は CORS で読める）。読めなければ灰色の丸
+const corsImg = src =>
+  new Promise(res => {
+    const i = new Image();
+    i.crossOrigin = 'anonymous';
+    i.onload = () => res(i);
+    i.onerror = () => res(null);
+    i.src = src;
+    setTimeout(() => res(null), 1200);
+  });
+async function paintCard(M, card, gutter) {
+  const alt = new Map();
+  await Promise.all(
+    [...card.querySelectorAll('img.av')]
+      .filter(a => a.complete && !imgSafe(a))
+      .map(async a => {
+        const i = await corsImg(a.currentSrc || a.src);
+        if (i && imgSafe(i)) alt.set(a, i);
+      })
+  );
+  // 長いページは3倍だとiPhoneの絵の大きさの上限に近づくので、1200万画素までに収める
+  const r = card.getBoundingClientRect(),
+    S = Math.max(1, Math.min(TXS, Math.sqrt(12e6 / Math.max(1, r.width * r.height)))),
+    c = document.createElement('canvas');
+  c.width = Math.round(r.width * S);
+  c.height = Math.round(r.height * S);
+  c._s = S;
+  const x = c.getContext('2d');
+  const cs = getComputedStyle(card),
+    g = parseFloat(cs.getPropertyValue('--g')) || 28,
+    rt = parseFloat(cs.getPropertyValue('--rt')) || 10;
+  M.drawPaper(c, x, { g, rb: RB || 24, rt, scale: S, gutter });
+  x.save();
+  x.scale(S, S);
+  card.querySelectorAll('.av').forEach(a => {
+    const q = a.getBoundingClientRect(),
+      cx = q.left - r.left + q.width / 2,
+      cy = q.top - r.top + q.height / 2,
+      rr = q.width / 2;
+    x.save();
+    x.beginPath();
+    x.arc(cx, cy, rr, 0, 7);
+    x.clip();
+    if (a.tagName === 'IMG' && a.complete) {
+      const im = alt.get(a) || (imgSafe(a) ? a : null);
+      if (im)
+        try {
+          x.drawImage(im, cx - rr, cy - rr, rr * 2, rr * 2);
+        } catch (e) {}
+      else {
+        x.fillStyle = '#5a5560';
+        x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+      }
+    } else {
+      const st = getComputedStyle(a);
+      x.fillStyle = st.backgroundColor;
+      x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+      x.fillStyle = st.color;
+      x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText(a.textContent || '', cx, cy + 1);
+    }
+    x.restore();
+  });
+  x.textAlign = 'left';
+  x.textBaseline = 'middle';
+  const tw = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+  const rg = document.createRange();
+  let nd;
+  while ((nd = tw.nextNode())) {
+    const pe = nd.parentElement;
+    if (!pe || pe.closest('.av') || !nd.nodeValue.trim()) continue;
+    const st = getComputedStyle(pe);
+    if (st.visibility === 'hidden' || st.display === 'none') continue;
+    const clip = pe.closest('.ptx')?.getBoundingClientRect();
+    x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    x.fillStyle = st.color;
+    const v = nd.nodeValue;
+    for (let i = 0; i < v.length; i++) {
+      if (v[i] === ' ' || v[i] === '\n') continue;
+      rg.setStart(nd, i);
+      rg.setEnd(nd, i + 1);
+      const q = rg.getClientRects()[0];
+      if (!q || !q.width) continue;
+      if (clip && q.bottom > clip.bottom + 1) continue;
+      x.fillText(v[i], q.left - r.left, q.top - r.top + q.height / 2 + 0.5);
+    }
+  }
+  x.restore();
+  return c;
+}
+async function openNoteFx(n, from, d, covered) {
+  const card = $('#vw .paper');
+  if (RM || !card) return;
+  let M;
+  try {
+    M = await Promise.race([
+      loadFxNote(),
+      wait(2500).then(() => {
+        throw 0;
+      })
+    ]);
+  } catch (e) {
+    return;
+  }
+  const W = innerWidth,
+    H = innerHeight;
+  let r = card.getBoundingClientRect();
+  // 本の形は思い出の本と同じ縦横（約1:1.48）。読む画面が縦に長いときは、上の部分だけを本のページにする
+  // ページは上から書かれて見えるように：新しい日記まで紙の上の部分に入るなら一番上へ、入らなければ新しい日記が上に来るようにスクロールしてから、見えている部分を本のページにする
+  const vw = $('#vw'),
+    en = card.querySelector(`.ent[data-en="${n}"]`);
+  if (vw) {
+    const c0 = card.getBoundingClientRect(),
+      v0 = vw.getBoundingClientRect(),
+      cap = Math.min(v0.height, c0.width * 1.6);
+    if (!en || en.getBoundingClientRect().bottom - c0.top <= cap) vw.scrollTop = 0;
+    else vw.scrollTop += en.getBoundingClientRect().top - v0.top - 12;
+  }
+  r = card.getBoundingClientRect();
+  const vb = (vw || card).getBoundingClientRect(),
+    vt = Math.max(r.top, vb.top),
+    vbt = Math.min(r.bottom, vb.bottom);
+  const full = await paintCard(M, card, 'left'),
+    rh = Math.max(40, Math.min(vbt - vt, r.width * 1.6)),
+    rr = { left: r.left, top: vt, width: r.width, height: rh, right: r.right, bottom: vt + rh };
+  const right = document.createElement('canvas');
+  right.width = full.width;
+  right.height = Math.round(rh * full._s);
+  right.getContext('2d').drawImage(full, 0, -Math.round((vt - r.top) * full._s));
+  const lc = document.createElement('canvas');
+  lc.width = right.width;
+  lc.height = right.height;
+  M.drawPaper(lc, lc.getContext('2d'), { g: 28, rb: RB || 24, rt: 10, scale: full._s, gutter: 'right' });
+  const nm = from ? (from === me ? 'あなた' : nameOf(from, d) + 'さん') : '';
+  const f = fxLayer(
+    `<div class="stg3"></div><p class="fxt fxtop">${nm ? `<b>${esc(nm)}から届きました</b>` : ''}</p>`,
+    'fxnote fxopen'
+  );
+  let S;
+  try {
+    S = M.makeNoteScene(f.querySelector('.stg3'), { w: W, h: H, rect: rr, right, left: lc, shine: false });
+  } catch (e) {
+    f.remove();
+    return;
+  }
+  f.style.background = 'radial-gradient(120% 70% at 50% 40%,#34261e,#0a0909 62%)';
+  S.canvas.style.opacity = '0';
+  fade(f, 0, 1, { duration: 320 })
+    .finished.catch(() => {})
+    .then(() => {
+      card.style.visibility = 'hidden';
+      covered && covered();
+    });
+  S.stateAt(S.END);
+  const bx = S.bookBox(),
+    cv = S.canvas;
+  cv.style.transformOrigin = `${bx.x + bx.w / 2}px ${bx.y + bx.h / 2}px`;
+  cv.style.transition = 'none';
+  cv.style.transform = `translate(0,${-(bx.y + bx.h)}px) scale(.25) rotate(-12deg)`;
+  await Promise.race([S.ready, wait(600)]);
+  S.stateAt(S.END); // 表紙の輪が読みこまれてから見せる
+  // 本が手前にそっと置かれる（下からすべりこんで止まる。はねたり光ったりはしない）
+  cv.style.transition = 'none';
+  cv.style.transform = `translate(0,${H - bx.y + 20}px)`;
+  await wait(30);
+  f.classList.add('done');
+  cv.style.transition = 'transform .6s cubic-bezier(.2,.7,.25,1),opacity .2s';
+  cv.style.opacity = '1';
+  cv.style.transform = 'none';
+  await wait(560);
+  try {
+    sfxPatan();
+  } catch (e) {}
+  await wait(220);
+  cv.style.transition = 'none';
+  // 書き終えたときの動きを逆に再生：本がひらき、相手のページへだんだん近づいて、そのまま読む画面に戻る
+  const T0 = performance.now(),
+    END = S.END,
+    P1 = END - 380,
+    DV = 900,
+    rad = parseFloat(getComputedStyle(vw || card).borderTopRightRadius) || 0;
+  await new Promise(res => {
+    const tick = () => {
+      const t = performance.now() - T0;
+      let tt;
+      if (t < P1) tt = END - t;
+      else {
+        const u = Math.min(1, (t - P1) / DV);
+        tt = 380 * (1 - (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2));
+      }
+      S.stateAt(tt);
+      pageClip(cv, rr, W, H, rad, tt);
+      if (tt < 300) f.classList.remove('done');
+      if (tt < 260) {
+        const A = Math.max(0, tt - 10) / 250;
+        f.style.background = `radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`;
+      }
+      tt > 0 ? requestAnimationFrame(tick) : res();
+    };
+    requestAnimationFrame(tick);
+  });
+  card.style.visibility = '';
+  f.style.transition = 'opacity .35s';
+  f.style.opacity = '0';
+  await wait(360);
+  f.remove();
+  S.dispose();
+}
+window.DuariFx = { sealFx: (t, o) => sealFx(t, o), sendFx: t => sendFx(t) };
+async function openBook(btn, items, label, md, fin) {
+  if (btn._op) return;
+  btn._op = 1;
+  await sign(items.map(x => x.photo).filter(Boolean));
+  btn._op = 0;
+  if (!btn.isConnected) return; // 写真は、ひらく本の分だけ用意する
+  const img = btn.querySelector('img'),
+    r = img.getBoundingClientRect(),
+    m = +btn.dataset.k.split('-')[1];
+  const L = [...items].sort((a, b) => (String(a.day) < String(b.day) ? -1 : 1));
+  const n = L.length;
+  let W = Math.min(innerWidth * 0.76, 380),
+    H = W / 0.744;
+  if (H > innerHeight - 210) {
+    H = innerHeight - 210;
+    W = H * 0.744;
+  }
+  const X0 = (innerWidth - W) / 2,
+    X = Math.min(innerWidth - W - 14, X0 + W * 0.42),
+    Y = Math.max(70, (innerHeight - H) / 2 - 24);
+  const wd = '日月火水木金土';
+  const dl = x => {
+    const [yy, mm, dd] = String(x.day).split('-');
+    const t = new Date(+yy, +mm - 1, +dd);
+    return `${+mm}月${+dd}日<small>（${wd[t.getDay()]}）</small>`;
+  };
+  const leaves = [
+    `<div class="lf cv" style="z-index:${n + 2}"><div class="fr"><img src="img/bookf-${m}.webp" alt=""></div><div class="bk2"></div></div>`
+  ]
+    .concat(
+      L.map(
+        (x, k) =>
+          `<div class="lf" style="z-index:${n + 1 - k}"><div class="fr pgx"><div class="ph">${dl(x)}</div>${x.photo && src(x.photo) ? `<img class="pi" src="${esc(src(x.photo))}" alt="">` : ''}<p>${esc(x.body)}</p><span class="pn">${k + 1}</span></div><div class="bk2 pb"></div></div>`
+      )
+    )
+    .join('');
+  const T0 = `translate(${r.left - X0}px,${r.top - Y}px) scale(${r.width / W},${r.height / H})`;
+  const d = fxLayer(
+    `<div class="fly" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px;transform:${T0}"><img class="fa" src="${esc(img.getAttribute('src'))}" alt=""><img class="fb" src="img/bookf-${m}.webp" alt=""></div>
+    <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}${fin || 'ページ書きました。'}</p></div></div>${leaves}</div>
+    <div class="rdi" style="top:${Y + H + 18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx bkm" aria-label="このページのそのほかの操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,
+    'fxbook'
+  );
+  img.style.visibility = 'hidden';
+  const fly = d.querySelector('.fly'),
+    rd = d.querySelector('.rd'),
+    lf = [...rd.querySelectorAll('.lf:not(.end)')];
+  let at = 0,
+    closing = false;
+  const lab = () => {
+    d.querySelector('.bkm').hidden = at === 0 || at > n;
+    const e = d.querySelector('#rdN');
+    if (e) e.innerHTML = at === 0 ? esc(label) : at > n ? 'おしまい' : `${at} / ${n}`;
+  };
+  const turn = k => {
+    const e = lf[k];
+    clearTimeout(e._t);
+    e.style.zIndex = 200 + k;
+    e.style.setProperty('--o', k);
+    e.classList.add('turned');
+  };
+  const back = k => {
+    const e = lf[k];
+    e.style.zIndex = 400 + k;
+    e.classList.remove('turned');
+    e._t = setTimeout(() => {
+      e.style.zIndex = n + 2 - k;
+    }, 720);
+  };
+  const next = () => {
+    if (at > n || closing) return;
+    turn(at);
+    at++;
+    lab();
+    try {
+      hap(1);
+    } catch (e) {}
+  };
+  const prev = () => {
+    if (at <= 0 || closing) return;
+    at--;
+    back(at);
+    lab();
+    try {
+      hap(1);
+    } catch (e) {}
+  };
+  const ap = $('#app');
+  ap && ap.classList.add('recede');
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  d.classList.add('dim', 'go');
+  fly.style.transform = 'none';
+  await wait(RM ? 0 : 560);
+  d.classList.add('flat');
+  rd.classList.add('slide');
+  rd.style.transform = `translateX(${X - X0}px)`;
+  lab();
+  next();
+  let sx = null;
+  rd.onpointerdown = e => {
+    sx = e.clientX;
+  };
+  rd.onpointercancel = () => {
+    sx = null;
+  };
+  /* 長い手紙を上下に動かしたとき */ rd.onpointerup = e => {
+    if (sx == null) return;
+    const dx = e.clientX - sx;
+    sx = null;
+    if (dx < -30) next();
+    else if (dx > 30) prev();
+    else (e.clientX - X > W * 0.25 ? next : prev)();
+  };
+  const close = async () => {
+    if (closing) return;
+    closing = true;
+    d.classList.add('shut');
+    if (at > 0 && !RM) {
+      lf.forEach(e => {
+        clearTimeout(e._t);
+        e.classList.remove('turned');
+      });
+      rd.style.transform = '';
+      await wait(330);
+      lf.forEach((e, k) => {
+        e.style.zIndex = n + 2 - k;
+      });
+      await wait(400);
+    }
+    lf.forEach((e, k) => {
+      e.classList.add('nt');
+      e.classList.remove('turned');
+      e.style.zIndex = n + 2 - k;
+    });
+    rd.classList.remove('slide');
+    rd.style.transform = '';
+    at = 0;
+    await wait(RM ? 0 : 60);
+    d.classList.remove('flat');
+    await wait(RM ? 0 : 120);
+    const r2 = img.getBoundingClientRect();
+    d.classList.remove('go');
+    fly.style.transform = `translate(${r2.left - X0}px,${r2.top - Y}px) scale(${r2.width / W},${r2.height / H})`;
+    d.classList.remove('dim');
+    ap && ap.classList.remove('recede');
+    await wait(RM ? 0 : 560);
+    img.style.visibility = '';
+    d.remove();
+  };
+  // いま開いているページの手紙を、消す（自分）・管理人に知らせる（友だち）
+  d.querySelector('.bkm').onclick = () => {
+    const x = L[at - 1];
+    if (x)
+      sheet([
+        fin
+          ? { label: '通報', go: () => reportLetter(x.id) }
+          : {
+              label: '消す',
+              red: true,
+              go: () =>
+                deleteLetter(x, async () => {
+                  await close();
+                  if (view === 'me') loadMems();
+                })
+            }
+      ]);
+  };
+  d.querySelector('#bkX').onclick = close;
+  d.onclick = e => {
+    if (e.target === d) close();
+  };
+  layer(d, close);
+}
