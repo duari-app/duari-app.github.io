@@ -485,7 +485,7 @@ async function openHome(){
   tabs('home');
   if(!ready||!me){back?.l.remove();return}
   // 前に読んだ分があれば先に見せる（ホームに戻るたびに、手紙が消えて出なおすのを防ぐ）
-  const hk=homeKey(),hc=homeC&&homeC.k===hk&&homeC.me===me?homeC:null;let tn=hc?hc.tn:[],ln=hc?hc.ln:[],got=!!hc;
+  const hk=homeKey(),hc=homeC&&homeC.k===hk&&homeC.me===me?homeC:null;let tn=hc?hc.tn:[],ln=hc?hc.ln:[],got=!!hc,bad=false; // bad：通信できず、今日の手紙が読めていない（書いていないとは言わない。2026-12-24 総点検68）
   // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
   // 封をひらいただけでは手紙の画面に進まない。その場で開封済みのカードになり、もう一度押すと手紙の画面（2026-12-22 ユーザー決定）
   const sealed=x=>x.opened&&!x.mine&&!!x.id&&!ltRead(x.id);
@@ -503,12 +503,12 @@ async function openHome(){
     const wr=got&&!tw,ns=wr?3:4;
     // 4枚までは1画面に。残りは「ほか○人」を押すと、その下に出る（2026-12-24 総点検56）
     const rest=(L,n,k)=>L.length<=n?'':more[k]?`<div class="tng tnm${L[0].opened?' op':''}">${L.slice(n).map(tcard).join('')}</div>`:`<button class="tnn tnr" data-more="${k}">ほか${L.length-n}人${IC.chev}</button>`;
-    $('#hm').innerHTML=`<div class="cdn"><div class="k${late&&!tw?' now':''}">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}${late?`<div class="d" id="cdD">${late&&tw?(tn.some(sealed)?'開封の時間です':tn.some(x=>!x.mine&&!x.opened)?AHEAD:'今日の封はひらきました'):'書いて封をすると、すぐに読めます'}</div>`:''}</div>
+    $('#hm').innerHTML=`<div class="cdn"><div class="k${late&&!tw?' now':''}">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}${late&&!bad?`<div class="d" id="cdD">${late&&tw?(tn.some(sealed)?'開封の時間です':tn.some(x=>!x.mine&&!x.opened)?AHEAD:'今日の封はひらきました'):'書いて封をすると、すぐに読めます'}</div>`:''}</div>
       ${frN?`<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件あります</a>`:''}
       ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件あります</a>`:''}
       <div class="sec">Today${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
       ${tn.length||wr?`<div class="tng${tn[0]?.opened?' op':''}" id="tnToday">${wr?`<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-'+ymd(),''))}</div>`:''}${tn.slice(0,ns).map(tcard).join('')}</div>`:''}
-      ${tn.length?`${rest(tn,ns,'t')}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:got?'<p class="empty">まだ誰も書いていません</p>':'<p class="empty ld">読みこんでいます…</p>'}
+      ${tn.length?`${rest(tn,ns,'t')}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:got?'<p class="empty">まだ誰も書いていません</p>':bad?'<button class="tnn tnr" id="hmR">もう一度読みこむ</button>':'<p class="empty ld">読みこんでいます…</p>'}
       ${ln.length?`<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${rest(ln,4,'y')}${ln[0].opened?'':`<p class="tnn">${ln[0].wrote?AHEAD:'昨日は書かなかったので、封のままです'}</p>`}`:''}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     const bind=el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;
@@ -522,6 +522,7 @@ async function openHome(){
     $('#hm').querySelectorAll('[data-lt]').forEach(bind);
     const shut=root=>root.querySelectorAll('.tne:not(.go)').forEach(shutTap);
     $('#hm').querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const k=b.dataset.more,w=document.createElement('div');more[k]=1;w.innerHTML=k==='t'?rest(tn,ns,k):rest(ln,4,k);const m=w.firstElementChild;b.after(m);m.querySelectorAll('[data-lt]').forEach(bind);shut(m);phrase(m);grow(m);shrinkOut(b)});
+    $('#hmR')&&($('#hmR').onclick=()=>openHome());
     const pw=$('#tnW');if(pw)pw.onkeydown=e=>{if(e.key==='Enter')pw.click()};if(pw)pw.onclick=()=>{if(paperOn)return;if(swapEnd)swapEnd();if(approved&&!RM)paperGo={r:pw.getBoundingClientRect(),v:ls.get('tdraft-'+ymd(),''),l:paperKeep()};location.hash='today'};
     const shutTap=e=>e.onclick=()=>{const c=e.querySelector('.cap small');c.classList.add('swt');const o=[...tn,...ln].filter(x=>!x.mine),x=o.find(y=>y.id===e.dataset.id)||{},td=tn.includes(x);tell(td&&!tw?'あなたも書くと読めます':td&&!late?'20:00にひらきます':x.wrote?AHEAD:'書かなかった日の分です',{el:c});if(!RM)e.querySelector('.evp').animate([0,-1.6,1.3,-.8,.4,0].map(a=>({transform:`rotate(${a}deg)`})),{duration:420,easing:'ease-out'})};
     shut($('#hm'));
@@ -530,8 +531,9 @@ async function openHome(){
     tabs('home')};
   draw();
   if(back){const w=$('#tnW');if(w)paperFly(back.l,w.getBoundingClientRect(),back.r,false,w,back.v);else fade(back.l,1,0,{fill:'both'}).finished.then(()=>back.l.remove(),()=>back.l.remove())}
-  try{await Promise.all([refreshInfo(),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{}),rpc('last_night',{p_tz:myTz||null}).then(async r=>{ln=r||[];await sign(ln.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
-  got=true;homeAt=Date.now();[[tn,0],[ln,1]].forEach(([L,b])=>L.forEach(x=>{x.day=hk.slice(0,10);if(b){const d=new Date(x.day+'T12:00');d.setDate(d.getDate()-1);x.day=ymd(d)}}));homeC={k:hk,me,tn,ln};draw();refreshTop();const bl=document.querySelector('.nav .bell');if(bl&&(asksN||frN)&&!bl.querySelector('.bd'))bl.insertAdjacentHTML('beforeend','<span class="bd"></span>');
+  let ok0=false,ok1=false;
+  try{await Promise.all([refreshInfo().catch(()=>{}),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];ok0=true;await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{}),rpc('last_night',{p_tz:myTz||null}).then(async r=>{ln=r||[];ok1=true;await sign(ln.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
+  got=ok0||!!hc;bad=!got;homeAt=ok0&&ok1?Date.now():0;[[tn,0],[ln,1]].forEach(([L,b])=>L.forEach(x=>{x.day=hk.slice(0,10);if(b){const d=new Date(x.day+'T12:00');d.setDate(d.getDate()-1);x.day=ymd(d)}}));if((ok0&&ok1)||hc)homeC={k:hk,me,tn,ln};draw();refreshTop();const bl=document.querySelector('.nav .bell');if(bl&&(asksN||frN)&&!bl.querySelector('.bd'))bl.insertAdjacentHTML('beforeend','<span class="bd"></span>');
   unsub.push(live([['diary_members','user_id=eq.'+me],['pages'],['diaries']],async()=>{if(view!=='home')return;try{await refreshInfo();draw()}catch(e){}}));
 }
 async function openAsks(){
@@ -1024,18 +1026,22 @@ async function openToday(){if(!approved){location.replace('#start');tell('先に
   // もう書いてあれば手紙の画面へ。便せんを押して来たときは待たずに出し、確かめるのは後ろで
   const wrote=async()=>{try{const L=await rpc('tonight',{p_tz:myTz||null})||[];if(view!=='today'||$('.tdw.sealing'))return true;if(L.some(x=>x.mine)){homeC=null;location.replace('#home');tell(new Date().getHours()>=20?'今日のデイリーレターは、もうひらいています':'今日のデイリーレターは書きました。20:00にひらきます');return true}}catch(e){}return view!=='today'};
   if(!go&&await wrote())return;stopSubs();let photo=null,blob=null;
-  const n0=new Date(),dl=`${n0.getMonth()+1}月${n0.getDate()}日`;
-  const dk='tdraft-'+ymd();const draw=()=>{const v=$('#tdB')?.value||ls.get(dk,'');
+  const dlOf=()=>{const n=new Date();return `${n.getMonth()+1}月${n.getDate()}日`},noteOf=()=>`友だち全員への手紙です。${new Date().getHours()>=20?'今日はもう20時をすぎたので、封をするとすぐにひらきます。':'20時に、いっせいにひらきます。'}`;
+  let dl=dlOf(),dk='tdraft-'+ymd();
+  // 書いているあいだに0時や20時をまたいだら、紙の日づけ・下書き・下の一言を今に合わせる（届くのは封をした日の手紙。2026-12-24 総点検70）
+  const today=()=>{const c=$('#tdCard');if(view!=='today'||!c||$('.tdw.sealing'))return;const k='tdraft-'+ymd();if(k!==dk){ls.set(k,$('#tdB').value);ls.set(dk,'');dk=k;dl=dlOf();c.querySelector('.tdd').textContent=dl}const p=$('.tdnote'),t=noteOf();if(p.dataset.t!==t){p.dataset.t=t;p.textContent=t;phrase(p)}};
+  clearInterval(window._tdI);window._tdI=setInterval(()=>view==='today'?today():clearInterval(window._tdI),2000);
+  const draw=()=>{const v=$('#tdB')?.value||ls.get(dk,'');
    const LW=Math.round(Math.min(innerWidth-48,(innerHeight-290)/1.32,340)),LH=Math.round(LW*1.32);
    app.innerHTML=`<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
    <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="400" placeholder="今日あったことを、ひとこと。" aria-label="デイリーレター"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
    <div class="tdf">${blob?`<div class="tdph"><img src="${URL.createObjectURL(blob)}" alt=""><button class="linkbtn" id="tdR">写真を外す</button></div>`:''}
    <div class="tdbs">${blob?'':`<button class="btn sub" id="tdP">写真をつける</button>`}<button class="btn" id="tdS">封をする</button></div>
-   <p class="tdnote">友だち全員への手紙です。${new Date().getHours()>=20?'今日はもう20時をすぎたので、封をするとすぐにひらきます。':'20時に、いっせいにひらきます。'}</p></div></div>`;
+   <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
    const t=$('#tdB');t.value=v;$('#tdC').textContent=[...t.value].length+' / 200';t.oninput=()=>{const cp=[...t.value];if(cp.length>200)t.value=cp.slice(0,200).join('');$('#tdC').textContent=Math.min(cp.length,200)+' / 200';ls.set(dk,t.value)};
-   $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);draw()}));
-   $('#tdR')&&($('#tdR').onclick=()=>{blob=null;draw()});
-   $('#tdS').onclick=e=>guardLite(async()=>{const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
+   $('#tdP')&&($('#tdP').onclick=()=>guardLite(async()=>{const f=await pickFile();if(!f)return;blob=await shrink(f);photo=null;draw()}));
+   $('#tdR')&&($('#tdR').onclick=()=>{blob=photo=null;draw()}); // 送りかけた写真も忘れる（2026-12-24 総点検69）
+   $('#tdS').onclick=e=>guardLite(async()=>{today();const b=$('#tdB').value.trim();if(!b)throw 'なにか書いてから封をしましょう';if(blob&&!photo)photo=await upload('daily/'+me,blob);
      await rpc('post_today',{p_body:b,p_photo:photo,p_tz:myTz||null});ls.set(dk,'');homeC=null;
      const kb=document.activeElement===$('#tdB');$('#tdB').blur();$('.tdw').classList.add('sealing');await wait(kb?450:320);
      stkWas=streakN();await loadDays();let moved=false;const under=()=>{if(!moved){moved=true;location.hash='home'}};await sealFx(b,{card:$('#tdCard'),date:dl,under});under();await wait(60);rollStreak()},e.currentTarget);
@@ -1062,7 +1068,7 @@ function heroHtml(){const p=myProf().photo,u=p&&src(p),n=myProf().name||'';const
   <p class="sbio" id="myBio"${bios[me]?'':' hidden'}>${esc(bios[me]||'')}</p><button class="sed" id="bBioH"${me in bios&&!bios[me]?'':' hidden'}>＋ ひとこと紹介を書く</button>
   <div class="sct"><span><b>${streakN()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`}
 let memC=null;
-async function loadMems(){if(memC&&memC.me===me)drawMems(memC.L);let L=[];try{L=await rpcAll('my_posts');await sign(L.slice(0,60).map(x=>x.photo).filter(Boolean))}catch(e){if(memC)return}
+async function loadMems(){if(memC&&memC.me===me)drawMems(memC.L);let L=[];try{L=await rpcAll('my_posts');await sign(L.slice(0,60).map(x=>x.photo).filter(Boolean))}catch(e){if(memC&&memC.me===me)return;const b=$('#mems');if(b&&view==='me'){b.innerHTML='<button class="tnn tnr">もう一度読みこむ</button>';b.firstChild.onclick=()=>{b.innerHTML='<p class="empty ld">読みこんでいます…</p>';loadMems()}}return}
   const same=memC&&memC.me===me&&JSON.stringify(memC.L)===JSON.stringify(L)&&$('#mems .book');memC={me,L};if(!same)drawMems(L)}
 function drawMems(L){
   const box=$('#mems');if(!box||view!=='me')return;
@@ -2280,6 +2286,8 @@ window.addEventListener('hashchange',route);
 ['contextmenu','dragstart','selectstart'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target&&e.target.classList&&e.target.classList.contains('ns'))e.preventDefault()}));
 pull($('#sheet'),'.sheet',()=>$('#sheet').classList.remove('on'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sheet').classList.remove('on')}});
+// 電波がもどったら、読めなかった画面だけ読み直す
+addEventListener('online',()=>{if(!ready)return;if(view==='home'&&$('#hmR'))openHome();else if(view==='me')$('#mems .tnr')?.click()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!ready)return;if(view==='shelf')refreshInfo().then(drawShelf).catch(()=>{});else if(view==='home'&&(!homeC||homeC.k!==homeKey()||Date.now()-homeAt>6e4)&&!paperOn&&!document.querySelector('.tne.op'))openHome();else if(view==='diary'&&!cur.writing&&cur.reload)cur.reload()});
 openHome();
 
