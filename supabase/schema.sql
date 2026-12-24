@@ -1104,7 +1104,7 @@ begin
 end $$;
 
 create or replace function duari_in.mail_hash(p text) returns text
-language sql immutable as $$
+language sql immutable set search_path = '' as $$
     select encode(sha256(convert_to(case when m like '%@gmail.com' or m like '%@googlemail.com' then replace(regexp_replace(split_part(m, '@', 1), '\+.*$', ''), '.', '') || '@gmail.com'
       else regexp_replace(m, '\+[^@]*@', '@') end, 'UTF8')), 'hex') from (select lower(trim(p)) m) x
   $$;
@@ -1195,7 +1195,7 @@ language plpgsql security definer set search_path = public as $$
 create or replace function public._hit(p uuid) returns void
 language plpgsql security definer set search_path = public as $$
   begin
-    if p is null or not duari_in.keep_on() or exists(select 1 from admins where user_id = p) then return; end if;
+    if p is null or not duari_in.keep_on(p) or exists(select 1 from admins where user_id = p) then return; end if;
     perform pg_advisory_xact_lock(hashtext('hit' || p));
     if exists(select 1 from watch_hits where user_id = p and at > now() - interval '10 minutes') then return; end if;
     insert into watch_hits(user_id) values (p);
@@ -1249,14 +1249,21 @@ language plpgsql security definer set search_path = public as $$
     return new;
   end $$;
 
-create or replace function duari_in.keep_on() returns boolean
-language sql stable as $$ select now() >= timestamptz '2027-01-03 00:00+09' $$;
+-- 見守り（止めた回数・前後のページ・記録の保存）を、この人に働かせてよいか。
+-- 規約の改定は2027-01-03からだが、画面で同意した人には同意した時から（2026-12-24 ユーザー「監視の仕組みは今すぐ入れて欲しい」）
+-- 退会の途中は同意の行が先に消えることがあるので、keep_user が残した記録でも見る
+create or replace function duari_in.keep_on(p uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+    select now() >= timestamptz '2027-01-03 00:00+09'
+      or exists(select 1 from agreements where user_id = p and ver >= 3 and at >= (select (value->>'at')::timestamptz from app_settings where key = 'watch_from'))
+      or exists(select 1 from kept where user_id = p and kind = 'account')
+  $$;
 
 create or replace function public._keep() returns trigger
 language plpgsql security definer set search_path = public as $$
   declare o jsonb := to_jsonb(old);
   begin
-    if duari_in.keep_on() then
+    if duari_in.keep_on(coalesce(o->>'author', o->>'user_id')::uuid) then
       if tg_table_name = 'pages' then
         if (tg_op = 'DELETE' or (old.photo is not null and new.photo is null and not new.hidden)) and exists(select 1 from reports where diary_id = old.diary_id and page_n = old.n) then
           insert into kept(user_id, kind, diary_id, n, body, photo) values (old.author, 'page', old.diary_id, old.n, old.body, old.photo); end if;
@@ -1271,7 +1278,7 @@ create or replace function duari_in.keep_user(p uuid) returns void
 language plpgsql security definer set search_path = public as $$
   declare m text := (select email from auth.users where id = p);
   begin
-    if not duari_in.keep_on() or m is null then return; end if;
+    if not duari_in.keep_on(p) or m is null then return; end if;
     if is_banned(p) then insert into ban_mails values (p, duari_in.mail_hash(m)) on conflict (user_id) do update set hash = excluded.hash; end if;
     if is_banned(p) or exists(select 1 from reports where author = p) then
       insert into kept(user_id, kind, body, photo, mail) select p, 'account', concat_ws(' @', name, handle), photo, m from profiles where id = p; end if;
@@ -2242,9 +2249,9 @@ end $$;
 create or replace function public._report_context() returns trigger
 language plpgsql security definer set search_path = public as $$
   begin
-    if new.diary_id is not null and new.page_n is not null and new.kind is null and duari_in.keep_on() then
+    if new.diary_id is not null and new.page_n is not null and new.kind is null and duari_in.keep_on(new.reporter) then
       select jsonb_agg(jsonb_build_object('n', p.n, 'author', p.author, 'body', p.body) order by p.n) into new.context from pages p
-        where p.diary_id = new.diary_id and p.n between new.page_n - 4 and new.page_n + 4 and p.n <> new.page_n and not p.hidden and (p.deliver_at <= now() or p.author = new.reporter);
+        where p.diary_id = new.diary_id and p.n between new.page_n - 4 and new.page_n + 4 and p.n <> new.page_n and not p.hidden and (p.deliver_at <= now() or p.author = new.reporter) and duari_in.keep_on(p.author);
     end if;
     return new;
   end $$;
@@ -2314,7 +2321,7 @@ language plpgsql security definer set search_path = public as $$
     if p_diary is not null and is_member(p_diary) then select gname into g from diaries where id = p_diary and mode = 'group'; end if;
     insert into reports(reporter, author, reason, excerpt, kind) values (me, p_user, left(coalesce(p_reason, 'その他'), 60),
       concat_ws(E'\n', '名前：' || p.name, '紹介：' || p.bio, 'グループ：' || g), 'person') returning id into i;
-    if p.photo is not null and duari_in.keep_on() then insert into kept(user_id, kind, ref, photo) values (p_user, 'person', i, p.photo); end if;
+    if p.photo is not null and duari_in.keep_on(p_user) then insert into kept(user_id, kind, ref, photo) values (p_user, 'person', i, p.photo); end if;
   end $$;
 
 create or replace function public.report_landmark_note(p_note uuid, p_reason text) returns void
@@ -2496,7 +2503,7 @@ language sql stable security definer set search_path = public as $$
 create or replace function duari_in.rep_photo(r reports) returns text
 language sql stable security definer set search_path = public as $$
     select case when r.kind = 'person' then coalesce((select photo from kept where ref = r.id and kind = 'person' limit 1), (select photo from profiles where id = r.author))
-      when r.kind = 'letter' and duari_in.keep_on() then coalesce((select photo from daily_posts where id = r.ref), (select photo from kept where ref = r.ref and kind = 'daily_posts' limit 1))
+      when r.kind = 'letter' and duari_in.keep_on(r.author) then coalesce((select photo from daily_posts where id = r.ref), (select photo from kept where ref = r.ref and kind = 'daily_posts' limit 1))
       when r.diary_id is not null then coalesce((select coalesce(p.photo, h.photo) from pages p left join hidden_pages h on h.page_id = p.id where p.diary_id = r.diary_id and p.n = r.page_n),
         (select photo from kept where diary_id = r.diary_id and n = r.page_n and photo is not null limit 1)) end
   $$;
@@ -3593,7 +3600,7 @@ grant execute on function
   public._has_account(), public.check_request(), public.friend_link_peek(text)
   to anon, authenticated;
 grant execute on function
-  duari_in.mail_hash(text), duari_in.watched(uuid), duari_in.mixed(uuid, uuid), duari_in.keep_on()
+  duari_in.mail_hash(text), duari_in.watched(uuid), duari_in.mixed(uuid, uuid)
   to anon, authenticated;
 grant execute on function
   public.is_admin(), public.is_approved(), public.is_member(uuid), public.is_member_txt(text), public.admin_can(uuid),
@@ -3669,6 +3676,8 @@ end $$;
 -- =============================================================
 
 insert into public.app_settings(key, value) values ('signup', '{"open": true, "max": 300}') on conflict (key) do nothing;
+-- この時より後に同意した人には、見守りがすぐ働く（duari_in.keep_on）
+insert into public.app_settings(key, value) values ('watch_from', jsonb_build_object('at', now())) on conflict (key) do nothing;
 
 -- 1. admin_secret   管理人の合言葉（ハッシュだけ）
 -- 2. _photo_cfg     Cloudflare に写真を置くときの設定と合い鍵（Worker の PHOTO_KEY と同じもの）

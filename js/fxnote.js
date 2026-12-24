@@ -31,29 +31,14 @@ const tex = (c, srgb = true) => {
   return t;
 };
 
-// 書く画面と同じ紙を canvas に描く（読む画面・書く画面と同じ色と罫線）
-export function drawPaper(c, x, { g = 28, rb = 24, rt = 84, scale = 2, gutter = 'left' } = {}) {
-  const W = c.width / scale,
-    H = c.height / scale;
-  x.save();
-  x.scale(scale, scale);
-  x.fillStyle = '#f2eadb';
-  x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 2600; i++) {
-    const v = (80 + rnd() * 60) | 0;
-    x.fillStyle = `rgba(${v},${v - 10},${v - 25},${rnd() * 0.06})`;
-    x.fillRect(rnd() * W, rnd() * H, 0.5 + rnd(), 0.5 + rnd());
+// 画面のノートと同じ紙を canvas に描く（色は、白い紙かワインの紙）
+export function drawPaper(x, l, t, w, h, color) {
+  x.fillStyle = color;
+  x.fillRect(l, t, w, h);
+  for (let i = 0; i < (w * h) / 75; i++) {
+    x.fillStyle = `rgba(0,0,0,${rnd() * 0.035})`;
+    x.fillRect(l + rnd() * w, t + rnd() * h, 0.5 + rnd(), 0.5 + rnd());
   }
-  const gr = gutter === 'left' ? x.createLinearGradient(0, 0, 22, 0) : x.createLinearGradient(W, 0, W - 22, 0);
-  gr.addColorStop(0, 'rgba(70,45,20,.2)');
-  gr.addColorStop(1, 'rgba(70,45,20,0)');
-  x.fillStyle = gr;
-  x.fillRect(0, 0, W, H);
-  x.fillStyle = 'rgba(140,118,90,.34)';
-  for (let y = rt + rb; y < H; y += g) x.fillRect(0, y, W, 1);
-  x.fillStyle = 'rgba(125,30,43,.32)';
-  x.fillRect(gutter === 'left' ? 32 : W - 34, 0, 1.5, H);
-  x.restore();
 }
 
 export function makeNoteScene(
@@ -160,10 +145,10 @@ export function makeNoteScene(
   const rT = tex(right),
     lT = tex(left);
   const [ec, ex] = cv(16, 512);
-  ex.fillStyle = '#e6dcc8';
+  ex.fillStyle = '#e6e3df';
   ex.fillRect(0, 0, 16, 512);
   for (let y = 0; y < 512; y += 3) {
-    ex.fillStyle = `rgba(120,100,70,${0.12 + rnd() * 0.18})`;
+    ex.fillStyle = `rgba(90,86,84,${0.12 + rnd() * 0.18})`;
     ex.fillRect(0, y, 16, 1);
   }
   const eT = tex(ec),
@@ -276,7 +261,15 @@ export function makeNoteScene(
       tp = top.attributes.position,
       tu = [];
     for (let i = 0; i < tp.count; i++) tu.push([(tp.getX(i) + pw / 2) / pw, tp.getY(i)]);
-    g.add(mk(top, new T.MeshStandardMaterial({ map, roughness: 0.9 })));
+    // 画面の紙と入れかわる瞬間は、画面とまったく同じ色。本が離れるにつれて、部屋の明かりで照らす（flat 1→0）
+    const pm = new T.MeshPhysicalMaterial({
+      map,
+      roughness: 0.9,
+      emissive: 0xffffff,
+      emissiveMap: map,
+      toneMapped: false
+    });
+    g.add(mk(top, pm));
     const wall = yy => {
       const geo = new T.BufferGeometry(),
         pos = new Float32Array((NX + 1) * 6),
@@ -303,6 +296,11 @@ export function makeNoteScene(
     g.add(om);
     return {
       g,
+      flat(f) {
+        pm.color.setScalar(1 - f);
+        pm.emissiveIntensity = f;
+        pm.specularIntensity = 1 - f;
+      },
       shape(k) {
         for (let i = 0; i < tp.count; i++) {
           const [u, y] = tu[i];
@@ -749,6 +747,8 @@ export function makeNoteScene(
       k = cz > 0 ? 1 - Math.pow(cz, 0.6) : ss(0, 300, t);
     LH.shape(k);
     RH.shape(k);
+    LH.flat(1 - a);
+    RH.flat(1 - a);
     LH.g.rotation.y = cz * Math.PI;
     spineShape(cz);
     spine.scale.x = -1;

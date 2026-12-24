@@ -79,7 +79,7 @@
     if (s && e.target.closest('button')) requestAnimationFrame(() => segSlide(s));
   });
 
-  /* 2. チェック・まる（お題をつける、えらぶ一覧）：入れたときにぽんと弾む */
+  /* 2. チェック・まる（えらぶ一覧など）：入れたときにぽんと弾む */
   addEventListener(
     'change',
     e => {
