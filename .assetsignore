@@ -1,0 +1,12 @@
+# 画面に要らないファイルは配らない
+.git
+.github
+.assetsignore
+wrangler.jsonc
+.wrangler
+node_modules
+package.json
+package-lock.json
+README.md
+supabase
+tools
