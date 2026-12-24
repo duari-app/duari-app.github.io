@@ -1,8 +1,8 @@
 -- 写真の置き場所を Cloudflare にも（2026-12-24 準備。まだ本番に入れていない）
 -- 見てよい人・置いてよい人の決まりは、いまの写真（storage.objects）と同じ関数で決める。前からある写真は Supabase に置いたままにする
--- _photo_cfg に行を入れるまでは photo_put が null を返し、画面はこれまでどおり Supabase に置く
+-- _photo_cfg に行を入れて on_ を true にするまでは photo_put が null を返し、画面はこれまでどおり Supabase に置く
 
-create table if not exists public._photo_cfg(one boolean primary key default true check (one), k text not null, on_ boolean not null default true, boxes int not null default 1, url text not null);
+create table if not exists public._photo_cfg(one boolean primary key default true check (one), k text not null, on_ boolean not null default false, boxes int not null default 1, url text not null, since timestamptz not null default now());
 create table if not exists public._photo_box(n int primary key, bytes bigint not null default 0);
 create table if not exists public.photo_files(path text primary key, owner uuid not null, box int not null, size int not null, at timestamptz not null default now(), gc int not null default 0);
 create index if not exists photo_files_owner on public.photo_files(owner, at);
@@ -34,6 +34,8 @@ begin
     then raise exception '写真を送れませんでした'; end if;
   select * into c from public._photo_cfg;
   if not found or not c.on_ then return null; end if;
+  -- 保存先に Cloudflare を加えたポリシーになってから同意した人の写真だけを置く。まだの人は Supabase のまま（管理人は知っているのでよい）
+  if not public.is_admin() and not exists(select 1 from public.agreements a where a.user_id = me and a.at >= c.since) then return null; end if;
   if coalesce(p_size, 0) not between 50 and 1200000 then raise exception '写真が大きすぎます'; end if;
   if (select count(*) from public.photo_files where owner = me and at > now() - interval '1 day') >= 100 then raise exception '今日はもう写真を送れません'; end if;
   -- いっぱい（450MB）になっていない、いちばん前の箱に入れる。全部いっぱいなら Supabase に置く
