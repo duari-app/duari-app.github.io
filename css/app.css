@@ -4566,7 +4566,7 @@ html.spfly #gate h1 {
   opacity: 0.7;
 }
 
-/* ノートの紙（2026-12-24 ユーザー決定「白とワイン」）：相手の日記は白い紙、自分の日記はワインの紙。罫線はなく、短い文ほど字が大きい（js/note.js の fitPaper）。
+/* ノートの紙（2026-12-24）：紙はどれも白。だれの日記かは、名前の枠の色で分かる（相手＝黒、自分＝ワイン）。罫線はなく、短い文ほど字が大きい（js/note.js の fitPaper）。
    アイコンと名前は、紙の下の太い枠（.ph）にまとめる。写真のまわりに線は付けない。読む・書く・続きを読む・3Dの動きで同じ紙を使う */
 .paper {
   --pp: #efedea;
@@ -4593,15 +4593,9 @@ html.spfly #gate h1 {
   color: var(--pi);
 }
 .paper .ent.me {
-  --pp: #8e2430;
-  --pi: #fff;
-  --ps: #f0ced2;
-  --pl: #ffffff38;
-  --plate: #fff;
-  --plate-i: #121011;
+  --plate: var(--wine);
 }
-.paper .ent:not(.me) + .ent:not(.me),
-.paper .ent.me + .ent.me {
+.paper .ent + .ent {
   box-shadow: inset 0 1px 0 var(--pl);
 }
 .ptx {
@@ -4845,9 +4839,9 @@ html.spfly #gate h1 {
   background: none;
 }
 .wpaper .ptopic input:checked {
-  border-color: #fff;
-  background: #fff
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='m4 9.4 3.3 3.2L14 5.8' fill='none' stroke='%238e2430' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  border-color: var(--plate);
+  background: var(--plate)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='m4 9.4 3.3 3.2L14 5.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center/100% no-repeat;
 }
 .wpaper .ta,
@@ -4857,14 +4851,15 @@ html.spfly #gate h1 {
   margin: 0;
   padding: 0;
   background: none;
-  color: #fff;
-  caret-color: #fff;
+  color: var(--pi);
+  caret-color: var(--pi);
   resize: none;
   overflow-wrap: anywhere;
   line-break: strict;
 }
 .wpaper .ta::placeholder {
-  color: #ffffff80;
+  color: var(--ps);
+  opacity: 0.8;
 }
 .wpaper .wx {
   flex: none;
@@ -4880,11 +4875,12 @@ html.spfly #gate h1 {
   border-radius: 50%;
   background: none;
   font-size: 20px;
-  opacity: 0.5;
+  opacity: 0.75;
+  filter: drop-shadow(0 0 1px #000a); /* 白い紙でも、白い雲が見えるように */
 }
 .wpaper .wx button[aria-pressed='true'] {
   opacity: 1;
-  background: #ffffff2e;
+  background: var(--pl);
 }
 .wpaper .wx + .ph {
   margin-top: 8px;
@@ -4991,7 +4987,7 @@ main.fit > #vw {
   backface-visibility: hidden;
   transform-origin: 0 50%;
   transform: rotateY(180deg) translateX(-100%);
-  background: linear-gradient(270deg, #0003, #0000 40%) var(--bk, #e4e1dd);
+  background: linear-gradient(270deg, #0003, #0000 40%) #e4e1dd;
 }
 .pgt > * i {
   pointer-events: none;
