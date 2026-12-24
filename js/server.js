@@ -303,7 +303,6 @@ function mapP(r) {
     date: r.date,
     at: Date.parse(r.at),
     deliverAt: Date.parse(r.deliver_at),
-    topic: r.topic || null,
     weather: r.weather || null,
     tz: r.tz || null,
     cc: r.cc || null,
