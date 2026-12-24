@@ -9,8 +9,9 @@ let key;
 const none = status => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
 
 async function signed(env, text, sig) {
-  if (!env.PHOTO_KEY || !/^[0-9a-f]{64}$/.test(sig || '')) return false;
-  key ??= crypto.subtle.importKey('raw', enc.encode(env.PHOTO_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const k = /[0-9a-f]{64}/.exec(env.PHOTO_KEY || ''); // 表からコピーすると見出しや引用符が付くので、合い鍵の64文字だけを使う
+  if (!k || !/^[0-9a-f]{64}$/.test(sig || '')) return false;
+  key ??= crypto.subtle.importKey('raw', enc.encode(k[0]), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
   return crypto.subtle.verify('HMAC', await key, Uint8Array.fromHex(sig), enc.encode(text));
 }
 const alive = e => /^\d{10}$/.test(e || '') && +e > Date.now() / 1000;
