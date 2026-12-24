@@ -1793,7 +1793,7 @@ function drawWriting(){
 /* ---------- 演出 ---------- */
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function fxLayer(html,cls){const d=document.createElement('div');d.className='fx '+cls;d.innerHTML=html;document.body.appendChild(d);return d}
-let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1797886683').catch(e=>{fx3d=null;throw e}));
+let fx3d=null;const loadFx3d=()=>fx3d||(fx3d=import('./fx3d.js?v=1798096674').catch(e=>{fx3d=null;throw e}));
 async function sealFx(text,o={}){if(RM)return;
   try{const M=await Promise.race([loadFx3d(),wait(2500).then(()=>{throw 'slow'})]);return await sealFx3d(M,text,o)}catch(e){console.warn('fx3d',e)}
   if(o.card)o.card.style.visibility='hidden';
@@ -1862,12 +1862,14 @@ addEventListener('pointerdown',()=>{if(!FXA)fxAudio()},{once:true,capture:true})
 function sfxPatan(){if(!sndOn())return;const A=fxAudio();if(!A||A.state!=='running')return;const t=A.currentTime;
   const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(55,t+.12);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(A.destination);o.start(t);o.stop(t+.2);
   const n=A.createBuffer(1,A.sampleRate*.09,A.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=A.createBufferSource();s.buffer=n;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g2=A.createGain();g2.gain.value=.32;s.connect(lp).connect(g2).connect(A.destination);s.start(t)}
-let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1798013107').catch(e=>{fxn=null;throw e}));
+let fxn=null;const loadFxNote=()=>fxn||(fxn=import('./fxnote.js?v=1798096674').catch(e=>{fxn=null;throw e}));
 async function noteFx(text,o={}){if(RM)return;const card=$('.wpaper');
   try{if(!card)throw 'nocard';const M=await Promise.race([loadFxNote(),wait(2500).then(()=>{throw 'slow'})]);return await noteFx3d(M,card,text,o)}catch(e){console.warn('fxnote',e)}
   return sendFx(text)}
+// 3Dの紙に貼る絵の細かさ（2026-12-24）：3倍の画面では3倍で描く
+const TXS=Math.min(3,Math.max(2,devicePixelRatio||1));
 function notePageCanvas(M,card,{gutter='left',head=null,lines=null,font=null}={}){
-  const r=card.getBoundingClientRect(),S=2,c=document.createElement('canvas');c.width=Math.round(r.width*S);c.height=Math.round(r.height*S);const x=c.getContext('2d');
+  const r=card.getBoundingClientRect(),S=TXS,c=document.createElement('canvas');c.width=Math.round(r.width*S);c.height=Math.round(r.height*S);const x=c.getContext('2d');
   const cs=getComputedStyle(card),g=parseFloat(cs.getPropertyValue('--g'))||28,rb=parseFloat(card.style.getPropertyValue('--rb'))||RB||24;
   M.drawPaper(c,x,{g,rb,rt:g*3,scale:S,gutter});x.save();x.scale(S,S);
   const pl=gutter==='left'?42:14,fam=getComputedStyle(document.body).fontFamily;
@@ -1891,8 +1893,8 @@ async function noteFx3d(M,card,text,o){
   const right=notePageCanvas(M,card,{lines,font:F&&F.body?F.body.font:null});
   // 左のページ：前に書いた人の日記（読めるものだけ）
   const op=ls.get('opened-'+(cur&&cur.code),{});const prev=(o.pages||[]).filter(p=>p.author!==o.writer&&!p.hidden&&(p.author===me||op[p.n]||cur.admin)).slice(-1)[0];
-  const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;const lx=lc.getContext('2d');M.drawPaper(lc,lx,{g:parseFloat(getComputedStyle(card).getPropertyValue('--g'))||28,rb:RB||24,rt:84,scale:2,gutter:'right'});
-  if(prev){lx.save();lx.scale(2,2);const fam=getComputedStyle(document.body).fontFamily;lx.fillStyle='#2a2238';lx.fillRect(14,82,r.width-56,2);lx.fillStyle='#7d1e2b';lx.font=`700 14px ${fam}`;lx.fillText(nameOf(prev.author,d),14,66);
+  const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;const lx=lc.getContext('2d');M.drawPaper(lc,lx,{g:parseFloat(getComputedStyle(card).getPropertyValue('--g'))||28,rb:RB||24,rt:84,scale:TXS,gutter:'right'});
+  if(prev){lx.save();lx.scale(TXS,TXS);const fam=getComputedStyle(document.body).fontFamily;lx.fillStyle='#2a2238';lx.fillRect(14,82,r.width-56,2);lx.fillStyle='#7d1e2b';lx.font=`700 14px ${fam}`;lx.fillText(nameOf(prev.author,d),14,66);
     lx.fillStyle='#2a2238';lx.font=(F&&F.body?F.body.font:`500 15px ${fam}`);const mw=r.width-56;const out=[];for(const para of String(prev.text||'').split('\n')){let l='';for(const ch of [...para]){if(lx.measureText(l+ch).width>mw&&l){out.push(l);l=ch}else l+=ch}out.push(l)}
     out.slice(0,Math.floor((r.height-84)/28)).forEach((l,i)=>lx.fillText(l,14,84+i*28+(RB||24)-3));lx.restore()}
   const next=holderOf(d,{author:o.writer})||o.writer;const mem=(d.members||[]).slice(0,6);
@@ -1919,9 +1921,10 @@ function imgSafe(im){try{const c=document.createElement('canvas');c.width=c.heig
 const corsImg=src=>new Promise(res=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;setTimeout(()=>res(null),1200)});
 async function paintCard(M,card,gutter){
   const alt=new Map();await Promise.all([...card.querySelectorAll('img.av')].filter(a=>a.complete&&!imgSafe(a)).map(async a=>{const i=await corsImg(a.currentSrc||a.src);if(i&&imgSafe(i))alt.set(a,i)}));
-  const r=card.getBoundingClientRect(),c=document.createElement('canvas');c.width=Math.round(r.width*2);c.height=Math.round(r.height*2);const x=c.getContext('2d');
+  // 長いページは3倍だとiPhoneの絵の大きさの上限に近づくので、1200万画素までに収める
+  const r=card.getBoundingClientRect(),S=Math.max(1,Math.min(TXS,Math.sqrt(12e6/Math.max(1,r.width*r.height)))),c=document.createElement('canvas');c.width=Math.round(r.width*S);c.height=Math.round(r.height*S);c._s=S;const x=c.getContext('2d');
   const cs=getComputedStyle(card),g=parseFloat(cs.getPropertyValue('--g'))||28,rt=parseFloat(cs.getPropertyValue('--rt'))||10;
-  M.drawPaper(c,x,{g,rb:RB||24,rt,scale:2,gutter});x.save();x.scale(2,2);
+  M.drawPaper(c,x,{g,rb:RB||24,rt,scale:S,gutter});x.save();x.scale(S,S);
   card.querySelectorAll('.av').forEach(a=>{const q=a.getBoundingClientRect(),cx=q.left-r.left+q.width/2,cy=q.top-r.top+q.height/2,rr=q.width/2;x.save();x.beginPath();x.arc(cx,cy,rr,0,7);x.clip();
     if(a.tagName==='IMG'&&a.complete){const im=alt.get(a)||(imgSafe(a)?a:null);if(im)try{x.drawImage(im,cx-rr,cy-rr,rr*2,rr*2)}catch(e){}else{x.fillStyle='#5a5560';x.fillRect(cx-rr,cy-rr,rr*2,rr*2)}}else{const st=getComputedStyle(a);x.fillStyle=st.backgroundColor;x.fillRect(cx-rr,cy-rr,rr*2,rr*2);x.fillStyle=st.color;x.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;x.textAlign='center';x.textBaseline='middle';x.fillText(a.textContent||'',cx,cy+1)}x.restore()});
   x.textAlign='left';x.textBaseline='middle';
@@ -1942,8 +1945,8 @@ async function openNoteFx(n,from,d,covered){
   r=card.getBoundingClientRect();
   const vb=(vw||card).getBoundingClientRect(),vt=Math.max(r.top,vb.top),vbt=Math.min(r.bottom,vb.bottom);
   const full=await paintCard(M,card,'left'),rh=Math.max(40,Math.min(vbt-vt,r.width*1.6)),rr={left:r.left,top:vt,width:r.width,height:rh,right:r.right,bottom:vt+rh};
-  const right=document.createElement('canvas');right.width=full.width;right.height=Math.round(rh*2);right.getContext('2d').drawImage(full,0,-Math.round((vt-r.top)*2));
-  const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;M.drawPaper(lc,lc.getContext('2d'),{g:28,rb:RB||24,rt:10,scale:2,gutter:'right'});
+  const right=document.createElement('canvas');right.width=full.width;right.height=Math.round(rh*full._s);right.getContext('2d').drawImage(full,0,-Math.round((vt-r.top)*full._s));
+  const lc=document.createElement('canvas');lc.width=right.width;lc.height=right.height;M.drawPaper(lc,lc.getContext('2d'),{g:28,rb:RB||24,rt:10,scale:full._s,gutter:'right'});
   const nm=from?(from===me?'あなた':nameOf(from,d)+'さん'):'';
   const f=fxLayer(`<div class="stg3"></div><p class="fxt fxtop">${nm?`<b>${esc(nm)}から届きました</b>`:''}</p>`,'fxnote fxopen');
   let S;try{S=M.makeNoteScene(f.querySelector('.stg3'),{w:W,h:H,rect:rr,right,left:lc,shine:false})}catch(e){f.remove();return}

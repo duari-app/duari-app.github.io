@@ -21,7 +21,8 @@ canvas{position:fixed;inset:0}
 <div id="fin"><img src="mark.png"><b>Duari</b><span>書くまで、ひらかない。</span><span class="l">友だちとも、恋人とも、街の人とも。<br>さあ、今日を書こう。</span></div>
 <script src="story-sprites.js"></script>
 <script>
-const cv=document.getElementById('c'),DPR=Math.min(2,devicePixelRatio||1);let W=innerWidth,H=innerHeight;
+// 画面の細かさ（2026-12-24）：iPhoneの3倍の画面では3倍で描く。最初の数秒で動きが重いと分かったら2倍に下げる
+const cv=document.getElementById('c');let DPR=Math.min(3,devicePixelRatio||1);let W=innerWidth,H=innerHeight;
 const fitCv=()=>{cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px'};fitCv();
 let g=cv.getContext('2d');
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k,eo=x=>1-Math.pow(1-cl(x),3);
@@ -722,7 +723,8 @@ addEventListener('pointerup',e=>{if(touchMode||e.pointerType==='touch')return;up
 addEventListener('mouseup',()=>{if(!touchMode)up()});addEventListener('contextmenu',e=>e.preventDefault());
 let pauseAt=0,errShown=false;function showErr(m){console.error(m);if(errShown||!/[?&]debug/.test(location.search))return;errShown=true;const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:20;color:#fff;background:rgba(160,20,40,.85);font:12px/1.4 -apple-system,sans-serif;padding:6px 8px;border-radius:8px';d.textContent='エラー: '+m;document.body.appendChild(d)}
 addEventListener('error',e=>showErr((e.message||'')+' '+(e.lineno||'')));addEventListener('unhandledrejection',e=>showErr(String(e.reason)));
-function loop(now){requestAnimationFrame(loop);try{loop1(now)}catch(err){showErr(err.message+' '+((err.stack||'').split('\n')[0]))}}
+let FQ=[],FN=0,FL=0;function slowCheck(now){if(DPR<=2||FN<0)return;if(FL&&++FN>15)FQ.push(now-FL);FL=now;if(FQ.length>=40){const m=FQ.sort((a,b)=>a-b)[20];FN=-1;FQ=[];if(m>21){DPR=2;fitCv()}}}
+function loop(now){requestAnimationFrame(loop);try{slowCheck(now);loop1(now)}catch(err){showErr(err.message+' '+((err.stack||'').split('\n')[0]))}}
 function loop1(now){const dt=Math.min(.05,(now-(last||now))/1000);last=now;AT+=dt;
  if(!paused){T+=dt;const p=STOPP[pi];if(p&&T>=p[0]){T=p[0];paused=true;pauseAt=now;ht.textContent=p[1];hint.classList.add('on')}}
  else if(holding){if(h0<pauseAt)h0=pauseAt;const k=Math.min(1,(now-h0)/HOLD);rf.style.strokeDashoffset=RC*(1-k);if(k>=1){holding=false;rf.style.strokeDashoffset=RC;hint.classList.remove('on');if(pi===STOPP.length-1){finish()}else{paused=false;pi++;IN.classList.add('out')}}}
