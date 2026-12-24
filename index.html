@@ -352,7 +352,15 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 .seg.sl>label:has(input:checked),.seg.sl>button.on{background:none;box-shadow:none}
 /* 確認の小窓：ばねで少しふくらんで止まる */
 #dlg.on .box{transition:transform .36s cubic-bezier(.34,1.4,.64,1)}
-@media (prefers-reduced-motion:reduce){.segp{display:none}.tgl::after{transition:none}#dlg.on .box{transition:none}}
+/* 下からのメニューと確認の小窓：押しているあいだ、押した段がうすく色づく */
+.sheet .grp button,.sheet>button,.dlg .bt button{transition:background-color .25s}
+.sheet .grp button:active,.sheet>button:active,.dlg .bt button:active{background:var(--fill);transition:none}
+/* サーバーの返事を待っているボタン（tiny.js が .tnyw を付ける） */
+.tnyw{animation:tnyw 1.2s ease-in-out infinite}@keyframes tnyw{50%{opacity:.22}}
+/* 読みこみ中の「…」（tiny.js が3つの点に分ける） */
+.ldd{display:inline-flex;gap:3px;margin-left:3px;vertical-align:middle}.ldd i{width:3.5px;height:3.5px;border-radius:50%;background:currentColor;animation:ldd 1.2s ease-in-out infinite both}.ldd i:nth-child(2){animation-delay:.15s}.ldd i:nth-child(3){animation-delay:.3s}
+@keyframes ldd{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.segp{display:none}.tnyw,.ldd i{animation:none}.tgl::after{transition:none}#dlg.on .box{transition:none}}
 .btn:active,.nr:active,.tile2:active,.atile:active,.tnc[data-lt]:active,.chips button:active{transform:scale(.97);opacity:.85}
 #tabbar a:active,.nbtn:active,.shero .pic:active{transform:scale(.9)}
 .tabbar{transition:transform .34s cubic-bezier(.32,.72,0,1),visibility 0s}.tabbar.off{transform:translateY(110%);visibility:hidden;transition:transform .28s cubic-bezier(.4,0,.8,.4),visibility 0s .28s}
@@ -1241,8 +1249,8 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798093525"></script>
-<script src="tiny.js?v=1798093525"></script>
+<script src="app.js?v=1798093864"></script>
+<script src="tiny.js?v=1798093864"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
 </html>
