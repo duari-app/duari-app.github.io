@@ -422,6 +422,16 @@ function birthVal(){const y=+($('#byY')?.value||0),m=+($('#byM')?.value||0);if(!
 async function askDelete(){return await ask('<b>アカウントを消しますか？</b>ノートに書いた日記は「退会した人」の名前で残ります（写真は外れます）。グループからはぬけ、2人や知らない人とのノートは終わりになります。デイリーレター、みんなの日記、友だち、写真、紹介、ペンネームは消えます。','つぎへ',{red:true})
  &&await ask('<b>本当に消しますか？</b>元には戻せません。同じメールアドレスで、あとから新しくアカウントをつくることはできます。','アカウントを消す',{red:true})}
 async function doDelete(){await rpc('delete_my_account');await Promise.race([pushOff(),wait(4000)]);await explain('<b>アカウントを消しました</b>今までありがとうございました。');try{Object.keys(localStorage).filter(k=>k.startsWith('duari:')).forEach(k=>localStorage.removeItem(k))}catch(e){}await forgetPhotos();try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)}
+// 前の置き場所（GitHub Pages）からひらいた人を、新しいアドレスへ案内する（2026-12-24 ユーザー「引越ししよう」）
+// ホーム画面のアイコンからひらいた人は、アイコンも通知も前のアドレスのままなので、画面で知らせる。ブラウザの人はそのまま送る
+const MOVED=CFG.movedTo&&location.hostname==='duari-app.github.io'?CFG.movedTo:'';
+function movedGate(){
+ const el=document.createElement('div');el.id='gate';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','ひっこしました');
+ el.innerHTML=`<div class="gw"><img class="gm" src="mark.png" alt=""><h1>ひっこしました</h1><p class="gl">新しいDuariをひらいて、${IS_IOS?'共有ボタン':'メニュー'}から「ホーム画面に追加」。同じメールアドレスでログインすると、続きから使えます。</p><a class="btn" id="mGo" href="${MOVED+location.hash}" target="_blank" rel="noopener">新しいDuariをひらく</a><p class="gh gt">前のアイコンは、消してだいじょうぶです。</p></div>`;
+ document.body.appendChild(el);requestAnimationFrame(()=>el.classList.add('on'));
+ // 新しいほうで通知をオンにしたとき、二重に届かないように、前のほうは止める
+ $('#mGo').addEventListener('click',async()=>{await pushOff()},{once:true});
+}
 // 前からの人にも、きまりへの同意と年齢を一度だけ聞く（2026-12-24 ユーザー「全部。管理人は通報分だけ読む」）
 function termsGate(hasBirth){return new Promise(res=>{
  const el=document.createElement('div');el.id='gate';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','利用規約');
@@ -2477,7 +2487,7 @@ const TAB=(on)=>{const L=['ホーム','本棚','みんなの日記','はじめ�
 const ROW=(y,name,sub,hot)=>`<rect x="14" y="${y}" width="192" height="40" rx="10" fill="#fff"/><circle cx="34" cy="${y+20}" r="11" fill="${hot?'#8e2430':'#c9c3ba'}"/><text x="52" y="${y+17}" font-size="11" fill="#1c1c1e">${name}</text><text x="52" y="${y+31}" font-size="9" fill="${hot?'#8e2430':'#8a857d'}">${sub}</text>`;
 const SHOT=(k,x,y)=>`<div class="shot"><img src="tour/${k}.webp" alt="" draggable="false"><span class="fgd" style="left:${x}%;top:${y}%"></span></div>`;
 const ILL={
- home:ILL_BG(`<rect x="14" y="20" width="192" height="120" rx="12" fill="#fff"/><text x="110" y="86" font-size="13" text-anchor="middle" fill="#8a857d">duari-app.github.io</text><rect x="1" y="160" width="218" height="99" rx="0" fill="#fff"/><path d="M1 160h218" stroke="#e5e1da"/><rect x="24" y="176" width="172" height="34" rx="9" fill="#f2efe9"/><text x="70" y="198" font-size="11" fill="#1c1c1e">ホーム画面に追加</text><rect x="44" y="185" width="16" height="16" rx="4" fill="none" stroke="#1c1c1e" stroke-width="1.6"/><path d="M52 189v8M48 193h8" stroke="#1c1c1e" stroke-width="1.6"/><g transform="translate(101 222)" fill="none" stroke="#2f6fd6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v13h12V8"/><path d="M9 1v13M5 5l4-4 4 4"/></g>${FG(178,201)}`),
+ home:ILL_BG(`<rect x="14" y="20" width="192" height="120" rx="12" fill="#fff"/><text x="110" y="86" font-size="13" text-anchor="middle" fill="#8a857d">${location.host}</text><rect x="1" y="160" width="218" height="99" rx="0" fill="#fff"/><path d="M1 160h218" stroke="#e5e1da"/><rect x="24" y="176" width="172" height="34" rx="9" fill="#f2efe9"/><text x="70" y="198" font-size="11" fill="#1c1c1e">ホーム画面に追加</text><rect x="44" y="185" width="16" height="16" rx="4" fill="none" stroke="#1c1c1e" stroke-width="1.6"/><path d="M52 189v8M48 193h8" stroke="#1c1c1e" stroke-width="1.6"/><g transform="translate(101 222)" fill="none" stroke="#2f6fd6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v13h12V8"/><path d="M9 1v13M5 5l4-4 4 4"/></g>${FG(178,201)}`),
  tonight:SHOT('tonight',26.4,56.1),
  start:SHOT('start',90.8,11.1),
  write:SHOT('write',50,96.3),
@@ -2534,6 +2544,9 @@ else if(location.hash==='#guidedone')history.replaceState(null,'',location.pathn
   sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   try{
     let {data:{session}}=await sb.auth.getSession();
+    // 前のアドレス：まだメールのない人は、ここで先にアカウントをつくる（記録がこの端末のログインにしか結びついていないため）。それから新しいほうへ
+    if(MOVED){const anon=!!session?.user?.is_anonymous;if(anon){hideSplash();await authGate(session)}
+      if(anon||STANDALONE){hideSplash();movedGate()}else location.replace(MOVED+location.hash);return}
     if(!session||session.user?.is_anonymous){hideSplash();session=await authGate(session)}
     user=session.user;me=user.id;acctOK=true;
   }catch(e){console.error(e);failMsg=NOCONN+'（ログインできませんでした）';route();hideSplash();return}
