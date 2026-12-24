@@ -74,7 +74,9 @@ const NOCONN='つながりませんでした。ひらき直してください。
 let sb=null,ready=false,failMsg='',user=null,me='',isOwner=false,noAdminYet=false,approved=false;
 let view='',unsub=[],tick=null,cur={},myList=[],info={},prof={},blocks=[],query='';
 const myProf=()=>prof[me]||{};
-const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),STANDALONE=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+// アプリ版（app/）の中で動いているか
+const NATIVE=!!window.Capacitor?.isNativePlatform?.();
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),STANDALONE=NATIVE||!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
 const PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&!!CFG.vapid;
 let swReg=null;if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(e=>console.warn(e));
 const b64u=x=>{const b=atob((x+'='.repeat((4-x.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
@@ -105,7 +107,7 @@ function mergeReads(r){
   ls.set('ltRead',[...new Set([...L,...sl])].slice(-200));
   for(let i=0;i<up.length;i+=300)markRead(up.slice(i,i+300))}
 const PUSH_WHAT='あなたの番や、日記が届いたときに知らせます。';
-const IOS_BROWSER=/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
+const IOS_BROWSER=!NATIVE&&/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
 
 /* ---------- Supabase とのやりとり ---------- */
 const NETERR='うまくいきませんでした。もう一度どうぞ';
@@ -132,7 +134,7 @@ async function sign(paths){
   for(let i=0;i<cf.length;i+=200){const part=cf.slice(i,i+200);jobs.push((async()=>{const l=await rpc('photo_links',{p_paths:part});part.forEach(p=>{urlAt[p]=now;if(l[p])urls[p]=CFP+p+l[p]})})())}
   (await Promise.allSettled(jobs)).forEach(r=>{if(r.status==='rejected')console.warn(r.reason)});
 }
-const CFP='/p/',onCf=p=>/\.c\d+\.(jpg|png)$/.test(p||'');
+const CFP=(NATIVE?CFG.appUrl:'/')+'p/',onCf=p=>/\.c\d+\.(jpg|png)$/.test(p||'');
 // 写真を置いて、その名前を返す。サーバーが Cloudflare に置くと決めたときは印をもらって送り、そうでなければ Supabase に置く
 async function putPhoto(dir,blob,kind=''){
   let t=null;const {data,error}=await sb.rpc('photo_put',{p_dir:dir,p_size:blob.size,p_kind:kind||null});
@@ -2527,7 +2529,7 @@ function tourPages(){
   return [['home','まず、ホーム画面へ',ios?'Safariの共有ボタン →<br>「ホーム画面に追加」':'メニュー →「ホーム画面に追加」']];
 }
 // 震え（Androidのみ。iPhoneのブラウザは震わせられない）
-function hap(n=1){if(navigator.vibrate)navigator.vibrate(n>1?[18,40,30]:10)}
+function hap(n=1){if(NATIVE){Capacitor.Plugins.Haptics?.impact({style:n>2?'HEAVY':n>1?'MEDIUM':'LIGHT'}).catch(()=>{});return}if(navigator.vibrate)navigator.vibrate(n>1?[18,40,30]:10)}
 
 // 案内のイラスト（実際の画面を小さく描き、押す所に指の印）
 const FG=(x,y)=>`<g class="fg" transform="translate(${x} ${y})"><circle class="fgp" r="16"/><circle r="8" fill="#8e2430" stroke="#fff" stroke-width="2.5"/></g>`;
