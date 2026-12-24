@@ -8,12 +8,6 @@ const SPRING='cubic-bezier(.34,1.56,.64,1)',EASE='cubic-bezier(.32,.72,0,1)';
 const live=el=>el&&el.isConnected&&!el.closest('.gho');
 // ぽんと弾む（えらんだ・入れた）
 const pop=(el,s=1.22)=>{if(!live(el))return;el.animate([{transform:'scale(1)'},{transform:`scale(${s})`,offset:.35},{transform:'scale(.96)',offset:.7},{transform:'scale(1)'}],{duration:420,easing:'ease-out'})};
-// まわりに小さな光が散る（お気に入りに入れたとき）
-function burst(el){if(!live(el))return;const q=el.getBoundingClientRect();if(!q.width)return;
-  const w=document.createElement('div');w.className='tnyb';w.setAttribute('aria-hidden','true');w.style.left=q.left+q.width/2+'px';w.style.top=q.top+q.height/2+'px';w.style.color=getComputedStyle(el).color;
-  for(let i=0;i<6;i++){const d=document.createElement('i'),a=i/6*Math.PI*2-Math.PI/2,r=20;w.append(d);
-    d.animate([{transform:'translate(-50%,-50%) scale(.4)',opacity:1},{transform:`translate(calc(-50% + ${Math.cos(a)*r}px),calc(-50% + ${Math.sin(a)*r}px)) scale(1)`,opacity:1,offset:.6},{transform:`translate(calc(-50% + ${Math.cos(a)*(r+6)}px),calc(-50% + ${Math.sin(a)*(r+6)}px)) scale(.2)`,opacity:0}],{duration:520,easing:'ease-out',fill:'forwards'})}
-  document.body.append(w);setTimeout(()=>w.remove(),560)}
 
 /* 1. えらぶ板（2択・人数）：白い板が、前の所から次の所へすべる */
 const segOn=s=>[...s.children].find(c=>c.matches('label:has(input:checked),button.on'));
@@ -32,9 +26,9 @@ addEventListener('click',e=>{const s=e.target.closest&&e.target.closest('.seg');
 /* 2. チェック・まる（お題をつける、えらぶ一覧）：入れたときにぽんと弾む */
 addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('input[type=checkbox],input[type=radio]')&&t.checked&&!t.closest('.seg'))pop(t,1.25)},true);
 
-/* 3. 押して入れるボタン（お気に入りの星・今日の天気・リアクションの種類など）：入れたときにぽんと弾む。星は光も散る */
+/* 3. 押して入れるボタン（お気に入りの星・今日の天気・リアクションの種類など）：入れたときにぽんと弾む（光を散らすなどの飾りは、方針「動きは現実に起こりうるもの」に合わないので付けない） */
 new MutationObserver(ms=>ms.forEach(m=>{const b=m.target;if(m.oldValue==='true'||b.getAttribute('aria-pressed')!=='true')return;
-  const i=b.querySelector('svg,img')||b;pop(i,1.3);if(b.matches('.fav'))burst(b)}))
+  const i=b.querySelector('svg,img')||b;pop(i,1.3)}))
   .observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-pressed'],attributeOldValue:true});
 
 /* 4. 下のタブ：えらんだタブのアイコンが小さく跳ねる。新しく出た赤い点はぽんと出る */

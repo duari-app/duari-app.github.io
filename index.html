@@ -350,11 +350,9 @@ main.fit>*{flex:none}main.fit>#vw{flex:1 1 auto;min-height:0;overflow-y:auto;ove
 .seg>button{flex:1;border:0;background:none;font-size:14px;padding:7px 4px;border-radius:7px;min-height:0}.seg>button.on{background:var(--card);font-weight:600;box-shadow:0 1px 3px #0002}
 .seg>.segp{position:absolute;z-index:0;border-radius:7px;background:var(--card);box-shadow:0 1px 3px #0002;pointer-events:none}
 .seg.sl>label:has(input:checked),.seg.sl>button.on{background:none;box-shadow:none}
-/* お気に入りに入れたときに散る小さな光 */
-.tnyb{position:fixed;width:0;height:0;z-index:40;pointer-events:none}.tnyb i{position:absolute;left:0;top:0;width:5px;height:5px;border-radius:50%;background:currentColor}
 /* 確認の小窓：ばねで少しふくらんで止まる */
 #dlg.on .box{transition:transform .36s cubic-bezier(.34,1.4,.64,1)}
-@media (prefers-reduced-motion:reduce){.segp,.tnyb{display:none}.tgl::after{transition:none}#dlg.on .box{transition:none}}
+@media (prefers-reduced-motion:reduce){.segp{display:none}.tgl::after{transition:none}#dlg.on .box{transition:none}}
 .btn:active,.nr:active,.tile2:active,.atile:active,.tnc[data-lt]:active,.chips button:active{transform:scale(.97);opacity:.85}
 #tabbar a:active,.nbtn:active,.shero .pic:active{transform:scale(.9)}
 .tabbar{transition:transform .34s cubic-bezier(.32,.72,0,1),visibility 0s}.tabbar.off{transform:translateY(110%);visibility:hidden;transition:transform .28s cubic-bezier(.4,0,.8,.4),visibility 0s .28s}
@@ -1243,8 +1241,8 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=1798093284"></script>
-<script src="tiny.js?v=1798093284"></script>
+<script src="app.js?v=1798093525"></script>
+<script src="tiny.js?v=1798093525"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
 </html>
