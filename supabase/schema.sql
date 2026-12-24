@@ -1944,9 +1944,9 @@ begin
     case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me,
     x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
   from (select me as u union select f.followee from follows f where f.follower = me) c
-    join daily_posts x on x.author = c.u and x.day = d0
+    join daily_posts x on x.author = c.u
     left join profiles pr on pr.id = x.author
-  where not x.hidden and can_see_today(x.author)
+  where x.day = d0 and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.at desc;
@@ -1968,9 +1968,9 @@ begin
     case when o or x.author = me then x.body end, case when o or x.author = me then x.photo end, o, w, x.author = me,
     x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
   from (select me as u union select f.followee from follows f where f.follower = me) c
-    join daily_posts x on x.author = c.u and x.day = d1
+    join daily_posts x on x.author = c.u
     left join profiles pr on pr.id = x.author
-  where not x.hidden and can_see_today(x.author)
+  where x.day = d1 and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.at desc;
