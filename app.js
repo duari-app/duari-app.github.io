@@ -92,11 +92,14 @@ const IOS_BROWSER=/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.stand
 /* ---------- Supabase とのやりとり ---------- */
 const NETERR='うまくいきませんでした。もう一度どうぞ';
 async function rpc(fn,args={}){const {data,error}=await sb.rpc(fn,args);if(error){console.error(fn,error);throw error.code==='P0001'?error.message:NETERR}if(data&&typeof data==='object'&&data.error)throw data.error;return data}
+// 何通あっても全部読む（サーバーは1回に1,000行までしか返さない）
+async function rpcAll(fn,args={}){const R=[];for(;;){const {data,error}=await sb.rpc(fn,args).range(R.length,R.length+999);if(error){console.error(fn,error);throw error.code==='P0001'?error.message:NETERR}R.push(...(data||[]));if((data||[]).length<1000)return R}}
 async function q(p){const {data,error}=await p;if(error){console.error(error);throw NETERR}return data}
-const urls={};
+const urls={},urlAt={};
 async function sign(paths){
-  const need=[...new Set(paths.filter(p=>p&&!(p in urls)))];if(!need.length)return;
-  need.forEach(p=>urls[p]=null);
+  // 合い鍵は6時間で切れるので、ひらいたまま日をまたいだときは取り直す
+  const now=Date.now(),need=[...new Set(paths.filter(p=>p&&(!(p in urls)||now-urlAt[p]>5*36e5)))];if(!need.length)return;
+  need.forEach(p=>{if(!(p in urls))urls[p]=null;urlAt[p]=now});
   try{const {data}=await sb.storage.from('photos').createSignedUrls(need,3600*6);(data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl})}catch(e){console.warn(e)}
 }
 const src=p=>urls[p]||'';
@@ -273,7 +276,7 @@ function tabs(on){
 }
 /* 上の帯：ロゴ・ベル・日数 */
 let myDays=null;
-async function loadDays(){if(!me)return;try{const r=await rpc('my_days',{p_tz:myTz||null})||[];myDays=new Set(r.map(x=>typeof x==='string'?x:x.my_days))}catch(e){}}
+async function loadDays(){if(!me)return;try{const r=await rpcAll('my_days',{p_tz:myTz||null});myDays=new Set(r.map(x=>typeof x==='string'?x:x.my_days))}catch(e){}}
 function ymdOf(d){const t=new Date(d);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
 function streakN(){if(!myDays)return 0;let d=new Date(),n=0;if(!myDays.has(ymdOf(d)))d.setDate(d.getDate()-1);while(myDays.has(ymdOf(d))){n++;d.setDate(d.getDate()-1)}return n}
 // 手紙を届けたら、右上の「連続○日目」の数字がくるっと1つ進む
@@ -329,6 +332,7 @@ async function guard(fn,btn){
   try{await fn()}catch(e){console.error(e);tell(typeof e==='string'?e:NETERR,{el:btn})}
   waited();if(actBtn===btn)actBtn=null;if(btn)btn.disabled=false;
 }
+const stopped=()=>{if(!amBanned||isOwner)return false;explain(`管理人によって利用が止められています（${banUntil?dt(banUntil)+' まで':'期限なし'}）。いまは書けません。`);return true};
 async function guardLite(fn,btn){if(!ready||!me){notReady();return}if(btn)btn.disabled=true;actBtn=btn||null;try{await fn()}catch(e){console.error(e);tell(typeof e==='string'?e:NETERR,{el:btn})}waited();if(actBtn===btn)actBtn=null;if(btn)btn.disabled=false}
 
 /* ---------- 場所に置く日記 ---------- */
@@ -433,6 +437,7 @@ function drawShelf(){
 }
 let asksN=0,frN=0;// frN＝届いているフレンドリクエストの数（2026-12-23）
 let invs=[];
+const asksWord=()=>invs.length&&asksN===invs.length?'ノートへの招待':invs.length?'申しこみと招待':'交換日記の申しこみ';
 async function loadAsks(){if(!approved||!me)return [];try{const [a,v,f]=await Promise.all([rpc('my_asks'),rpc('my_diary_invites').catch(()=>[]),rpc('friend_asks').catch(()=>0)]);invs=v||[];frN=f||0;asksN=(a||[]).length+invs.length;return a||[]}catch(e){return []}}
 // 手紙の画面と便せんの行き来：同じ1枚の紙が、大きくなって手前に来る・元の場所に戻る（2026-12-23）
 let paperGo=null,paperOn=null;
@@ -459,7 +464,9 @@ function paperFly(l,S,L,grow,to,text){
   const p=paperOn=Promise.race([F.animate(ks,o).finished.catch(()=>{}),wait(D+400)]).then(()=>{to.style.visibility='';F.remove();l.remove();if(paperOn===p)paperOn=null});
   return p;
 }
-let homeC=null; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
+const homeKey=()=>ymd()+(new Date().getHours()>=20); // 日づけか20時をまたぐと変わる
+const AHEAD='時差のぶん、あとでひらきます'; // 国を移った日は、前の国の20時まで待つ（2026-12-24 総点検62）
+let homeC=null,homeAt=0; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
 async function openHome(){
   const back=view==='today'&&!RM&&!swiped&&$('#tdCard')&&!$('.tdw.sealing')?{r:$('#tdCard').getBoundingClientRect(),v:$('#tdB').value,l:paperKeep()}:null;
   view='home';stopSubs();
@@ -478,28 +485,31 @@ async function openHome(){
   tabs('home');
   if(!ready||!me){back?.l.remove();return}
   // 前に読んだ分があれば先に見せる（ホームに戻るたびに、手紙が消えて出なおすのを防ぐ）
-  const hk=ymd()+(new Date().getHours()>=20),hc=homeC&&homeC.k===hk&&homeC.me===me?homeC:null;let tn=hc?hc.tn:[],ln=hc?hc.ln:[],got=!!hc;
+  const hk=homeKey(),hc=homeC&&homeC.k===hk&&homeC.me===me?homeC:null;let tn=hc?hc.tn:[],ln=hc?hc.ln:[],got=!!hc;
   // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
   // 封をひらいただけでは手紙の画面に進まない。その場で開封済みのカードになり、もう一度押すと手紙の画面（2026-12-22 ユーザー決定）
   const sealed=x=>x.opened&&!x.mine&&!!x.id&&!ltRead(x.id);
   // まだ読んでいない手紙は、封をして送り出すときと同じ封筒で見せる（2026-12-22 ユーザー決定）。go=いま押してひらける
-  const envCard=(x,go)=>`<div class="tne${go?' go':''}"${go?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''} aria-label="${esc(x.name)}の手紙、${go?'未開封。押すとひらきます':'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="env-back.webp" alt=""><img class="ef" src="env-front.webp" alt=""><img class="fs" src="env-flap.webp" alt=""><span class="fp"><img class="fo" src="env-flap.webp" alt=""><img class="fi" src="env-flapin.webp" alt=""><img class="wx" src="wax-a.webp" alt=""><img class="wx r" src="wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author,x.name,x.photo_av)}<div><b>${esc(x.name)}</b>${go?'':'<small>まだひらけません</small>'}</div></div></div>`;
+  const envCard=(x,go)=>`<div class="tne${go?' go':''}" data-id="${esc(x.id||'')}"${go?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''} aria-label="${esc(x.name)}の手紙、${go?'未開封。押すとひらきます':'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="env-back.webp" alt=""><img class="ef" src="env-front.webp" alt=""><img class="fs" src="env-flap.webp" alt=""><span class="fp"><img class="fo" src="env-flap.webp" alt=""><img class="fi" src="env-flapin.webp" alt=""><img class="wx" src="wax-a.webp" alt=""><img class="wx r" src="wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author,x.name,x.photo_av)}<div><b>${esc(x.name)}</b>${go?'':'<small>まだひらけません</small>'}</div></div></div>`;
   // ひらいた手紙と自分の手紙は、封筒から出した便せんそのもの。並び（だれ・写真・文）は、押して大きくしたときの紙と同じ（2026-12-23 見本）
   const tcard=x=>{if(!x.mine&&(!x.opened||sealed(x)))return envCard(x,x.opened);const ph=x.photo&&src(x.photo),op=x.opened&&!x.mine,rx=x.rx||x.cm;
     return `<div class="tnc ltpaper${ph?' wp':''}${op||rx?' ft':''}"${x.id?` data-lt="${esc(x.id)}" role="button" tabindex="0"`:''}>${letterIn(x,ph)}${op||rx?`<div class="lpf">${op?`<span class="opd">${IC.opened}開封済み</span>`:''}<span class="tcm">${x.rx?`♡ ${x.rx}`:''}${x.rx&&x.cm?'　':''}${x.cm?`💬 ${x.cm}`:''}</span></div>`:''}</div>`};
+  const more={}; // 「ほか○人」を押して、残りも出したか
   let late0=false; // 封をひらいている最中の描き直しは、動きが終わってから
   const draw=()=>{if(view!=='home')return;if(document.querySelector('.tne.op')){late0=true;return}if(paperOn){paperOn.then(draw);return}const tw=tn.some(x=>x.mine);const codes=Object.keys(info).filter(c=>!info[c].d.place);const gos=codes.filter(c=>info[c].go);
     const cd=()=>{const n=new Date(),t=new Date(n);t.setHours(20,0,0,0);if(t<=n)t.setDate(t.getDate()+1);const x=Math.floor((t-n)/1000);return [x/3600|0,(x%3600)/60|0,x%60].map(v=>String(v).padStart(2,'0')).join(':')};
     const late=new Date().getHours()>=20;
     // 今日まだ書いていなければ、自分の便せんがいちばん前。押すとそのまま書く画面になる
     const wr=got&&!tw,ns=wr?3:4;
-    $('#hm').innerHTML=`<div class="cdn"><div class="k${late&&!tw?' now':''}">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}${late?`<div class="d" id="cdD">${late&&tw?(tn.some(sealed)?'開封の時間です':'今日の封はひらきました'):'書いて封をすると、すぐに読めます'}</div>`:''}</div>
+    // 4枚までは1画面に。残りは「ほか○人」を押すと、その下に出る（2026-12-24 総点検56）
+    const rest=(L,n,k)=>L.length<=n?'':more[k]?`<div class="tng tnm${L[0].opened?' op':''}">${L.slice(n).map(tcard).join('')}</div>`:`<button class="tnn tnr" data-more="${k}">ほか${L.length-n}人${IC.chev}</button>`;
+    $('#hm').innerHTML=`<div class="cdn"><div class="k${late&&!tw?' now':''}">${late&&tw?'次の開封まで':late?'開封の時間です':'開封まで'}</div>${late&&!tw?'':`<div class="t" id="cdT">${cd()}</div>`}${late?`<div class="d" id="cdD">${late&&tw?(tn.some(sealed)?'開封の時間です':tn.some(x=>!x.mine&&!x.opened)?AHEAD:'今日の封はひらきました'):'書いて封をすると、すぐに読めます'}</div>`:''}</div>
       ${frN?`<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件あります</a>`:''}
-      ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${invs.length&&asksN===invs.length?'ノートへの招待':invs.length?'申しこみと招待':'交換日記の申しこみ'}が${asksN}件あります</a>`:''}
+      ${asksN?`<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件あります</a>`:''}
       <div class="sec">Today${tn.length?`<span style="float:right;font-weight:600">${tn.length}人が書きました</span>`:''}</div>
       ${tn.length||wr?`<div class="tng${tn[0]?.opened?' op':''}" id="tnToday">${wr?`<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-'+ymd(),''))}</div>`:''}${tn.slice(0,ns).map(tcard).join('')}</div>`:''}
-      ${tn.length?`${tn.length>ns?`<p class="tnn">ほか${tn.length-ns}人</p>`:''}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:got?'<p class="empty">まだ誰も書いていません</p>':'<p class="empty ld">読みこんでいます…</p>'}
-      ${ln.length?`<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${ln.length>4?`<p class="tnn">ほか${ln.length-4}人</p>`:''}${ln[0].opened?'':'<p class="tnn">昨日は書かなかったので、封のままです</p>'}`:''}
+      ${tn.length?`${rest(tn,ns,'t')}${tn[0].opened||!tw?`<p class="tnn" id="tnF">${tn[0].opened?(tn.some(sealed)?'ひらけるのは、次の日の20:00まで':'今日の封は、ぜんぶひらきました'):'友だちの今日は、あなたも書くと読めます'}</p>`:''}`:got?'<p class="empty">まだ誰も書いていません</p>':'<p class="empty ld">読みこんでいます…</p>'}
+      ${ln.length?`<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened?' op':''}">${ln.slice(0,4).map(tcard).join('')}</div>${rest(ln,4,'y')}${ln[0].opened?'':`<p class="tnn">${ln[0].wrote?AHEAD:'昨日は書かなかったので、封のままです'}</p>`}`:''}
       ${gos.length?`<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>`:''}`;
     const bind=el=>{const x=[...tn,...ln].find(y=>y.id===el.dataset.lt);if(!x)return;
       const go=async()=>{if(!sealed(x)){openLetter(x,()=>{if(view==='home')route()},el);return}if(el._op)return;el._op=1;
@@ -510,15 +520,18 @@ async function openHome(){
         if(!document.querySelector('.tne.op')){if(late0){late0=false;draw()}else if(!tn.some(sealed)){const d=$('#cdD'),f=$('#tnF');if(d&&tn.some(y=>y.mine)&&new Date().getHours()>=20)d.textContent='今日の封はひらきました';if(f&&tn[0]?.opened)f.textContent='今日の封は、ぜんぶひらきました'}}};
       el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go()}};
     $('#hm').querySelectorAll('[data-lt]').forEach(bind);
+    const shut=root=>root.querySelectorAll('.tne:not(.go)').forEach(shutTap);
+    $('#hm').querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const k=b.dataset.more,w=document.createElement('div');more[k]=1;w.innerHTML=k==='t'?rest(tn,ns,k):rest(ln,4,k);const m=w.firstElementChild;b.after(m);m.querySelectorAll('[data-lt]').forEach(bind);shut(m);phrase(m);grow(m);shrinkOut(b)});
     const pw=$('#tnW');if(pw)pw.onkeydown=e=>{if(e.key==='Enter')pw.click()};if(pw)pw.onclick=()=>{if(paperOn)return;if(swapEnd)swapEnd();if(approved&&!RM)paperGo={r:pw.getBoundingClientRect(),v:ls.get('tdraft-'+ymd(),''),l:paperKeep()};location.hash='today'};
-    $('#hm').querySelectorAll('.tne:not(.go)').forEach(e=>e.onclick=()=>{const c=e.querySelector('.cap small');c.classList.add('swt');tell(e.closest('#tnToday')?(tw?'20:00にひらきます':'あなたも書くと読めます'):'書かなかった日の分です',{el:c});if(!RM)e.querySelector('.evp').animate([0,-1.6,1.3,-.8,.4,0].map(a=>({transform:`rotate(${a}deg)`})),{duration:420,easing:'ease-out'})});
-    clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(v==='00:00:00'||(!late&&new Date().getHours()>=20)){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1000+Math.random()*2500)/* 全員が同じ瞬間に読みに行かないよう、少しずらす（2026-12-22） */}},1000);
+    const shutTap=e=>e.onclick=()=>{const c=e.querySelector('.cap small');c.classList.add('swt');const o=[...tn,...ln].filter(x=>!x.mine),x=o.find(y=>y.id===e.dataset.id)||{},td=tn.includes(x);tell(td&&!tw?'あなたも書くと読めます':td&&!late?'20:00にひらきます':x.wrote?AHEAD:'書かなかった日の分です',{el:c});if(!RM)e.querySelector('.evp').animate([0,-1.6,1.3,-.8,.4,0].map(a=>({transform:`rotate(${a}deg)`})),{duration:420,easing:'ease-out'})};
+    shut($('#hm'));
+    clearInterval(window._cdI);window._cdI=setInterval(()=>{const e=$('#cdT');if(!e||view!=='home'){clearInterval(window._cdI);return}const v=cd();e.textContent=v;if(homeKey()!==hk){clearInterval(window._cdI);setTimeout(()=>{if(view==='home')route()},1000+Math.random()*2500)/* 全員が同じ瞬間に読みに行かないよう、少しずらす（2026-12-22） */}},1000);
     [...tn,...ln].filter(x=>sealed(x)&&x.photo&&src(x.photo)).slice(0,8).forEach(x=>{new Image().src=src(x.photo)});
     tabs('home')};
   draw();
   if(back){const w=$('#tnW');if(w)paperFly(back.l,w.getBoundingClientRect(),back.r,false,w,back.v);else fade(back.l,1,0,{fill:'both'}).finished.then(()=>back.l.remove(),()=>back.l.remove())}
   try{await Promise.all([refreshInfo(),loadAsks(),loadDays(),favSet.size?null:loadFavs(),rpc('tonight',{p_tz:myTz||null}).then(async r=>{tn=r||[];await sign(tn.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{}),rpc('last_night',{p_tz:myTz||null}).then(async r=>{ln=r||[];await sign(ln.flatMap(x=>[x.photo,x.photo_av]))}).catch(()=>{})])}catch(e){}
-  got=true;homeC={k:hk,me,tn,ln};draw();refreshTop();const bl=document.querySelector('.nav .bell');if(bl&&(asksN||frN)&&!bl.querySelector('.bd'))bl.insertAdjacentHTML('beforeend','<span class="bd"></span>');
+  got=true;homeAt=Date.now();[[tn,0],[ln,1]].forEach(([L,b])=>L.forEach(x=>{x.day=hk.slice(0,10);if(b){const d=new Date(x.day+'T12:00');d.setDate(d.getDate()-1);x.day=ymd(d)}}));homeC={k:hk,me,tn,ln};draw();refreshTop();const bl=document.querySelector('.nav .bell');if(bl&&(asksN||frN)&&!bl.querySelector('.bd'))bl.insertAdjacentHTML('beforeend','<span class="bd"></span>');
   unsub.push(live([['diary_members','user_id=eq.'+me],['pages'],['diaries']],async()=>{if(view!=='home')return;try{await refreshInfo();draw()}catch(e){}}));
 }
 async function openAsks(){
@@ -527,7 +540,8 @@ async function openAsks(){
   tabs('home');
   const [a,ab]=await Promise.all([loadAsks(),rpc('ask_bios').catch(()=>[])]);const box=$('#al');if(!box||view!=='asks')return;
   const bm={};(ab||[]).forEach(x=>{if(x&&x.bio)bm[x.id]=x.bio});
-  const iv=invs.length?`<div class="sec">ノートへの招待</div><div class="grp">${invs.map(x=>`<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode==='group'?`グループ「${esc(x.gname||'グループ')}」`:'2人の交換日記'}・${esc((x.members||[]).join('、'))}</span><div class="row"><button class="btn sml" data-iy="${esc(x.id)}">参加する</button><button class="btn sml sub" data-in="${esc(x.id)}">ことわる</button></div></div>`).join('')}</div>`:'';
+  if(invs.length)app.querySelector('.nav .t').textContent=a.length?'申しこみと招待':'ノートへの招待';
+  const iv=invs.length?`${a.length?'<div class="sec">ノートへの招待</div>':''}<div class="grp">${invs.map(x=>`<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode==='group'?`グループ「${esc(x.gname||'グループ')}」`:'2人の交換日記'}・${esc((x.members||[]).join('、'))}</span><div class="row"><button class="btn sml" data-iy="${esc(x.id)}">参加する</button><button class="btn sml sub" data-in="${esc(x.id)}">ことわる</button></div></div>`).join('')}</div>`:'';
   box.innerHTML=iv+(a.length&&invs.length?'<div class="sec">交換日記の申しこみ</div>':'')+(a.length?`<div class="grp">${a.map(x=>`<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${bm[x.id]?`<p class="abio">${esc(bm[x.id])}</p>`:''}${x.my_note?`<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length>=40?'…':''}」を読んで</span>`:''}<div class="row"><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button><button class="btn sml sub" data-an="${esc(x.id)}">ことわる</button></div></div>`).join('')}</div>`:invs.length?'':'<p class="empty">いまは申しこみはありません</p>');
   box.querySelectorAll('[data-iy]').forEach(b=>b.onclick=e=>guardLite(async()=>{const r=await rpc('answer_diary_invite',{p_id:b.dataset.iy,p_ok:true});await refreshInfo().catch(()=>{});location.hash='d-'+r.code},e.currentTarget));
   box.querySelectorAll('[data-in]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>ことわりますか？</b>相手には伝わりません。','ことわる'))return;guardLite(async()=>{await rpc('answer_diary_invite',{p_id:b.dataset.in,p_ok:false});openAsks()},b)});
@@ -714,11 +728,10 @@ async function openLandmark(id){
     const mine=ns.filter(n=>n.author===me);
     const fav=favSet.has(id);
     app.innerHTML=`<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t">${esc(l.name)}</span><button class="nbtn r fav${fav?' on':''}" id="bFav" aria-pressed="${fav}" aria-label="${fav?'お気に入りから外す':'お気に入りに入れる'}">${fav?IC.starOn:IC.star}</button></div>
-     <div class="turn"><div class="row" style="flex-wrap:nowrap"><span class="av pav s" style="--c:#3f8f6e">${IC.place}</span><b>みんなの日記</b></div><p>${l.radius_m}m以内で読み書きできます。ここに来た人みんなに見えます。</p>${open&&!isOwner?`<div class="lt">${hm(until)}までひらいています</div>`:''}</div>
-     ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>この場所の近くでひらけます</h3>${here?`<p>いまの場所から 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</p>`:''}<button class="btn" id="lmIn">いまの場所でひらく</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
-     ${until<=Date.now()?`<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所でひらく</button></div>`:`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="この場所に、ひとこと日記を書く（200字まで・1日1回）" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先は書かないでください。</p></div>`}
-     <div class="sec">この場所の日記 ${ns.length?ns.length+'件':''}</div>
-     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h">${n.author!==me&&approved&&!n.hidden?`<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>`:`<b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b>`}<span style="color:var(--sub)">${cur.admin||isOwner?dt(Date.parse(n.at)):dday(Date.parse(n.at))}${n.hidden?'・非表示':''}</span>${n.author!==me?`<button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button>`:''}</div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
+     ${!open?`<div class="card" style="align-items:center;text-align:center"><h3>${l.radius_m}m以内でひらけます</h3>${here?`<p>いまは 約${distTxt(distM(here,{lat:l.lat,lng:l.lng}))}</p>`:''}<button class="btn" id="lmIn">いまの場所でひらく</button></div>${mine.length?`<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n=>`<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="この日記のそのほかの操作">${IC.more}</button></div><span>${esc(n.body)}</span></div>`).join('')}</div>`:''}`:`
+     ${until<=Date.now()?`<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所でひらく</button></div>`:`<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="ここに来た人みんなに見える、ひとこと" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先は書かないでください。</p></div>`}
+     ${ns.length||until>Date.now()?`<div class="sec">${ns.length?ns.length+'件':'日記'}${until>Date.now()?`<span style="float:right;font-weight:600">${hm(until)}まで</span>`:''}</div>`:''}
+     ${ns.length?`<div class="grp">${ns.map(n=>`<div class="ai"><div class="h">${n.author!==me&&approved&&!n.hidden?`<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>`:`<b>${esc(n.author_name)}${admB(n.author)}${n.author===me?'（あなた）':''}</b>`}<span style="color:var(--sub)">${cur.admin||isOwner?dt(Date.parse(n.at)):dday(Date.parse(n.at))}${n.hidden?'・非表示':''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l',n.id,n.reacts,n.author!==me&&!n.hidden&&until>Date.now(),false,uid=>uid===me?'あなた':'だれか')}</div>`).join('')}</div>`:'<p class="empty">まだ日記はありません。</p>'}`}`;
     bindRx(app,load);
      $('#bFav').onclick=e=>guardLite(async()=>{if(!approved)throw INVITE_ONLY;const on=await rpc('toggle_lm_fav',{p_lm:id});const b=$('#bFav');if(!b)return;if(on){favSet.add(id);favLms.unshift({id,name:l.name,lat:l.lat,lng:l.lng})}else{favSet.delete(id);favLms=favLms.filter(x=>x.id!==id)}b.classList.toggle('on',on);b.innerHTML=on?IC.starOn:IC.star;b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'お気に入りから外す':'お気に入りに入れる');hush(on?'お気に入りに入れました':'お気に入りから外しました')},e.currentTarget);
     $('#lmIn')&&($('#lmIn').onclick=e=>guard(async()=>{tell('いまの場所を確かめています',{wait:1});const c=await whereAmI();const r=await rpc('enter_landmark',{p_id:id,p_lat:c.latitude,p_lng:c.longitude});
@@ -732,6 +745,7 @@ async function openLandmark(id){
       const f=await friendApi.state(n.author).catch(()=>null);if(view==='lm')f&&f.friend?openPerson(n.author,{name:nm,extra:ex}):followSheet(n.author,nm,ex)});
     const block=async uid=>{if(!await ask('<b>この人をブロックしますか？</b>この人の日記が見えなくなります。相手には伝わりません。','ブロック',{red:true}))return;guard(async()=>{await rpc('block_person',{p_user:uid});tell('ブロックしました');await load()})};
     app.querySelectorAll('[data-lo]').forEach(b=>b.onclick=()=>{const n=ns.find(x=>x.id===b.dataset.lo);if(!n)return;
+      if(n.author===me){sheet([{label:'この日記を消す',red:true,go:async()=>{if(!await ask('<b>この日記を消しますか？</b>もとにはもどせません。','消す',{red:true}))return;guardLite(async()=>{await rpc('delete_my_lm_note',{p_note:n.id});hush('日記を消しました');await load()})}}]);return}
       sheet([{label:'この日記を管理人に知らせる',go:()=>reportNote(n.id)},isOwner?{label:n.hidden?'表示にもどす':'非表示にする',go:()=>guard(async()=>{await rpc('admin_toggle_lm_note',{p_note:n.id});await load()})}:{label:'この人をブロック',red:true,go:()=>block(n.author)}])});
   };
   load();
@@ -756,7 +770,7 @@ async function openNews(){
   await Promise.all([loadNews(),loadAsks()]);if(view!=='news')return;const seen=newsSeen();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div>
    ${frN?`<div class="grp" style="margin-bottom:12px"><a class="nr go" href="#follows"><div class="nm"><div><b>フレンドリクエスト</b></div><div class="sub">${frN}件</div></div></a></div>`:''}
-   ${asksN?`<div class="grp" style="margin-bottom:12px"><a class="nr go" href="#asks"><div class="nm"><div><b>交換日記の申しこみ</b></div><div class="sub">${asksN}件</div></div></a></div>`:''}
+   ${asksN?`<div class="grp" style="margin-bottom:12px"><a class="nr go" href="#asks"><div class="nm"><div><b>${asksWord()}</b></div><div class="sub">${asksN}件</div></div></a></div>`:''}
    ${news.length?`<div class="grp">${news.map(n=>`<div class="ai"><div class="h"><b>${esc(n.title)}</b>${Date.parse(n.at)>seen?'<span class="pill open">新着</span>':''}</div><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><span style="white-space:pre-wrap">${esc(n.body)}</span>${isOwner?`<div class="row"><button data-nd="${esc(n.id)}" style="color:#d70015">消す</button></div>`:''}</div>`).join('')}</div>`:'<p class="empty">まだお知らせはありません</p>'}`;
   if(news.length)ls.set('newsSeen',Date.parse(news[0].at));
   app.querySelectorAll('[data-nd]').forEach(b=>b.onclick=async()=>{if(!await ask('<b>このお知らせを消しますか？</b>','消す',{red:true}))return;guard(async()=>{await rpc('admin_delete_announcement',{p_id:b.dataset.nd});openNews()})});
@@ -792,13 +806,13 @@ function openStart(){
 function openStranger(){
   view='stranger';stopSubs();
   app.innerHTML=`<div class="nav"><a class="nbtn l" href="#start" aria-label="もどる">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
-   <div class="card"><p>誰かと2人で1冊。日記は8時間後に届きます。<br>写真は送れず、アイコンの写真も相手には見えません。いやな相手はブロックできます。18歳から使えます。</p></div>
-   <div class="card"><h3>あなたのひとこと紹介</h3><p id="bioSL">相手に見えるのは、ペンネーム・国旗と時刻・この紹介です。</p>${bioField('bioS',bios[me]||'',false)}</div>
+   <div class="card"><p>日記は、8時間後に届きます。18歳から。</p></div>
+   <div class="card"><h3>ひとこと紹介</h3><p>ペンネーム・国旗と時刻も、相手に見えます。</p>${bioField('bioS',bios[me]||'',false)}</div>
    <div class="warn">本名・連絡先・住所は書かないでください。</div>
    <button class="btn" id="bRand">誰かとつながる</button>`;
   tabs('shelf');
   let touched=false;bindBio('bioS',()=>{});$('#bioS').addEventListener('input',()=>{touched=true});
-  getBio(me).then(v=>{const t=$('#bioS');if(!t||touched)return;t.value=v;bindBio('bioS');if(!v)$('#bioSL').textContent='書いておくと、つながった相手があなたを知るきっかけになります。'});
+  getBio(me).then(v=>{const t=$('#bioS');if(!t||touched)return;t.value=v;bindBio('bioS')});
   $('#bRand').onclick=e=>guard(async()=>{const t=$('#bioS');if(t&&(touched||me in bios)&&t.value.trim()!==(bios[me]||'').trim())await saveBio(t.value);await randomMatch()},e.currentTarget);
 }
 
@@ -907,6 +921,17 @@ async function letterOut(c,html){
 const ltAv=(id,name,ph,c='')=>`<span class="ltca ${c}" style="background:${COLORS[hue(id)%COLORS.length]}">${ph&&src(ph)?`<img src="${esc(src(ph))}" alt="">`:esc([...(name||'?')][0])}</span>`;
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
 const letterIn=(x,ph)=>`<i class="lpc"></i><div class="lph">${ltAv(x.author,x.name,x.photo_av)}<b>${x.mine?'あなた':esc(x.name)}</b><small>${when(Date.parse(x.at))}</small></div>${ph?`<img class="lpp" src="${esc(ph)}" alt="">`:''}<div class="lpt"><i class="lpr"></i><p>${esc(x.body||'')}</p></div>`;
+// 手紙・コメントを管理人に知らせる／自分の手紙を消す（2026-12-24 総点検63）
+async function reportLetter(post,comment){
+  let reason='';
+  const ok=await ask(`<b>この${comment?'コメント':'手紙'}を管理人に知らせる</b>相手には伝わりません。`,'送る',{opts:WHY.map((w,i)=>`<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),check:()=>{const e=document.querySelector('input[name=why]:checked');if(!e){tell('理由を選んでください');return false}reason=WHY[+e.value];return true}});
+  if(ok)guardLite(async()=>{await rpc('report_letter',{p_post:post,p_comment:comment||null,p_reason:reason});tell('管理人に知らせました')});
+}
+async function deleteLetter(x,after){
+  if(!await ask('<b>この手紙を消しますか？</b>コメントとリアクションも消えて、もとにはもどせません。','消す',{red:true}))return;
+  // 写真は、手紙が残っているうちでないと消せない
+  guardLite(async()=>{if(x.photo)await sb.storage.from('photos').remove([x.photo]).catch(()=>{});await rpc('delete_my_letter',{p_day:x.day});homeC=memC=null;hush('手紙を消しました');after()});
+}
 async function openLetter(x,onClose,card){
   document.getElementById('lt')?.remove();
   const el=document.createElement('div');el.id='lt';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','デイリーレター');
@@ -918,12 +943,12 @@ async function openLetter(x,onClose,card){
   layer(el,close);document.body.appendChild(el);
   const draw=()=>{const mine=th.reactions.find(r=>r.user_id===me);const cnt={};th.reactions.forEach(r=>{if(r.kind)cnt[r.kind]=(cnt[r.kind]||0)+1});const cam=th.selfie&&!x.mine;
     const keepV=el.querySelector('#ltIn')?.value||'',ltl=el.querySelector('.ltl'),st=el.querySelector('.ltb')?.scrollTop||0;
-    el.innerHTML=`<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><span class="nbtn"></span></div>
+    el.innerHTML=`<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><button class="nbtn r" id="ltM" aria-label="そのほかの操作">${IC.more}</button></div>
     <div class="ltb"><div class="ltl ltpaper">${letterIn(x,x.photo&&src(x.photo))}</div>
     <div class="ltr" role="group" aria-label="リアクション">${cam?`<button id="ltCam" class="cam${mine?.photo?' on':''}" aria-label="${mine?.photo?'自撮りを撮りなおす':'自撮りでリアクション'}">${IC.rxcam}</button>`:''}${Object.entries(RX).map(([k,v])=>`<button data-rk="${k}" aria-pressed="${mine?.kind===k}" class="${mine?.kind===k?'on':''}">${v}${cnt[k]?`<i>${cnt[k]}</i>`:''}</button>`).join('')}</div>
     ${th.reactions.length?`<div class="ltx">${th.reactions.map((r,i)=>`<button data-rv="${i}"><span class="ltxi${r.photo&&src(r.photo)?' ph':''}">${r.photo&&src(r.photo)?`<img src="${esc(src(r.photo))}" alt="自撮り">`:ltAv(r.user_id,r.name,r.photo_av)+`<i>${r.kind?RX[r.kind]||'':''}</i>`}</span><small>${esc(r.user_id===me?'あなた':r.name)}</small></button>`).join('')}</div>`:''}
     ${!loaded?'':`<div class="sec lts">${IC.talk}コメント${th.comments.length?` ${th.comments.length}`:''}</div>
-    ${th.comments.length?th.comments.map(c=>`<div class="ltc">${ltAv(c.user_id,c.name,c.photo_av)}<div><b>${esc(c.user_id===me?'あなた':c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id===me||x.mine?`<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>`:''}</div>`).join(''):'<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`}
+    ${th.comments.length?th.comments.map(c=>`<div class="ltc">${ltAv(c.user_id,c.name,c.photo_av)}<div><b>${esc(c.user_id===me?'あなた':c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id===me?`<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>`:`<button class="nbtn lmo" data-cm="${esc(c.id)}" aria-label="${esc(c.name)}さんのコメントのそのほかの操作">${IC.more}</button>`}</div>`).join(''):'<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`}
     </div><div class="ltf">${ltAv(me,myProf().name,myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
     if(ltl){el.querySelector('.ltl').replaceWith(ltl);el.querySelector('.ltb').scrollTop=st}
     const inp=el.querySelector('#ltIn');inp.value=keepV;
@@ -932,11 +957,14 @@ async function openLetter(x,onClose,card){
     const who=(b,uid,o)=>{if(!b||uid===me)return;b.classList.add('who');b.setAttribute('role','button');b.tabIndex=0;b.onclick=()=>openPerson(uid,{...o,from:b.querySelector('.ltca')||b});b.onkeydown=e=>{if(e.key==='Enter')b.onclick()}};
     who(el.querySelector('.ltl .lph'),x.author,{name:x.name,photo:x.photo_av});
     el.querySelectorAll('.ltc').forEach((r,i)=>{const c=th.comments[i],o={name:c.name,photo:c.photo_av};who(r.querySelector('.ltca'),c.user_id,o);const n=r.querySelector('b');who(n,c.user_id,o);if(c.user_id!==me)n.onclick=()=>r.querySelector('.ltca').onclick()});
-    el.querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>guardLite(async()=>{const k=b.dataset.rk;await rpc('daily_react',{p_post:x.id,p_kind:mine?.kind===k?null:k});changed=true;await load()}));
-    const cb=el.querySelector('#ltCam');if(cb)cb.onclick=async()=>{const f=await shoot('user');if(!f)return;guardLite(async()=>{tell('写真を送っています',{wait:1});const b=await shrinkSquare(f,480);const path=await upload(`daily/${me}`,b);await rpc('daily_react',{p_post:x.id,p_kind:null,p_photo:path});changed=true;hush('自撮りでリアクションしました');await load()},cb)};
+    el.querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>!(mine?.kind!==b.dataset.rk&&stopped())&&guardLite(async()=>{const k=b.dataset.rk;await rpc('daily_react',{p_post:x.id,p_kind:mine?.kind===k?null:k});changed=true;await load()}));
+    const cb=el.querySelector('#ltCam');if(cb)cb.onclick=async()=>{if(stopped())return;const f=await shoot('user');if(!f)return;guardLite(async()=>{tell('写真を送っています',{wait:1});const b=await shrinkSquare(f,480);const path=await upload(`daily/${me}`,b);await rpc('daily_react',{p_post:x.id,p_kind:null,p_photo:path});changed=true;hush('自撮りでリアクションしました');await load()},cb)};
     el.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>{const r=th.reactions[+b.dataset.rv];if(r.user_id!==me&&!(r.photo&&src(r.photo))){openPerson(r.user_id,{name:r.name,photo:r.photo_av,from:b.querySelector('.ltca')});return}ltView(th.reactions[+b.dataset.rv],async()=>{await rpc('daily_react',{p_post:x.id,p_kind:null});changed=true;await load()})});
-    el.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>guardLite(async()=>{if(!await ask('このコメントを消しますか？','消す'))return;await rpc('daily_comment_delete',{p_id:b.dataset.cd});changed=true;await load()}));
-    const send=()=>guardLite(async()=>{const v=inp.value.trim();if(!v)return;await rpc('daily_comment',{p_post:x.id,p_body:v});inp.value='';changed=true;await load();const b=el.querySelector('.ltb');b&&(b.scrollTop=b.scrollHeight)},el.querySelector('#ltS'));
+    const del=id=>guardLite(async()=>{if(!await ask('このコメントを消しますか？','消す'))return;await rpc('daily_comment_delete',{p_id:id});changed=true;await load()});
+    el.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>del(b.dataset.cd));
+    el.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>sheet([{label:'このコメントを管理人に知らせる',go:()=>reportLetter(x.id,b.dataset.cm)},...(x.mine?[{label:'このコメントを消す',red:true,go:()=>del(b.dataset.cm)}]:[])]));
+    el.querySelector('#ltM').onclick=()=>sheet([x.mine?{label:'この手紙を消す',red:true,go:()=>deleteLetter(x,()=>{changed=false;el._open=0;close();if(view==='home')openHome()})}:{label:'この手紙を管理人に知らせる',go:()=>reportLetter(x.id)}]);
+    const send=()=>!stopped()&&guardLite(async()=>{const v=inp.value.trim();if(!v)return;await rpc('daily_comment',{p_post:x.id,p_body:v});inp.value='';changed=true;await load();const b=el.querySelector('.ltb');b&&(b.scrollTop=b.scrollHeight)},el.querySelector('#ltS'));
     el.querySelector('#ltS').onclick=send;inp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();send()}};
   };
   const load=async()=>{try{th=await rpc('daily_thread',{p_post:x.id})||th;await sign([...th.comments,...th.reactions].flatMap(c=>[c.photo_av,c.photo]).concat(x.photo_av,myProf().photo))}catch(e){tell(e)}await opened;if(el._bye)return;const f0=first;loaded=true;const had=new Set([...el.querySelectorAll('.ltc,.ltx>button')].map(e=>e.textContent)),k0=el.querySelector('.ltr .on')?.dataset.rk;draw();
@@ -1028,13 +1056,13 @@ async function openWrite(){
   location.replace(gos.length===1?'#d-'+gos[0]:'#shelf');
 }
 function heroHtml(){const p=myProf().photo,u=p&&src(p),n=myProf().name||'';const nb=Object.values(info).filter(i=>i&&i.d&&!i.d.closed).length;
-  return `<div class="shero"><a class="pic r" href="#settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></a>
+  return `<div class="shero"><a class="pic r" href="#settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg></a>
   <div class="mav">${u?`<img src="${esc(u)}" alt="">`:`<span style="--c:${COLORS[hue(me)%COLORS.length]}">${esc(n.slice(0,1))}</span>`}</div>
   <b class="snm">${esc(n)}</b><button class="suid" id="myId"${ids[me]?'':' hidden'}>${ids[me]?'@'+esc(ids[me]):''}</button><button class="sed" id="bId"${ids[me]===''?'':' hidden'}>＋ ユーザーIDを決める</button>
   <p class="sbio" id="myBio"${bios[me]?'':' hidden'}>${esc(bios[me]||'')}</p><button class="sed" id="bBioH"${me in bios&&!bios[me]?'':' hidden'}>＋ ひとこと紹介を書く</button>
   <div class="sct"><span><b>${streakN()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`}
 let memC=null;
-async function loadMems(){if(memC&&memC.me===me)drawMems(memC.L);let L=[];try{L=await rpc('my_posts')||[];await sign(L.map(x=>x.photo).filter(Boolean))}catch(e){if(memC)return}
+async function loadMems(){if(memC&&memC.me===me)drawMems(memC.L);let L=[];try{L=await rpcAll('my_posts');await sign(L.slice(0,60).map(x=>x.photo).filter(Boolean))}catch(e){if(memC)return}
   const same=memC&&memC.me===me&&JSON.stringify(memC.L)===JSON.stringify(L)&&$('#mems .book');memC={me,L};if(!same)drawMems(L)}
 function drawMems(L){
   const box=$('#mems');if(!box||view!=='me')return;
@@ -1147,7 +1175,7 @@ async function openSetData(){
   const val=(id,t)=>{const e=$(id+' .sv');if(e)e.textContent=t};
   const cnt=async()=>{let n=0;try{if(await caches.has('duari-photos'))n=(await(await caches.open('duari-photos')).keys()).length}catch(e){}val('#dClr',n+'枚');return n};
   // 共有の画面は押した直後でないと開けないので、先に読んでおく
-  let P=null;const load=async()=>{P=await rpc('my_posts')||[];val('#dOut',P.length+'通')};
+  let P=null;const load=async()=>{P=await rpcAll('my_posts');val('#dOut',P.length+'通')};
   $('#dOut').onclick=e=>{const b=e.currentTarget;guardLite(async()=>{if(!P)await load();if(!P.length)throw 'まだ手紙がありません';
     const t=[...P].sort((x,y)=>String(x.day)<String(y.day)?-1:1).map(x=>`${String(x.day).replace(/-/g,'/')}\n${x.body||''}${x.photo?'\n（写真あり）':''}`).join('\n\n');
     const f=new File(['\ufeff'+t+'\n'],`duari-${ymd()}.txt`,{type:'text/plain'});
@@ -1872,6 +1900,7 @@ async function openNoteFx(n,from,d,covered){
 }
 window.DuariFx={sealFx:(t,o)=>sealFx(t,o),sendFx:t=>sendFx(t)};
 async function openBook(btn,items,label,md,fin){
+  if(btn._op)return;btn._op=1;await sign(items.map(x=>x.photo).filter(Boolean));btn._op=0;if(!btn.isConnected)return; // 写真は、ひらく本の分だけ用意する
   const img=btn.querySelector('img'),r=img.getBoundingClientRect(),m=+btn.dataset.k.split('-')[1];
   const L=[...items].sort((a,b)=>String(a.day)<String(b.day)?-1:1);const n=L.length;
   let W=Math.min(innerWidth*.76,380),H=W/.744;if(H>innerHeight-210){H=innerHeight-210;W=H*.744}
@@ -1882,9 +1911,9 @@ async function openBook(btn,items,label,md,fin){
   const T0=`translate(${r.left-X0}px,${r.top-Y}px) scale(${r.width/W},${r.height/H})`;
   const d=fxLayer(`<div class="fly" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px;transform:${T0}"><img class="fa" src="${esc(img.getAttribute('src'))}" alt=""><img class="fb" src="bookf-${m}.webp" alt=""></div>
     <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}${fin||'ページ書きました。'}</p></div></div>${leaves}</div>
-    <div class="rdi" style="top:${Y+H+18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx" aria-label="閉じる">${IC.close}</button>`,'fxbook');
+    <div class="rdi" style="top:${Y+H+18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx bkm" aria-label="このページのそのほかの操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,'fxbook');
   img.style.visibility='hidden';const fly=d.querySelector('.fly'),rd=d.querySelector('.rd'),lf=[...rd.querySelectorAll('.lf:not(.end)')];
-  let at=0,closing=false;const lab=()=>{const e=d.querySelector('#rdN');if(e)e.innerHTML=at===0?esc(label):at>n?'おしまい':`${at} / ${n}`};
+  let at=0,closing=false;const lab=()=>{d.querySelector('.bkm').hidden=at===0||at>n;const e=d.querySelector('#rdN');if(e)e.innerHTML=at===0?esc(label):at>n?'おしまい':`${at} / ${n}`};
   const turn=k=>{const e=lf[k];clearTimeout(e._t);e.style.zIndex=200+k;e.style.setProperty('--o',k);e.classList.add('turned')};
   const back=k=>{const e=lf[k];e.style.zIndex=400+k;e.classList.remove('turned');e._t=setTimeout(()=>{e.style.zIndex=n+2-k},720)};
   const next=()=>{if(at>n||closing)return;turn(at);at++;lab();try{hap(1)}catch(e){}};
@@ -1894,7 +1923,9 @@ async function openBook(btn,items,label,md,fin){
   let sx=null;rd.onpointerdown=e=>{sx=e.clientX};rd.onpointerup=e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(dx<-30)next();else if(dx>30)prev();else (e.clientX-X>W*.25?next:prev)()};
   const close=async()=>{if(closing)return;closing=true;d.classList.add('shut');if(at>0&&!RM){lf.forEach(e=>{clearTimeout(e._t);e.classList.remove('turned')});rd.style.transform='';await wait(330);lf.forEach((e,k)=>{e.style.zIndex=n+2-k});await wait(400)}lf.forEach((e,k)=>{e.classList.add('nt');e.classList.remove('turned');e.style.zIndex=n+2-k});rd.classList.remove('slide');rd.style.transform='';at=0;
     await wait(RM?0:60);d.classList.remove('flat');await wait(RM?0:120);const r2=img.getBoundingClientRect();d.classList.remove('go');fly.style.transform=`translate(${r2.left-X0}px,${r2.top-Y}px) scale(${r2.width/W},${r2.height/H})`;d.classList.remove('dim');ap&&ap.classList.remove('recede');await wait(RM?0:560);img.style.visibility='';d.remove()};
-  d.querySelector('.bkx').onclick=close;d.onclick=e=>{if(e.target===d)close()};layer(d,close);
+  // いま開いているページの手紙を、消す（自分）・管理人に知らせる（友だち）
+  d.querySelector('.bkm').onclick=()=>{const x=L[at-1];if(x)sheet([fin?{label:'この手紙を管理人に知らせる',go:()=>reportLetter(x.id)}:{label:'この手紙を消す',red:true,go:()=>deleteLetter(x,async()=>{await close();if(view==='me')loadMems()})}])};
+  d.querySelector('#bkX').onclick=close;d.onclick=e=>{if(e.target===d)close()};layer(d,close);
 }
 /* ---------- report ---------- */
 async function report(n){
@@ -1976,9 +2007,9 @@ async function openPerson(uid,o={}){
   const act=()=>{const b=el.querySelector('#pfA');if(adm||!f)return;b.innerHTML=f.friend?'':f.sent?'<p class="pfn">リクエストを送りました</p>':`<button class="btn" id="pfF">${f.received?'友だちになる':'フレンドリクエストを送る'}</button>`;
     const g=b.querySelector('#pfF');if(g){arrive([g]);g.onclick=()=>guardLite(async()=>{if(f.received&&!await friendOk(name))return;await friendApi[f.received?'accept':'request'](uid);changed=true;homeC=null;hush(f.received?'友だちになりました':'リクエストを送りました');await load()},g)}};
   const books=async()=>{const b=el.querySelector('#pfL');if(adm||!f||!f.friend){b.innerHTML='';return}
-    let L;try{L=await rpc('friend_letters',{p_user:uid})}catch(e){return}if(!L||el._bye)return;
+    let L;try{L=await rpcAll('friend_letters',{p_user:uid})}catch(e){return}if(!L||el._bye)return;
     // 昨日と今日の分で、まだ封をひらいていない手紙は出さない（中身が先に見えてしまうため）
-    const y=ymd(new Date(Date.now()-864e5));L=L.filter(x=>String(x.day)<y||ltRead(x.id));await sign(L.map(x=>x.photo).filter(Boolean));if(el._bye)return;
+    const y=ymd(new Date(Date.now()-864e5));L=L.filter(x=>String(x.day)<y||ltRead(x.id));if(el._bye)return;
     b.innerHTML=`<div class="sec">思い出</div><div class="books">${L.length?'':'<p class="empty">ふたりとも書いた日の手紙が、月ごとの本になります。</p>'}</div>`;if(L.length)drawBooks(b.lastChild,L,'ページ、あなたも書いた日の手紙です。');arrive(b.children)};
   const load=async()=>{
     const [s,b]=await Promise.all([friendApi.state(uid).catch(()=>null),getBio(uid,true),getIds([uid],true)]);if(el._bye)return;f=s;bio=b;
@@ -2050,7 +2081,7 @@ const AIC=(()=>{const w=d=>`<svg viewBox="0 0 24 24" width="26" height="26" fill
  test:w('<path d="M9.5 3h5M10 3v6.2L4.8 18.5A1.7 1.7 0 0 0 6.3 21h11.4a1.7 1.7 0 0 0 1.5-2.5L14 9.2V3"/><path d="M7.4 14.5h9.2"/>'),
  export:w('<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4 16.5V20h16v-3.5"/>'),
  tour:w('<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>')}})();
-const ACT_L={close:'ノートをとじた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した',bio_clear:'ひとこと紹介を消した'};
+const ACT_L={close:'ノートをとじた',reopen:'ノートを再開',hide:'日記を非表示',show:'日記を表示にもどした',warn:'注意を送った',notify:'知らせを送った',ban:'利用を止めた',unban:'利用を再開',out:'退会させた',report_done:'通報を対応済みに',lm_toggle:'みんなの日記の表示を切り替え',invite:'招待の合言葉をつくった',revoke_invite:'招待の合言葉を取り消し',merge:'二重アカウントをまとめた',maint_on:'メンテナンス中にした',maint_off:'メンテナンスを終えた',export:'データを書き出した',poi_add:'名所を足した',poi_del:'名所を消した',announce:'お知らせを出した',admin_invite:'管理人の招待の合言葉をつくった',admin_invite_revoke:'管理人の招待を取り消し',admin_add:'管理人が増えた',admin_remove:'管理人から外した',bio_clear:'ひとこと紹介を消した',letter_act:'手紙・コメントの表示を変えた'};
 let admSec='';
 function admShell(title,inner){
   app.innerHTML=`<div class="nav">${admSec?`<a class="nbtn l" href="#admin" aria-label="もどる">${IC.back}</a>`:''}<span class="t">${esc(title)}</span>${admSec?'<span class="nbtn"></span>':''}</div><div id="adm">${inner||'<p class="empty ld">読みこんでいます…</p>'}</div>`;
@@ -2082,13 +2113,13 @@ async function admMenu(){
 async function admReports(){
   const rr=await q(sb.from('reports').select('*').order('at',{ascending:false}).limit(300));
   const nq=await q(sb.from('bans').select('*'));banned=new Set(nq.filter(x=>!x.until||Date.parse(x.until)>Date.now()).map(x=>x.user_id));
-  const reps=rr.map(x=>({id:x.id,lmNote:x.lm_note,kind:x.kind,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,handled:x.handled,at:Date.parse(x.at)}));
+  const reps=rr.map(x=>({id:x.id,lmNote:x.lm_note,kind:x.kind,by:x.reporter,diaryId:x.diary_id,n:x.page_n,author:x.author,reason:x.reason,excerpt:x.excerpt,ref:x.ref,handled:x.handled,at:Date.parse(x.at)}));
   const rids=[...new Set(reps.map(x=>x.diaryId).filter(Boolean))];
   if(rids.length){const [hp,dd]=await Promise.all([q(sb.from('pages').select('diary_id,n,hidden').in('diary_id',rids)),q(sb.from('diaries').select('id,code').in('id',rids))]);reps.forEach(x=>{x.hidden=!!hp.find(p=>p.diary_id===x.diaryId&&p.n===x.n)?.hidden;x.diary=dd.find(d=>d.id===x.diaryId)?.code||''})}
   await loadProfiles([...new Set(reps.flatMap(x=>[x.by,x.author]).filter(Boolean))]);
   if(view!=='admin'||admSec!=='reports')return;
   const show=reps.filter(x=>!x.handled).concat(reps.filter(x=>x.handled).slice(0,30));
-  $('#adm').innerHTML=`<div class="grp">${show.length?show.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.kind==='bio'?'ひとこと紹介':x.lmNote?'みんなの日記':`ノート ${esc(x.diary)} の${esc(x.n||'')}番目`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span>書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.diary?`<a href="#d-${esc(x.diary)}">ノートを読む</a>`:''}${x.kind==='bio'&&x.author?`<button data-bioclr="${esc(x.author)}">紹介を消す</button>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'表示にもどす':'非表示にする'}</button>`:''}${x.author?userBtns(x.author):''}${x.diaryId?`<button data-close="${esc(x.diaryId)}">ノートをとじる</button>`:''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join(''):'<p class="empty">知らせはありません。</p>'}</div>`;
+  $('#adm').innerHTML=`<div class="grp">${show.length?show.map(x=>`<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled?'':'open'}">${x.handled?'対応済み':'未対応'}</span></div><span style="color:var(--sub)">${x.kind==='letter'?'デイリーレター':x.kind==='comment'?'手紙へのコメント':x.kind==='bio'?'ひとこと紹介':x.lmNote?'みんなの日記':`ノート ${esc(x.diary)} の${esc(x.n||'')}番目`}・${dt(x.at)}</span>${x.excerpt?`<q>${esc(x.excerpt)}</q>`:''}<span>書いた人：${esc(nameOf(x.author))}${banned.has(x.author)?'（停止中）':''}・知らせた人：${esc(nameOf(x.by))}</span><div class="row">${x.diary?`<a href="#d-${esc(x.diary)}">ノートを読む</a>`:''}${x.kind==='bio'&&x.author?`<button data-bioclr="${esc(x.author)}">紹介を消す</button>`:''}${x.kind==='letter'||x.kind==='comment'?`<button data-lta="${esc(x.id)}">${x.kind==='letter'?'表示を切り替える':'コメントを消す'}</button>`:''}${x.lmNote?`<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>`:''}${x.n&&x.diaryId?`<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden?'表示にもどす':'非表示にする'}</button>`:''}${x.author?userBtns(x.author):''}${x.diaryId?`<button data-close="${esc(x.diaryId)}">ノートをとじる</button>`:''}${x.handled?'':`<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join(''):'<p class="empty">知らせはありません。</p>'}</div>`;
   bindAdmBtns();
 }
 function userBtns(id){return `<button data-warn="${esc(id)}">注意する</button>${banned.has(id)?`<button data-unban="${esc(id)}">利用を再開</button>`:`<button data-ban="${esc(id)}" style="color:#d70015">利用を止める</button>`}<button data-out="${esc(id)}" style="color:#d70015">退会させる</button>`}
@@ -2103,6 +2134,7 @@ function bindAdmBtns(){
   app.querySelectorAll('[data-out]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人を退会させますか？</b>ノートをすべてとじ、利用を止めます。','退会させる',{red:true}))act(()=>rpc('admin_out',{p_user:b.dataset.out}),'退会させました')});
   app.querySelectorAll('[data-unban]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_unban',{p_user:b.dataset.unban}),'利用を再開しました'));
   app.querySelectorAll('[data-lh2]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_toggle_lm_note',{p_note:b.dataset.lh2}),'表示を切り替えました'));
+  app.querySelectorAll('[data-lta]').forEach(b=>b.onclick=async()=>{const c=b.textContent==='コメントを消す';if(c&&!await ask('このコメントを消しますか？','消す',{red:true}))return;act(()=>rpc('admin_letter_act',{p_report:b.dataset.lta}),c?'コメントを消しました':'表示を切り替えました')});
   app.querySelectorAll('[data-bioclr]').forEach(b=>b.onclick=async()=>{if(await ask('<b>この人のひとこと紹介を消しますか？</b>本人はあとで書き直せます。','消す',{red:true}))act(()=>rpc('admin_clear_bio',{p_user:b.dataset.bioclr}),'ひとこと紹介を消しました')});
   app.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>act(()=>rpc('admin_report_done',{p_report:b.dataset.done}),'対応済みにしました'));
 }
@@ -2248,7 +2280,7 @@ window.addEventListener('hashchange',route);
 ['contextmenu','dragstart','selectstart'].forEach(ev=>document.addEventListener(ev,e=>{if(e.target&&e.target.classList&&e.target.classList.contains('ns'))e.preventDefault()}));
 pull($('#sheet'),'.sheet',()=>$('#sheet').classList.remove('on'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#sheet').classList.remove('on')}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!ready)return;if(view==='shelf')refreshInfo().then(drawShelf).catch(()=>{});else if(view==='diary'&&!cur.writing&&cur.reload)cur.reload()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!ready)return;if(view==='shelf')refreshInfo().then(drawShelf).catch(()=>{});else if(view==='home'&&(!homeC||homeC.k!==homeKey()||Date.now()-homeAt>6e4)&&!paperOn&&!document.querySelector('.tne.op'))openHome();else if(view==='diary'&&!cur.writing&&cur.reload)cur.reload()});
 openHome();
 
 // ===== はじめての人向けの使い方案内（1画面ずつ「次へ」で進む）=====
