@@ -764,9 +764,11 @@ html.spfly .logo>*,html.spfly #gate .gm,html.spfly #gate h1{opacity:0!important}
 #wel .w2{top:calc(50% + 142px);left:0;right:0;margin:0;font-size:24px;font-weight:800;opacity:0;transform:translateY(10px);transition:opacity .45s,transform .45s}
 #wel.hold .w1,#wel.hold .wh,#wel.go .wh,#wel.go .w1{opacity:0}
 #wel.say .w2{opacity:1;transform:none}#wel.bye #tour,#wel.bye .w2{opacity:0;transition:opacity .3s}
-#gate{position:fixed;inset:0;z-index:25;background:radial-gradient(120% 80% at 50% 18%,#2a0e13,#080808 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 20px);opacity:0;transition:opacity .35s;overflow-y:auto}#gate.on{opacity:1}
+#gate{position:fixed;inset:0;z-index:25;background:radial-gradient(120% 80% at 50% 18%,#2a0e13,#080808 70%);color:#fff;display:flex;align-items:safe center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 20px);opacity:0;transition:opacity .35s;overflow-y:auto}#gate.on{opacity:1}
 #gate .gw{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:center}#gate .gm{width:76px;height:76px;align-self:center}#gate h1{margin:2px 0 0;font-size:30px;letter-spacing:.02em}#gate .gl{margin:0 0 8px;font-size:15px;opacity:.8}
 #gate input{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.14)}#gate input::placeholder{color:rgba(255,255,255,.45)}#gate .gh{margin:-2px 0 4px;font-size:12px;opacity:.6;text-align:left}#gate .btn{margin-top:4px}
+#gate .gt{margin:4px 0 0;font-size:13px;line-height:1.6;opacity:.85;text-align:center}#gate .gt a{color:#fff;text-underline-offset:3px}
+.bys{display:flex;gap:8px}.bys select{flex:1;min-width:0}.bys select+select{flex:.6}#gate select{background-color:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.14)}#gate option{color:#111;background:#fff}
 #gate .glk{display:flex;justify-content:space-between}#gate .gsw{align-self:center;min-height:44px}#gate .linkbtn{color:rgba(255,255,255,.8);font-size:14px;font-weight:500}#gate .gn{margin:8px 0 0;font-size:13px;line-height:1.6;opacity:.7}
 
 /* 2026-12-20 友だちとのノート画面を「紙のノート」に（A）。
@@ -1261,7 +1263,7 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <script src="vendor/supabase-js-2.120.0.js"></script>
 <script src="config.js"></script>
 <script src="letterfx.js?v=1798097430"></script>
-<script src="app.js?v=1798100329"></script>
+<script src="app.js?v=1798135322"></script>
 <script src="tiny.js?v=1798097430"></script>
 <script src="budoux.js?v=2" defer></script>
 </body>
