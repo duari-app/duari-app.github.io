@@ -266,7 +266,7 @@ function bindRx(root, reload) {
   );
   root.querySelectorAll('[data-rxinfo]').forEach(b => (b.onclick = () => rxSheet(b, reload)));
 }
-// 1つの日記（2026-12-24「白とワイン」）：紙の色で書いた人が分かる（相手＝白、自分＝ワイン）。アイコンと名前は、下の太い枠に入れる
+// 1つの日記（2026-12-24）：アイコンと名前は、紙の下の太い枠に入れる。枠の色で書いた人が分かる（相手＝黒、自分＝ワイン）
 const mdw = s => {
   const [y, m, d] = s.split('-').map(Number);
   return `${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
@@ -431,9 +431,6 @@ function turnPage(n, drag) {
     bk = L.querySelector('.bk'),
     us = un.querySelector('i'),
     fs = fr.querySelector('i');
-  // めくれる紙の裏は、表の紙と同じ色
-  const tone = (fwd ? old : neu).querySelectorAll('.ent');
-  if (tone.length && [...tone].every(e => e.classList.contains('me'))) L.style.setProperty('--bk', '#7f1f2a');
   un.prepend(fwd ? neu : old);
   fr.prepend(fwd ? old : neu);
   document.body.append(L);
