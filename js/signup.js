@@ -57,7 +57,7 @@ function movedGate() {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'ひっこしました');
-  el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>ひっこしました</h1><p class="gl">新しいDuariをひらいて、${IS_IOS ? '共有ボタン' : 'メニュー'}から「ホーム画面に追加」。同じメールアドレスでログインすると、続きから使えます。</p><a class="btn" id="mGo" href="${MOVED + location.hash}" target="_blank" rel="noopener">新しいDuariをひらく</a><p class="gh gt">前のアイコンは、消してだいじょうぶです。</p></div>`;
+  el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>ひっこしました</h1><p class="gl">新しいDuariをひらいて、${IS_IOS ? '共有ボタン' : 'メニュー'}から「ホーム画面に追加」。同じメールアドレスでログインすると、続きから使えます。</p><a class="btn" id="mGo" href="${esc(MOVED + location.hash)}" target="_blank" rel="noopener">新しいDuariをひらく</a><p class="gh gt">前のアイコンは、消してだいじょうぶです。</p></div>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('on'));
   // 新しいほうで通知をオンにしたとき、二重に届かないように、前のほうは止める
