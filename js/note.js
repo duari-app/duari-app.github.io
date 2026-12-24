@@ -266,56 +266,100 @@ function bindRx(root, reload) {
   );
   root.querySelectorAll('[data-rxinfo]').forEach(b => (b.onclick = () => rxSheet(b, reload)));
 }
+// 1つの日記（2026-12-24）：アイコンと名前は、紙の下の太い枠に入れる。枠の色で書いた人が分かる（相手＝黒、自分＝ワイン）
+const mdw = s => {
+  const [y, m, d] = s.split('-').map(Number);
+  return `${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
+};
 function entryHtml(p, d) {
-  const mine = p.author === me;
-  return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}"><div class="ph" data-pu="${esc(p.author)}">${av(p.author, d, 'xs')}<span>${esc(nameOf(p.author, d))}${admB(p.author)}</span><span class="pt">${
-    p.at
-      ? (() => {
-          const bt = baseTz(d);
-          const bd = ymdIn(bt, p.at);
-          const ad = p.tz ? ymdIn(p.tz, p.at) : bd;
-          const lo =
-            ad !== bd ? `<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5, 7)}/${+ad.slice(8, 10)}</span>` : '';
-          return lo + esc(tzTime(p.at, bt));
-        })()
-      : ''
-  }</span></div>
-   ${p.photo && !(p.hidden && !cur.admin) ? duo(p.photo, src, !mine) : ''}
-   ${p.hidden && !cur.admin ? '<div class="ptx" style="color:var(--ps)">この日記は管理人によって非表示になりました。</div>' : `<div class="ptx">${esc(p.text)}</div>${p.hidden ? '<p style="color:#d70015;font-size:13px">（非表示中・管理人にだけ見えています）</p>' : ''}`}
-   ${p.id && !(p.hidden && !cur.admin) ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}
-   ${p.ai ? `<div class="pf"><span>AIと書いた日記</span></div>` : ''}</div>`;
+  const mine = p.author === me,
+    hid = p.hidden && !cur.admin,
+    note = p.hidden && cur.admin ? '非表示中・管理人にだけ見えています' : p.ai ? 'AIと書いた日記' : '';
+  let when = '';
+  if (p.at) {
+    const bt = baseTz(d),
+      bd = ymdIn(bt, p.at),
+      ad = p.tz ? ymdIn(p.tz, p.at) : bd;
+    // 書いた人の国の日付が違うときだけ、旗をつけて添える
+    const lo = ad !== bd ? `<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5, 7)}/${+ad.slice(8, 10)}</span>` : '';
+    when = `${lo}<span class="pt">${mdw(bd)}<br>${esc(tzTime(p.at, bt))}</span>`;
+  }
+  return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
+   ${p.photo && !hid ? duo(p.photo, src, !mine) : ''}
+   ${p.topic && !hid ? `<div class="ptopic">お題：${esc(p.topic)}</div>` : ''}
+   ${hid ? '<div class="ptx sys">この日記は管理人によって非表示になりました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
+   ${note ? `<p class="pnote">${note}</p>` : ''}
+   ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}
+   <div class="ph" data-pu="${esc(p.author)}">${av(p.author, d)}<b>${esc(nameOf(p.author, d))}</b>${admB(p.author)}${when}</div></div>`;
 }
-// 紙のノート（2026-12-20）：罫線を端末の文字の下端に合わせ、紙の中の日記の高さを罫線の間隔（28px）の倍数にそろえる
-let RB = null;
-function snapPaper(root) {
-  root.querySelectorAll('.paper').forEach(pp => {
-    const g = parseFloat(getComputedStyle(pp).getPropertyValue('--g')) || 28;
-    if (RB == null) {
-      const t = document.createElement('div');
-      t.className = 'ptx';
-      t.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;white-space:nowrap';
-      t.innerHTML = '日記あ<span style="display:inline-block;width:0;height:0"></span>';
-      pp.appendChild(t);
-      const b = t.lastChild.offsetTop;
-      t.remove();
-      if (b > 0) RB = Math.max(16, Math.min(g - 2, Math.round(b + 3)));
-    }
-    if (RB != null) pp.style.setProperty('--rb', RB + 'px');
-    const es = [...pp.children].filter(x => x.classList.contains('ent'));
-    es.forEach((x, i) => {
-      x.style.marginBottom = '';
-      const h = x.offsetHeight;
-      const add = (g - (h % g)) % g;
-      const base = i === es.length - 1 ? 0 : g;
-      if (add) x.style.marginBottom = base + add + 'px';
-    });
+// 字の大きさ：短い文ほど大きく。[文字の大きさ, 行の高さ, 太さ]
+const TXT = [
+  [66, 80, 800],
+  [46, 60, 800],
+  [36, 49, 800],
+  [28, 40, 800],
+  [23, 35, 700],
+  [19, 31, 600],
+  [17, 28, 600]
+];
+const setText = (el, k, wide = Infinity) => {
+  const [f, l, w] = TXT[k],
+    z = Math.min(f, wide);
+  el.style.fontSize = z + 'px';
+  el.style.lineHeight = Math.round((l * z) / f) + 'px';
+  el.style.fontWeight = w;
+  el._k = k;
+};
+// はじめの大きさと、いちばん長い言葉が1行に入る大きさ。言葉が途中で切れない所まで下げる
+function textStep(text, w, down = 0, typing = false) {
+  const n = [...text].length;
+  let k = [12, 24, 48, 90, 150, Infinity].findIndex(x => n <= x) + down,
+    long = 0;
+  if (window.phraseSplit && n <= 90)
+    for (const line of text.split('\n'))
+      // 書いているあいだは文節で折り返せないので、短い1行はまるごと1行に入れる
+      for (const s of typing && [...line].length < 9 ? [line] : phraseSplit(line)) {
+        long = Math.max(
+          long,
+          [...s].reduce((a, c) => a + (c < '\x7f' ? 0.62 : 1), 0)
+        );
+      }
+  const wide = long ? Math.floor(w / long) : Infinity;
+  while (k < TXT.length - 1 && wide < TXT[k ? k : 1][0]) k++;
+  return [Math.min(k, TXT.length - 1), Math.max(wide, TXT[TXT.length - 1][0])];
+}
+// 1枚の紙におさめる：あふれるあいだ、いちばん大きい字から1段ずつ小さくする。いちばん小さくてもあふれるときだけ「続きを読む」にする
+function fitPaper(pp, H) {
+  phrase(pp);
+  const L = [...pp.querySelectorAll('.ent[data-en] .ptx:not(.sys)')],
+    m = pp.querySelectorAll('.ent').length;
+  pp.classList.toggle('two', m === 2);
+  pp.classList.toggle('many', m > 2);
+  L.forEach(x => {
+    const down = (m > 2 ? 3 : m > 1 ? 2 : 0) + (x.parentElement.querySelector('.duo') ? 2 : 0);
+    setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth, down));
   });
+  const last = TXT.length - 1,
+    lh = TXT[last][1],
+    over = () => pp.offsetHeight - H > 1,
+    rows = x => Math.round(x.offsetHeight / lh);
+  while (over()) {
+    const x = L.filter(e => e._k < last).sort((a, b) => a._k - b._k || b.offsetHeight - a.offsetHeight)[0];
+    if (!x) break;
+    setText(x, x._k + 1);
+  }
+  while (over()) {
+    const x = [...L].sort((a, b) => b.offsetHeight - a.offsetHeight)[0];
+    if (!x || rows(x) <= 2) break;
+    x.style.setProperty('--cl', rows(x) - 1);
+    x.classList.add('clamp', 'more');
+  }
 }
 function openFull(e, d) {
   $('#full')?.remove();
   const o = document.createElement('div');
   o.id = 'full';
-  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button><span class="t">${esc(nameOf(e.author, d))}</span><span class="nbtn"></span></div><div class="fbody paper">${entryHtml(e, d)}</div>`;
+  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button></div><div class="fbody paper">${entryHtml(e, d)}</div>`;
   const close = () => {
     if (o._bye) return;
     bye(o, 340);
@@ -328,7 +372,6 @@ function openFull(e, d) {
     bye(o, 340);
     cur.reload();
   });
-  snapPaper(o);
   o.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
   o.querySelectorAll('.ph[data-pu]').forEach(
     x =>
@@ -357,6 +400,7 @@ function turnPage(n, drag) {
     c.removeAttribute('id');
     c.className = 'pgv';
     c.style.cssText = `height:${h}px`;
+    c.querySelectorAll('img').forEach(i => (i.loading = 'eager'));
     return c;
   };
   const old = copy(vw, r.height),
@@ -680,17 +724,13 @@ function drawDiary() {
     return `<i class="${whoW.size >= Math.min(P, (d.members || []).length) ? 'me' : ''}${sh.es.some(unread) ? ' new' : ''}${si === pi ? ' on' : ''}" data-go="${si}"></i>`;
   }).join('');
 
-  const blank = '';
-  const tp = cs ? cs.es.find(e => e.topic) : null;
-  const ymd = cs ? dateOfDay(cs.g).split('-').map(Number) : null;
+  // だれも書かなかった日は、日付だけの白い紙
+  const blank = cs && !cs.es.length ? `<div class="ent"><div class="ptopic">${mdw(dateOfDay(cs.g))}</div></div>` : '';
   const page = cs
-    ? `<article class="page paper">${tp ? `<div class="ptopic">お題：${esc(tp.topic)}</div>` : ''}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d))).join('')}${blank}</article>`
+    ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d))).join('')}</article>`
     : '';
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="もどる">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
     [
-      cs && ymd
-        ? `${flag(baseCc(d))} ${ymd[1]}/${ymd[2]}（${'日月火水木金土'[new Date(Date.UTC(ymd[0], ymd[1] - 1, ymd[2])).getUTCDay()]}）`
-        : '',
       head,
       ...(() => {
         const zs = [];
@@ -710,8 +750,8 @@ function drawDiary() {
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
      page
-       ? `<div id="vw">${page}</div>${dock ? `<div class="dock">${dock}</div>` : ''}
-    <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>`
+       ? `<div id="vw">${page}</div>
+    <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>${dock ? `<div class="dock">${dock}</div>` : ''}`
        : `${st.k === 'wait' && d.mode !== 'random' ? '' : '<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock ? `<div class="dock">${dock}</div>` : ''}`
    }
    ${st.k === 'transit' && !st.mine && last ? `<p class="empty">あと${esc(left(last.deliverAt - now))}で届きます。</p>` : ''}`;
@@ -797,19 +837,20 @@ function drawDiary() {
         openPerson(x.dataset.pu, { d, from: x.querySelector('.av') });
       })
   );
-  const clampN = cs && cs.es.length > 2 ? 2 : 4;
-  app.querySelectorAll('#vw .ent[data-en] .ptx').forEach(x => {
-    x.style.setProperty('--cl', clampN);
-    x.classList.add('clamp');
-    if (x.scrollHeight > x.clientHeight + 4) {
-      x.classList.add('more');
-      x.onclick = () => {
-        const e = cs.es.find(v => String(v.n) === x.closest('.ent').dataset.en);
-        if (e) openFull(e, d);
-      };
-    } else x.classList.remove('clamp');
-  });
-  snapPaper(app);
+  const pp = vw && vw.querySelector('.paper');
+  if (pp) {
+    fitPaper(pp, vw.clientHeight);
+    // 起動してすぐは、文節で分ける部品がまだ届いていない。届いたら字の大きさを決め直す
+    if (!window.phraseSplit)
+      addEventListener('DOMContentLoaded', () => view === 'diary' && drawDiary(), { once: true });
+    pp.querySelectorAll('.ptx.more').forEach(
+      x =>
+        (x.onclick = () => {
+          const e = cs.es.find(v => String(v.n) === x.closest('.ent').dataset.en);
+          if (e) openFull(e, d);
+        })
+    );
+  }
   if (cu) loadFxNote().catch(() => {});
   $('#more') &&
     ($('#more').onclick = () =>
@@ -1016,23 +1057,37 @@ function drawWriting() {
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
-   <div class="page paper wpaper"><div class="ph"><span class="pd">${esc(jd(bymd(d)))}</span><span class="wx" role="group" aria-label="今日の天気">${Object.entries(
-     WX
-   )
-     .map(
-       ([k, v]) =>
-         `<button type="button" data-wx="${k}" aria-pressed="${wx === k}" aria-label="${v[0]}">${v[1]}</button>`
-     )
-     .join('')}</span><span class="sp"></span><span id="cnt" style="font-weight:400;color:var(--sub)"></span></div>
+   <div class="page paper wpaper"><div class="ent me"><div id="phx"></div>
     <label class="ptopic"><input type="checkbox" id="ut" ${d.mode === 'random' && today === 1 ? 'checked' : ''}><span class="tp">お題：${esc(topicFor(code, today))}</span></label>
-    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div class="phx" id="phx"></div></div>
+    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
+    <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
+      .map(
+        ([k, v]) =>
+          `<button type="button" data-wx="${k}" aria-pressed="${wx === k}" aria-label="${v[0]}">${v[1]}</button>`
+      )
+      .join('')}</span>
+    <div class="ph">${av(me, d)}<b>${esc(nameOf(me, d))}</b>${admB(me)}<span class="pt"><span class="pd">${mdw(bymd(d))}</span><br><span id="cnt"></span></span></div></div></div>
    <div class="phb" id="phb"></div>`;
-  snapPaper(app);
   const ta = $('#ta');
   ta.value = ls.get(key, '');
   cur.ph = cur.ph && cur.ph.code === code ? cur.ph : { code, back: null };
-  // 写真のボタンは紙の外に置く（紙の上だと罫線と重なって読みにくい）。つけた写真だけ紙の上に見せる
+  // 写真のボタンは紙の外に置く（紙の上は字と写真だけ）。つけた写真だけ紙の上に見せる
   let noPh = false;
+  // 書いている字も、届いたときと同じ大きさにする
+  const fitTa = () => {
+    // 入力らんは iPhone で左右に3pxずつ勝手な余白がつくので、そのぶん狭く見る
+    let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, $('#phx img') ? 2 : 0, true);
+    if (!ta.value) k = Math.max(k, 4);
+    // 写真があるときは、字の分だけ場所を取り、残りを写真にする
+    const pic = $('#phx .duo'),
+      room = pic ? ta.offsetHeight + pic.offsetHeight - 120 : 0;
+    ta.style.flex = pic ? '0 0 0px' : '';
+    ta.style.minHeight = pic ? '0' : '';
+    const max = pic ? room : ta.clientHeight;
+    setText(ta, k, wide);
+    while (k < TXT.length - 1 && ta.scrollHeight > max + 2) setText(ta, ++k);
+    if (pic) ta.style.flex = `0 0 ${Math.min(max, ta.scrollHeight)}px`;
+  };
   const drawPh = () => {
     const x = $('#phx'),
       y = $('#phb');
@@ -1041,10 +1096,12 @@ function drawWriting() {
     if (d.mode === 'random' || noPh) {
       cur.ph.back = null;
       x.innerHTML = '';
+      fitTa();
       y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真はつけられません。</p>`;
       return;
     }
     x.innerHTML = ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '';
+    fitTa();
     y.innerHTML = ph.back
       ? '<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>'
       : `<button type="button" class="btn sub" id="ph1">${IC.cam}写真をつける</button>`;
@@ -1076,21 +1133,20 @@ function drawWriting() {
       () => {}
     );
   $('#phb').after(care(ta));
-  // 1画面に収まる行数にする（6〜15行）
+  // 紙は読む画面と同じ形。画面が低いときだけ、写真のボタンまで入る高さに縮める
   {
     const c = $('.wpaper'),
-      y = $('#phb'),
-      g = 28,
-      safe = parseFloat(getComputedStyle(app).paddingBottom) || 0;
-    const over = c.getBoundingClientRect().bottom + scrollY + y.offsetHeight + 24 + safe - innerHeight;
-    const n = Math.max(6, Math.min(15, Math.floor((ta.offsetHeight - over) / g)));
-    ta.style.minHeight = ta.style.height = n * g + 'px';
+      q = c.getBoundingClientRect(),
+      safe = parseFloat(getComputedStyle(app).paddingBottom) || 0,
+      room = innerHeight - q.top - scrollY - $('#phb').offsetHeight - 14 - safe;
+    c.style.height = Math.max(300, Math.min(q.width * 1.5, room)) + 'px';
   }
   const upd = () => {
     const cp = [...ta.value];
     if (cp.length > LIMIT) ta.value = cp.slice(0, LIMIT).join('');
     $('#cnt').textContent = `${Math.min(cp.length, LIMIT)}/${LIMIT}`;
     ls.set(key, ta.value);
+    fitTa();
   };
   upd();
   ta.addEventListener('input', upd);
@@ -1135,7 +1191,7 @@ function drawWriting() {
     if (n === day || !$('.wpaper')) return;
     day = n;
     today = dayOf(d, pages, n);
-    $('.wpaper .pd').textContent = jd(n);
+    $('.wpaper .pd').textContent = mdw(n);
     app.querySelector('.nav .t').textContent = today + 'ページ目';
     if (!$('#ut').checked) {
       tday = today;
@@ -1208,6 +1264,7 @@ function drawWriting() {
       ls.set(key, '');
       cur.ph = null;
       app.classList.add('sent');
+      $('#cnt').textContent = tzTime(Date.now(), baseTz(d));
       // 演出の幕がかかっているあいだに、下の画面を新しいページにしておく（幕が上がったとき、書く画面に戻って見えないように）
       let under = null;
       const next = () => under || ((cur.writing = false), (cur.pi = null), (under = cur.reload()));
