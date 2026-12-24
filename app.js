@@ -125,13 +125,27 @@ async function sign(paths){
   // 合い鍵は6時間で切れるので、ひらいたまま日をまたいだときは取り直す
   const now=Date.now(),need=[...new Set(paths.filter(p=>p&&(!(urlAt[p]>now-5*36e5))))];if(!need.length)return;
   need.forEach(p=>{if(!(p in urls))urls[p]=null});
-  try{const {data,error}=await sb.storage.from('photos').createSignedUrls(need,3600*6);if(error)throw error; // 読めなかった写真は、次にまた取りに行く（2026-12-24 総点検79）
-    need.forEach(p=>{urlAt[p]=now});(data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl})}catch(e){console.warn(e)}
+  // 写真の置き場所は2つ。名前が .c1.jpg のように終わるものは Cloudflare（worker/index.js）、ほかは Supabase
+  const cf=need.filter(onCf),sp=need.filter(p=>!onCf(p)),jobs=[];
+  if(sp.length)jobs.push((async()=>{const {data,error}=await sb.storage.from('photos').createSignedUrls(sp,3600*6);if(error)throw error; // 読めなかった写真は、次にまた取りに行く（2026-12-24 総点検79）
+    sp.forEach(p=>{urlAt[p]=now});(data||[]).forEach(x=>{if(x.signedUrl)urls[x.path]=x.signedUrl})})());
+  for(let i=0;i<cf.length;i+=200){const part=cf.slice(i,i+200);jobs.push((async()=>{const l=await rpc('photo_links',{p_paths:part});part.forEach(p=>{urlAt[p]=now;if(l[p])urls[p]=CFP+p+l[p]})})())}
+  (await Promise.allSettled(jobs)).forEach(r=>{if(r.status==='rejected')console.warn(r.reason)});
 }
+const CFP='/p/',onCf=p=>/\.c\d+\.(jpg|png)$/.test(p||'');
+// 写真を置いて、その名前を返す。サーバーが Cloudflare に置くと決めたときは印をもらって送り、そうでなければ Supabase に置く
+async function putPhoto(dir,blob,kind=''){
+  let t=null;const {data,error}=await sb.rpc('photo_put',{p_dir:dir,p_size:blob.size,p_kind:kind||null});
+  if(error&&error.code!=='PGRST202')throw error;t=data;
+  if(t){for(let k=0;;k++){let r=null;try{r=await fetch(CFP+t.path+t.q,{method:'PUT',body:blob})}catch(e){}
+      if(r&&(r.ok||r.status===409))return t.path; // 409 は、返事が届く前に置けていたとき
+      if(k||(r&&r.status<500)){if(kind)await sb.rpc('photo_drop',{p_path:t.path});throw Error('photo '+(r?r.status:'net'))}await wait(800)}}
+  const path=`${dir}/${kind?kind+'-':''}${Date.now()}${kind?'':'-'+Math.random().toString(36).slice(2,8)}.${kind==='gicon-off'?'png':'jpg'}`;
+  const r=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||'image/jpeg',upsert:false});if(r.error)throw r.error;return path}
 const src=p=>urls[p]||'';
 // 端末に残した写真（sw.js）を消す。ログアウトのとき
 const forgetPhotos=async()=>{try{await caches.delete('duari-photos')}catch(e){}};
-async function upload(dir,blob){const path=`${dir}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg',upsert:false});if(error){console.error(error);throw '写真を送れませんでした'}urls[path]=URL.createObjectURL(blob);return path}
+async function upload(dir,blob,kind){let path;try{path=await putPhoto(dir,blob,kind)}catch(e){console.error(e);throw '写真を送れませんでした'}urls[path]=URL.createObjectURL(blob);return path}
 function mapD(r){
   const ms=[...(r.diary_members||[])].sort((a,b)=>a.pos-b.pos);
   const nick={};(Array.isArray(r.left_members)?r.left_members:[]).forEach(l=>{if(l&&l.id)nick[l.id]=l.nick});ms.forEach(m=>nick[m.user_id]=m.nick);
@@ -332,8 +346,8 @@ function gIcon(d,size=''){const n=d.gname||'グループ';const c=/^#[0-9a-fA-F]
 const gPh={},gPhAsk={};
 async function loadGPhoto(d,force){if(!d||!d.id||d.mode!=='group'||(gPhAsk[d.id]&&!force))return;gPhAsk[d.id]=1;
   // 次の月のノートにまだ写真がなければ、前の月のノートの写真を使う（2026-12-24 総点検108）。写真を決めた人がぬけても残す（総点検113）
-  const find=async id=>{const o=id===d.id?d:Object.values(info).find(i=>i.d.id===id)?.d||d;const L=await Promise.all([...new Set([...(d.members||[]),...(o.members||[]),...(o.left||[]).map(x=>x.id)])].map(u=>sb.storage.from('photos').list(`pages/${id}/${u}`,{search:'gicon-',limit:100}).then(r=>{if(r.error)throw r.error;return (r.data||[]).filter(f=>/^gicon-/.test(f.name)).map(f=>({path:`pages/${id}/${u}/${f.name}`,t:+((f.name.match(/^gicon-(?:off-)?(\d+)/)||[])[1]||0),off:/^gicon-off-/.test(f.name)}))})));
-    return L.flat().sort((x,y)=>y.t-x.t)[0]};
+  const find=async id=>{const o=id===d.id?d:Object.values(info).find(i=>i.d.id===id)?.d||d;const L=await Promise.all([...new Set([...(d.members||[]),...(o.members||[]),...(o.left||[]).map(x=>x.id)])].map(u=>sb.storage.from('photos').list(`pages/${id}/${u}`,{search:'gicon-',limit:100}).then(r=>{if(r.error)throw r.error;return (r.data||[]).filter(f=>/^gicon-/.test(f.name)).map(f=>`pages/${id}/${u}/${f.name}`)})).concat(sb.rpc('photo_gicons',{p_diary:id}).then(r=>{if(r.error&&r.error.code!=='PGRST202')throw r.error;return r.data||[]})));
+    return L.flat().map(path=>{const n=path.split('/').pop();return {path,t:+((n.match(/^gicon-(?:off-)?(\d+)/)||[])[1]||0),off:/^gicon-off-/.test(n)}}).sort((x,y)=>y.t-x.t)[0]};
   try{let top=null;for(let id=d.id,p=d.prevId,k=0;id&&k<24&&!(top=await find(id));k++){id=p;p=Object.values(info).find(i=>i.d.id===id)?.d.prevId}
     if(!top||top.off)gPh[d.id]=null;else{await sign([top.path]);gPh[d.id]=src(top.path)||null;if(!gPh[d.id])gPhAsk[d.id]=0}
     document.querySelectorAll(`[data-gid="${d.id}"]`).forEach(x=>{const u=gPh[d.id];if(u){x.innerHTML=`<img src="${esc(u)}" alt="">`;x.classList.add('ph')}else{x.textContent=ch1(d.gname||'グループ');x.classList.remove('ph')}})}catch(e){gPhAsk[d.id]=0;console.warn(e)}}
@@ -1063,7 +1077,7 @@ async function reportLetter(post,comment){
 async function deleteLetter(x,after){
   if(!await ask('<b>この手紙を消しますか？</b>コメントとリアクションも消えて、もとにはもどせません。','消す',{red:true}))return;
   // 先に手紙を消す。消せなかったのに、写真だけがなくなることがないように（2026-12-24 総点検75）
-  guardLite(async()=>{await rpc('delete_my_letter',{p_day:x.day});if(x.photo)sb.storage.from('photos').remove([x.photo]).catch(()=>{});homeC=memC=null;hush('手紙を消しました');after()});
+  guardLite(async()=>{await rpc('delete_my_letter',{p_day:x.day});if(x.photo)(onCf(x.photo)?sb.rpc('photo_drop',{p_path:x.photo}):sb.storage.from('photos').remove([x.photo])).then(()=>{},()=>{});homeC=memC=null;hush('手紙を消しました');after()});
 }
 async function openLetter(x,onClose,card){
   document.getElementById('lt')?.remove();
@@ -1820,10 +1834,10 @@ async function groupSettings(){
   sheet([{label:`名前を変える（いま ${d.gname||'グループ'}）`,go:async()=>{await wait(250);const ok=await ask('<b>グループの名前</b>','保存',{opts:`<input type="text" id="gsn" maxlength="16" value="${esc(d.gname||'')}" placeholder="グループの名前" aria-label="グループの名前">`});if(!ok)return;
       const name=($('#gsn')?.value||'').trim()||'グループ';guard(async()=>{await rpc('set_group',{p_diary:d.id,p_gname:name,p_gcolor:/^#[0-9a-fA-F]{6}$/.test(d.gcolor||'')?d.gcolor:null});hush('名前を変えました');cur.reload()})}},
     {label:has?'写真を変える':'写真を選ぶ',go:()=>guardLite(async()=>{const f=await pickFile();if(!f)return;tell('写真を読みこんでいます',{wait:1});const b=await cropPhoto(f,480,()=>[...document.querySelectorAll(`#app [data-gid="${d.id}"]`)].find(e=>e.offsetWidth));if(!b)return;tell('写真を送っています',{wait:1});
-      const path=`pages/${d.id}/${me}/gicon-${Date.now()}.jpg`,{error}=await sb.storage.from('photos').upload(path,b,{contentType:'image/jpeg',upsert:false});if(error){console.error(error);drawDiary();throw '写真を送れませんでした'}urls[path]=URL.createObjectURL(b);
+      try{await upload(`pages/${d.id}/${me}`,b,'gicon')}catch(e){drawDiary();throw e}
       await loadGPhoto(d,true);tell('グループの写真を変えました');drawDiary()})},
     ...(has?[{label:'写真を外す',red:true,go:()=>guardLite(async()=>{const c=document.createElement('canvas');c.width=c.height=1;const b=await new Promise(r=>c.toBlob(r,'image/png'));
-      const {error}=await sb.storage.from('photos').upload(`pages/${d.id}/${me}/gicon-off-${Date.now()}.png`,b,{contentType:'image/png',upsert:false});if(error){console.error(error);throw '外せませんでした'}
+      try{await upload(`pages/${d.id}/${me}`,b,'gicon-off')}catch(e){throw '外せませんでした'}
       await loadGPhoto(d,true);tell('写真を外しました');drawDiary()})}]:[])]);
 }
 document.addEventListener('click',e=>{const b=e.target.closest('#dlgOpts [data-c]');if(!b)return;document.querySelectorAll('#dlgOpts [data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
