@@ -7121,3 +7121,58 @@ main:has(#list .dmk2) .plusb {
   object-fit: cover;
   border-radius: 4px;
 }
+
+/* 手紙のつづき：便せんのつづきに、ワイン色の時刻で書き足す */
+.bt.ps time {
+  color: var(--wine);
+}
+#lt .bt.now textarea {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 30px;
+  min-height: 0;
+  line-height: var(--rw);
+  font-size: var(--fs, 16px);
+  color: inherit;
+  opacity: 0.55;
+  overflow: hidden;
+  resize: none;
+  outline: 0;
+  display: block;
+}
+#lt .bt.now textarea::placeholder {
+  color: var(--wine);
+  opacity: 1;
+  font-weight: 700;
+}
+#lt .ltf #psS {
+  display: none;
+  flex: 1;
+}
+#lt.psw .ltf > :not(#psS) {
+  display: none;
+}
+#lt.psw .ltf #psS {
+  display: block;
+}
+.tnc .lpf .pw {
+  color: var(--wine);
+}
+.tnc .lpf .pw svg {
+  position: static;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+}
+.tnc .lpf .pn {
+  font-weight: 600;
+}
+.tnc .lpf .pn.new {
+  color: var(--wine);
+  font-weight: 800;
+}

@@ -24,14 +24,30 @@ async function withBits(L) {
   const by = Object.fromEntries(
     ((await rpc('letter_bits', { p_ids }).catch(() => null)) || []).map(r => [r.post_id, r.bits])
   );
-  L.forEach(x => (x.bits = by[x.id]));
+  L.forEach(x => {
+    x.bits = by[x.id];
+    x.bits?.forEach((b, i) => (b.k = i));
+  });
 }
+// 手紙のつづき：ひらいた自分の手紙に、その日の終わりまで5回書き足せる（消すと、その分また書ける）。行の s がその印。名前は付けず、時刻の色だけで見分ける（2026-12-25 ユーザー決定）
+const PS_MAX = 5;
+const psN = x => (x.bits || []).filter(b => b.s).length,
+  psOpen = x =>
+    !!(x.mine && x.opened && x.bits?.[0] && 's' in x.bits[0] && x.day === ymd() && isOpen() && psN(x) < PS_MAX),
+  psSeen = x => (ls.get('psSeen', {})[x.id] || 0) >= psN(x),
+  psSee = x => {
+    if (!psN(x)) return;
+    const o = Object.entries(ls.get('psSeen', {})).slice(-60);
+    ls.set('psSeen', { ...Object.fromEntries(o), [x.id]: psN(x) });
+  };
+// 小さいカードに入りきらないときは、いちばん下にいちばん新しいつづきを出す
+const cardRows = (L, n) => (L.length > n && L[L.length - 1].s ? [...L.slice(0, n - 1), L[L.length - 1]] : L);
 // 朝から順に現れる動きを、もう見たか。1行だけの手紙には付けない
 const ltNew = x =>
   !!x.bits && !x.mine && !RM && x.bits.length + x.bits.some(b => b.p) > 1 && !ls.get('ltPlay', []).includes(x.id);
 // 断片の並び。時刻・一言・写真で1行。小さいカードも大きい紙も同じ並び。only=時刻だけ（まだ読んでいない手紙）
 const bitRows = (L, only) =>
-  `<div class="bts${only ? ' only' : ''}">${L.map(b => `<div class="bt${b.p ? ' hp' : ''}"><time>${b.at}</time><p>${esc(b.t || '')}</p></div>`).join('')}</div>`;
+  `<div class="bts${only ? ' only' : ''}">${L.map((b, i) => `<div class="bt${b.p ? ' hp' : ''}${b.s ? ' ps' : ''}" data-k="${b.k ?? i}"><time>${b.at}</time><p>${esc(b.t || '')}</p></div>`).join('')}</div>`;
 // 写真は便せんのうしろにはさむ。古い順に左から。slot=次の1枚をとる所
 const bitTk = (L, slot = '', hide) => {
   const A = L.filter(b => b.p && src(b.p)),
@@ -386,10 +402,13 @@ async function openHome() {
     if (!x.mine && (!x.opened || sealed(x))) return envCard(x, x.opened);
     const ph = !x.bits && x.photo && src(x.photo),
       op = x.opened && !x.mine,
-      rx = x.rx || x.cm;
-    return `<div class="tnc ltpaper${ph ? ' wp' : ''}${op || rx ? ' ft' : ''}"${x.id ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''}>${letterIn(x, ph)}${
-      op || rx
-        ? `<div class="lpf">${op ? `<span class="opd">${IC.opened}開封済み</span>` : ''}<span class="tcm">${
+      rx = x.rx || x.cm,
+      pw = psOpen(x),
+      pn = psN(x),
+      ft = op || rx || pw || pn;
+    return `<div class="tnc ltpaper${ph ? ' wp' : ''}${ft ? ' ft' : ''}"${x.id ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''}>${letterIn(x, ph, ft ? 4 : 5)}${
+      ft
+        ? `<div class="lpf">${pw ? `<span class="opd pw">${IC.pen}つづき</span>` : op ? `<span class="opd">${IC.opened}開封済み</span>` : ''}<span class="tcm">${!x.mine && pn ? `<b class="pn${psSeen(x) ? '' : ' new'}">+${pn}</b>${rx ? '　' : ''}` : ''}${
             x.rx
               ? x.rk
                 ? x.rk
@@ -1049,10 +1068,13 @@ async function letterOut(c, html) {
 const ltAv = (id, name, ph, c = '') =>
   `<span class="ltca ${c}" style="background:${COLORS[hue(id) % COLORS.length]}">${ph && src(ph) ? `<img src="${esc(src(ph))}" alt="">` : esc(ch1(name || '?'))}</span>`;
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
-const letterIn = (x, ph) => {
+const letterIn = (x, ph, card) => {
   const nw = ltNew(x);
-  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(x.bits, nw) : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
+  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
 }; // 自動で出た手紙の時刻は開封の1秒前（20:59:59）なので、1秒足して21:00と出す
+// つづきを書く行。便せんのつづきの、次の罫線
+const psNow = () =>
+  `<div class="bt now ps"><time>${hm(new Date())}</time><textarea id="psB" rows="1" maxlength="100" placeholder="つづきを書く" aria-label="手紙のつづきを書く" enterkeyhint="send"></textarea></div>`;
 // 手紙・コメントを管理人に知らせる／自分の手紙を消す（2026-12-24 総点検63）
 async function reportLetter(post, comment) {
   askWhy(comment ? 'このコメント' : 'この手紙', w =>
@@ -1101,6 +1123,7 @@ async function openLetter(x, onClose, card) {
     if (!vv) return;
     el.style.top = vv.offsetTop + 'px';
     el.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px';
+    if (document.activeElement?.id === 'psB') document.activeElement.scrollIntoView({ block: 'center' });
   };
   if (vv) {
     vv.addEventListener('resize', fit);
@@ -1330,7 +1353,151 @@ async function openLetter(x, onClose, card) {
   };
   draw();
   el.querySelectorAll('.tk .duo').forEach(f => (f.onclick = () => el._open && !el.matches('.pl') && viewPhoto(f)));
-  if (x.bits) fitBits(el.querySelector('.ltl'), el.querySelector('.ltb').clientHeight - 58 - 62 - 80 - 22);
+  const fitL = () => x.bits && fitBits(el.querySelector('.ltl'), FH);
+  const FH = el.querySelector('.ltb').clientHeight - 58 - 62 - 80 - 22;
+  fitL();
+  psSee(x);
+  // つづき：便せんのつづきに書く。書いているあいだは、下のらんが「添える」だけになる
+  const psRow = () => {
+    const t = el.querySelector('#psB'),
+      pl = el.querySelector('.ltl'),
+      f = el.querySelector('.ltf');
+    pl.querySelectorAll('.bts .bt.ps').forEach(r => {
+      if (!x.mine) return;
+      const b = x.bits[+r.dataset.k];
+      r.setAttribute('role', 'button');
+      r.tabIndex = 0;
+      r.onclick = () =>
+        sheet([
+          {
+            label: `${b.at}の分を消す`,
+            red: true,
+            go: () => guardLite(() => psTurn(() => rpc('drop_more', { p_id: b.id })))
+          }
+        ]);
+      r.onkeydown = e => {
+        if (e.key === 'Enter') r.onclick();
+      };
+    });
+    if (!t) {
+      // 5回書いたら、書く行はなくなり、下のらんはコメントに戻る
+      pl.onclick = null;
+      if (el.classList.contains('psw')) {
+        el.classList.remove('psw');
+        if (!RM) [...f.children].filter(e => e.id !== 'psS').forEach(e => fade(e, 0, 1, { duration: 180 }));
+      }
+      return;
+    }
+    let b = f.querySelector('#psS');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'psS';
+      b.className = 'btn';
+      b.textContent = '添える';
+      f.append(b);
+    }
+    const on = () => {
+      const w = document.activeElement === t || !!t.value.trim();
+      if (w !== el.classList.contains('psw')) {
+        el.classList.toggle('psw', w);
+        if (!RM) (w ? [b] : [...f.children].filter(e => e !== b)).forEach(e => fade(e, 0, 1, { duration: 180 }));
+      }
+      b.disabled = !t.value.trim();
+    };
+    const send = () =>
+      !stopped() &&
+      guardLite(async () => {
+        const v = t.value.trim();
+        if (!v) return;
+        if (!psOpen(x)) throw '0時をすぎました。つづきは、今日の手紙に書けます';
+        const n = psN(x),
+          k = 'ps:' + x.id + n + v;
+        await psTurn(
+          () =>
+            sure(
+              k,
+              () => say('add_more', { p_post: x.id, p_body: v, p_tz: myTz || null }),
+              async () => {
+                const y = [{ ...x }];
+                await withBits(y);
+                return psN(y[0]) > n;
+              }
+            ),
+          true
+        );
+      }, b);
+    t.onfocus = () => {
+      if (!t.value) t.closest('.bt').querySelector('time').textContent = hm(new Date());
+      on();
+    };
+    t.onblur = on;
+    t.oninput = () => {
+      t.value = t.value.replace(/\n/g, '');
+      fitL();
+      on();
+    };
+    t.onkeydown = e => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        send();
+      }
+    };
+    b.onpointerdown = e => e.preventDefault();
+    b.onclick = send;
+    pl.onclick = e => {
+      if (!e.target.closest('.bt,.lph,.tk,textarea')) t.focus();
+    };
+    on();
+  };
+  // 書き足す・消す：紙の高さと行の場所を、今の所から次の所へなめらかに動かす
+  const psTurn = async (f, add) => {
+    await f();
+    await withBits([x]);
+    if (!el.isConnected) return;
+    psSee(x);
+    changed = true;
+    const pl = el.querySelector('.ltl'),
+      pt = pl.querySelector('.lpt'),
+      h0 = pl.offsetHeight,
+      f0 = parseFloat(pt.style.getPropertyValue('--fs')),
+      rows = () => [...pt.querySelectorAll('.bt')],
+      y0 = Object.fromEntries(
+        rows().map(r => [
+          r.dataset.k ?? (add ? psN(x) + 'n' : 'now'),
+          r.offsetTop + r.parentElement.offsetTop * !!r.closest('.bts')
+        ])
+      );
+    const at0 = pt.querySelector('.now')?.offsetTop;
+    pt.querySelector('.bts').remove();
+    pt.querySelector('.now')?.remove();
+    pt.insertAdjacentHTML('beforeend', bitRows(x.bits) + (psOpen(x) ? psNow() : ''));
+    fitL();
+    psRow();
+    if (RM) return;
+    const o = { duration: 420, easing: EASE, fill: 'backwards' },
+      h1 = pl.offsetHeight,
+      f1 = parseFloat(pt.style.getPropertyValue('--fs')),
+      L = rows(),
+      last = add ? L.filter(r => !r.matches('.now')).pop() : null;
+    if (h0 !== h1) pl.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], o);
+    L.forEach(r => {
+      const a = r === last ? at0 : r.matches('.now') ? (add ? null : y0.now) : y0[r.dataset.k];
+      if (a == null) return;
+      const d = a - r.offsetTop,
+        z = f0 / f1;
+      if (Math.abs(d) > 0.5 || z !== 1) {
+        r.style.transformOrigin = '0 0';
+        r.animate([{ transform: `translateY(${d}px) scale(${z})` }, { transform: 'none' }], o);
+      }
+    });
+    if (last) {
+      // 下書きの色の字が、書いた順にインクになる
+      ink(last.querySelector('p'));
+      const w = pt.querySelector('.now');
+      if (w) fade(w, 0, 1, { duration: 420, delay: 520 });
+    }
+  };
+  psRow();
   // 押したカードが、そのまま手紙の紙に広がる。閉じるときは同じカードに戻る（2026-12-23）
   const opened = (
     !RM && card && card.isConnected ? letterMorph(el, card, true) : fade(el, 0, 1).finished.catch(() => {})
@@ -1343,6 +1510,31 @@ async function openLetter(x, onClose, card) {
     await playBits(el, x);
   }
   await load();
+}
+// 下書きのうすい字が、書いた順に濃いインクになる
+function ink(p) {
+  const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT),
+    N = [];
+  let n,
+    i = 0;
+  while ((n = w.nextNode())) N.push(n);
+  const len = N.reduce((a, b) => a + b.data.length, 0),
+    st = Math.min(34, 900 / len);
+  N.forEach(n => {
+    const f = document.createElement('span');
+    for (const c of n.data) {
+      const s = document.createElement('span');
+      s.textContent = c;
+      s.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+        duration: 260,
+        delay: i++ * st,
+        fill: 'backwards',
+        easing: 'ease-out'
+      });
+      f.append(s);
+    }
+    n.replaceWith(f);
+  });
 }
 // 朝からの断片が、1つずつ便せんにのって、1通の手紙になる
 async function playBits(el, x) {
@@ -1583,16 +1775,16 @@ async function letterMorph(el, card, open) {
   }
   const R0 = [...c.querySelectorAll('.bt')],
     R1 = [...back.querySelectorAll('.bt')];
-  R1.forEach((r, i) => {
-    const o = R0[i],
+  R1.forEach(r => {
+    const o = R0.find(e => e.dataset.k === r.dataset.k),
       T1 = r.querySelector('time'),
-      P1 = r.querySelector('p');
+      P1 = r.querySelector('p,textarea');
     const vis =
       o &&
       o.getBoundingClientRect().bottom <=
         c.querySelector('.lpt').getBoundingClientRect().bottom - (c.matches('.ft') ? 20 : 0) + 1;
     if (!vis) {
-      [T1, P1].forEach(e => go(e, fd(0.55, 0.95, 0, 1)));
+      [T1, P1].forEach(e => go(e, fd(0.55, 0.95, 0, +getComputedStyle(e).opacity)));
       return;
     }
     const T0 = o.querySelector('time'),
@@ -1627,7 +1819,7 @@ async function letterMorph(el, card, open) {
     if (i >= 0 && o.querySelector('time').style.visibility !== 'hidden') o.style.visibility = 'hidden';
   });
   // 文は、1行目の頭がずっと同じ場所にいるまま、行が長くなる。2行目からは、消えてから書きなおされる
-  const [t0, t1] = q1('.lpt p'),
+  const [t0, t1] = q1('.lpt > p'),
     fc = e => {
       const t = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
       let n;
