@@ -165,7 +165,7 @@ function openFirst() {
     idV = null;
   const draw = () => {
     const n0 = $('#pn')?.value || '';
-    app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めよう。</p>${IOS_BROWSER && !guest && !FL.test(ls.get('after', '')) ? '<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>' : ''}
+    app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めましょう。</p>${IOS_BROWSER && !guest && !FL.test(ls.get('after', '')) ? '<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>' : ''}
      <div class="prof">${approved ? `<button class="wrap" id="pick" aria-label="${photo ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">` : '<div class="wrap">'}${photo && src(photo) ? `<img class="av xl" src="${esc(src(photo))}" alt="">` : `<span class="av xl" style="--c:${COLORS[hue(me) % COLORS.length]}">${esc(ch1(n0) || '？')}</span>`}${approved ? `<span class="cam">${IC.cam}</span></button>` : '</div>'}</div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(n0)}"><p>本名でなくて大丈夫。</p></div>
      <div class="card"><h3>ユーザーID</h3>${idField('uidA', idV ?? ids[me] ?? '')}<p>友だちが、このIDであなたをさがせます。</p></div>
@@ -357,10 +357,10 @@ function authGate(sess) {
     };
     const draw = () => {
       el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>${by ? `${esc(by.name)}さんから` : 'Duari'}</h1>
-       <p class="gl">${by ? (mode === 'new' ? 'Duariで、毎晩20時に手紙をひらきあおう。' : 'おかえりなさい。') : !had ? (mode === 'new' ? 'はじめに、アカウントをつくります。' : 'おかえりなさい。') : mode === 'new' ? 'いまの記録は、そのまま引き継がれます。' : 'ログインすると、そのアカウントの記録に切りかわります。'}</p>
+       <p class="gl">${by ? (mode === 'new' ? '毎晩20時に、手紙をひらきあうアプリです。' : 'おかえりなさい。') : !had ? (mode === 'new' ? 'はじめに、アカウントをつくります。' : 'おかえりなさい。') : mode === 'new' ? 'いまの記録は、そのまま引き継がれます。' : 'ログインすると、そのアカウントの記録に切りかわります。'}</p>
        <input type="text" inputmode="email" autocomplete="${mode === 'new' ? 'email' : 'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
        <input type="password" autocomplete="${mode === 'new' ? 'new-password' : 'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
-       ${mode === 'new' ? '<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>' + birthSel() + PAR_C + TERMS_C + WORDS_C + '<button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>' : '<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードで</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
+       ${mode === 'new' ? '<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>' + birthSel() + PAR_C + TERMS_C + WORDS_C + '<button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>' : '<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードでログイン</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
        ${IOS_BROWSER && !by ? '<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>' : ''}</div>`;
       el.querySelectorAll('[data-m]').forEach(
         b =>
