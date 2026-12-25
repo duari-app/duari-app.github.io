@@ -303,6 +303,7 @@ async function sealFx3d(M, text, o = {}) {
     addEventListener('keydown', kd);
     const sk = document.createElement('button');
     sk.type = 'button';
+    sk.className = 'lsk';
     sk.textContent = 'スタンプを押す';
     sk.setAttribute(
       'style',
@@ -1205,13 +1206,14 @@ async function openBook(btn, items, label, md) {
   const n = L.length;
   let W = Math.min(innerWidth * 0.76, 380),
     H = W / 0.744;
-  if (H > innerHeight - 210) {
-    H = innerHeight - 210;
+  const room = innerHeight - (LOW.matches ? 48 : 210); // 横向きでは、ページ数を本の右に出す
+  if (H > room) {
+    H = room;
     W = H * 0.744;
   }
   const X0 = (innerWidth - W) / 2,
     X = Math.min(innerWidth - W - 14, X0 + W * 0.42),
-    Y = Math.max(70, (innerHeight - H) / 2 - 24);
+    Y = LOW.matches ? 24 : Math.max(70, (innerHeight - H) / 2 - 24);
   const wd = '日月火水木金土';
   const dl = x => {
     const [yy, mm, dd] = String(x.day).split('-');
@@ -1316,6 +1318,7 @@ async function openBook(btn, items, label, md) {
   const close = async () => {
     if (closing) return;
     closing = true;
+    LOW.removeEventListener('change', close);
     d.classList.add('shut');
     if (at > 0 && !RM) {
       lf.forEach(e => {
@@ -1369,5 +1372,6 @@ async function openBook(btn, items, label, md) {
   d.onclick = e => {
     if (e.target === d) close();
   };
+  LOW.addEventListener('change', close); // 向きを変えたら、本の大きさが合わなくなるので閉じる
   layer(d, close);
 }
