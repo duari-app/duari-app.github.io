@@ -2958,7 +2958,7 @@ $$;
 create or replace function public._push_friends() returns table(endpoint text, p256dh text, auth text, title text, body text, url text, tag text)
 language sql security definer set search_path = public as $$
   with u as (update friend_events set pushed = true where pushed = false returning from_user, to_user, kind)
-  select s.endpoint, s.p256dh, s.auth, coalesce(p.name, 'だれか'),
+  select s.endpoint, s.p256dh, s.auth, coalesce(p.name, '誰か'),
     case when u.kind = 'ok' then '友だちになりました' else 'フレンドリクエストが届きました' end,
     'https://duari-app.github.io/#follows', 'fr-' || u.kind || '-' || u.from_user
   from u join push_subs s on s.user_id = u.to_user left join profiles p on p.id = u.from_user
@@ -2975,7 +2975,7 @@ create or replace function public._push_letters(p_user uuid, p_day date) returns
 language plpgsql stable security definer set search_path = public as $$
 declare l text[]; m text; t text; k int;
 begin
-  select array_agg(coalesce(p.name, 'だれか') order by x.at desc, x.id), count(*)::int,
+  select array_agg(coalesce(p.name, '誰か') order by x.at desc, x.id), count(*)::int,
       bool_or(x.photo is not null or exists(select 1 from daily_bits b where b.author = x.author and b.day = x.day and b.photo is not null))
     into l, n, pic from daily_posts x left join profiles p on p.id = x.author
     where x.day = p_day and x.author <> p_user and not x.hidden and not x.is_test
@@ -3008,14 +3008,14 @@ begin
     if not found or d.is_test or (d.closed and coalesce(d.closed_reason, '') = 'block') then continue; end if;
     h := case when pg.n = (select max(n) from pages where diary_id = d.id) and not d.closed and (_today(d, 0) > _month_end(d.start_date)) is not true then _holder(d, pg, _today(d, 0)) end;
     insert into _msg
-      select dm.user_id, coalesce(p.name, 'だれか'),
+      select dm.user_id, coalesce(p.name, '誰か'),
              '日記が届きました' || case when dm.user_id = h then '。次はあなたの番です' else '' end,
              app || '#d-' || d.code, 'd-' || d.code
       from diary_members dm left join profiles p on p.id = pg.author
       where dm.diary_id = d.id and dm.user_id <> pg.author;
   end loop;
   with u as (update daily_comments set pushed = true where pushed = false returning daily_comments.post_id, daily_comments.user_id)
-  insert into _msg select x.author, coalesce(p.name, 'だれか'), 'あなたの手紙にコメントしました', app || '#home', 'dc-' || x.id
+  insert into _msg select x.author, coalesce(p.name, '誰か'), 'あなたの手紙にコメントしました', app || '#home', 'dc-' || x.id
     from u join daily_posts x on x.id = u.post_id left join profiles p on p.id = u.user_id where x.author <> u.user_id;
   with u as (update notices set pushed = true where pushed = false returning notices.user_id, notices.kind, notices.body, notices.url)
   insert into _msg select u.user_id,
@@ -3066,7 +3066,7 @@ begin
   end loop;
   -- 自分の21時のあとに届いた友だちの手紙（時差、または遅く書いた日）。もうひらけて、まだ画面に出ているものだけ（2026-12-24 ユーザー決定）
   with u as (update daily_posts set pushed = true where pushed = false returning id, author, day, at, hidden, is_test)
-  insert into _msg select v.id, coalesce(p.name, 'だれか'), '手紙が届きました。もうひらけます', app || '#home', 'dl-' || u.id
+  insert into _msg select v.id, coalesce(p.name, '誰か'), '手紙が届きました。もうひらけます', app || '#home', 'dl-' || u.id
     from u join follows f on f.followee = u.author join follows b on b.follower = u.author and b.followee = f.follower
       join profiles v on v.id = f.follower left join profiles p on p.id = u.author
     where not u.hidden and not u.is_test and _opened(v.id, u.day)
@@ -3083,7 +3083,7 @@ begin
     k as (insert into push_daily_k select distinct v.user_id, u.day, 'more:' || u.id from u join v on v.post_id = u.id
       where v.user_id <> u.author and v.at < u.at and _can_view_post(v.user_id, u.id)
       on conflict do nothing returning user_id, kind)
-  insert into _msg select k.user_id, coalesce(p.name, 'だれか'), '手紙のつづきを書きました', app || '#home', 'dl-' || x.id
+  insert into _msg select k.user_id, coalesce(p.name, '誰か'), '手紙のつづきを書きました', app || '#home', 'dl-' || x.id
     from k join daily_posts x on x.id = substr(k.kind, 6)::uuid left join profiles p on p.id = x.author;
   return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
 end $$;

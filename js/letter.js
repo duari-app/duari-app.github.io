@@ -329,7 +329,7 @@ async function openHome() {
   // iPhoneのSafariで使っている人に、通知はホーム画面から、と一度だけ伝える（2026-12-24 点検17）
   if (ready && me && approved && IS_IOS && !STANDALONE && !ls.get('iosHomeTip', 0)) {
     $('#pa').innerHTML =
-      `<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知を受けとるには</h3><p>Safariの共有ボタンから「ホーム画面に追加」して、そのDuariからひらくと、オンにできます。</p></div><button class="nbtn" id="iosN" aria-label="とじる" style="color:var(--sub)">${IC.close}</button></div></div>`;
+      `<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知を受けとるには</h3><p>Safariの共有ボタンから「ホーム画面に追加」して、そのDuariからひらくと、オンにできます。</p></div><button class="nbtn" id="iosN" aria-label="閉じる" style="color:var(--sub)">${IC.close}</button></div></div>`;
     $('#iosN').onclick = () => {
       ls.set('iosHomeTip', 1);
       $('#pa').innerHTML = '';
