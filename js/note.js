@@ -154,7 +154,7 @@ async function askFollow(d) {
       tell(list.length === 1 && r.friend ? '友だちになりました' : 'リクエストを送りました');
     });
   sheet([
-    { hint: '友だちになると、毎晩20時に手紙が届きます' },
+    { hint: '友だちになると、毎晩21時に手紙が届きます' },
     ...(todo.length > 1 ? [{ label: '全員にフレンドリクエストを送る', go: () => fo(todo) }] : []),
     ...todo.map(x => ({
       label: nameOf(x[0], d) + (x[1].received ? 'さんと友だちになる' : 'さんにリクエストを送る'),
