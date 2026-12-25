@@ -379,7 +379,7 @@ async function openHome() {
     an = hc ? hc.an : [], // 日付が先の国の友だちが、もう書いた明日の手紙。封のまま見せる（2026-12-24 ユーザー決定）
     got = !!hc,
     bad = false,
-    pn = [], // 知らない人の、公開の手紙
+    pn = [], // 友だちの友だちの、公開の手紙
     pub = false, // 「公開」を見ている
     show = false,
     late1 = false,
@@ -470,8 +470,8 @@ async function openHome() {
       `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件届いています</a>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
-      <div class="sec opw">今日${tw || pn.length ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">公開</button></span>` : ''}</div>
-      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">今日の公開の手紙は、まだありません</p>'}` : ''}
+      <div class="sec opw">今日${tw || pn.length ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
+      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}` : ''}
       ${pub ? '' : tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
       ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
       ${!pub && noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
@@ -1144,7 +1144,7 @@ const ltAv = (id, name, ph, c = '') =>
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
 const letterIn = (x, ph, card) => {
   const nw = ltNew(x);
-  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at) + (x.bits ? 1000 : 0))}${x.mine && x.open ? '・公開' : ''}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
+  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${x.via ? esc(x.via) + 'の友だち' : when(Date.parse(x.at) + (x.bits ? 1000 : 0))}${x.mine && x.open ? '・公開' : ''}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
 }; // 自動で出た手紙の時刻は開封の1秒前（20:59:59）なので、1秒足して21:00と出す
 // つづきを書く行。便せんのつづきの、次の罫線
 const psNow = () =>
@@ -2223,7 +2223,7 @@ async function openToday() {
         if (
           (!late() || isOpenTo) &&
           !(await ask(
-            `<b>今日の手紙に封をしますか？</b>${late() ? '' : `${openH()}:00にひらくまで、書き足せません。`}${isOpenTo ? '公開なので、知らない人も読めます。' : ''}`,
+            `<b>今日の手紙に封をしますか？</b>${late() ? '' : `${openH()}:00にひらくまで、書き足せません。`}${isOpenTo ? '友だちの友だちも読めます。' : ''}`,
             '封をする'
           ))
         )
