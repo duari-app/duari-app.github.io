@@ -420,12 +420,6 @@ function pageClip(cv, r, W, H, rad, t) {
     ? `inset(${r.top * k}px ${(W - r.right) * k}px ${(H - r.bottom) * k}px ${r.left * k}px round ${rad * k}px)`
     : '';
 }
-// 3Dの本の表紙に刷る日付。画面の大きな日付と同じ字
-const coverDay = nb => {
-  const e = nb.querySelector('.dn'),
-    [, m, d] = e.dataset.d.split('-').map(Number);
-  return { d, m: m + '月', w: e.querySelector('i').textContent, font: getComputedStyle(e).fontFamily };
-};
 async function noteFx3d(M, card, o) {
   const W = innerWidth,
     H = innerHeight,
@@ -475,8 +469,7 @@ async function noteFx3d(M, card, o) {
       rect: r,
       right,
       left: lc,
-      target,
-      day: coverDay(cover)
+      target
     });
   } catch (e) {
     f.remove();
@@ -484,6 +477,7 @@ async function noteFx3d(M, card, o) {
   }
   const wv = f.querySelector(`.nfv[data-id="${CSS.escape(o.writer)}"]`);
   let hit = false;
+  await Promise.race([S.ready, wait(500)]);
   S.stateAt(0);
   card.style.visibility = 'hidden';
   cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); // 紙のうしろの日付は、3Dの左のページがひらくのに合わせて消える
@@ -800,8 +794,7 @@ async function openNoteFx(n, from, d, covered) {
       rect: rr,
       right,
       left: lc,
-      shine: false,
-      day: coverDay(cover)
+      shine: false
     });
   } catch (e) {
     f.remove();
@@ -824,6 +817,7 @@ async function openNoteFx(n, from, d, covered) {
   cv.style.transformOrigin = `${bx.x + bx.w / 2}px ${bx.y + bx.h / 2}px`;
   cv.style.transition = 'none';
   cv.style.transform = `translate(0,${-(bx.y + bx.h)}px) scale(.25) rotate(-12deg)`;
+  await Promise.race([S.ready, wait(600)]);
   S.stateAt(S.END); // 表紙の輪が読みこまれてから見せる
   // 本が手前にそっと置かれる（下からすべりこんで止まる。はねたり光ったりはしない）
   cv.style.transition = 'none';
