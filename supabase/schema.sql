@@ -2969,23 +2969,32 @@ language sql security definer set search_path = public as $$
     and not public.is_banned(u.from_user)
 $$;
 
--- その日の手紙を書いた友だちの数と、通知の題に出す名前（「ゆきお、みさき、そうた」「ゆきお、みさき、ほか2人」。題は1行なので、長い名前は1人だけ出す）
-create or replace function public._push_letters(p_user uuid, p_day date) returns table(n int, who text)
-language sql stable security definer set search_path = public as $$
-  with x as (select coalesce(p.name, 'だれか') as name, row_number() over (order by x.at desc, x.id) as i
-      from daily_posts x left join profiles p on p.id = x.author
-      where x.day = p_day and x.author <> p_user and not x.hidden and not x.is_test
-        and exists(select 1 from follows a where a.follower = p_user and a.followee = x.author)
-        and exists(select 1 from follows b where b.follower = x.author and b.followee = p_user)
-        and not exists(select 1 from restricts rs where rs.owner = x.author and rs.target = p_user)
-        and not exists(select 1 from blocks bl where (bl.blocker = p_user and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = p_user))),
-    c as (select count(*)::int as n, max(name) filter (where i = 1) as a, max(name) filter (where i = 2) as b, max(name) filter (where i = 3) as d from x)
-  select c.n, case when c.n < 2 then c.a
-    when char_length(c.a || c.b) > 10 then c.a || '、ほか' || (c.n - 1) || '人'
-    when c.n = 2 then c.a || '、' || c.b
-    when c.n = 3 and char_length(c.a || c.b || c.d) <= 12 then c.a || '、' || c.b || '、' || c.d
-    else c.a || '、' || c.b || '、ほか' || (c.n - 2) || '人' end from c
-$$;
+-- その日の手紙を書いた友だちの数と、通知の題に出す名前、写真つきがあるか
+-- iPhoneの題は1行で、右の時刻が「昨日 21:00」になると、全角14字ぶんで切れる。3人まで並べ、入らなければ減らして「ほか2人」。1人でも入らない長い名前は途中で「…」
+create or replace function public._push_letters(p_user uuid, p_day date) returns table(n int, who text, pic boolean)
+language plpgsql stable security definer set search_path = public as $$
+declare l text[]; m text; t text; k int;
+begin
+  select array_agg(coalesce(p.name, 'だれか') order by x.at desc, x.id), count(*)::int,
+      bool_or(x.photo is not null or exists(select 1 from daily_bits b where b.author = x.author and b.day = x.day and b.photo is not null))
+    into l, n, pic from daily_posts x left join profiles p on p.id = x.author
+    where x.day = p_day and x.author <> p_user and not x.hidden and not x.is_test
+      and exists(select 1 from follows a where a.follower = p_user and a.followee = x.author)
+      and exists(select 1 from follows b where b.follower = x.author and b.followee = p_user)
+      and not exists(select 1 from restricts rs where rs.owner = x.author and rs.target = p_user)
+      and not exists(select 1 from blocks bl where (bl.blocker = p_user and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = p_user));
+  for k in reverse least(n, 3)..1 loop
+    m := case when n > k then '、ほか' || (n - k) || '人' else '' end;
+    t := array_to_string(l[1:k], '、');
+    if octet_length(regexp_replace(t || m, '[^ -~]', 'xx', 'g')) <= 28 then who := t || m; exit; end if;
+  end loop;
+  if who is null and n > 0 then
+    t := l[1];
+    while octet_length(regexp_replace(t || '…' || m, '[^ -~]', 'xx', 'g')) > 28 loop t := left(t, -1); end loop;
+    who := rtrim(t, U&'\200D\FE0F ') || '…' || m;
+  end if;
+  return next;
+end $$;
 
 -- スマホの通知を集める。題はだれから（人がいないときは何のことか）、文はなにがあったかを一言（2026-12-25）
 -- iPhoneは題のすぐ下に「from Duari」を必ず出すので、題に「Duari」とは書かない。手紙や日記の中身も書かない
@@ -3028,7 +3037,7 @@ begin
        and not exists(select 1 from daily_bits x where x.author = r.user_id and x.day = lt::date)
        and exists(select 1 from follows a join follows b on b.follower = a.followee and b.followee = a.follower where a.follower = r.user_id) then
       insert into push_daily_k values (r.user_id, lt::date, 'remind') on conflict do nothing;
-      insert into _msg select r.user_id, '開封まで、あと1時間',
+      insert into _msg select r.user_id, case when extract(minute from lt) < 10 then '開封まで、あと1時間' else '開封まで、あと' || (60 - extract(minute from lt)::int) || '分' end,
         case when w.n = 0 then '今日の手紙は、まだ白紙です' when w.n = 1 then w.who || 'さんの手紙が、封のまま待っています'
           else w.n || '通の手紙が、封のまま待っています' end, app || '#today', 'remind' from _push_letters(r.user_id, lt::date) w;
     end if;
@@ -3037,16 +3046,18 @@ begin
         where x.author = r.user_id and p.tz_hold_until > now() and x.day between lt::date - 1 and lt::date
           and _opened(r.user_id, x.day) and (x.day + _open_at(x.day)) at time zone p.tz_hold > now() - interval '1 hour'
         on conflict do nothing returning user_id, day)
-      insert into _msg select k.user_id, coalesce(w.who, 'あなたの手紙'), case when w.n > 0 then '手紙がひらきました' else 'ひらきました' end,
+      insert into _msg select k.user_id, coalesce(w.who, 'あなたの手紙'), case when w.n = 0 then 'ひらきました' when w.pic then '手紙がひらきました。写真もあります' else '手紙がひらきました' end,
         app || '#home', 'open' from k cross join lateral _push_letters(k.user_id, k.day) w;
       continue;
     end if;
     if not exists(select 1 from push_daily_k k where k.user_id = r.user_id and k.day = lt::date and k.kind = 'open')
        and exists(select 1 from daily_posts x where x.author = r.user_id and x.day = lt::date) and _opened(r.user_id, lt::date) then
       insert into push_daily_k values (r.user_id, lt::date, 'open') on conflict do nothing;
-      insert into _msg select r.user_id, coalesce(w.who, 'あなたの手紙'), case when w.n > 0 then '手紙がひらきました' else 'ひらきました' end,
+      insert into _msg select r.user_id, coalesce(w.who, 'あなたの手紙'), case when w.n = 0 then 'ひらきました' when w.pic then '手紙がひらきました。写真もあります' else '手紙がひらきました' end,
         app || '#home', 'open' from _push_letters(r.user_id, lt::date) w;
     end if;
+    -- 開封の通知と同時に鳴らさない。開封を送った日は、番のノートを30分あとにする
+    if extract(minute from lt) < 30 and exists(select 1 from push_daily_k k where k.user_id = r.user_id and k.day = lt::date and k.kind = 'open') then continue; end if;
     if exists(select 1 from push_daily pd where pd.user_id = r.user_id and pd.day = lt::date) then continue; end if;
     insert into push_daily values (r.user_id, lt::date);
     if _my_turn(r.user_id) then
