@@ -1293,9 +1293,8 @@ function drawWriting() {
     c.style.height = Math.max(300, Math.min(q.width * 1.5, room)) + 'px';
   }
   const upd = () => {
-    const cp = [...ta.value];
-    if (cp.length > LIMIT) ta.value = cp.slice(0, LIMIT).join('');
-    $('#cnt').textContent = `${Math.min(cp.length, LIMIT)}/${LIMIT}`;
+    cap(ta, LIMIT);
+    $('#cnt').textContent = `${[...ta.value].length}/${LIMIT}`;
     ls.set(key, ta.value);
     fitTa();
   };
