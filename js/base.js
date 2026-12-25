@@ -107,14 +107,19 @@ async function askWhy(what, send, more = '') {
   let why = '';
   if (
     !(await ask(`<b>${what}を通報</b>相手には伝わりません。${more}`, '通報', {
-      opts: WHY.map((w, i) => `<label><input type="radio" name="why" value="${i}">${w}</label>`).join(''),
+      opts:
+        WHY.map((w, i) => `<label><input type="radio" name="why" value="${i}">${w}</label>`).join('') +
+        '<input type="text" id="whyT" maxlength="50" placeholder="どんなこと？（なくても送れます）" aria-label="くわしく">',
       check: () => {
         const e = document.querySelector('input[name=why]:checked');
         if (!e) {
           tell('理由を選んでください');
           return false;
         }
+        // 「その他」だけ、書いた事情を付ける（サーバーは60字まで）
+        const t = $('#whyT').value.trim();
         why = WHY[+e.value];
+        if (why === 'その他' && t) why += '：' + t;
         return true;
       }
     }))
@@ -124,11 +129,12 @@ async function askWhy(what, send, more = '') {
     await send(why);
     if (why === '命が心配')
       explain(
-        '<b>通報しました</b>いま命があぶないときは、待たずに警察（110）か救急（119）へ。日本の外では、その国の番号へ電話してください。'
+        '<b>通報しました</b>いま命があぶないときは、待たずに電話してください。日本の外では、その国の番号へ。<span class="tels"><a href="tel:110">警察<i>110</i></a><a href="tel:119">救急<i>119</i></a></span>'
       );
     else tell('通報しました');
   });
 }
+// 受付時間は、厚生労働省の「電話相談」の一覧で確かめた（2026-12-25）
 // つらい気持ちが書かれたとき、止めずに、話せるところをそっと出す。端末の中だけで見て、記録もだれかに知らせることもしない
 const CARE =
   /死にたい(?!(くらい|ぐらい|ほど))|しにたい(?!(くらい|ぐらい|ほど))|消えてしまいたい|消えたい|いなくなりたい|自殺したい|リストカット|リスカ|自分を傷つけ/;
@@ -140,7 +146,7 @@ function care(ta) {
   b.hidden = true;
   b.onclick = () =>
     explain(
-      '<b>話を聞いてくれるところ</b>電話は無料です。<span class="tels"><a href="tel:0120061338">#いのちSOS<i>0120-061-338</i></a><a href="tel:0120279338">よりそいホットライン<i>0120-279-338</i></a><a href="tel:0120997777">チャイルドライン（18歳まで）<i>0120-99-7777</i></a><a href="https://findahelpline.com/" target="_blank" rel="noopener">日本の外にいるとき<i>findahelpline.com</i></a></span>'
+      '<b>話を聞いてくれるところ</b>電話は無料です。<span class="tels"><a href="tel:0120061338">#いのちSOS<i>0120-061-338・24時間</i></a><a href="tel:0120279338">よりそいホットライン<i>0120-279-338・24時間</i></a><a href="tel:0120997777">チャイルドライン（18歳まで）<i>0120-99-7777・16〜21時（12/29〜1/3は休み）</i></a><a href="https://findahelpline.com/" target="_blank" rel="noopener">日本の外にいるとき<i>findahelpline.com</i></a></span>'
     );
   const f = () => {
     b.hidden = !CARE.test(ta.value);

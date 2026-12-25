@@ -4540,6 +4540,17 @@ html.spfly #gate h1 {
 .care[hidden] {
   display: none;
 }
+/* 通報の理由：「その他」を選んだときだけ、書くらんを出す */
+#whyT {
+  display: none;
+  margin-top: 8px;
+}
+#dlgOpts:has(label:nth-of-type(7) input:checked) #whyT {
+  display: block;
+}
+#lmN {
+  float: right;
+}
 .tels {
   display: block;
   margin-top: 10px;
