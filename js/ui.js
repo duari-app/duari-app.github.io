@@ -681,6 +681,18 @@ const admB = id =>
   ADMINS.has(id)
     ? '<svg class="admb" viewBox="0 0 24 24" role="img" aria-label="管理人"><title>管理人</title><path d="m12 2 8.5 3.4v6.3c0 5.1-3.6 9.2-8.5 10.6-4.9-1.4-8.5-5.5-8.5-10.6V5.4z" fill="var(--wine)"/><path d="m8.2 12.2 2.6 2.6 5-5.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     : '';
+// 非公開の人の名前に付ける南京錠
+const keyB = on =>
+  on
+    ? '<svg class="keyb" viewBox="0 0 24 24" role="img" aria-label="非公開" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>'
+    : '';
+// 非公開の人に shut を付ける。k は人のIDが入っている名前
+const markShut = async (L, k = 'id') => {
+  const p_ids = [...new Set(L.map(x => x[k]))].slice(0, 200);
+  const S = new Set((p_ids.length && (await rpc('shut_ids', { p_ids }).catch(() => []))) || []);
+  L.forEach(x => (x.shut = S.has(x[k])));
+  return L;
+};
 function nameOf(id, d) {
   return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : '誰か');
 }
