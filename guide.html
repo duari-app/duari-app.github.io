@@ -102,7 +102,9 @@ const C=[
  {i:'fsheet',h:'手紙を見せたくない人は、制限する'},
  SEE,SAFE,ACCT]}];
 const SH=sv('<path d="M12 15V3M8 6.5 12 2.8l4 3.7M7 10.5H5.5v10h13v-10H17"/>',34),PL=sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',34),DT=sv('<path d="M12 5.5v.1M12 12v.1M12 18.5v.1" stroke-width="3.2"/>',34),RG='<img src="icon-180.png" alt="" width="40" height="40">';
-const ADD={ios:[[SH,'Safariの「共有」'],[PL,'「ホーム画面に追加」'],[RG,'次からは、ここからひらく']],and:[[DT,'Chromeの「︙」'],[PL,'「ホーム画面に追加」'],[RG,'次からは、ここからひらく']]};
+// iOS 26 のSafariは、共有が「…」の中にある
+const D3=sv('<path d="M5.500 12h.1M12 12h.1M18.500 12h.1" stroke-width="3.2"/>',34),V26=+(UA.match(/Version\/(\d+)/)||[])[1]>=26;
+const ADD={ios:[...(V26?[[D3,'Safariの「…」']]:[]),[SH,V26?'「共有」':'Safariの「共有」'],[PL,'「ホーム画面に追加」'],[RG,'次からは、ここからひらく']],and:[[DT,'Chromeの「︙」'],[PL,'「ホーム画面に追加」'],[RG,'次からは、ここからひらく']]};
 const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
 const rows=r=>`<div class="see">${r.map(([k,b,w])=>`<div>${sv(k,40)}<p><span>${b}</span><b>${w}</b></p></div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
@@ -112,7 +114,7 @@ const leave=()=>{location.href=FIRST?'./#guidedone':'./#settings'};
 
 /* はじめての人には、基本だけを順番に */
 const P=(c,i)=>C.find(x=>x.id===c).pg[i];
-const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP?[]:[{k:'add',h:'ホーム画面に置く'}]),P('letter',0),P('letter',2),P('friend',0),P('note',0),SEE]};
+const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP||localStorage.getItem('duari:addSeen')?[]:[{k:'add',h:'ホーム画面に置く'}]),P('letter',0),SEE]};
 
 function contents(){
  document.title='Duariの説明書';

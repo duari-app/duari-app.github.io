@@ -119,15 +119,47 @@ function wake() {
 openHome();
 
 // ===== はじめての人向けの使い方案内（1画面ずつ「次へ」で進む）=====
-// 最初の流れ（2026-12-22 ユーザー決定）：アカウント → ペンネーム →「1日を見てみよう」（物語の1枚目）→ 物語 → 輪を長押し →「使い方を説明するね！」→ 説明書の基本編
+// 最初の流れ（2026-12-25 ユーザー決定「物語が先、登録はあと」）：物語 → 輪を長押し → 登録（authGate）→ ペンネームとID → 説明書の基本編 → 友だちをさそう（showInvite）
+// さそうリンクから来た人だけは、登録 → 友だちになる → 物語 → 輪 → 説明書。途中の印は ls の stSeen（物語を見た）・intro（登録が先だった人）・tourSeen（終わった）
 const intro = { ring: false };
 const introOn = () => !!ls.get('intro', 0) && !ls.get('tourSeen', 0);
 function startStory() {
   location.href = 'story.html?first=1&v=' + Date.now();
 }
+// 押し終えた封ろうが、うしろで待っている登録の画面のロゴの場所まで上がっていき、そのまま輪に変わる
+async function toGate(el) {
+  for (let i = 0; i < 100 && !document.querySelector('#gate.on'); i++) await wait(50); // 電波が弱くて、まだ出ていないとき
+  intro.ring = false;
+  const gm = $('#gate .gm'),
+    t = el.querySelector('#tour');
+  if (gm && !RM) {
+    const bg = document.createElement('div'),
+      a = t.getBoundingClientRect(),
+      b = gm.getBoundingClientRect(),
+      o = { duration: 640, easing: 'cubic-bezier(.6,0,.16,1)', fill: 'forwards' };
+    bg.className = 'wbg';
+    el.prepend(bg);
+    el.classList.add('fly');
+    bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 160, easing: 'ease-in-out', fill: 'both' });
+    gm.animate([{ opacity: 0 }, { opacity: 0, offset: 0.72 }, { opacity: 1 }], { duration: 640 });
+    t.animate(
+      [
+        { transform: 'none' },
+        {
+          transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width})`
+        }
+      ],
+      o
+    );
+    await t.animate([{ opacity: 1 }, { opacity: 1, offset: 0.72 }, { opacity: 0 }], { duration: 640, fill: 'forwards' })
+      .finished;
+  }
+  el.remove();
+}
 function showRing() {
   // 最初のようこそ案内と同じ、封ろうにスタンプを押しこむ動き（見た目は #tour .seal の決まりをそのまま使う。2026-12-22 ユーザー決定）
   intro.ring = true;
+  const fresh = !ls.get('intro', 0) && !ls.get('tourSeen', 0); // まだ登録していない人。押すと、うしろの登録の画面が出る
   const el = document.createElement('div');
   el.id = 'wel';
   el.setAttribute('role', 'dialog');
@@ -192,8 +224,10 @@ function showRing() {
   const fin = () => {
     done = true;
     hap(3);
-    ls.set('tourSeen', 1);
-    ls.set('intro', 0);
+    if (!fresh) {
+      ls.set('tourSeen', 1);
+      ls.set('intro', 0);
+    }
     el.classList.remove('hold');
     el.classList.add('go');
     const t1 = performance.now() + 80,
@@ -204,6 +238,10 @@ function showRing() {
       };
     requestAnimationFrame(lift);
     seal.classList.add('pop');
+    if (fresh) {
+      setTimeout(() => toGate(el), 900);
+      return;
+    }
     setTimeout(
       () => {
         el.querySelector('.w2').textContent = '使い方を説明します';
@@ -238,10 +276,12 @@ function showRing() {
 
 if ((/^#d-[A-Za-z0-9]{6}$/.test(location.hash) || FL.test(location.hash.slice(1))) && !ls.get('tourSeen', 0))
   ls.set('after', location.hash.slice(1));
+const guided = location.hash === '#guidedone';
 if (location.hash === '#storydone') {
   dropHash();
+  ls.set('stSeen', 1);
   showRing();
-} else if (location.hash === '#guidedone') dropHash();
+} else if (guided) dropHash();
 
 (async () => {
   if (!CFG.url || !CFG.key || !window.supabase) {
@@ -271,6 +311,20 @@ if (location.hash === '#storydone') {
     }
     if (!session || session.user?.is_anonymous) {
       if (!session) await guestPeek();
+      // はじめての人は、登録より先に物語を見る。前に使っていた人と、さそうリンクの人は、そのまま登録・ログインへ
+      if (
+        !session &&
+        !guest &&
+        !['stSeen', 'tourSeen', 'hadAcct'].some(k => ls.get(k, 0)) &&
+        !FL.test(ls.get('after', ''))
+      ) {
+        if (IOS_BROWSER && !ls.get('after', '')) {
+          hideSplash();
+          await addGate();
+        } else await wait(Math.max(0, 2300 - performance.now())); // 起動のロゴの動きが終わってから
+        startStory();
+        return;
+      }
       hideSplash();
       session = await authGate(session);
     }
@@ -420,6 +474,10 @@ if (location.hash === '#storydone') {
     setTimeout(showNews, 600);
   }
   if (myProf().name && !ls.get('intro', 0)) ls.set('tourSeen', 1);
+  if (guided && approved && myProf().name && !ls.get('after', '')) {
+    const L = await Promise.race([rpc('my_friends').catch(() => null), wait(4000)]);
+    if (L && !L.some(x => x.friend || x.received)) showInvite();
+  }
   ready = true;
   if (!introOn()) {
     const af = ls.get('after', '');
@@ -439,7 +497,7 @@ window.__busy = () => {
     (view === 'diary' && !!cur.writing) ||
     view === 'today' ||
     view === 'first' ||
-    !!document.querySelector('#lt,#crp,#wel,#dlg.on,#sheet.on,.fx') ||
+    !!document.querySelector('#lt,#crp,#wel,#inv,#gate[data-s=code],#dlg.on,#sheet.on,.fx') ||
     [...document.querySelectorAll('#gate input')].some(e => e.value) ||
     !!actBtn ||
     !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value)
