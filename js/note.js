@@ -269,7 +269,7 @@ function bindRx(root, reload) {
 // 1つの日記（2026-12-24）：手紙と同じで、名前は左上、日付と時刻は右上。アイコンと名前だけを小さい枠に入れ、枠の色で書いた人が分かる（相手＝黒、自分＝ワイン）
 const mdw = s => {
   const [y, m, d] = s.split('-').map(Number);
-  return `${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
+  return `${y === new Date().getFullYear() ? '' : `${y}/`}${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
 };
 const nameTag = (id, d) => `<span class="pn">${av(id, d)}<b>${esc(nameOf(id, d))}</b>${admB(id)}</span>`;
 // 写真は、ページのうしろにはさむ。上のはしがのぞき、押すと引き出されて大きくなる（2026-12-25 ユーザー決定「はさむ」）
@@ -278,7 +278,7 @@ const tucked = L =>
 // 紙のうしろからのぞく、大きな日付。手紙の画面の「開封まで」と同じ太い数字（2026-12-25 ユーザー決定「大きな日付だけ」）
 const bigDay = s => {
   const [y, m, d] = s.split('-').map(Number);
-  return `<div class="dn" data-d="${s}">${d}<small>${m}月<i>${WD[new Date(y, m - 1, d).getDay()]}曜日</i></small></div>`;
+  return `<div class="dn" data-d="${s}">${d}<small>${y === new Date().getFullYear() ? `${m}月` : `${y}/${m}`}<i>${WD[new Date(y, m - 1, d).getDay()]}曜日</i></small></div>`;
 };
 // 紙のうしろの物（日付・写真）の入れかえ：前の物（was）を紙のうしろに沈め、今の物（now）を下から出す
 function slip(nb, was, now, delay = 0) {
@@ -734,7 +734,8 @@ function drawDiary() {
       : `<button class="btn" id="dk" data-a="next">次の月のノートへ</button>`;
   // いつまでに書けば番が回らないか
   const due = st.k === 'mine' && !cu && fu < 0 && turnLeft(d, last);
-  if (due) dock += `<p class="dn">書かないと、あと${roughly(due)}で${grp ? '次の人' : '相手'}の番</p>`;
+  if (due)
+    dock += `<p class="dn">${due < 864e5 ? `書かないと、あと${roughly(due)}で` : `${byWhen(due)}までに書かないと、`}${grp ? '次の人' : '相手'}の番</p>`;
   if (fuE) cur.autoNext = true; // 読んでいないページがあれば、先に読めるように次の月へ進まない（2026-12-24 総点検106）
   if (st.k === 'full' && !cur.admin && !d.next && !cur.autoNext && !(TEST && TOFF && !d.test)) {
     cur.autoNext = true;
