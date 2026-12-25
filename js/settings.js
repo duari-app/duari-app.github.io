@@ -67,8 +67,9 @@ const sayMail = () => {
   const dev = IS_IOS ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'パソコン',
     how = NATIVE ? 'アプリ' : STANDALONE ? 'ホーム画面から' : 'ブラウザから';
   const body = [
-    'こちらはDuariのご意見フォームとなっております。',
     'いつもご利用いただき、ありがとうございます。',
+    'こちらは、Duariの',
+    'ご意見フォームとなっております。',
     '',
     '下記の空欄をご記入のうえ、',
     'このまま送信してください。',
