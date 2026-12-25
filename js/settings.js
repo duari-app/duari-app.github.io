@@ -62,37 +62,39 @@ const sRow = (ic, t, o = {}) => {
 const sNav = (t, back) =>
   `<div class="nav"><a class="nbtn l" href="${back}" aria-label="戻る">${IC.back}</a><span class="t">${t}</span><span class="nbtn"></span></div>`;
 const MAILTO = 'duari.app@gmail.com';
-// 意見のメール。宛名・あいさつ・名乗り・結び・署名まで書いておき、【 】の下の空いた所をうめるだけで送れるようにする
+// 意見のメール。Duariからの案内文と空欄を先に入れておき、【 】の下をうめるだけで送れるようにする
 const sayMail = () => {
-  const name = myProf().name || '',
-    dev = IS_IOS ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'パソコン',
+  const dev = IS_IOS ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'パソコン',
     how = NATIVE ? 'アプリ' : STANDALONE ? 'ホーム画面から' : 'ブラウザから';
   const body = [
-    'Duari 運営 御中',
+    'こちらはDuariのご意見フォームとなっております。',
+    'いつもご利用いただき、ありがとうございます。',
     '',
-    'お世話になっております。',
-    `Duariを利用しております、${name}と申します。`,
+    '下記の空欄をご記入のうえ、',
+    'このまま送信してください。',
+    'わかる所だけでかまいません。',
     '',
-    '気づいたことがあり、ご連絡いたしました。',
-    '',
-    '【該当の画面】',
-    '',
-    '',
-    '【内容】',
+    '【どの画面についてですか】',
     '',
     '',
-    '【要望】',
+    '【ご意見の内容】',
     '',
     '',
-    'お忙しいところ恐れ入りますが、',
-    'ご確認のほど、よろしくお願いいたします。',
+    '【ご要望】',
     '',
-    '----------------',
-    name,
-    `利用端末：${dev}（${how}）`,
-    '----------------'
+    '',
+    '【お名前（ペンネーム）】',
+    myProf().name || '',
+    '',
+    '【ご利用の端末】',
+    `${dev}（${how}）`,
+    '',
+    'お寄せいただいたご意見は、',
+    '今後の改善の参考にいたします。',
+    '',
+    'Duari 運営'
   ].join('\r\n');
-  return `mailto:${MAILTO}?subject=${encodeURIComponent('Duariに関する意見のご連絡')}&body=${encodeURIComponent(body)}`;
+  return `mailto:${MAILTO}?subject=${encodeURIComponent('Duari ご意見フォーム')}&body=${encodeURIComponent(body)}`;
 };
 const sndOn = () => !!ls.get('snd', 1);
 function openSettings() {
