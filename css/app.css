@@ -6963,6 +6963,19 @@ main:has(#list .dmk2) .plusb {
   width: 100%;
   overflow: hidden;
 }
+.tdcard .bt {
+  position: relative;
+}
+/* のこしたときに、行の下を走る線 */
+.tdcard .btl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--wine);
+  transform-origin: left;
+}
 /* うしろの写真 */
 .tng,
 .tdq,
