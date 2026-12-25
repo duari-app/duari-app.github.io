@@ -208,7 +208,7 @@ async function openSetPrivacy() {
       return `<div class="sec">${t}</div><div class="grp">${R.length ? R.map(x => `<div class="srw"><span class="av" style="--c:${COLORS[hue(x.id) % COLORS.length]}">${esc(ch1(x.name))}</span><b>${esc(x.name)}</b><button class="btn sml sub" data-un="${k}" data-u="${esc(x.id)}" aria-label="${esc(x.name)}さんの${l}">${l}</button></div>`).join('') : `<p class="snone">${none}</p>`}</div>`;
     };
     o.innerHTML =
-      (to?.can
+      (to?.can && !NATIVE
         ? `<div class="sec">アカウント</div><div class="grp pvo" role="radiogroup" aria-label="アカウント">${opt(false, '非公開')}${opt(true, '公開')}</div><p class="snote" id="pvN">${toNote()}</p>`
         : '') +
       sec('手紙を見せない人', 'restrict', '制限をやめる', 'いません') +

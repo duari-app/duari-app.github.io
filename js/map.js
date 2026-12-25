@@ -639,6 +639,7 @@ async function openLandmark(id) {
               )
           );
           ns.forEach(n => (n.reacts = rs.filter(r => r.note_id === n.id)));
+          await markShut(ns, 'author');
         }
       }
     } catch (e) {

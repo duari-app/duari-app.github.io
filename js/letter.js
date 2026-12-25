@@ -380,7 +380,8 @@ async function openHome() {
     got = !!hc,
     bad = false,
     pn = [], // 友だちの友だちの、公開の手紙
-    pub = false, // 「公開」を見ている
+    pl = [], // その、昨日の分
+    pub = false, // 「友だちの友だち」を見ている
     show = false,
     late1 = false,
     zero = false,
@@ -463,15 +464,15 @@ async function openHome() {
       L.length <= n
         ? ''
         : more[k]
-          ? `<div class="tng tnm${L[0].opened ? ' op' : k === 'y' && !L[0].wrote ? ' mini' : ''}">${L.slice(n).map(tcard).join('')}</div>`
+          ? `<div class="tng tnm${L[0].opened ? ' op' : 'yq'.includes(k) && !L[0].wrote ? ' mini' : ''}">${L.slice(n).map(tcard).join('')}</div>`
           : `<button class="tnn tnr" data-more="${k}">ほか${L.length - n}人${IC.chev}</button>`;
     const k0 = $('.cdn .k');
     $('#hm').innerHTML =
       `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件届いています</a>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
-      <div class="sec opw">今日${tw || pn.length ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
-      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}` : ''}
+      <div class="sec opw">今日${tw || pn.length || pl.length ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
+      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}${pl.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${pl[0].opened ? `今日の${at}まで` : pl[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${pl[0].opened ? ' op' : pl[0].wrote ? '' : ' mini'}">${pl.slice(0, 4).map(tcard).join('')}</div>${rest(pl, 4, 'q')}` : ''}` : ''}
       ${pub ? '' : tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
       ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
       ${!pub && noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
@@ -487,7 +488,7 @@ async function openHome() {
       LFX.swap(k1, t);
     }
     const bind = el => {
-      const x = [...tn, ...ln, ...pn].find(y => y.id === el.dataset.lt);
+      const x = [...tn, ...ln, ...pn, ...pl].find(y => y.id === el.dataset.lt);
       if (!x) return;
       const go = async () => {
         if (!sealed(x)) {
@@ -550,7 +551,7 @@ async function openHome() {
             const k = b.dataset.more,
               w = document.createElement('div');
             more[k] = 1;
-            w.innerHTML = k === 't' ? rest(tn, ns, k) : rest(k === 'a' ? an : k === 'o' ? pn : ln, 4, k);
+            w.innerHTML = k === 't' ? rest(tn, ns, k) : rest({ a: an, o: pn, q: pl }[k] || ln, 4, k);
             const m = w.firstElementChild;
             b.after(m);
             m.querySelectorAll('[data-lt]').forEach(bind);
@@ -588,7 +589,7 @@ async function openHome() {
       };
     const shutTap = e =>
       (e.onclick = () => {
-        const o = [...tn, ...an, ...ln, ...pn].filter(x => !x.mine),
+        const o = [...tn, ...an, ...ln, ...pn, ...pl].filter(x => !x.mine),
           x = o.find(y => y.id === e.dataset.id) || {},
           td = tn.includes(x) || pn.includes(x);
         tell(
@@ -710,8 +711,13 @@ async function openHome() {
     await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]);
     return L;
   };
-  const opens = async () =>
-    ((await rpc('open_letters', { p_tz: myTz || null })) || []).map(x => ({ ...x, open: true }));
+  const opens = async () => {
+    if (NATIVE) return []; // 公開のアカウントは、最初のアプリ版には入れない
+    const L = ((await rpc('open_letters', { p_tz: myTz || null })) || []).map(x => ({ ...x, open: true }));
+    await withBits(L);
+    await Promise.all([kinds(L), sign(L.map(x => x.photo_av))]);
+    return L;
+  };
   const ahead = async () => {
     const L = (await rpc('ahead_letters', { p_tz: myTz || null })) || [];
     await sign(L.map(x => x.photo_av));
@@ -994,7 +1000,10 @@ async function openHome() {
         .then(L => (an = L))
         .catch(() => {}),
       opens()
-        .then(L => (pn = L))
+        .then(L => {
+          pn = L.filter(x => !x.eve);
+          pl = L.filter(x => x.eve);
+        })
         .catch(() => {}),
       Promise.resolve(bitGo)
         .catch(() => {})
@@ -1144,7 +1153,7 @@ const ltAv = (id, name, ph, c = '') =>
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
 const letterIn = (x, ph, card) => {
   const nw = ltNew(x);
-  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${x.via ? esc(x.via) + 'の友だち' : when(Date.parse(x.at) + (x.bits ? 1000 : 0))}${x.mine && x.open ? '・公開' : ''}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
+  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${x.via ? esc(x.via) + 'の友だち' : when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
 }; // 自動で出た手紙の時刻は開封の1秒前（20:59:59）なので、1秒足して21:00と出す
 // つづきを書く行。便せんのつづきの、次の罫線
 const psNow = () =>
@@ -1182,7 +1191,7 @@ async function openLetter(x, onClose, card) {
   document.getElementById('lt')?.remove();
   const el = document.createElement('div');
   el.id = 'lt';
-  if (x.open && !x.mine) el.className = 'opn';
+  if (x.open) el.className = 'opn';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'デイリーレター');
@@ -1228,7 +1237,7 @@ async function openLetter(x, onClose, card) {
     const html = `<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="閉じる">${IC.close}</button><span class="t">デイリーレター</span><button class="nbtn r" id="ltM" aria-label="その他の操作">${IC.more}</button></div>
     <div class="ltb"><div class="ltl ltpaper">${letterIn(x, !x.bits && x.photo && src(x.photo))}</div>
     ${rxRow(th.reactions, true)}
-    ${th.reactions.length ? `<div class="ltx">${th.reactions.map((r, i) => `<button data-rv="${i}"><span class="ltxi${r.photo && src(r.photo) ? ' ph' : ''}">${r.photo && src(r.photo) ? `<img src="${esc(src(r.photo))}" alt="自撮り">` : ltAv(r.user_id, r.name, r.photo_av) + `<i>${esc(rxE(r.kind))}</i>`}</span><small>${esc(r.user_id === me ? 'あなた' : r.name)}</small></button>`).join('')}</div>` : ''}
+    ${th.reactions.some(r => r.user_id) ? `<div class="ltx">${th.reactions.map((r, i) => (!r.user_id ? '' : `<button data-rv="${i}"><span class="ltxi${r.photo && src(r.photo) ? ' ph' : ''}">${r.photo && src(r.photo) ? `<img src="${esc(src(r.photo))}" alt="自撮り">` : ltAv(r.user_id, r.name, r.photo_av) + `<i>${esc(rxE(r.kind))}</i>`}</span><small>${esc(r.user_id === me ? 'あなた' : r.name)}</small></button>`)).join('')}</div>` : ''}
     ${
       !loaded
         ? ''
@@ -2027,9 +2036,9 @@ async function openToday() {
     return;
   }
   loadFx3d().catch(() => {});
-  let isOpenTo = false; // 設定の「手紙を読める人」が公開か
-  rpc('my_letter_to')
-    .then(v => (isOpenTo = !!v?.open))
+  let isOpenTo = false; // 今日の手紙が、友だちの友だちにも読まれるか
+  rpc('my_letter_to', { p_tz: myTz || null })
+    .then(v => (isOpenTo = !!v?.today))
     .catch(() => {});
   const go = paperGo;
   paperGo = null;
