@@ -2751,7 +2751,7 @@ begin
           and not exists(select 1 from restricts rs where rs.owner = x.author and rs.target = r.user_id)
           and not exists(select 1 from blocks bl where (bl.blocker = r.user_id and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = r.user_id));
       insert into _msg values (r.user_id, 'Duari',
-        case when n_open > 0 then '開封の時間です。友だち' || n_open || '人のデイリーレターがひらきました' else '開封の時間です。デイリーレターがひらきました' end,
+        case when n_open > 0 then '開封の時間です。友だち' || n_open || '人のデイリーレターがひらきました' else '開封の時間です。あなたの手紙がひらきました' end,
         app || '#home', 'open');
     end if;
     if exists(select 1 from push_daily pd where pd.user_id = r.user_id and pd.day = lt::date) then continue; end if;

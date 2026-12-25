@@ -756,8 +756,9 @@ function drawDiary() {
     return `<i class="${whoW.size >= Math.min(P, (d.members || []).length) ? 'me' : ''}${sh.es.some(unread) ? ' new' : ''}${si === pi ? ' on' : ''}" data-go="${si}"></i>`;
   }).join('');
 
-  // だれも書かなかった日は、白い紙
-  const blank = cs && !cs.es.length ? '<div class="ent"></div>' : '';
+  // だれも書かなかった日は、罫線だけの紙（無地だと、読みこめていないように見える）
+  const blank =
+    cs && !cs.es.length ? '<div class="ent bl" role="img" aria-label="この日は誰も書いていません"></div>' : '';
   const page = cs
     ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))}さんから届いています</b></div>` : entryHtml(e, d, dateOfDay(cs.g)))).join('')}</article>`
     : '';
