@@ -8,10 +8,10 @@ const distTxt = m =>
       : `${Math.round(m / 1000).toLocaleString()}km`;
 function whereAmI() {
   return new Promise((ok, ng) => {
-    if (!navigator.geolocation) return ng('この端末では場所を使えません');
+    if (!navigator.geolocation) return ng('この端末では位置情報を使えません');
     navigator.geolocation.getCurrentPosition(
       p => ok(p.coords),
-      e => ng(e.code === 1 ? '位置情報を許可してください' : '場所がわかりませんでした。もう一度どうぞ'),
+      e => ng(e.code === 1 ? '位置情報を許可してください' : '今いる場所が分かりません。もう一度試してください'),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 }
     );
   });
@@ -27,9 +27,9 @@ async function searchPlace(name) {
   try {
     r = await fetch((NATIVE ? CFG.appUrl : '/') + 'geo?q=' + encodeURIComponent(name));
   } catch (e) {
-    throw '場所をさがせませんでした。少し待ってもう一度どうぞ';
+    throw '検索できませんでした。少し待ってから試してください';
   }
-  if (!r.ok) throw '場所をさがせませんでした。少し待ってもう一度どうぞ';
+  if (!r.ok) throw '検索できませんでした。少し待ってから試してください';
   const js = await r.json();
   if (!js.length) throw `「${name}」が見つかりませんでした`;
   const SKIP =
@@ -112,11 +112,11 @@ async function choosePlace(name, lm) {
   // 自分たちの一覧（日記のある場所・駅と名所）にあれば、先にそれだけを出す。外に聞くのは、ないときか、本人が選んだときだけ
   const loc = lm ? localLm(name) : [];
   if (loc.length) {
-    const more = { label: 'ほかの場所もさがす' };
+    const more = { label: 'ほかの場所も探す' };
     const c = await pick([...loc, more]);
     if (c !== more) return c;
   }
-  tell('さがしています', { wait: 1 });
+  tell('探しています', { wait: 1 });
   const list = (await searchPlace(name)).filter(
     c => !loc.some(o => normLm(o.name) === normLm(c.name) && distM(o, c) < 1500)
   );
@@ -199,13 +199,13 @@ function loadLeaflet() {
       k.onload = ok;
       k.onerror = () => {
         leafP = null;
-        ng('地図を読みこめませんでした');
+        ng('地図を読み込めませんでした');
       };
       document.head.appendChild(k);
     };
     j.onerror = () => {
       leafP = null;
-      ng('地図を読みこめませんでした');
+      ng('地図を読み込めませんでした');
     };
     document.head.appendChild(j);
   });
@@ -237,7 +237,7 @@ async function loadPois() {
   }
   if (poiBusy) return;
   poiBusy = true;
-  mapHint('読みこみ中…');
+  mapHint('読み込んでいます…');
   try {
     const old = ls.get('poi', null);
     let rows = old && old.t > _realNow() - 3 * 864e5 && old.t <= _realNow() ? old.rows : null;
@@ -251,7 +251,7 @@ async function loadPois() {
     const h = $('#pmh');
     if (h) {
       h.innerHTML =
-        '駅や名所の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--act)">もう一度読みこむ</a>';
+        '駅や名所の印を読み込めませんでした。 <a href="#" id="pmRetry" style="color:var(--act)">もう一度読み込む</a>';
       $('#pmRetry').onclick = ev => {
         ev.preventDefault();
         loadPois();
@@ -375,7 +375,7 @@ function drawNear() {
     .sort((a, b) => distM(base, a) - distM(base, b))
     .slice(0, 3);
   box.innerHTML = near.length
-    ? `<div class="grp">${near.map((x, i) => `<button class="nr" data-poi="${i}" data-pl="${esc(x.lm ? x.id : x.key)}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm ? '#00734a' : 'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm ? `<span class="md">日記 ${x.n}件</span>` : ''}</div><p>${here ? (distM(here, x) <= 200 ? 'いまここでひらけます' : '約' + distTxt(distM(here, x))) : ''}</p></div>${IC.chev}</button>`).join('')}</div>`
+    ? `<div class="grp">${near.map((x, i) => `<button class="nr" data-poi="${i}" data-pl="${esc(x.lm ? x.id : x.key)}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm ? '#00734a' : 'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm ? `<span class="md">日記 ${x.n}件</span>` : ''}</div><p>${here ? (distM(here, x) <= 200 ? 'ここでひらけます' : '約' + distTxt(distM(here, x))) : ''}</p></div>${IC.chev}</button>`).join('')}</div>`
     : '';
   box.querySelectorAll('[data-poi]').forEach(
     b =>
@@ -391,8 +391,9 @@ function drawNear() {
 }
 async function openPoi(key, name, lat, lng) {
   const d = here ? distM(here, { lat, lng }) : null;
-  const why = d == null ? '' : d <= 200 ? 'いまここでひらけます。' : `あと約${distTxt(d)}。200m以内でひらけます。`;
-  if (!(await ask(`<b>${esc(name)}</b>まだ何も書かれていない「みんなの日記」です。${why}`, 'ひらく'))) return;
+  const why =
+    d == null ? '' : d <= 200 ? 'ここでひらけます。' : `ここから約${distTxt(d)}。200m以内に近づくとひらけます。`;
+  if (!(await ask(`<b>${esc(name)}</b>まだ日記はありません。${why}`, 'ひらく'))) return;
   guard(async () => {
     if (!approved) throw INVITE_ONLY;
     const id = await rpc('open_landmark', { p_key: key, p_name: name, p_lat: lat, p_lng: lng });
@@ -413,7 +414,7 @@ function drawMap() {
       lmap.attributionControl.setPrefix(false);
       addBase(lmap).catch(e => {
         console.warn(e);
-        mapHint('地図の絵を読みこめませんでした。');
+        mapHint('地図の絵を読み込めませんでした。');
       });
       clus = !L.markerClusterGroup
         ? L.layerGroup()
@@ -525,7 +526,7 @@ async function openPlaces() {
           .sort((a, b) => (here ? distM(here, a) - distM(here, b) : 0))
           .map(
             l =>
-              `<a class="nr" href="#lm-${esc(l.id)}" data-fav="${esc(l.id)}" data-pl="${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here ? (distM(here, l) <= 200 ? 'いまここでひらけます' : '約' + distTxt(distM(here, l))) : ''}</p></div>${IC.chev}</a>`
+              `<a class="nr" href="#lm-${esc(l.id)}" data-fav="${esc(l.id)}" data-pl="${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here ? (distM(here, l) <= 200 ? 'ここでひらけます' : '約' + distTxt(distM(here, l))) : ''}</p></div>${IC.chev}</a>`
           )
           .join('')}</div>`
       : '';
@@ -550,7 +551,7 @@ async function openPlaces() {
     const keepQ = $('#lmQ')?.value || '';
     app.innerHTML = `${topNav()}
      <h1 class="big">みんなの日記</h1>
-     <div class="joinrow" style="margin-bottom:12px"><input type="text" id="lmQ" maxlength="40" enterkeyhint="search" placeholder="駅・名所" aria-label="さがす場所の名前"><button class="btn sub icb" id="lmS" aria-label="さがす">${IC.search}</button></div>
+     <div class="joinrow" style="margin-bottom:12px"><input type="text" id="lmQ" maxlength="40" enterkeyhint="search" placeholder="駅・名所" aria-label="探す場所の名前"><button class="btn sub icb" id="lmS" aria-label="探す">${IC.search}</button></div>
      <div id="pfav">${favH()}</div>
      <div id="pmap" class="pmap" role="img" aria-label="みんなの日記の地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:var(--sub)"></p><div id="pnear"></div>
 `;
@@ -590,7 +591,7 @@ async function openPlaces() {
       here = { lat: c.latitude, lng: c.longitude };
       if (view === 'places') draw();
     } catch (e) {
-      if (view === 'places') mapHint('いまの場所がわかりません。');
+      if (view === 'places') mapHint('今いる場所が分かりません。');
     }
   }
 }
@@ -603,7 +604,7 @@ async function openLandmark(id) {
   stopSubs();
   const gone = () => view !== 'lm' || lmId !== id,
     lk = 'lmd-' + id; // gone：読んでいるあいだに別の場所をひらいた（2026-12-24 総点検84）
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ひらいています…</p>`;
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ひらいています…</p>`;
   tabs('');
   const load = async () => {
     let l,
@@ -663,14 +664,14 @@ async function openLandmark(id) {
     };
     const mine = ns.filter(n => n.author === me);
     const fav = favSet.has(id);
-    app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="もどる">${IC.back}</a><span class="t">${esc(l.name)}</span><button class="nbtn r fav${fav ? ' on' : ''}" id="bFav" aria-pressed="${fav}" aria-label="${fav ? 'お気に入りから外す' : 'お気に入りに入れる'}">${fav ? IC.starOn : IC.star}</button></div>
+    app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a><span class="t">${esc(l.name)}</span><button class="nbtn r fav${fav ? ' on' : ''}" id="bFav" aria-pressed="${fav}" aria-label="${fav ? 'お気に入りから外す' : 'お気に入りに入れる'}">${fav ? IC.starOn : IC.star}</button></div>
      ${
        !open
-         ? `<div class="card" style="align-items:center;text-align:center"><h3>${l.radius_m}m以内でひらけます</h3>${here ? `<p>いまは 約${distTxt(distM(here, { lat: l.lat, lng: l.lng }))}</p>` : ''}<button class="btn" id="lmIn">いまの場所でひらく</button></div>${mine.length ? `<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n => `<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="この日記のそのほかの操作">${IC.more}</button></div><span>${esc(n.body)}</span></div>`).join('')}</div>` : ''}`
+         ? `<div class="card" style="align-items:center;text-align:center"><h3>${l.radius_m}m以内に近づくとひらけます</h3>${here ? `<p>今いる場所から約${distTxt(distM(here, { lat: l.lat, lng: l.lng }))}</p>` : ''}<button class="btn" id="lmIn">今いる場所でひらく</button></div>${mine.length ? `<div class="sec">あなたが書いた日記</div><div class="grp">${mine.map(n => `<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="この日記のその他の操作">${IC.more}</button></div><span>${esc(n.body)}</span></div>`).join('')}</div>` : ''}`
          : `
-     ${until <= Date.now() ? `<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所でひらく</button></div>` : mine.some(n => n.day === ymd()) ? '' : day.length >= 5 && !isOwner ? `<div class="card"><p>1日5つまで。${roughly(Date.parse(day[day.length - 5].at) + 864e5 - Date.now())}後にまた書けます。</p></div>` : `<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="ここに来た人みんなに見える、ひとこと" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>${day.length && !isOwner ? `今日あと${5 - day.length}つ` : '1日1回'}。本名や連絡先は書かない<span id="lmN">0/200</span></p></div>`}
+     ${until <= Date.now() ? `<div class="card"><p>管理人なので読めます。書けるのは、この場所に来たときだけです。</p><button class="btn sub" id="lmIn">今いる場所でひらく</button></div>` : mine.some(n => n.day === ymd()) ? '' : day.length >= 5 && !isOwner ? `<div class="card"><p>1日に書けるのは5つまでです。あと${roughly(Date.parse(day[day.length - 5].at) + 864e5 - Date.now())}で、また書けます。</p></div>` : `<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="ここに来た人みんなへ、ひとこと" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>${day.length && !isOwner ? `今日はあと${5 - day.length}つ` : '1日1回'}。本名や連絡先は書かないでください<span id="lmN">0/200</span></p></div>`}
      ${ns.length || until > Date.now() ? `<div class="sec">${ns.length ? ns.length + '件' : '日記'}${until > Date.now() ? `<span style="float:right;font-weight:600">${hm(until)}まで</span>` : ''}</div>` : ''}
-     ${ns.length ? `<div class="grp">${ns.map(n => `<div class="ai"><div class="h">${n.author !== me && approved && !n.hidden ? `<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>` : `<b>${esc(n.author_name)}${admB(n.author)}${n.author === me ? '（あなた）' : ''}</b>`}<span style="color:var(--sub)">${isOwner ? dt(Date.parse(n.at)) : n.author === me ? dday(Date.parse(n.at)) : dago(Date.parse(n.at))}${n.hidden ? '・非表示' : ''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l', n.id, n.reacts, n.author !== me && !n.hidden && until > Date.now(), uid => (uid === me ? 'あなた' : 'だれか'))}</div>`).join('')}</div>` : '<p class="empty">まだ日記はありません。</p>'}`
+     ${ns.length ? `<div class="grp">${ns.map(n => `<div class="ai"><div class="h">${n.author !== me && approved && !n.hidden ? `<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>` : `<b>${esc(n.author_name)}${admB(n.author)}${n.author === me ? '（あなた）' : ''}</b>`}<span style="color:var(--sub)">${isOwner ? dt(Date.parse(n.at)) : n.author === me ? dday(Date.parse(n.at)) : dago(Date.parse(n.at))}${n.hidden ? '・非表示' : ''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のその他の操作">${IC.more}</button></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l', n.id, n.reacts, n.author !== me && !n.hidden && until > Date.now(), uid => (uid === me ? 'あなた' : '誰か'))}</div>`).join('')}</div>` : '<p class="empty">まだ日記はありません。</p>'}`
      }`;
     bindRx(app, load);
     // 書きかけの文は、リアクションや画面の移動で消えないように残す（2026-12-24 総点検77）
@@ -709,7 +710,7 @@ async function openLandmark(id) {
     $('#lmIn') &&
       ($('#lmIn').onclick = e =>
         guard(async () => {
-          tell('いまの場所を確かめています', { wait: 1 });
+          tell('今いる場所を確かめています', { wait: 1 });
           const c = await whereAmI();
           const r = await rpc('enter_landmark', { p_id: id, p_lat: c.latitude, p_lng: c.longitude });
           if (r.ok) {
@@ -717,14 +718,14 @@ async function openLandmark(id) {
             await load();
           } else
             explain(
-              `<b>まだ遠いようです</b>「${esc(l.name)}」まで あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくとひらけます。`
+              `<b>まだひらけません</b>「${esc(l.name)}」まで、あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくとひらけます。`
             );
         }, e.currentTarget));
     $('#lmW') &&
       ($('#lmW').onclick = e =>
         guard(async () => {
           const t = $('#lmT').value.trim();
-          if (!t) throw 'なにか書いてから置きましょう';
+          if (!t) throw '何か書いてから置いてください';
           await sure(
             'lm:' + id,
             () => say('write_landmark_note', { p_id: id, p_body: t }),
@@ -747,19 +748,19 @@ async function openLandmark(id) {
           if (!n) return;
           const ex = STRANGERS && [
             {
-              label: `${nm}さんに交換日記を申しこむ`,
+              label: `${nm}さんに交換日記を申し込む`,
               go: async () => {
                 if (!(await ageGate()) || !(await yamiNote())) return;
                 if (
                   !(await ask(
-                    `<b>${esc(nm)}さんに交換日記を申しこみますか？</b>OKされたら、ふたりのノートが始まります。居場所は伝わりません。`,
-                    '申しこむ'
+                    `<b>${esc(nm)}さんに交換日記を申し込みますか？</b>相手が受けると、ふたりのノートが始まります。今いる場所は伝わりません。`,
+                    '申し込む'
                   ))
                 )
                   return;
                 guardLite(async () => {
                   await rpc('ask_exchange', { p_note: b.dataset.ex });
-                  tell('申しこみました');
+                  tell('申し込みました');
                 });
               }
             }
@@ -796,8 +797,7 @@ async function openLandmark(id) {
                 label: '消す',
                 red: true,
                 go: async () => {
-                  if (!(await ask('<b>この日記を消しますか？</b>もとにはもどせません。', '消す', { red: true })))
-                    return;
+                  if (!(await ask('<b>この日記を消しますか？</b>元には戻せません。', '消す', { red: true }))) return;
                   guardLite(async () => {
                     await rpc('delete_my_lm_note', { p_note: n.id });
                     hush('日記を消しました');
@@ -812,7 +812,7 @@ async function openLandmark(id) {
             { label: '通報', go: () => reportNote(n.id) },
             isOwner
               ? {
-                  label: n.hidden ? '表示にもどす' : '非表示にする',
+                  label: n.hidden ? '表示に戻す' : '非表示にする',
                   go: () =>
                     guard(async () => {
                       await rpc('admin_toggle_lm_note', { p_note: n.id });

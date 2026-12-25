@@ -12,11 +12,11 @@ function shrink(file, max = 800) {
       c.height = Math.round(im.height * k);
       c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
       URL.revokeObjectURL(u);
-      c.toBlob(b => (b ? ok(b) : ng('写真を読みこめませんでした')), 'image/jpeg', 0.75);
+      c.toBlob(b => (b ? ok(b) : ng('写真を読み込めませんでした')), 'image/jpeg', 0.75);
     };
     im.onerror = () => {
       URL.revokeObjectURL(u);
-      ng('写真を読みこめませんでした');
+      ng('写真を読み込めませんでした');
     };
     im.src = u;
   });
@@ -66,7 +66,7 @@ async function cropPhoto(file, size, at) {
     await im.decode();
   } catch (e) {
     URL.revokeObjectURL(u);
-    throw '写真を読みこめませんでした';
+    throw '写真を読み込めませんでした';
   }
   const iw = im.naturalWidth,
     ih = im.naturalHeight,
@@ -81,7 +81,7 @@ async function cropPhoto(file, size, at) {
     o.id = 'crp';
     o.setAttribute('role', 'dialog');
     o.setAttribute('aria-label', '写真を合わせる');
-    o.innerHTML = `<div class="crs"><i class="crm"></i></div><button class="nbtn" id="crx" aria-label="やめる">${IC.close}</button><p>2本の指で大きさを変える</p><button class="btn" id="cro">この写真にする</button>`;
+    o.innerHTML = `<div class="crs"><i class="crm"></i></div><button class="nbtn" id="crx" aria-label="やめる">${IC.close}</button><p>2本の指で大きさを変えられます</p><button class="btn" id="cro">この写真にする</button>`;
     const st = o.querySelector('.crs'),
       mk = o.querySelector('.crm');
     st.prepend(pv);
@@ -300,7 +300,7 @@ async function cropPhoto(file, size, at) {
       if (o._bye) return;
       if (!b) {
         o._ok = 0;
-        tell('写真を読みこめませんでした');
+        tell('写真を読み込めませんでした');
         return;
       }
       await cropLand(o, c, { left: cx - D / 2, top: cy - D / 2, width: D }, b, at && at());
@@ -371,7 +371,7 @@ function viewPhoto(f) {
   $('#pview')?.remove();
   const v = document.createElement('div');
   v.id = 'pview';
-  v.innerHTML = `<i class="pvb"></i><span class="pvo"><span class="pvw"><img class="${im.classList.contains('ns') ? 'ns' : ''}" src="${esc(im.src)}" alt="写真" draggable="false"></span></span><button class="nbtn" id="pvx" aria-label="とじる">${IC.close}</button>`;
+  v.innerHTML = `<i class="pvb"></i><span class="pvo"><span class="pvw"><img class="${im.classList.contains('ns') ? 'ns' : ''}" src="${esc(im.src)}" alt="写真" draggable="false"></span></span><button class="nbtn" id="pvx" aria-label="閉じる">${IC.close}</button>`;
   // 貼ってある写真が、そのまま手前に大きくなる。閉じると元の場所に戻る（2026-12-23）
   const b = v.querySelector('img'),
     pw = b.parentElement,
