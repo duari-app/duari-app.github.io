@@ -3698,22 +3698,11 @@ h1.big {
   font-style: normal;
   opacity: 0;
 }
-#splash .tg {
-  position: relative;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.62);
-  letter-spacing: 0.12em;
-  opacity: 0;
-}
 #splash.txt b i {
   animation: spL 0.5s calc(var(--i) * 0.07s) ease-out both;
 }
-#splash.txt .tg {
-  animation: spL 0.6s 0.4s ease-out both;
-}
 #splash.still .rg img,
-#splash.still b i,
-#splash.still .tg {
+#splash.still b i {
   opacity: 1;
   animation: none;
 }
@@ -3723,8 +3712,7 @@ h1.big {
 #splash.fin .rg img {
   opacity: 0;
 }
-#splash.fin b i,
-#splash.fin .tg {
+#splash.fin b i {
   opacity: 1;
   animation: none;
 }
@@ -6218,9 +6206,6 @@ main:has(#list .dmk2) .plusb {
 .abt b {
   font-size: 24px;
   font-weight: 800;
-}
-.abt span {
-  font-size: 15px;
 }
 .abt small {
   font-size: 13px;

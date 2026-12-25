@@ -1,6 +1,6 @@
 # Duari（交換日記）
 
-1日1ページ。相手が書くまで、次は開けない交換日記。
+友だちや恋人と、順番に書く交換日記アプリ。
 
 - アプリ：https://app.duari.workers.dev/
 - 前のアドレス https://duari-app.github.io/ は、新しいアドレスへの案内だけを出す（`config.js` の `movedTo`）
