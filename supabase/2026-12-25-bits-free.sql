@@ -30,7 +30,7 @@ begin
   if ph >= 3 and p_photo is not null then raise exception '写真は、1日3枚までです'; end if;
   if x.id is null then insert into daily_bits(author, day, tm, body, photo, is_test) values (me, d0, t0, b, p_photo, exists(select 1 from admin_test where user_id = me)) returning * into x;
   else update daily_bits set body = b, photo = p_photo where id = x.id; end if;
-  -- 続けて読むと使えない言葉になるものも、ここで止める（20時に手紙にできなくならないように）
+  -- 続けて読むと使えない言葉になるものも、ここで止める（21時に手紙にできなくならないように）
   select string_agg(body, E'\n' order by tm) into j from daily_bits where author = me and day = d0;
   if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
   return x.id;
