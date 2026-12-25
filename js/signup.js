@@ -243,10 +243,11 @@ function openFirst() {
 }
 const EM_RE = /^\S+@\S+\.\S+$/;
 // 数字をまちがえても、メールを送り直さずに入れ直せる。check は、合っていれば何も返さず、ちがえばエラーを返す（2026-12-24 総点検88）
-async function askCode(em, check) {
+async function askCode(em, check, msg) {
   for (let say = ''; ;) {
     const ok = await ask(
-      `<b>メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。迷惑メールにも入っていないか見てください。`,
+      msg ||
+        `<b>メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。迷惑メールにも入っていないか見てください。`,
       'たしかめる',
       {
         say,
@@ -415,18 +416,14 @@ function authGate(sess) {
             !(s && s.user && !s.user.is_anonymous && (s.user.email || '').toLowerCase() === em.toLowerCase())
           ) {
             const { error } = await sb.auth.updateUser({ email: em });
-            if (error) {
-              if (/already|registered|exists/i.test(error.message)) {
-                mode = 'in';
-                draw();
-                throw 'そのメールはもう使われています。ログインしてください';
-              }
+            // もう使われているメールでも、画面では言わない（下と同じ理由）
+            if (error && !/already|registered|exists/i.test(error.message))
               throw err(error, 'メールを送れませんでした。少し待ってもう一度どうぞ');
-            }
             if (
               !(await askCode(
                 em,
-                async code => (await sb.auth.verifyOtp({ email: em, token: code, type: 'email_change' })).error
+                async code => (await sb.auth.verifyOtp({ email: em, token: code, type: 'email_change' })).error,
+                `<b>メールを見てください</b>${esc(em)} に届いた6けたの数字を入れてください。届かないときは、迷惑メールを見てください。前にアカウントをつくった人は、とじてログインしてください。`
               ))
             )
               return;
@@ -453,15 +450,15 @@ function authGate(sess) {
           const { error } = reset
             ? await sb.auth.resetPasswordForEmail(em)
             : await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
-          if (error)
-            throw /not found|signups not allowed/i.test(error.message)
-              ? 'そのメールは登録されていません'
-              : err(error, '送れませんでした。少し待ってもう一度どうぞ');
+          // 登録があるかどうかは、画面では言わない（日記を使っていることを、ほかの人に知らせないため。2026-12-25）
+          if (error && !/not found|signups not allowed/i.test(error.message))
+            throw err(error, '送れませんでした。少し待ってもう一度どうぞ');
           if (
             !(await askCode(
               em,
               async code =>
-                (await sb.auth.verifyOtp({ email: em, token: code, type: reset ? 'recovery' : 'email' })).error
+                (await sb.auth.verifyOtp({ email: em, token: code, type: reset ? 'recovery' : 'email' })).error,
+              `<b>登録があれば、メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。届かないときは、迷惑メールと、アドレスのまちがいを見てください。`
             ))
           )
             return;

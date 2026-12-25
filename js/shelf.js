@@ -19,7 +19,7 @@ function rowOf(code) {
   const others = ms.filter(v => v !== me);
   const grp = d.mode === 'group';
   const name = grp
-    ? d.gname || 'グループ'
+    ? gName(d)
     : others.length
       ? nameOf(others[0], d)
       : d.mode === 'random'
@@ -100,7 +100,7 @@ function drawShelf() {
             label:
               d.mode === 'random'
                 ? '知らない人：相手をさがしています'
-                : `${d.mode === 'group' ? 'グループ「' + (d.gname || 'グループ') + '」' : 'ふたり'}・合言葉 ${d.code || c}`,
+                : `${d.mode === 'group' ? 'グループ「' + gName(d) + '」' : 'ふたり'}・合言葉 ${d.code || c}`,
             go: () => (location.hash = 'd-' + c)
           };
         })
@@ -358,7 +358,7 @@ function openStart() {
         }
         t.classList.add('on');
         cfg.hidden = false;
-        cfg.innerHTML = `<div class="seg" role="radiogroup" aria-label="人数">${[2, 3, 4, 5, 6].map(n => `<label><input type="radio" name="gm" value="${n}" ${n === 2 ? 'checked' : ''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">ひと晩おいて届く</label></div><button class="btn" id="bMk">ノートをつくる</button>`;
+        cfg.innerHTML = `<div class="seg" role="radiogroup" aria-label="人数">${[2, 3, 4, 5, 6].map(n => `<label><input type="radio" name="gm" value="${n}" ${n === 2 ? 'checked' : ''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">8時間後に届く</label></div><button class="btn" id="bMk">ノートをつくる</button>`;
         grow(cfg);
         cfg.querySelectorAll('input[name=gm]').forEach(
           r =>
