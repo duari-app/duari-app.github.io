@@ -26,14 +26,15 @@ function rowOf(code) {
         ? '相手をさがしています'
         : '相手を待っています';
   const icon = grp ? gIcon(d) : others.length ? av(others[0], d) : `<span class="av" style="--c:#c7c7cc">？</span>`;
+  const due = st.k === 'mine' && turnLeft(d, l); // 番が回ってしまう最後の日だけ、残り時間を添える
   // 名前の下は、だれの番かだけ（2026-12-23 ユーザー決定）。届いたページは右の赤い点で分かる
   const msg =
     i.unread && !['mine', 'theirs'].includes(st.k)
       ? 'ページが届きました'
       : {
-          mine: 'あなたの番',
+          mine: 'あなたの番' + (due && due < 864e5 ? `・あと${roughly(due)}` : ''),
           tomorrow: '今日はもう書きました',
-          theirs: `${nameOf(st.holder, d)} さんの番`,
+          theirs: `${nameOf(st.holder, d)}さんの番`,
           transit: !l
             ? ''
             : st.mine
@@ -205,7 +206,7 @@ async function openShelf() {
   stopSubs();
   app.innerHTML = `${topNav()}
    <div class="hd2"><h1 class="big">ノート</h1><a class="plusb" href="#start" aria-label="ノートをつくる">${IC.add}</a></div>
-   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読み込んでいます…'}</div>` : ''}
+   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読みこんでいます…'}</div>` : ''}
    ${Object.keys(info).length > 5 ? '<input type="text" class="search" id="q" placeholder="名前でさがす" aria-label="名前でさがす">' : ''}
    <div id="list">${ready ? '<p class="empty ld">ノートを集めています…</p>' : ''}</div>`;
   const qi = $('#q');

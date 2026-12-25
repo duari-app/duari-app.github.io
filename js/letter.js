@@ -101,7 +101,7 @@ async function openHome() {
   stopSubs();
   app.innerHTML = `${topNav()}
    <h1 class="big">${TN}</h1>
-   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読み込んでいます…'}</div>` : ''}
+   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読みこんでいます…'}</div>` : ''}
    <div id="pa"></div><div id="hm"></div>`;
   // iPhoneのSafariで使っている人に、通知はホーム画面から、と一度だけ伝える（2026-12-24 点検17）
   if (ready && me && approved && IS_IOS && !STANDALONE && !ls.get('iosHomeTip', 0)) {
@@ -173,14 +173,27 @@ async function openHome() {
   const sealed = x => x.opened && !x.mine && !!x.id && !ltRead(x.id);
   // まだ読んでいない手紙は、封をして送り出すときと同じ封筒で見せる（2026-12-22 ユーザー決定）。go=いま押してひらける
   const envCard = (x, go) =>
-    `<div class="tne${go ? ' go' : ''}" data-id="${esc(x.id || '')}"${go ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''} aria-label="${esc(x.name)}の手紙、${go ? '未開封。押すとひらきます' : 'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="fi" src="img/env-flapin.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""><img class="wx r" src="img/wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author, x.name, x.photo_av)}<div><b>${esc(x.name)}</b>${go ? '' : '<small>まだひらけません</small>'}</div></div></div>`;
+    `<div class="tne${go ? ' go' : ''}" data-id="${esc(x.id || '')}"${go ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''} aria-label="${esc(x.name)}の手紙、${go ? '未開封。押すとひらきます' : 'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="fi" src="img/env-flapin.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""><img class="wx r" src="img/wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author, x.name, x.photo_av)}<div><b>${esc(x.name)}</b></div></div></div>`;
   // ひらいた手紙と自分の手紙は、封筒から出した便せんそのもの。並び（だれ・写真・文）は、押して大きくしたときの紙と同じ（2026-12-23 見本）
   const tcard = x => {
     if (!x.mine && (!x.opened || sealed(x))) return envCard(x, x.opened);
     const ph = x.photo && src(x.photo),
       op = x.opened && !x.mine,
       rx = x.rx || x.cm;
-    return `<div class="tnc ltpaper${ph ? ' wp' : ''}${op || rx ? ' ft' : ''}"${x.id ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''}>${letterIn(x, ph)}${op || rx ? `<div class="lpf">${op ? `<span class="opd">${IC.opened}開封済み</span>` : ''}<span class="tcm">${x.rx ? `♡ ${x.rx}` : ''}${x.rx && x.cm ? '　' : ''}${x.cm ? `💬 ${x.cm}` : ''}</span></div>` : ''}</div>`;
+    return `<div class="tnc ltpaper${ph ? ' wp' : ''}${op || rx ? ' ft' : ''}"${x.id ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''}>${letterIn(x, ph)}${
+      op || rx
+        ? `<div class="lpf">${op ? `<span class="opd">${IC.opened}開封済み</span>` : ''}<span class="tcm">${
+            x.rx
+              ? x.rk
+                ? x.rk
+                    .slice(0, 2)
+                    .map(k => RX[k])
+                    .join('') + (x.rx > 1 ? ' ' + x.rx : '')
+                : `♡ ${x.rx}`
+              : ''
+          }${x.rx && x.cm ? '　' : ''}${x.cm ? `💬 ${x.cm}` : ''}</span></div>`
+        : ''
+    }</div>`;
   };
   const more = {}; // 「ほか○人」を押して、残りも出したか
   let late0 = false; // 封をひらいている最中の描き直しは、動きが終わってから
@@ -203,6 +216,16 @@ async function openHome() {
     const gos = codes.filter(c => info[c].go);
     const cd = () => (zero ? '00:00:00' : cdNow());
     const late = new Date().getHours() >= 20;
+    const fN = tn.filter(x => !x.mine).length;
+    // 20時までは数字の上の一言で、条件（書く）と、ひらく時刻と数をまとめて伝える
+    const cond = fN && `${tw ? '' : '書くと、'}20:00に${fN}通ひらきます`;
+    const sub =
+      late &&
+      (!tw
+        ? '書いて封をすると、すぐに読めます'
+        : tn.some(x => !x.mine && !x.opened)
+          ? AHEAD
+          : fN && '明日の20:00まで、ここにあります');
     // 今日まだ書いていなければ、自分の便せんがいちばん前。押すとそのまま書く画面になる
     const wr = got && !tw,
       ns = wr ? 3 : 4;
@@ -211,18 +234,18 @@ async function openHome() {
       L.length <= n
         ? ''
         : more[k]
-          ? `<div class="tng tnm${L[0].opened ? ' op' : ''}">${L.slice(n).map(tcard).join('')}</div>`
+          ? `<div class="tng tnm${L[0].opened ? ' op' : k === 'y' && !L[0].wrote ? ' mini' : ''}">${L.slice(n).map(tcard).join('')}</div>`
           : `<button class="tnn tnr" data-more="${k}">ほか${L.length - n}人${IC.chev}</button>`;
     $('#hm').innerHTML =
-      `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : '開封まで'}</div>${late && !tw ? '' : `<div class="t" id="cdT">${cd()}</div>`}${late && !bad ? `<div class="d" id="cdD">${late && tw ? (tn.some(sealed) ? '開封の時間です' : tn.some(x => !x.mine && !x.opened) ? AHEAD : '今日の封はひらきました') : '書いて封をすると、すぐに読めます'}</div>` : ''}</div>
+      `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : `<div class="t" id="cdT">${cd()}</div>`}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件あります</a>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件あります</a>` : ''}
-      <div class="sec">Today${tn.length ? `<span style="float:right;font-weight:600">${tn.length}人が書きました</span>` : ''}</div>
+      <div class="sec">Today</div>
       ${tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
-      ${tn.length ? `${rest(tn, ns, 't')}${tn[0].opened || !tw ? `<p class="tnn" id="tnF">${tn[0].opened ? (tn.some(sealed) ? 'ひらけるのは、次の日の20:00まで' : '今日の封は、ぜんぶひらきました') : '友だちの今日は、あなたも書くと読めます'}</p>` : ''}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読みこむ</button>' : '<p class="empty ld">読みこんでいます…</p>'}
+      ${tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読みこむ</button>' : '<p class="empty ld">読みこんでいます…</p>'}
       ${noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちをさそう</a>' : ''}
       ${an.length ? `<div class="sec" id="anS">Tomorrow<span style="float:right;font-weight:600">明日の20:00から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
-      ${ln.length ? `<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened ? ' op' : ''}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}${ln[0].opened ? '' : `<p class="tnn">${ln[0].wrote ? AHEAD : '昨日は書かなかったので、封のままです'}</p>`}` : ''}
+      ${ln.length ? `<div class="sec">Yesterday<span style="float:right;font-weight:600">${ln[0].opened ? '今日の20:00まで' : ln[0].wrote ? AHEAD : '書かなかったので、ひらきません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
       ${gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
     const bind = el => {
       const x = [...tn, ...ln].find(y => y.id === el.dataset.lt);
@@ -421,9 +444,18 @@ async function openHome() {
         }
       })
     );
+  // 付いた絵文字を、多い順に。読めなければ「♡ 数」のまま
+  const kinds = async L => {
+    const p_ids = L.filter(x => x.rx && (x.mine || x.opened)).map(x => x.id);
+    if (!p_ids.length) return;
+    const by = Object.fromEntries(
+      ((await rpc('daily_rx', { p_ids }).catch(() => null)) || []).map(r => [r.post_id, r.kinds])
+    );
+    L.forEach(x => (x.rk = by[x.id]));
+  };
   const tonight = async () => {
     const L = order((await rpc('tonight', { p_tz: myTz || null })) || []);
-    await sign(L.flatMap(x => [x.photo, x.photo_av]));
+    await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av]))]);
     return L;
   };
   const ahead = async () => {
@@ -547,7 +579,7 @@ async function openHome() {
     const [L, A] = await Promise.all([tonight().catch(() => null), ahead().catch(() => an)]);
     if (!L || !here() || show || busy() || homeKey() !== hk) return;
     homeAt = Date.now();
-    const sig = A => JSON.stringify(A.map(x => [x.id, x.opened, x.rx, x.cm, x.name, x.photo_av]));
+    const sig = A => JSON.stringify(A.map(x => [x.id, x.opened, x.rx, x.rk, x.cm, x.name, x.photo_av]));
     if (sig(L) === sig(tn)) {
       if (sig(A) !== sig(an)) aheadIn(A);
       return;
@@ -595,13 +627,16 @@ async function openHome() {
       }
       if (!fresh.has(k) || !e.matches('.tne')) continue;
       const go = e.matches('.go'),
-        sm = e.querySelector('.cap small'),
+        sm = go ? null : document.createElement('small'),
         lt = go ? null : LFX.lit(e);
-      if (sm) sm.textContent = 'いま届きました';
+      if (sm) {
+        sm.textContent = 'いま届きました';
+        e.querySelector('.cap > div').append(sm);
+      }
       LFX.slideIn(e, { rot: -8, x: -20, delay: 120 + 210 * i++ }).then(async () => {
         lt?.land();
         await wait(1450);
-        if (sm?.isConnected) LFX.swap(sm, 'まだひらけません');
+        if (sm?.isConnected) shrinkOut(sm);
         lt?.off();
       });
     }
@@ -665,7 +700,7 @@ async function openHome() {
         .then(async r => {
           ln = r || [];
           ok1 = true;
-          await sign(ln.flatMap(x => [x.photo, x.photo_av]));
+          await Promise.all([kinds(ln), sign(ln.flatMap(x => [x.photo, x.photo_av]))]);
         })
         .catch(() => {})
     ]);

@@ -339,7 +339,7 @@ function openAccount() {
       has = !!(p.photo && src(p.photo));
     app.innerHTML = `<div class="nav"><a class="nbtn l" href="#settings" aria-label="もどる">${IC.back}</a><span class="t">アカウント</span><span class="nbtn"></span></div>
     <div class="prof"><button class="wrap" id="pick" aria-label="${has ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">${av(me, null, 'xl')}<span class="cam">${IC.cam}</span></button>
-     ${ed('aNm', 'ペンネーム', esc(p.name || ''), 'n')}${ed('aId', 'ユーザーID', ids[me] ? '@' + esc(ids[me]) : '@', 'i')}${ed('aBio', 'ひとこと紹介', bios[me] ? esc(bios[me]) : me in bios ? 'ひとこと' : '', '')}</div>
+     ${ed('aNm', 'ペンネーム', esc(p.name || ''), 'n')}${ed('aId', 'ユーザーID', ids[me] ? '@' + esc(ids[me]) : me in ids ? 'IDを決める' : '', 'i')}${ed('aBio', 'ひとこと紹介', bios[me] ? esc(bios[me]) : me in bios ? '紹介を書く' : '', '')}</div>
     <div class="grp">${sRow(SD.key, 'パスワードを変える', { id: 'bPw', bare: 1 })}${sRow(SD.out, 'ログアウト', { id: 'bOut', bare: 1 })}</div>
     <p class="aml">${SI(SD.mail, 18)}<span>${esc(mail)}</span></p>${isOwner ? '' : `<button class="adl" id="bAdm">${noAdminYet ? '管理人になる' : '管理人の招待を受けた人'}</button><button class="adl" id="bDel" style="color:#c0392b">アカウントを消す</button>`}`;
     const pick = () =>

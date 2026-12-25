@@ -720,7 +720,7 @@ function drawDiary() {
   const head = {
     mine: 'あなたの番',
     tomorrow: '今日はもう書きました',
-    theirs: `${nameOf(st.holder, d)} さんの番`,
+    theirs: `${nameOf(st.holder, d)}さんの番`,
     transit: st.mine ? '配達中' : 'ノートが向かっています',
     wait: d.mode === 'random' ? 'つながる相手をさがしています' : grp ? '仲間を待っています' : '相手を待っています',
     full: `${monthOf(d, pages)}月のノートを書き終えました`,
@@ -738,12 +738,9 @@ function drawDiary() {
     dock = d.next
       ? `<a class="btn" href="#d-${esc(d.next)}">次の月のノートをひらく</a>`
       : `<button class="btn" id="dk" data-a="next">次の月のノートへ</button>`;
-  // いつまでに書けば番が回らないか（holderOf と同じ数え方）
-  if (st.k === 'mine' && !cu && fu < 0 && last && !d.test && d.skipDays > 0 && ms.length > 1) {
-    const e = dnum(bymd(d)) - dnum(last.date),
-      n = e < 1 ? d.skipDays : d.skipDays - 1 - ((e - 1) % d.skipDays);
-    dock += `<p class="dn">${n ? (n === 1 ? '明日中' : n + '日後まで') : '今日中'}に書かないと、${grp ? '次の人' : '相手'}の番</p>`;
-  }
+  // いつまでに書けば番が回らないか
+  const due = st.k === 'mine' && !cu && fu < 0 && turnLeft(d, last);
+  if (due) dock += `<p class="dn">書かないと、あと${roughly(due)}で${grp ? '次の人' : '相手'}の番</p>`;
   if (fuE) cur.autoNext = true; // 読んでいないページがあれば、先に読めるように次の月へ進まない（2026-12-24 総点検106）
   if (st.k === 'full' && !cur.admin && !d.next && !cur.autoNext && !(TEST && TOFF && !d.test)) {
     cur.autoNext = true;
@@ -762,7 +759,7 @@ function drawDiary() {
   // だれも書かなかった日は、白い紙
   const blank = cs && !cs.es.length ? '<div class="ent"></div>' : '';
   const page = cs
-    ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d, dateOfDay(cs.g)))).join('')}</article>`
+    ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))}さんから届いています</b></div>` : entryHtml(e, d, dateOfDay(cs.g)))).join('')}</article>`
     : '';
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="もどる">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
     [
@@ -934,7 +931,7 @@ function moreMenu(st, cp) {
   const help = [];
   if (cp && cp.author !== me) help.push({ label: '通報', go: () => report(cp.n) });
   if (d.mode === 'random' && pid && !d.closed)
-    help.push({ label: `${nameOf(pid, d)} さんをブロック`, red: true, go: () => blockPartner(pid) });
+    help.push({ label: `${nameOf(pid, d)}さんをブロック`, red: true, go: () => blockPartner(pid) });
   if (!d.closed && st.k !== 'full' && (d.members || []).length > 1)
     help.push({ label: grp ? 'このノートからぬける' : 'この交換日記を終わりにする', red: true, go: endDiary });
   if (!d.closed && (d.members || []).length < 2) help.push({ label: 'このノートを消す', red: true, go: endDiary });
@@ -981,7 +978,7 @@ async function endDiary() {
 async function blockPartner(pid) {
   const { d } = cur;
   if (
-    !(await ask(`<b>${esc(nameOf(pid, d))} さんをブロックしますか？</b>この人とは二度とつながりません。`, 'ブロック', {
+    !(await ask(`<b>${esc(nameOf(pid, d))}さんをブロックしますか？</b>この人とは二度とつながりません。`, 'ブロック', {
       red: true
     }))
   )

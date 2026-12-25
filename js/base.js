@@ -159,6 +159,7 @@ const left = ms => {
     m = Math.ceil((ms % 36e5) / 6e4);
   return h ? `${h}時間${m}分` : `${m}分`;
 };
+const roughly = ms => (ms < 36e5 ? `${Math.ceil(ms / 6e4)}分` : `${Math.floor(ms / 36e5)}時間`);
 const when = t => {
   if (!t) return '';
   const d = new Date(t),
