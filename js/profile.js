@@ -424,7 +424,8 @@ async function openFollows() {
 // リンクを送る。共有の画面は押した直後でないと開けないので、先に読んでおく
 let myLink = '';
 const loadLink = async n => (myLink = APP_URL + '#f-' + (await rpc('my_friend_link', { p_new: !!n })));
-function bindInvite(b) {
+// done：送り終えたあとにすること
+function bindInvite(b, done) {
   if (!b) return;
   loadLink().catch(() => {});
   b.onclick = () =>
@@ -434,6 +435,7 @@ function bindInvite(b) {
       if (navigator.share) {
         try {
           await navigator.share({ text: t });
+          done?.();
           return;
         } catch (e) {
           if (e?.name === 'AbortError') return;
@@ -442,6 +444,7 @@ function bindInvite(b) {
       try {
         await navigator.clipboard.writeText(t);
         tell('コピーしました。LINEなどに貼れます', { el: b });
+        if (done) setTimeout(done, 1800);
       } catch (e) {
         explain(esc(t).replace(/\n/g, '<br>'));
       }

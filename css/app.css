@@ -4462,12 +4462,6 @@ html.spfly #gate h1 {
 #gate input::placeholder {
   color: rgba(255, 255, 255, 0.45);
 }
-#gate .gh {
-  margin: -2px 0 4px;
-  font-size: 12px;
-  opacity: 0.6;
-  text-align: left;
-}
 #gate .btn {
   margin-top: 4px;
 }
@@ -4575,14 +4569,6 @@ html.spfly #gate h1 {
   color: #111;
   background: #fff;
 }
-#gate .glk {
-  display: flex;
-  flex-wrap: wrap; /* せまい画面では、文の途中で折らずに2段にする */
-  justify-content: space-around;
-}
-#gate .glk .linkbtn {
-  white-space: nowrap;
-}
 #gate .gsw {
   align-self: center;
   min-height: 44px;
@@ -4592,11 +4578,117 @@ html.spfly #gate h1 {
   font-size: 14px;
   font-weight: 500;
 }
-#gate .gn {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
-  opacity: 0.7;
+/* 年と同意 → メール → 数字。1画面に1つずつ */
+#gate[data-s] {
+  align-items: flex-start;
+}
+#gate[data-s] .gw {
+  margin-top: 9vh;
+}
+#gate[data-s] h1 {
+  margin-bottom: 14px;
+  font-size: 26px;
+  outline: none;
+}
+#gate .gl {
+  overflow-wrap: anywhere;
+}
+#gate[data-s] .gl {
+  margin-top: -10px;
+}
+#gate #otp {
+  text-align: center;
+  font-size: 24px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+#gate .gbk {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 6px);
+  left: 6px;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: none;
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+/* ホーム画面への置き方 */
+#gate .gadd {
+  list-style: none;
+  margin: 14px 0 8px;
+  padding: 0;
+  text-align: left;
+}
+#gate .gadd li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 4px;
+  font-size: 17px;
+}
+#gate .gadd span {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+}
+#gate .gadd img {
+  border-radius: 9px;
+}
+/* 輪を押し終えたら、うしろの登録の画面へつながる（js/app.js の toGate） */
+#wel.fly {
+  background: none;
+  pointer-events: none;
+}
+#wel .wbg {
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(120% 80% at 50% 46%, #2a0e13, #080808 70%);
+}
+/* 友だちをさそう（はじめての使い方のあと） */
+#inv {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 24px);
+  background: var(--bg);
+  text-align: center;
+  transition: opacity 0.35s;
+}
+#inv.bye {
+  opacity: 0;
+  pointer-events: none;
+}
+#inv .ivm {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+#inv .tne {
+  width: 240px;
+}
+#inv h1 {
+  margin: 40px 0 0;
+  font-size: 28px;
+  line-height: 1.5;
+}
+#inv .btn {
+  width: 100%;
+  max-width: 360px;
+}
+#inv .linkbtn {
+  min-height: 48px;
+  margin-top: 6px;
 }
 
 /* ノート（2026-12-25 ユーザー決定「大きな日付だけ」）：手紙の便せんと同じ紙のうしろから、「開封まで」と同じ太い数字で日付がのぞく。まずスタイリッシュに、でも手紙と世界観を離さない。
