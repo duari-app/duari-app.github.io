@@ -466,7 +466,10 @@ function pickEmoji(done) {
     cells = L => L.map(e => `<button>${esc(e)}</button>`).join(''),
     draw = () => {
       ek.textContent = toned('✋', skin);
-      if (!G) return;
+      if (!G) {
+        box.innerHTML = '<p class="empty ld">読み込んでいます…</p>';
+        return;
+      }
       const q = yomi(inp.value.trim());
       if (q) {
         const L = G.flat().filter(x => x.w.includes(q) || x.e === inp.value.trim());
@@ -694,7 +697,9 @@ const markShut = async (L, k = 'id') => {
   return L;
 };
 function nameOf(id, d) {
-  return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : '誰か');
+  // ノートから抜けた人は、名前の記録がないことがある
+  const out = d?.members?.length && !d.members.includes(id);
+  return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : out ? '前のメンバー' : '誰か');
 }
 // グループの名前。付けていなければ、メンバーの名前を並べる
 const gName = d =>
