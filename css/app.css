@@ -7114,3 +7114,81 @@ main:has(#list .dmk2) .plusb {
   object-fit: cover;
   border-radius: 4px;
 }
+
+/* 追伸：便せんのつづきに、ワイン色の時刻で書き足す */
+.bt.ps time,
+.psl {
+  color: var(--wine);
+}
+.psl {
+  font-weight: 800;
+  font-size: 0.82em;
+  margin-right: 0.7em;
+}
+#lt .bt.now textarea {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 30px;
+  min-height: 0;
+  line-height: var(--rw);
+  font-size: var(--fs, 16px);
+  color: inherit;
+  opacity: 0.55;
+  overflow: hidden;
+  resize: none;
+  outline: 0;
+  display: block;
+}
+#lt .bt.now textarea::placeholder {
+  color: var(--wine);
+  opacity: 1;
+  font-weight: 700;
+}
+#lt .bt.now .psl {
+  position: absolute;
+  left: 44px;
+  top: 0;
+  margin: 0;
+  line-height: var(--rw);
+  font-size: calc(var(--fs, 16px) * 0.82);
+  opacity: 0.55;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+#lt.psw .bt.now .psl {
+  opacity: 1;
+}
+#lt .bt.p1 textarea {
+  text-indent: 2.214em;
+}
+#lt .ltf #psS {
+  display: none;
+  flex: 1;
+}
+#lt.psw .ltf > :not(#psS) {
+  display: none;
+}
+#lt.psw .ltf #psS {
+  display: block;
+}
+.tnc .lpf .pw {
+  color: var(--wine);
+}
+.tnc .lpf .pw svg {
+  position: static;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+}
+.tnc .lpf .pn {
+  font-weight: 600;
+}
+.tnc .lpf .pn.new {
+  color: var(--wine);
+  font-weight: 800;
+}
