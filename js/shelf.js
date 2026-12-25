@@ -303,7 +303,12 @@ async function openNews() {
   app.querySelectorAll('[data-nd]').forEach(
     b =>
       (b.onclick = async () => {
-        if (!(await ask('<b>このお知らせを消しますか？</b>', '消す', { red: true }))) return;
+        if (
+          !(await ask('<b>このお知らせを消しますか？</b>全員の画面から消えて、もとにはもどせません。', '消す', {
+            red: true
+          }))
+        )
+          return;
         guard(async () => {
           await rpc('admin_delete_announcement', { p_id: b.dataset.nd });
           openNews();
