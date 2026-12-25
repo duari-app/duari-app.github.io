@@ -615,7 +615,7 @@ async function openLandmark(id) {
        !open
          ? `<div class="card" style="align-items:center;text-align:center"><h3>${l.radius_m}m以内でひらけます</h3>${here ? `<p>いまは 約${distTxt(distM(here, { lat: l.lat, lng: l.lng }))}</p>` : ''}<button class="btn" id="lmIn">いまの場所でひらく</button></div>${mine.length ? `<div class="sec">あなたが書いた場所の日記</div><div class="grp">${mine.map(n => `<div class="ai"><div class="h"><b>${esc(n.author_name)}</b><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="この日記のそのほかの操作">${IC.more}</button></div><span>${esc(n.body)}</span></div>`).join('')}</div>` : ''}`
          : `
-     ${until <= Date.now() ? `<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所でひらく</button></div>` : mine.some(n => n.day === ymd()) ? '' : `<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="ここに来た人みんなに見える、ひとこと" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>本名や連絡先は書かないでください。</p></div>`}
+     ${until <= Date.now() ? `<div class="card"><p>管理人なので読めます。書くにはここに来てください。</p><button class="btn sub" id="lmIn">いまの場所でひらく</button></div>` : mine.some(n => n.day === ymd()) ? '' : `<div class="card"><textarea class="ta" id="lmT" maxlength="200" placeholder="ここに来た人みんなに見える、ひとこと" aria-label="日記" style="min-height:96px"></textarea><button class="btn" id="lmW">ここに置く</button><p>1日1回。本名や連絡先は書かない。<span id="lmN">0 / 200</span></p></div>`}
      ${ns.length || until > Date.now() ? `<div class="sec">${ns.length ? ns.length + '件' : '日記'}${until > Date.now() ? `<span style="float:right;font-weight:600">${hm(until)}まで</span>` : ''}</div>` : ''}
      ${ns.length ? `<div class="grp">${ns.map(n => `<div class="ai"><div class="h">${n.author !== me && approved && !n.hidden ? `<button class="exn" data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}">${esc(n.author_name)}${admB(n.author)}</button>` : `<b>${esc(n.author_name)}${admB(n.author)}${n.author === me ? '（あなた）' : ''}</b>`}<span style="color:var(--sub)">${isOwner ? dt(Date.parse(n.at)) : n.author === me ? dday(Date.parse(n.at)) : dago(Date.parse(n.at))}${n.hidden ? '・非表示' : ''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記のそのほかの操作">${IC.more}</button></div><span style="white-space:pre-wrap">${esc(n.body)}</span>${rxHtml('l', n.id, n.reacts, n.author !== me && !n.hidden && until > Date.now(), uid => (uid === me ? 'あなた' : 'だれか'))}</div>`).join('')}</div>` : '<p class="empty">まだ日記はありません。</p>'}`
      }`;
@@ -624,8 +624,13 @@ async function openLandmark(id) {
     {
       const t = $('#lmT');
       if (t) {
+        const n = () => ($('#lmN').textContent = `${t.value.length} / 200`);
         t.value = ls.get(lk, '');
-        t.oninput = () => ls.set(lk, t.value);
+        n();
+        t.oninput = () => {
+          ls.set(lk, t.value);
+          n();
+        };
         t.after(care(t));
       }
     }
@@ -677,7 +682,7 @@ async function openLandmark(id) {
           );
           ls.set(lk, '');
           if (gone()) return;
-          hush('日記を書きました');
+          hush('日記を置きました');
           await load();
         }, e.currentTarget));
     const reportNote = nid => askWhy('この日記', w => rpc('report_landmark_note', { p_note: nid, p_reason: w }));

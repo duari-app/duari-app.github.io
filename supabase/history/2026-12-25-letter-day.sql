@@ -16,6 +16,8 @@ begin
   -- 読めるのは、ひらいてから次の日の20時まで（時差でおそく届いた手紙は、届いてから24時間）。そのあとは書いた人だけのもの（2026-12-24 ユーザー決定）
   return _opened(p_viewer, x.day) and (not _opened(p_viewer, x.day + 1) or _now() < x.at + interval '24 hours');
 end $$;
+-- 中だけで使う関数。外からは呼べない
+revoke execute on function public._can_view_post(uuid, uuid) from public, anon, authenticated;
 
 create or replace function public.last_night(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, cm int)
 language plpgsql stable security definer set search_path = public as $$
@@ -42,16 +44,22 @@ begin
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.day desc, x.at desc;
 end $$;
+-- ログインした人だけが、自分の分を読む（auth.uid() で絞る）
+revoke execute on function public.last_night(text) from public, anon;
+grant execute on function public.last_night(text) to authenticated;
 
 -- おそく届いた手紙の知らせも、同じ期限に合わせる
 do $do$
 declare d text := pg_get_functiondef('public._push_collect()'::regprocedure); a text := 'now() < (u.day + 1 + time ''20:00'') at time zone coalesce(nullif(v.tz, ''''), ''Asia/Tokyo'')';
+  n text := 'now() < greatest((u.day + 1 + time ''20:00'') at time zone coalesce(nullif(v.tz, ''''), ''Asia/Tokyo''), u.at + interval ''24 hours'')';
 begin
+  if position(n in d) > 0 then return; end if;
   if position(a in d) = 0 then raise exception '合わない所があります'; end if;
-  execute replace(d, a, 'now() < greatest((u.day + 1 + time ''20:00'') at time zone coalesce(nullif(v.tz, ''''), ''Asia/Tokyo''), u.at + interval ''24 hours'')');
+  execute replace(d, a, n);
 end $do$;
+revoke execute on function public._push_collect() from public, anon, authenticated;
 
--- 友だちの過去の手紙をまとめて返していた関数をなくす
+-- 友だちの過去の手紙をまとめて返していた関数をなくす。呼んでいた画面は、もう公開ずみの版で外してある。ほかの関数からも呼んでいない
 drop function if exists public.friend_letters(uuid);
 
 -- 手紙に付いた絵文字の種類（多い順）。見てよい手紙の分だけ返す
@@ -66,6 +74,16 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.daily_rx(uuid[]) from public, anon;
 grant execute on function public.daily_rx(uuid[]) to authenticated;
+-- ===== 友だちが誰も書いていない日の、20時の通知の文を直す =====
+do $do$
+declare d text := pg_get_functiondef('public._push_collect()'::regprocedure); a text := 'else ''開封の時間です。デイリーレターがひらきました'' end';
+  n text := 'else ''開封の時間です。あなたの手紙がひらきました'' end';
+begin
+  if position(n in d) > 0 then return; end if;
+  if position(a in d) = 0 then raise exception '合わない所があります'; end if;
+  execute replace(d, a, n);
+end $do$;
+
 notify pgrst, 'reload schema';
 commit;
 select '入りました' as "結果";

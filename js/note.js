@@ -675,13 +675,7 @@ function drawDiary() {
   const grp = d.mode === 'group';
   const others = ms.filter(v => v !== me);
   const pid = others[0];
-  const title = grp
-    ? d.gname || 'グループ'
-    : pid
-      ? nameOf(pid, d)
-      : d.mode === 'random'
-        ? '知らない誰か'
-        : '新しいノート';
+  const title = grp ? gName(d) : pid ? nameOf(pid, d) : d.mode === 'random' ? '知らない誰か' : '新しいノート';
   const st = cur.admin ? { k: 'admin' } : state(d, pages);
   const opened = ls.get('opened-' + code, {});
   const now = Date.now();
@@ -996,11 +990,11 @@ async function groupSettings() {
   const has = !!gPh[d.id];
   sheet([
     {
-      label: `名前を変える（いま ${d.gname || 'グループ'}）`,
+      label: `名前を変える（いま ${gName(d)}）`,
       go: async () => {
         await wait(250);
         const ok = await ask('<b>グループの名前</b>', '保存', {
-          opts: `<input type="text" id="gsn" maxlength="16" value="${esc(d.gname || '')}" placeholder="グループの名前" aria-label="グループの名前">`
+          opts: `<input type="text" id="gsn" maxlength="16" value="${esc(d.gname === 'グループ' ? '' : d.gname || '')}" placeholder="グループの名前" aria-label="グループの名前">`
         });
         if (!ok) return;
         const name = ($('#gsn')?.value || '').trim() || 'グループ';

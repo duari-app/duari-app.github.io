@@ -298,7 +298,7 @@ function ask(html, yes = 'はい', o = {}) {
     $('#dlgSay').hidden = !o.check;
     $('#dlgSay').textContent = o.say || '';
     $('#dlg').classList.add('on');
-    $('#dlgYes').focus();
+    $(o.red ? '#dlgNo' : '#dlgYes').focus(); // もとにもどせない操作は、Enter を押しても消えないように
     layer(
       $('#dlg'),
       () => done(o.single ? true : false),
@@ -548,6 +548,14 @@ const admB = id =>
 function nameOf(id, d) {
   return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : 'だれか');
 }
+// グループの名前。付けていなければ、メンバーの名前を並べる
+const gName = d =>
+  d.gname && d.gname !== 'グループ'
+    ? d.gname
+    : (d.members || [])
+        .filter(id => id !== me)
+        .map(id => nameOf(id, d))
+        .join('、') || 'グループ';
 function av(id, d, size = '') {
   const n = nameOf(id, d);
   const p = prof[id]?.photo;
@@ -556,7 +564,7 @@ function av(id, d, size = '') {
   return `<span class="av ${size}" style="--c:${COLORS[hue(id) % COLORS.length]}" aria-label="${esc(n)}">${esc(ch1(n))}</span>`;
 }
 function gIcon(d, size = '') {
-  const n = d.gname || 'グループ';
+  const n = gName(d);
   const c = /^#[0-9a-fA-F]{6}$/.test(d.gcolor || '') ? d.gcolor : GCOLORS[0];
   const u = d.id && gPh[d.id];
   if (d.id) setTimeout(() => loadGPhoto(d), 0);
@@ -614,7 +622,7 @@ async function loadGPhoto(d, force) {
         x.innerHTML = `<img src="${esc(u)}" alt="">`;
         x.classList.add('ph');
       } else {
-        x.textContent = ch1(d.gname || 'グループ');
+        x.textContent = ch1(gName(d));
         x.classList.remove('ph');
       }
     });
