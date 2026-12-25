@@ -7350,3 +7350,49 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   color: var(--wine);
   font-weight: 800;
 }
+
+/* 手紙ごとに「友だち／公開」 */
+.sec.opw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ops {
+  display: flex;
+  margin: -10px -12px -10px 0;
+}
+.ops button {
+  border: 0;
+  background: none;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sub);
+}
+.ops [aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.dlg .opm {
+  margin: 10px 2px 0;
+  min-height: 40px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+#lt.opn :is(.ltx, .lts, .ltc, .ltf, .ltb > .empty) {
+  display: none;
+}
+.dlg .seg {
+  padding: 3px;
+}
+.dlg .seg label {
+  display: block;
+  padding: 9px 4px;
+  text-align: center;
+}
+.dlg .seg label:has(input:checked) {
+  background: var(--ink);
+  color: var(--bg);
+}
