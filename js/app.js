@@ -206,7 +206,7 @@ function showRing() {
     seal.classList.add('pop');
     setTimeout(
       () => {
-        el.querySelector('.w2').textContent = '使い方を説明するね！';
+        el.querySelector('.w2').textContent = '使い方を説明します';
         el.classList.add('say');
       },
       RM ? 0 : 640

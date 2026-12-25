@@ -4577,7 +4577,11 @@ html.spfly #gate h1 {
 }
 #gate .glk {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap; /* せまい画面では、文の途中で折らずに2段にする */
+  justify-content: space-around;
+}
+#gate .glk .linkbtn {
+  white-space: nowrap;
 }
 #gate .gsw {
   align-self: center;

@@ -254,10 +254,10 @@ async function loadNews() {
       sb
         .from('announcements')
         .select('*')
-        .gte('at', new Date(Date.now() - 7 * 864e5).toISOString())
+        .gte('at', new Date(Date.now() - 14 * 864e5).toISOString())
         .order('at', { ascending: false })
         .limit(100)
-    ); /* 1週間より前のお知らせは、今の画面と言葉がちがうので出さない（2026-12-24 点検46） */
+    ); /* 出すのは2週間分。規約の変更は、始まる日まで見えるように（2026-12-25） */
   } catch (e) {
     newsBad = true;
     console.warn(e);
@@ -426,7 +426,7 @@ function openStranger() {
   view = 'stranger';
   stopSubs();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#start" aria-label="もどる">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
-   <div class="card"><p>日記は、8時間後に届きます。18歳から。</p></div>
+   <div class="card"><p>日記は、8時間後に届きます。18歳から使えます。</p></div>
    <div class="card"><h3>ひとこと紹介</h3><p>ペンネーム・国旗と時刻も、相手に見えます。</p>${bioField('bioS', bios[me] || '', false)}</div>
    <div class="warn">本名・連絡先・住所は書かないでください。</div>
    <button class="btn" id="bRand">誰かとつながる</button>`;
