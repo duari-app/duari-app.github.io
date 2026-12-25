@@ -6850,6 +6850,80 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
     height: 300px;
     aspect-ratio: auto;
   }
+  /* 手紙を書く画面は、紙を左に広げて、ボタンを右に並べる。うしろの写真は、紙の右からのぞかせる（2026-12-26） */
+  .tdw {
+    display: grid;
+    grid-template: auto minmax(200px, 1fr) / minmax(0, 1fr) 168px;
+    column-gap: 60px;
+    width: 100%;
+    min-height: calc(100dvh - 20px);
+  }
+  .tdw > .nav {
+    grid-column: 1/-1;
+  }
+  .tdm {
+    display: block;
+    justify-self: stretch;
+    padding: 4px 0 8px;
+  }
+  .tdw .tdq {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+  .tdw #tdCard {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .tdf {
+    align-self: center;
+  }
+  .tdbs {
+    flex-direction: column;
+  }
+  .tdbs .btn {
+    flex: none;
+    width: 100%;
+  }
+  .tdq > .tk .duo {
+    top: calc(10px + 84px * var(--i, 0));
+    right: -40px;
+  }
+  .tdq > .tk .duo.slot {
+    height: 80px;
+  }
+  .tdq > .tk .duo.slot svg {
+    margin: 0 7px 0 auto;
+  }
+  /* 封をするときの一言とボタンも、紙に重ねず右に出す */
+  .fx3.inpl .lhint,
+  .fx3.inpl .lsk {
+    left: auto !important;
+    right: max(16px, calc(50% - 284px));
+    width: 168px;
+    box-sizing: border-box;
+    transform: none !important;
+    text-align: center;
+  }
+  .fx3.inpl .lhint {
+    bottom: 50%;
+  }
+  .fx3.inpl .lsk {
+    bottom: calc(50% - 66px) !important;
+  }
+  .fx.fxbook .rdi {
+    top: auto !important;
+    bottom: 28px;
+    left: auto;
+    right: max(24px, env(safe-area-inset-right));
+  }
+  .fx.fxbook .bkx {
+    right: max(14px, env(safe-area-inset-right));
+  }
+  .fx.fxbook .bkm {
+    right: auto;
+    left: max(14px, env(safe-area-inset-left));
+  }
 }
 @media (max-width: 374px) {
   /* 日付と、うしろの写真が重ならないように */
