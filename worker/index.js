@@ -1,4 +1,4 @@
-// 写真の保存と受け取り（2026-12-24）。/p/ で始まるアドレスだけがここを通り、ほかの画面のファイルはそのまま配られる
+// 写真の保存と受け取り（2026-12-24）と、場所の検索。/p/ で始まるアドレスと /geo だけがここを通り、ほかの画面のファイルはそのまま配られる
 // だれが見てよいか・置いてよいかは Supabase（photo_links・photo_put）が決めて、期限つきの印を出す。ここは印が本物かだけを確かめる
 // 写真は D1 の PH1, PH2 … に入れる。ファイル名の .c1.jpg の数字が、どの箱かを表す
 const NAME = /^(avatars|pages|daily)\/[0-9a-f-]{36}\/(?:[0-9a-f-]{36}\/)?[a-z0-9-]{1,60}\.c(\d{1,2})\.(jpg|png)$/;
@@ -41,14 +41,52 @@ const APP = 'capacitor://localhost';
 
 export default {
   async fetch(req, env) {
-    if (req.headers.get('origin') !== APP) return photo(req, env);
+    const go = new URL(req.url).pathname === '/geo' ? geo : photo;
+    if (req.headers.get('origin') !== APP) return go(req, env);
     const cors = { 'access-control-allow-origin': APP, 'access-control-allow-methods': 'GET, PUT', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    const r = await photo(req, env), h = new Headers(r.headers);
+    const r = await go(req, env), h = new Headers(r.headers);
     for (const k in cors) h.set(k, cors[k]);
     return new Response(r.body, { status: r.status, headers: h });
   }
 };
+
+// 場所の検索（2026-12-25）。OpenStreetMap の検索は、使う人みんなの合計で1秒に1回までの決まりなので、ここで順番をとる。
+// 同じ言葉の答えは90日とっておく。だれがさがしたかは残さない。q が空の行は、最後に聞いた時刻
+const GEO_KEEP = 90 * 864e5, GEO_MAX = 3000;
+async function geo(req, env) {
+  if (req.method !== 'GET') return none(405);
+  if (req.headers.get('sec-fetch-site') === 'cross-site' && req.headers.get('origin') !== APP) return none(403);
+  const q = (new URL(req.url).searchParams.get('q') || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!q || q.length > 40) return none(400);
+  const db = env.PH1, say = body => new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'private, max-age=86400' } });
+  try {
+    await db.prepare('create table if not exists geo(q text primary key, at integer not null, body text not null) without rowid').run();
+    const old = await db.prepare('select body from geo where q=? and at>?').bind(q, Date.now() - GEO_KEEP).first();
+    if (old) return say(old.body);
+    for (let n = 0; ; n++) {
+      const t = Date.now();
+      const r = await db.prepare("insert into geo(q,at,body) values('',?1,'') on conflict(q) do update set at=?1 where at<=?1-1100").bind(t).run();
+      if (r.meta.changes) break;
+      if (n === 4) return none(429);
+      await new Promise(ok => setTimeout(ok, 1100));
+    }
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&accept-language=ja&q=' + encodeURIComponent(q), {
+      headers: { 'user-agent': 'Duari/1.0 (+https://app.duari.workers.dev/)', referer: 'https://app.duari.workers.dev/' }
+    });
+    if (!r.ok) { console.error('geo ' + r.status); return none(502); }
+    const body = JSON.stringify((await r.json()).map(({ lat, lon, name, display_name, type, category, osm_type, osm_id, importance }) =>
+      ({ lat, lon, name, display_name, type, category, osm_type, osm_id, importance })));
+    await db.batch([
+      db.prepare('insert into geo(q,at,body) values(?,?,?) on conflict(q) do update set at=excluded.at, body=excluded.body').bind(q, Date.now(), body),
+      db.prepare("delete from geo where q<>'' and (at<? or q in (select q from geo where q<>'' order by at desc limit -1 offset ?))").bind(Date.now() - GEO_KEEP, GEO_MAX)
+    ]);
+    return say(body);
+  } catch (err) {
+    console.error(String(err));
+    return none(503);
+  }
+}
 
 async function photo(req, env) {
   const u = new URL(req.url), path = u.pathname.slice(3), q = u.searchParams;
