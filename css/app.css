@@ -4974,12 +4974,16 @@ main > :is(.nav, .warn):has(+ .nb) {
 .nb > .tk {
   position: absolute;
   z-index: -1;
-  inset: 0 0 auto;
-  height: 0;
+  /* 高さを0にすると、iPhoneで動いているあいだ中身が描かれない */
+  inset: -64px 0 auto;
+  height: 104px;
   flex: none;
   border-radius: 0;
   box-shadow: none;
   will-change: transform;
+}
+.nb > .tk .duo {
+  top: 10px;
 }
 .tk .duo {
   --w: 104px;
@@ -5241,7 +5245,7 @@ main.fit > .nb {
   isolation: isolate;
 }
 .pgt > .ov > .bk,
-.pgt > * i {
+.pgt :is(.un, .fr) > i {
   position: absolute;
   inset: 0;
   border-radius: 4px;
@@ -5251,10 +5255,10 @@ main.fit > .nb {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   transform-origin: 0 50%;
-  transform: rotateY(180deg) translateX(-100%);
+  transform: rotateY(180deg) translate3d(-100%, 0, 1px);
   background: linear-gradient(270deg, #0003, #0000 40%) #e9dfcc;
 }
-.pgt > * i {
+.pgt :is(.un, .fr) > i {
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(90deg, #000d, #0004);
@@ -6545,6 +6549,42 @@ main:has(#list .dmk2) .plusb {
 .pgt > .ov > .fr {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
+}
+/* 紙のうしろの日付と写真（.bh）。めくるあいだは、下の画面の物を隠してこちらを見せる。
+   めくれる紙の中は、表の紙→写真→台紙→裏の紙 の順に、ごくわずかに奥へずらして重ねる */
+body:has(> .pgt) #app .nb > :is(.dn, .tk) {
+  visibility: hidden;
+}
+.pgt .bh {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 0;
+  box-shadow: none;
+  will-change: transform, opacity;
+}
+.pgt .bh > * {
+  will-change: auto;
+}
+.pgt > .ov > .pic {
+  transform: translateZ(-0.4px);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.pgt > .ov > .rev {
+  transform: translateZ(-0.6px);
+  -webkit-backface-visibility: visible;
+  backface-visibility: visible;
+}
+/* 紙の上のふちの影 */
+.pgt > .ed,
+.pgt > .ov > .fr {
+  border-radius: 4px;
+  box-shadow: 0 -3px 9px #0009;
+}
+.pgt > .ed {
+  position: absolute;
+  inset: 0;
+  will-change: opacity;
 }
 /* 写真を丸に合わせる画面（2026-12-24）：丸の外は暗くするだけ。線は付けない */
 #crp {
