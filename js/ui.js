@@ -952,7 +952,7 @@ function tzPicker() {
     seen.add(tz);
     top.push({ tz, cc: cc || TZL.find(x => x[2] === tz)?.[1] || TZC[tz] || '', name: tzName(tz), who });
   };
-  (d.members || []).forEach(id => add(prof[id]?.tz, prof[id]?.cc, id === me ? 'あなた' : nameOf(id, d) + ' さん'));
+  (d.members || []).forEach(id => add(prof[id]?.tz, prof[id]?.cc, id === me ? 'あなた' : nameOf(id, d) + 'さん'));
   add(myTz, myCc, 'この端末');
   const all = TZL.filter(x => ok(x[2])).map(([name, cc, tz]) => ({ tz, cc, name }));
   const row = x =>

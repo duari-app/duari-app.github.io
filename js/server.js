@@ -349,6 +349,14 @@ function holderOf(d, last) {
     d.skipDays > 0 && last.date ? Math.max(0, Math.floor((dnum(bymd(d)) - dnum(last.date) - 1) / d.skipDays)) : 0;
   return m[(base + steps) % m.length];
 }
+// 書かないまま番が次の人へ回るまでの時間（holderOf と同じ数え方）。回らないノートは null
+function turnLeft(d, last) {
+  if (d.test || !last || !last.date || !(d.skipDays > 0) || (d.members || []).length < 2) return null;
+  const e = dnum(bymd(d)) - dnum(last.date),
+    n = e < 1 ? d.skipDays : d.skipDays - 1 - ((e - 1) % d.skipDays),
+    [h, m] = tzTime(Date.now(), baseTz(d)).split(':').map(Number);
+  return (n * 1440 + 1440 - h * 60 - m) * 6e4;
+}
 function state(d, pages) {
   const ms = d.members || [];
   if (d.closed) return { k: 'closed' };
