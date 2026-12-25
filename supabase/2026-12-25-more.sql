@@ -1,5 +1,5 @@
 -- ===== 手紙のつづき（2026-12-25 ユーザー決定）=====
--- ひらいた自分の手紙に、その日の0時まで何回でも書き足せる。
+-- ひらいた自分の手紙に、その日の0時まで5回書き足せる（消すと、その分また書ける）。
 -- 先に 2026-12-25-open-21.sql を流しておく。審査用アカウントのSQLとは、どちらが先でもよい。
 do $go$
 declare r record; o oid; d text;
@@ -50,7 +50,7 @@ language sql stable security definer set search_path = public as $$
   where x.id = any(p_ids[1:200]) and _can_view_post(auth.uid(), x.id) group by x.id
 $$;
 
--- 手紙のつづき。ひらいた自分の手紙に、その日の0時まで何回でも書き足せる（2026-12-25 ユーザー決定）
+-- 手紙のつづき。ひらいた自分の手紙に、その日の0時まで5回書き足せる（消すと、その分また書ける）（2026-12-25 ユーザー決定）
 create or replace function public.add_more(p_post uuid, p_body text, p_tz text default NULL) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); b text := trim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g')); x daily_posts; j text; n int;
@@ -64,7 +64,7 @@ begin
   if b = '' then raise exception 'なにか書いてから添えましょう'; end if;
   if char_length(b) > 100 then raise exception 'つづきは、1回100字までです'; end if;
   select count(*), string_agg(body, E'\n' order by at) into n, j from daily_bits where author = me and day = x.day and more;
-  if n >= 50 then raise exception '今日はたくさん書きました。つづきは、明日の手紙に書けます'; end if;
+  if n >= 5 then raise exception 'つづきは、1日5回までです'; end if;
   -- 続けて読むと使えない言葉になるものも止める（1日の断片と同じ）
   j := concat_ws(E'\n', j, b);
   if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
