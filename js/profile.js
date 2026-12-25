@@ -12,11 +12,19 @@ function heroHtml() {
   <div class="sct"><span><b>${stkT()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`;
 }
 let memC = null;
+// 自分の手紙ぜんぶ。断片のある日には、その並びをつける
+async function myLetters() {
+  const [L, B] = await Promise.all([rpcAll('my_posts'), rpcAll('my_bits')]),
+    by = {};
+  B.forEach(b => (by[b.day] = by[b.day] || []).push({ at: b.tm, t: b.body, p: b.photo }));
+  L.forEach(x => (x.bits = by[x.day]));
+  return L;
+}
 async function loadMems() {
   if (memC && memC.me === me) drawMems(memC.L);
   let L = [];
   try {
-    L = await rpcAll('my_posts');
+    L = await myLetters();
     await sign(
       L.slice(0, 60)
         .map(x => x.photo)

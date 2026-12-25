@@ -276,6 +276,20 @@ create table public.daily_posts(
   constraint daily_posts_author_day_key unique (author, day)
 );
 
+-- 手紙にためる「1日の断片」。時刻つきの一言と写真。1時間に1つ、1日5つ、写真は3枚まで（2026-12-25 ユーザー決定）
+-- 20時（書いた人の国の時刻）に、その日の分が1通の手紙（daily_posts）になる。手紙になったあとも、並びと写真はここから読む
+create table public.daily_bits(
+  id uuid default gen_random_uuid() primary key,
+  author uuid not null,
+  day date not null,
+  tm time not null, -- 書いた人の国の時刻
+  body text not null default '' check (char_length(body) <= 200),
+  photo text,
+  at timestamptz not null default now(),
+  is_test boolean not null default false,
+  check (body <> '' or photo is not null)
+);
+
 -- デイリーレターのリアクションとコメント（2026-12-20 ユーザー要望）
 -- 見えるのは、その手紙がひらいて読める人だけ（書いた本人・相互フォローで同じ日に書いた人）
 create table public.daily_reactions(
@@ -620,6 +634,9 @@ create index daily_comments_post on public.daily_comments (post_id, at);
 create index daily_comments_unpushed_idx on public.daily_comments (post_id) where (pushed = false);
 create index daily_posts_unpushed_idx on public.daily_posts (at) where (pushed = false);
 create index daily_posts_photo_idx on public.daily_posts (photo) where (photo is not null);
+create unique index daily_bits_hour on public.daily_bits (author, day, extract(hour from tm));
+create index daily_bits_day_idx on public.daily_bits (day);
+create index daily_bits_photo_idx on public.daily_bits (photo) where (photo is not null);
 create index daily_reactions_photo_idx on public.daily_reactions (photo) where (photo is not null);
 create index diaries_next_id_idx on public.diaries (next_id);
 create index diaries_prev_id_idx on public.diaries (prev_id);
@@ -1077,6 +1094,7 @@ begin
   update pages set photo = null where author = me and photo is not null;
   delete from page_reactions where user_id = me;
   delete from daily_posts where author = me;
+  delete from daily_bits where author = me;
   delete from daily_comments where user_id = me;
   delete from daily_reactions where user_id = me;
   delete from landmark_notes where author = me;
@@ -1214,6 +1232,7 @@ language plpgsql security definer set search_path = public as $$
       case p_fn
         when 'write_page' then r := to_jsonb(write_page((a->>'p_diary')::uuid, a->>'p_body', a->>'p_weather', a->>'p_topic', a->>'p_photo', a->>'p_tz', a->>'p_cc', (a->>'p_as')::uuid, coalesce((a->>'p_offset')::int, 0)));
         when 'post_today' then perform post_today(a->>'p_body', a->>'p_photo', a->>'p_tz');
+        when 'put_bit' then perform put_bit(a->>'p_body', a->>'p_photo', a->>'p_tz');
         when 'daily_comment' then perform daily_comment((a->>'p_post')::uuid, a->>'p_body');
         when 'write_landmark_note' then perform write_landmark_note((a->>'p_id')::uuid, a->>'p_body');
         when 'save_bio' then r := to_jsonb(save_bio(a->>'p_bio'));
@@ -1860,10 +1879,96 @@ declare me uuid := _me(); b text := left(trim(coalesce(p_body, '')), 200); d0 da
 begin
   perform _need_profile();
   if not is_approved() then raise exception 'ノートに参加してから書けます'; end if;
+  -- ためた断片があれば、それを1通にする
+  if exists(select 1 from daily_bits where author = me and day = d0) then
+    if b <> '' or p_photo is not null then perform put_bit(b, p_photo, p_tz); end if;
+    if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
+    perform _seal_bits(me, d0); return;
+  end if;
   if b = '' then raise exception 'なにか書いてから封をしましょう'; end if;
   if p_photo is not null and p_photo not like 'daily/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
   if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
   insert into daily_posts(author, day, body, photo, is_test) values (me, d0, b, p_photo, tst);
+end $$;
+
+-- 今の時刻の断片を書く。同じ1時間のうちは書き直せて、空にすると消える
+create or replace function public.put_bit(p_body text, p_photo text default NULL, p_tz text default NULL) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); b text := trim(coalesce(p_body, '')); d0 date := _local_day(p_tz); t0 time := (_now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo'))::time;
+  x daily_bits; n int; c int; ph int; j text;
+begin
+  perform _need_profile();
+  if not is_approved() then raise exception 'ノートに参加してから書けます'; end if;
+  if p_photo is not null and p_photo not like 'daily/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
+  perform pg_advisory_xact_lock(hashtext('bits' || me));
+  perform _seal_due(array[me]);
+  if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
+  select * into x from daily_bits where author = me and day = d0 and extract(hour from tm) = extract(hour from t0);
+  if b = '' and p_photo is null then delete from daily_bits where id = x.id; return; end if;
+  select count(*), coalesce(sum(char_length(body) + 1), 0), count(photo) into n, c, ph from daily_bits where author = me and day = d0 and id is distinct from x.id;
+  if n >= 5 then raise exception '1日に書けるのは、5つまでです'; end if;
+  if c + char_length(b) > 200 then raise exception '1日の手紙は、合わせて200字までです'; end if;
+  if ph >= 3 and p_photo is not null then raise exception '写真は、1日3枚までです'; end if;
+  if x.id is null then insert into daily_bits(author, day, tm, body, photo, is_test) values (me, d0, t0, b, p_photo, exists(select 1 from admin_test where user_id = me));
+  else update daily_bits set body = b, photo = p_photo where id = x.id; end if;
+  -- 続けて読むと使えない言葉になるものも、ここで止める（20時に手紙にできなくならないように）
+  select string_agg(body, E'\n' order by tm) into j from daily_bits where author = me and day = d0;
+  if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
+end $$;
+
+-- 自分の断片。p_tz を渡すと今日の分、渡さなければ全部（思い出の本）
+create or replace function public.my_bits(p_tz text default NULL) returns table(id uuid, day date, tm text, body text, photo text)
+language sql stable security definer set search_path = public as $$
+  select x.id, x.day, to_char(x.tm, 'FMHH24:MI'), x.body, x.photo from daily_bits x
+  where x.author = auth.uid() and (p_tz is null or x.day = _local_day(p_tz)) order by x.day desc, x.tm
+$$;
+
+create or replace function public.drop_bit(p_id uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from daily_bits b where b.id = p_id and b.author = _me() and not exists(select 1 from daily_posts x where x.author = b.author and x.day = b.day)
+$$;
+
+-- 手紙の中の断片。読んでよい手紙の分だけ返す
+create or replace function public.letter_bits(p_ids uuid[]) returns table(post_id uuid, bits json)
+language sql stable security definer set search_path = public as $$
+  select x.id, json_agg(json_build_object('at', to_char(b.tm, 'FMHH24:MI'), 't', b.body, 'p', b.photo) order by b.tm)
+  from daily_posts x join daily_bits b on b.author = x.author and b.day = x.day
+  where x.id = any(p_ids[1:200]) and _can_view_post(auth.uid(), x.id) group by x.id
+$$;
+
+-- その日の断片を1通の手紙にする。p_at は手紙を出した時刻
+create or replace function public._seal_bits(p_user uuid, p_day date, p_at timestamptz default NULL) returns void
+language sql security definer set search_path = public as $$
+  insert into daily_posts(author, day, body, photo, at, is_test)
+  select p_user, p_day, coalesce(nullif(string_agg(nullif(body, ''), E'\n' order by tm), ''), '写真'),
+    (array_agg(photo order by tm) filter (where photo is not null))[1], coalesce(p_at, now()), bool_or(is_test)
+  from daily_bits where author = p_user and day = p_day having count(*) > 0
+  on conflict (author, day) do nothing
+$$;
+
+-- 20時をすぎた断片を手紙にする。p_users が空なら全員（5分ごとの作業から）。
+-- 出した時刻は20時の1秒前にする。20時ちょうどからは「おそく届いた手紙」の扱いになるため
+create or replace function public._seal_due(p_users uuid[] default NULL) returns void
+language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  for r in select distinct b.author, b.day, coalesce(nullif(p.tz, ''), 'Asia/Tokyo') z from daily_bits b join profiles p on p.id = b.author
+    where (p_users is null or b.author = any(p_users)) and b.day >= current_date - 3
+      and not exists(select 1 from daily_posts x where x.author = b.author and x.day = b.day) and _opened(b.author, b.day)
+  loop
+    begin perform _seal_bits(r.author, r.day, least(now(), (r.day + time '20:00') at time zone r.z - interval '1 second'));
+    exception when others then null; end;
+  end loop;
+end $$;
+
+-- 手紙が消えたら、断片も消す。通報されていた手紙の写真は、対応のために写しを残す
+create or replace function public._bits_gone() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if duari_in.keep_on(old.author) and exists(select 1 from reports where ref = old.id) then
+    insert into kept(user_id, kind, ref, photo) select author, 'daily_bits', old.id, photo from daily_bits where author = old.author and day = old.day and photo is not null; end if;
+  delete from daily_bits where author = old.author and day = old.day;
+  return old;
 end $$;
 
 create or replace function public._opened(p_user uuid, p_day date) returns boolean
@@ -1905,7 +2010,7 @@ end $$;
 
 -- 1) ホームの手紙：今日書いた全員を1人ずつ調べるのをやめ、自分がフォローしている人の手紙だけを調べる
 create or replace function public.tonight(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, cm int)
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d0 date; op boolean; w boolean;
   tst boolean := exists(select 1 from admin_test t where t.user_id = auth.uid());
@@ -1913,6 +2018,7 @@ begin
   if me is null then return; end if;
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d0 := lt::date;
+  perform _seal_due(array(select me union select f.followee from follows f where f.follower = me)); -- 20時をすぎた断片を、先に手紙にする
   w := exists(select 1 from daily_posts x where x.author = me and x.day = d0);
   op := w and lt::time >= time '20:00' and _opened(me, d0);
   return query
@@ -2505,14 +2611,24 @@ begin
   if array_length(f, 1) is distinct from 3 or f[1] <> 'daily' then return false; end if;
   if f[2] = me::text then return true; end if;
   select d.id into x from daily_posts d where d.photo = p_name limit 1;
+  if x is null then select d.id into x from daily_bits b join daily_posts d on d.author = b.author and d.day = b.day where b.photo = p_name limit 1; end if;
   if x is not null then return _can_view_post(me, x) and not duari_in.mixed(me, (select author from daily_posts where id = x)); end if;
   return exists(select 1 from daily_reactions r where r.photo = p_name and not duari_in.mixed(me, r.user_id) and _can_view_post(me, r.post_id)
     and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = r.user_id) or (b.blocker = r.user_id and b.blocked = me)));
 end $$;
 
+-- 通報された手紙の、断片の写真ぜんぶ
+create or replace function duari_in.rep_photos(r reports) returns text[]
+language sql stable security definer set search_path = public as $$
+  select array_agg(q.photo order by q.n) from (
+    select b.photo, extract(epoch from b.tm) n from daily_posts x join daily_bits b on b.author = x.author and b.day = x.day where x.id = r.ref and b.photo is not null
+    union all select photo, id from kept where ref = r.ref and kind = 'daily_bits') q
+  where r.kind = 'letter' and duari_in.keep_on(r.author)
+$$;
+
 create or replace function public.admin_can_photo(p_name text) returns boolean
 language sql stable security definer set search_path = public as $$
-    select public.is_admin() and exists(select 1 from reports r where not r.handled and duari_in.rep_photo(r) = p_name)
+    select public.is_admin() and exists(select 1 from reports r where not r.handled and (duari_in.rep_photo(r) = p_name or p_name = any(duari_in.rep_photos(r))))
   $$;
 
 -- 5：通報された手紙の写真とアイコンも、対応が終わるまで見られる（手紙の写真は、ポリシーの新しい版が始まる日から）
@@ -2589,7 +2705,7 @@ $$;
 create or replace function public.photo_drop(p_path text) returns void
 language sql security definer set search_path = '' as $$
   update public.photo_files set gc = 1 where path = p_path and owner = auth.uid() and gc = 0 and not exists(select 1 from public.kept k where k.photo = p_path)
-    and ((path like 'daily/%' and not exists(select 1 from public.daily_posts d where d.photo = p_path)) or split_part(path, '/', 4) like 'gicon-%')
+    and ((path like 'daily/%' and not exists(select 1 from public.daily_posts d where d.photo = p_path) and not exists(select 1 from public.daily_bits d where d.photo = p_path)) or split_part(path, '/', 4) like 'gicon-%')
 $$;
 
 -- 使われていない写真の片づけで、自撮りを消さないように
@@ -2602,6 +2718,7 @@ language sql security definer set search_path = public as $$
     and not exists(select 1 from page_reactions r where r.photo = o.name)
     and not exists(select 1 from daily_reactions dr where dr.photo = o.name)
     and not exists(select 1 from daily_posts x where x.photo = o.name)
+    and not exists(select 1 from daily_bits x where x.photo = o.name)
     and not exists(select 1 from profiles f where f.photo = o.name)
     and not exists(select 1 from kept k where k.photo = o.name)
   order by o.created_at limit greatest(1, least(coalesce(p_limit, 50), 200))
@@ -2622,6 +2739,7 @@ begin
       and not exists(select 1 from public.page_reactions x where x.photo = o.path)
       and not exists(select 1 from public.daily_reactions x where x.photo = o.path)
       and not exists(select 1 from public.daily_posts x where x.photo = o.path)
+      and not exists(select 1 from public.daily_bits x where x.photo = o.path)
       and not exists(select 1 from public.profiles x where x.photo = o.path) and not exists(select 1 from public.kept x where x.photo = o.path)
     order by o.at limit 150);
   with u as (update public.photo_files set gc = gc + 1 where path in (select path from public.photo_files where gc > 0 order by gc desc, at limit 200) returning path)
@@ -2729,6 +2847,7 @@ begin
     if extract(hour from lt) = 19
        and not exists(select 1 from push_daily_k k where k.user_id = r.user_id and k.day = lt::date and k.kind = 'remind')
        and not exists(select 1 from daily_posts x where x.author = r.user_id and x.day = lt::date)
+       and not exists(select 1 from daily_bits x where x.author = r.user_id and x.day = lt::date)
        and exists(select 1 from follows a join follows b on b.follower = a.followee and b.followee = a.follower where a.follower = r.user_id) then
       insert into push_daily_k values (r.user_id, lt::date, 'remind') on conflict do nothing;
       insert into _msg values (r.user_id, 'Duari', 'あと1時間で開封です。デイリーレターを書いて、封をしましょう', app || '#home', 'remind');
@@ -2779,6 +2898,7 @@ end $$;
 create or replace function public._push_enqueue() returns int
 language plpgsql security definer set search_path = public as $$
 begin
+  perform _seal_due();
   delete from push_queue where made_at < now() - interval '12 hours' or (tries >= 3 and taken_at < now() - interval '3 minutes');
   insert into push_queue(endpoint, p256dh, auth, title, body, url, tag)
     select c.endpoint, c.p256dh, c.auth, c.title, c.body, c.url, c.tag
@@ -2815,6 +2935,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   delete from kept where at < now() - interval '1 year'; delete from watch_hits where at < now() - interval '30 days'; update reports set context = null where context is not null and at < now() - interval '1 year'; delete from push_daily where day < current_date - 7;
   delete from push_daily_k where day < current_date - 7;
+  delete from daily_bits b where b.day < current_date - 4 and not exists(select 1 from daily_posts x where x.author = b.author and x.day = b.day);
   begin execute 'delete from cron.job_run_details where start_time < now() - interval ''2 days'''; exception when others then null; end;
   begin perform public._photo_gc(); exception when others then null; end;
 end $$;
@@ -2997,6 +3118,7 @@ language plpgsql security definer set search_path = public as $$
   begin
     -- 同じ日に両方が書いた手紙は、元のアカウントに残す
     update daily_posts p set author = b where author = a and not exists(select 1 from daily_posts x where x.author = b and x.day = p.day);
+    update daily_bits p set author = b where author = a and not exists(select 1 from daily_posts x where x.author = a and x.day = p.day) and not exists(select 1 from daily_bits x where x.author = b and x.day = p.day);
     update daily_comments set user_id = b where user_id = a;
     delete from daily_reactions r where user_id = a and exists(select 1 from daily_reactions x where x.post_id = r.post_id and x.user_id = b);
     update daily_reactions set user_id = b where user_id = a;
@@ -3114,7 +3236,7 @@ language plpgsql stable security definer set search_path = public as $$
   begin
     perform _need_admin();
     return coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'closed', coalesce(d.closed, false),
-      'hidden', coalesce(p.hidden, x.hidden, false), 'photo', case when not r.handled then duari_in.rep_photo(r) end))
+      'hidden', coalesce(p.hidden, x.hidden, false), 'photo', case when not r.handled then duari_in.rep_photo(r) end, 'photos', case when not r.handled then duari_in.rep_photos(r) end))
       from reports r left join diaries d on d.id = r.diary_id left join pages p on p.diary_id = r.diary_id and p.n = r.page_n
       left join daily_posts x on r.kind = 'letter' and x.id = r.ref), '[]'::jsonb);
   end $$;
@@ -3380,6 +3502,7 @@ end $$;
 create or replace function public._clear_test_extra() returns void
 language sql security definer set search_path = public as $$
   delete from daily_posts where is_test or author in (select id from profiles where is_test);
+  delete from daily_bits where is_test or author in (select id from profiles where is_test);
   delete from follows where follower in (select id from profiles where is_test) or followee in (select id from profiles where is_test);
   delete from restricts where owner in (select id from profiles where is_test) or target in (select id from profiles where is_test);
   delete from landmark_notes where author in (select id from profiles where is_test);
@@ -3480,6 +3603,7 @@ begin
     delete from profiles where is_test;
   end if;
   delete from daily_posts where author = me and is_test;
+  delete from daily_bits where author = me and is_test;
   delete from lm_favs where user_id = me and at >= st;
   if st is not null then
     with x as (delete from pages where author = me and at >= st returning 1) select count(*) into np from x;
@@ -3511,6 +3635,9 @@ create trigger keep before delete on public.daily_comments for each row execute 
 create trigger ng before insert on public.daily_comments for each row execute function public._ng_guard('body');
 create trigger safe before insert on public.daily_comments for each row execute function public._safe_guard('body');
 create trigger keep before delete on public.daily_posts for each row execute function public._keep();
+create trigger ng before insert or update of body on public.daily_bits for each row execute function public._ng_guard('body');
+create trigger safe before insert or update of body on public.daily_bits for each row execute function public._safe_guard('body');
+create trigger bits after delete on public.daily_posts for each row execute function public._bits_gone();
 create trigger ng before insert on public.daily_posts for each row execute function public._ng_guard('body');
 create trigger safe before insert on public.daily_posts for each row execute function public._safe_guard('body');
 create trigger close_next after update of closed on public.diaries for each row WHEN ((new.closed AND (NOT old.closed) AND (new.next_id IS NOT NULL) AND (new.closed_by IS NOT NULL) AND (NOT COALESCE(new.closed_by_admin, false)))) execute function public._close_next();
@@ -3645,7 +3772,8 @@ grant execute on function
   public.react_page(bigint, text), public.mark_read(text[]), public.my_reads(), public.invitable_friends(uuid),
   public.invite_to_diary(uuid, uuid), public.my_diary_invites(), public.answer_diary_invite(uuid, boolean),
   public.cancel_diary_invite(uuid, uuid), public.ask_exchange(uuid), public.my_asks(), public.answer_ask(uuid, boolean, text, text),
-  public.post_today(text, text, text), public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
+  public.post_today(text, text, text), public.put_bit(text, text, text), public.my_bits(text), public.drop_bit(uuid), public.letter_bits(uuid[]),
+  public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
   public.last_night(text), public.my_posts(), public.daily_thread(uuid),
   public.daily_rx(uuid[]), public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
   public.delete_my_letter(date), public.is_friend(uuid), public.is_friend_txt(text), public.friend_state(uuid),
