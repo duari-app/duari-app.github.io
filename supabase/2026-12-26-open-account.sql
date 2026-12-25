@@ -1,5 +1,5 @@
 -- ===== アカウントの「非公開（南京錠）/ 公開」。公開の人の手紙とプロフィールを、友だちの友だちまで見せる（2026-12-25 ユーザー決定）=====
--- 規約とポリシーの新しい版が始まってから流し、そのあとに画面を公開する。流しただけでは、全員が非公開のまま何も変わらない。
+-- 先に画面（規約とポリシーの新しい版）を公開してから流す。流すと、次にひらいたときに規約への同意を一度だけ聞く。公開を選べるのは、同意した人だけ。
 -- 直す関数が本番とちがえば、何も変えずに止まる。
 begin;
 do $go$
@@ -8,11 +8,13 @@ begin
   if to_regclass('public.open_accounts') is not null then raise exception 'もう入っています'; end if;
   for r in select * from (values
     ('public._merge_letters(uuid,uuid)', 'b886c33258cfdd5bb0f515cb330926e7'),
+    ('public.agree_watch()', '2952d2dc945af704215a9a552ce15f29'),
+    ('public.my_status()', '79331111011af45ba209e439cfee4b1d'),
     ('public.can_see_bio(uuid)', '6ffe5450927f149248f46af33d35ed46'),
     ('public.delete_my_account()', 'f9db417ea2e1bf27324469af0dd53de7'),
+    ('public.daily_thread(uuid)', '479ade9c3a827d4888509393542c027e'),
     ('public.letter_bits(uuid[])', '01199e7e324b9fd25f9f6fda2fef9761'),
     ('public.add_more(uuid,text,text)', '34acbce632b6bbdd5508a71178374d07'),
-    ('public.daily_thread(uuid)', '479ade9c3a827d4888509393542c027e'),
     ('public.daily_rx(uuid[])', '4ffa4d334615a0c0dcb5a693fb882a89'),
     ('public.daily_react(uuid,text)', 'cd48d4bd03de52bfef823f163e552af8'),
     ('public.friend_state(uuid)', 'b6eb17ff3115e88092fe4ddcb782eba0'),
@@ -41,7 +43,7 @@ $$;
 -- 友だちの友だちとして、p_author の公開のものを見てよいか。見る人も18歳から
 create or replace function public._open_ok(p_viewer uuid, p_author uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select p_viewer <> p_author and _is_open(p_author) and _adult(p_viewer) and not is_banned(p_viewer) and _is_review(p_viewer) = _is_review(p_author)
+  select p_viewer <> p_author and _is_open(p_author) and _adult(p_viewer) and not is_banned(p_viewer)
     and not exists(select 1 from restricts where owner = p_author and target = p_viewer)
     and not exists(select 1 from blocks b where (b.blocker = p_viewer and b.blocked = p_author) or (b.blocker = p_author and b.blocked = p_viewer))
     and exists(select 1 from follows a join follows b on b.follower = a.followee and b.followee = p_author
@@ -104,6 +106,7 @@ begin
   if not coalesce(p_open, false) then delete from open_accounts where user_id = me; return; end if;
   perform _need_profile(); perform _need_approved();
   if not _adult(me) then raise exception '公開にできるのは、18歳からです'; end if;
+  if not exists(select 1 from agreements where user_id = me and ver >= 4) then raise exception '新しい利用規約への同意が要ります。Duariをひらき直してください'; end if;
   if is_banned(me) or duari_in.watched(me) then raise exception '今は、公開にできません'; end if;
   insert into open_accounts(user_id, at) values (me, _now()) on conflict (user_id) do nothing;
 end $$;
@@ -171,6 +174,22 @@ language plpgsql security definer set search_path = public as $$
     insert into reads(user_id, key) select b, key from reads where user_id = a on conflict do nothing;
   end $$;
 
+create or replace function public.agree_watch() returns boolean
+language plpgsql security definer set search_path = public as $$
+  begin
+    update agreements set ver = 4, at = now() where user_id = _me();
+    if not found then raise exception '先に利用規約への同意が要ります'; end if;
+    return true;
+  end $$;
+
+create or replace function public.my_status() returns json
+language sql stable security definer set search_path = public as $$
+    select json_build_object('approved', public.is_approved(), 'admin', public.is_admin(), 'has_admin', exists(select 1 from admins),
+      'terms', exists(select 1 from agreements where user_id = auth.uid() and ver >= 1),
+      'words', exists(select 1 from agreements where user_id = auth.uid() and ver >= 4),
+      'birth', exists(select 1 from birthdays where user_id = auth.uid()))
+  $$;
+
 create or replace function public.can_see_bio(p_user uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select p_user = auth.uid() or public.is_admin() or (
@@ -236,6 +255,27 @@ begin
   delete from auth.users where id = me;
 end $$;
 
+create or replace function public.daily_thread(p_post uuid) returns json
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); a uuid := (select author from daily_posts where id = p_post);
+begin
+  if me is null or not _can_read_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  -- 友だちの友だちには、絵文字の数だけを見せる。コメントと、だれが押したかは出さない
+  if not _can_view_post(me, p_post) then
+    return json_build_object('selfie', false, 'comments', '[]'::json,
+      'reactions', coalesce((select json_agg(json_build_object('user_id', case when r.user_id = me then me end, 'kind', r.kind, 'at', r.at) order by r.at)
+        from daily_reactions r where r.post_id = p_post and r.kind is not null), '[]'::json));
+  end if;
+  return json_build_object(
+    'selfie', true,
+    'reactions', coalesce((select json_agg(json_build_object('user_id', case when k.f then r.user_id end, 'kind', r.kind, 'photo', case when k.f then r.photo end, 'photo_av', case when k.f then p.photo end, 'name', case when k.f then coalesce(p.name, 'だれか') end, 'at', r.at) order by r.at)
+      from daily_reactions r left join profiles p on p.id = r.user_id cross join lateral (select r.user_id in (me, a) or _is_friend(a, r.user_id) f) k
+      where r.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = r.user_id) or (b.blocker = r.user_id and b.blocked = me))), '[]'::json),
+    'comments', coalesce((select json_agg(json_build_object('id', c.id, 'user_id', c.user_id, 'name', coalesce(p.name, 'だれか'), 'photo_av', p.photo, 'body', c.body, 'at', c.at) order by c.at)
+      from daily_comments c left join profiles p on p.id = c.user_id
+      where c.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = c.user_id) or (b.blocker = c.user_id and b.blocked = me))), '[]'::json));
+end $$;
+
 create or replace function public.letter_bits(p_ids uuid[]) returns table(post_id uuid, bits json)
 language sql stable security definer set search_path = public as $$
   select x.id, json_agg(json_build_object('id', b.id, 'at', to_char(b.tm, 'FMHH24:MI'), 't', b.body, 'p', case when v.f then b.photo end, 's', b.more) order by b.more, case when b.more then b.at end, b.tm)
@@ -264,27 +304,6 @@ begin
     values (me, x.day, (_now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo'))::time, b, _now(), x.is_test, true);
   -- 非公開に戻したあとに書いたつづきは、また公開にしても出さない
   if x.open and not _is_open(me) then update daily_posts set open = false where id = x.id; end if;
-end $$;
-
-create or replace function public.daily_thread(p_post uuid) returns json
-language plpgsql stable security definer set search_path = public as $$
-declare me uuid := auth.uid(); a uuid := (select author from daily_posts where id = p_post);
-begin
-  if me is null or not _can_read_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
-  -- 友だちの友だちには、絵文字の数だけを見せる。コメントと、だれが押したかは出さない
-  if not _can_view_post(me, p_post) then
-    return json_build_object('selfie', false, 'comments', '[]'::json,
-      'reactions', coalesce((select json_agg(json_build_object('user_id', case when r.user_id = me then me end, 'kind', r.kind, 'at', r.at) order by r.at)
-        from daily_reactions r where r.post_id = p_post and r.kind is not null), '[]'::json));
-  end if;
-  return json_build_object(
-    'selfie', true,
-    'reactions', coalesce((select json_agg(json_build_object('user_id', case when k.f then r.user_id end, 'kind', r.kind, 'photo', case when k.f then r.photo end, 'photo_av', case when k.f then p.photo end, 'name', case when k.f then coalesce(p.name, 'だれか') end, 'at', r.at) order by r.at)
-      from daily_reactions r left join profiles p on p.id = r.user_id cross join lateral (select r.user_id in (me, a) or _is_friend(a, r.user_id) f) k
-      where r.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = r.user_id) or (b.blocker = r.user_id and b.blocked = me))), '[]'::json),
-    'comments', coalesce((select json_agg(json_build_object('id', c.id, 'user_id', c.user_id, 'name', coalesce(p.name, 'だれか'), 'photo_av', p.photo, 'body', c.body, 'at', c.at) order by c.at)
-      from daily_comments c left join profiles p on p.id = c.user_id
-      where c.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = c.user_id) or (b.blocker = c.user_id and b.blocked = me))), '[]'::json));
 end $$;
 
 create or replace function public.daily_rx(p_ids uuid[]) returns table(post_id uuid, kinds text[])
@@ -344,7 +363,7 @@ language sql stable security definer set search_path = public as $$
     where a.user_id = auth.uid() and b.user_id = p_user and d.mode <> 'random')
 $$;
 
-revoke execute on function public._is_open(uuid), public._open_ok(uuid,uuid), public._book_ok(uuid,uuid), public._open_post(daily_posts), public._can_open_post(uuid,uuid), public._can_read_post(uuid,uuid), public._post_open(), public.my_letter_to(text), public.set_letter_to(boolean), public.open_letters(text), public.open_book(uuid), public.shut_ids(uuid[]) from public, anon, authenticated;
+revoke execute on function public._book_ok(uuid,uuid), public.open_book(uuid), public._is_open(uuid), public._open_ok(uuid,uuid), public._open_post(daily_posts), public._can_open_post(uuid,uuid), public._can_read_post(uuid,uuid), public._post_open(), public.my_letter_to(text), public.set_letter_to(boolean), public.open_letters(text), public.shut_ids(uuid[]) from public, anon, authenticated;
 grant execute on function public.my_letter_to(text), public.set_letter_to(boolean), public.open_letters(text), public.open_book(uuid), public.shut_ids(uuid[]) to authenticated;
 commit;
 notify pgrst, 'reload schema';
