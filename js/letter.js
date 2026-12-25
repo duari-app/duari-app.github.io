@@ -1,9 +1,9 @@
-// 「デイリーレター」の画面：手紙を書く・ひらく、20時の開封
+// 「デイリーレター」の画面：手紙を書く・ひらく、21時の開封
 
 // 手紙の画面と便せんの行き来：同じ1枚の紙が、大きくなって手前に来る・元の場所に戻る（2026-12-23）
 let paperGo = null,
   paperOn = null;
-// 1日の断片：時刻つきの一言と写真を今日の便せんにためて、20時に1通の手紙になる（2026-12-25 ユーザー決定）
+// 1日の断片：時刻つきの一言と写真を今日の便せんにためて、21時に1通の手紙になる（2026-12-25 ユーザー決定）
 let myBits = { d: '', L: [] };
 const bitsOf = () => (myBits.d === ymd() ? myBits.L : []);
 async function loadBits() {
@@ -423,13 +423,18 @@ function paperFly(l, S, L, grow, to, text) {
 const cdNow = () => {
   const n = new Date(),
     t = new Date(n);
-  t.setHours(OPEN_H, 0, 0, 0);
-  if (t <= n) t.setDate(t.getDate() + 1);
-  const x = Math.min(86399, Math.ceil((t - n) / 1000));
+  t.setHours(openH(n), 0, 0, 0);
+  let max = 86399;
+  if (t <= n) {
+    const m = nextDay(n);
+    max += (openH(m) - openH(n)) * 3600; // 時刻が変わる前の夜だけ、24時間より長い
+    t.setTime(m.setHours(openH(m)));
+  }
+  const x = Math.min(max, Math.ceil((t - n) / 1000));
   return [(x / 3600) | 0, ((x % 3600) / 60) | 0, x % 60].map(v => String(v).padStart(2, '0')).join(':');
-}; // 次の20時まで。切り上げ：0になるのが、ちょうど20時
-const homeKey = () => ymd() + (new Date().getHours() >= OPEN_H); // 日づけか20時をまたぐと変わる
-const AHEAD = '時差のぶん、あとでひらきます'; // 国を移った日は、前の国の20時まで待つ（2026-12-24 総点検62）
+}; // 次の開封まで。切り上げ：0になるのが、ちょうど開封の時刻
+const homeKey = () => ymd() + isOpen(); // 日づけか開封の時刻をまたぐと変わる
+const AHEAD = '時差のぶん、あとでひらきます'; // 国を移った日は、前の国の21時まで待つ（2026-12-24 総点検62）
 let homeC = null,
   homeAt = 0; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
 async function openHome() {
@@ -507,7 +512,7 @@ async function openHome() {
     fl = null,
     tickOn = null;
   const hm0 = $('#hm'),
-    here = () => view === 'home' && $('#hm') === hm0; // show：20時の動きの最中（描き直しは終わってから）。zero：数字を0で止めておく。
+    here = () => view === 'home' && $('#hm') === hm0; // show：開封の動きの最中（描き直しは終わってから）。zero：数字を0で止めておく。
   // bad：通信できず、今日の手紙が読めていない（書いていないとは言わない。2026-12-24 総点検68）
   // ひらける手紙は、自分で押すまで封のまま。読んだら「開封済み」（2026-12-22）
   // 封をひらいただけでは手紙の画面に進まない。その場で開封済みのカードになり、もう一度押すと手紙の画面（2026-12-22 ユーザー決定）
@@ -556,17 +561,19 @@ async function openHome() {
     const codes = Object.keys(info);
     const gos = codes.filter(c => info[c].go);
     const cd = () => (zero ? '00:00:00' : cdNow());
-    const late = new Date().getHours() >= OPEN_H;
+    const late = isOpen(),
+      at = openH() + ':00',
+      at2 = openH(nextDay()) + ':00';
     const fN = tn.filter(x => !x.mine).length;
-    // 20時までは数字の上の一言で、条件（書く）と、ひらく時刻と数をまとめて伝える
-    const cond = fN && `${tw || bitsOf().length ? '' : '書くと、'}20:00に${fN}通ひらきます`;
+    // 開封までは数字の上の一言で、条件（書く）と、ひらく時刻と数をまとめて伝える
+    const cond = fN && `${tw || bitsOf().length ? '' : '書くと、'}${at}に${fN}通ひらきます`;
     const sub =
       late &&
       (!tw
         ? '書いて封をすると、すぐに読めます'
         : tn.some(x => !x.mine && !x.opened)
           ? AHEAD
-          : fN && '明日の20:00まで、ここにあります');
+          : fN && `明日の${at2}まで、ここにあります`);
     // 今日まだ書いていなければ、自分の便せんがいちばん前。押すとそのまま書く画面になる
     const wr = got && !tw,
       ns = wr ? 3 : 4;
@@ -585,8 +592,8 @@ async function openHome() {
       ${tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
       ${tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読みこむ</button>' : '<p class="empty ld">読みこんでいます…</p>'}
       ${noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちをさそう</a>' : ''}
-      ${an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の20:00から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
-      ${ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : '今日の20:00まで') : ln[0].wrote ? AHEAD : '書かなかったので、ひらきません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
+      ${an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
+      ${ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらきません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
       ${gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
     const bind = el => {
       const x = [...tn, ...ln].find(y => y.id === el.dataset.lt);
@@ -632,7 +639,7 @@ async function openHome() {
           } else if (!tn.some(sealed)) {
             const d = $('#cdD'),
               f = $('#tnF');
-            if (d && tn.some(y => y.mine) && new Date().getHours() >= OPEN_H) d.textContent = '今日の封はひらきました';
+            if (d && tn.some(y => y.mine) && isOpen()) d.textContent = '今日の封はひらきました';
             if (f && tn[0]?.opened) f.textContent = '今日の封は、ぜんぶひらきました';
           }
         }
@@ -678,22 +685,19 @@ async function openHome() {
       };
     const shutTap = e =>
       (e.onclick = () => {
-        const c = e.querySelector('.cap small');
-        c.classList.add('swt');
         const o = [...tn, ...an, ...ln].filter(x => !x.mine),
           x = o.find(y => y.id === e.dataset.id) || {},
           td = tn.includes(x);
         tell(
           an.includes(x)
-            ? '明日の20:00にひらきます'
+            ? `明日の${at2}にひらきます`
             : td && !tw
               ? 'あなたも書くと読めます'
               : td && !late
-                ? '20:00にひらきます'
+                ? `${at}にひらきます`
                 : x.wrote
                   ? AHEAD
-                  : '書かなかった日の分です',
-          { el: c }
+                  : '書かなかった日の分です'
         );
         if (!RM)
           e.querySelector('.evp').animate(
@@ -702,7 +706,7 @@ async function openHome() {
           );
       });
     shut($('#hm'));
-    // 1秒ごとの数字。残り10秒からは紙のようにめくれ、0になったら open20（2026-12-24）
+    // 1秒ごとの数字。残り10秒からは紙のようにめくれ、0になったら openNow（2026-12-24）
     const fx = !RM && window.LFX,
       tick = () => {
         const e = $('#cdT');
@@ -711,8 +715,8 @@ async function openHome() {
           n = /^00:00:(\d\d)$/.test(v) ? +v.slice(6) : 99,
           big = fx && !late && !document.hidden;
         if (homeKey() !== hk) {
-          if (big && got && new Date().getHours() === 20 && fl && fl.el === e) {
-            open20(tw);
+          if (big && got && new Date().getHours() === openH() && fl && fl.el === e) {
+            openNow(tw);
             return;
           }
           setTimeout(
@@ -805,8 +809,8 @@ async function openHome() {
     await sign(L.map(x => x.photo_av));
     return L;
   };
-  // 20時ちょうど（2026-12-24）：数字を0で止め、手紙を読みに行き、封筒を1通ずつすべりこませる。並んだら、次の開封までの数字へめくれる。封は今までどおり自分で押してひらく
-  const open20 = async tw => {
+  // 開封の時刻ちょうど（2026-12-24）：数字を0で止め、手紙を読みに行き、封筒を1通ずつすべりこませる。並んだら、次の開封までの数字へめくれる。封は今までどおり自分で押してひらく
+  const openNow = async tw => {
     show = zero = true;
     const t0 = Date.now(),
       f0 = fl.to('00:00:00'),
@@ -824,7 +828,7 @@ async function openHome() {
       }
       gone = gone || LFX.away(leave(), { D: 600 });
       await wait(Math.random() * 900); // 全員が同じ瞬間に読みに行かないように
-      // 端末の時計が少し進んでいると、サーバーではまだ20時前のことがある。そのときは少し待ってもう一度
+      // 端末の時計が少し進んでいると、サーバーではまだ開封の前のことがある。そのときは少し待ってもう一度
       let L = null;
       for (let i = 0; i < 3 && here(); i++) {
         if (i) await wait(1300);
@@ -1187,7 +1191,7 @@ const ltAv = (id, name, ph, c = '') =>
 const letterIn = (x, ph) => {
   const nw = ltNew(x);
   return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(x.bits, nw) : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
-}; // 20時に自動で出た手紙の時刻は19:59:59なので、1秒足して20:00と出す
+}; // 自動で出た手紙の時刻は開封の1秒前（20:59:59）なので、1秒足して21:00と出す
 // 手紙・コメントを管理人に知らせる／自分の手紙を消す（2026-12-24 総点検63）
 async function reportLetter(post, comment) {
   askWhy(comment ? 'このコメント' : 'この手紙', w =>
@@ -1921,9 +1925,9 @@ async function openToday() {
         homeC = null;
         location.replace('#home');
         tell(
-          new Date().getHours() >= OPEN_H
+          isOpen()
             ? '今日のデイリーレターは、もうひらいています'
-            : '今日のデイリーレターは書きました。20:00にひらきます'
+            : `今日のデイリーレターは書きました。${openH()}:00にひらきます`
         );
         return true;
       }
@@ -1936,13 +1940,13 @@ async function openToday() {
       const n = new Date();
       return `${n.getMonth() + 1}月${n.getDate()}日`;
     },
-    late = () => new Date().getHours() >= OPEN_H,
+    late = isOpen,
     // 封ができるのは18時から。それまでは「のこす」だけを出す（2026-12-25 ユーザー決定）
     eve = () => late() || new Date().getHours() >= SEAL_H,
     noteOf = () => {
       if (late()) return '封をすると、すぐに友だちにひらきます。';
       const n = 3 - bitsOf().filter(b => b.p).length;
-      return `${n > 0 ? `写真は、今日あと${n}枚。` : ''}${OPEN_H}:00に、1通の手紙になります。`;
+      return `${n > 0 ? `写真は、今日あと${n}枚。` : ''}${openH()}:00に、1通の手紙になります。`;
     };
   let dl = dlOf(),
     dk = 'tdraft-' + ymd(),
@@ -1976,7 +1980,7 @@ async function openToday() {
     cur = bitsOf().find(b => b.id === i) || null;
     path = cur?.p || null;
   };
-  // force=20時をすぎていてもためる（封をするとき）。leave=手紙の画面へもどるとき。送り終わるのを待たずに、小さい便せんにも出しておく
+  // force=開封の時刻をすぎていてもためる（封をするとき）。leave=手紙の画面へもどるとき。送り終わるのを待たずに、小さい便せんにも出しておく
   const keep = async ({ force, leave } = {}) => {
     clearTimeout(idle);
     if (late() && !force) return;
@@ -1995,7 +1999,7 @@ async function openToday() {
       busy = null;
     }
   };
-  // 書いているあいだに0時や20時をまたいだら、紙の日づけ・下書き・下の一言を今に合わせる（届くのは封をした日の手紙。2026-12-24 総点検70）
+  // 書いているあいだに0時や開封の時刻をまたいだら、紙の日づけ・下書き・下の一言を今に合わせる（届くのは封をした日の手紙。2026-12-24 総点検70）
   let was = late();
   const today = () => {
     const c = $('#tdCard');
@@ -2011,8 +2015,8 @@ async function openToday() {
       fresh();
       draw();
     }
-    // 20時の少し前に、書きかけもためておく。20時になったら、手紙になっているか確かめる
-    if (n.getHours() === 19 && n.getMinutes() === 59 && n.getSeconds() >= 40) keep().catch(() => {});
+    // 開封の少し前に、書きかけもためておく。時刻になったら、手紙になっているか確かめる
+    if (n.getHours() === openH() - 1 && n.getMinutes() === 59 && n.getSeconds() >= 40) keep().catch(() => {});
     if (late() && !was) wrote();
     was = late();
     if (eve() !== !!$('#tdS') && !busy && document.activeElement !== t) draw();
@@ -2101,7 +2105,7 @@ async function openToday() {
         if (
           !late() &&
           !(await ask(
-            `<b>今日の手紙に封をしますか？</b>今日はもう書き足せません。友だちにひらくのは、${OPEN_H}:00です。`,
+            `<b>今日の手紙に封をしますか？</b>今日はもう書き足せません。友だちにひらくのは、${openH()}:00です。`,
             '封をする'
           ))
         )

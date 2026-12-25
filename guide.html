@@ -73,7 +73,7 @@ const BK='<svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><pa
 /* ページ：i=図（guide/◯.webp。押す所は MK の b＝左・上・幅・高さ％）、h=一言、r=表。番号と長い文は使わない（2026-12-22 ユーザー決定） */
 /* 章は、下のタブと同じ4つだけ。困ったときの答えは、アプリのその画面で出す（2026-12-22 ユーザー「3×5で並べて、全部見る人いる？」） */
 const MAIL='<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',NOTE='<path d="M6 3.5h10.5a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.500 1.500H6zM9 3.500v17"/>',PIN='<path d="M12 21.500s-7-6.200-7-11.600a7 7 0 0 1 14 0c0 5.400-7 11.600-7 11.600z"/><circle cx="12" cy="9.800" r="2.600"/>';
-const SEE={h:'誰に見える？',r:[[MAIL,'デイリーレター','友だち。次の日の20時まで'],[NOTE,'ノート','そのノートのメンバー'],[PIN,'みんなの日記','その場所に来た人']]};
+const SEE={h:'誰に見える？',r:[[MAIL,'デイリーレター','友だち。次の日の21時まで'],[NOTE,'ノート','そのノートのメンバー'],[PIN,'みんなの日記','その場所に来た人']]};
 // 困ったとき・アカウント（2026-12-24 点検44）
 const SHD='<path d="M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6z"/>',FLG='<path d="M6 21V4M6 4h10l-2 4 2 4H6"/>',BLK='<circle cx="12" cy="12" r="8"/><path d="M6.500 6.500l11 11"/>',AGE='<circle cx="12" cy="8" r="3.500"/><path d="M5 20c1-4 3.800-6 7-6s6 2 7 6"/>',OUT='<path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9"/>',TRS='<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>';
 const SAFE={h:NATIVE?'困ったとき':'知らない人と、困ったとき',r:[...(NATIVE?[]:[[AGE,'知らない人とのノート','18歳から使える。本名・学校・住所は書かない']]),[FLG,'通報','いやな日記は、その下から'],[BLK,'ブロック','「…」から。解除は設定の「プライバシー」'],[SHD,'管理人','読めるのは、通報されたもの・みんなの日記・プロフィール']]};
@@ -82,11 +82,11 @@ const CLK='<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>';
 const C=[
 {id:'letter',t:'デイリーレター',ic:MAIL,pg:[
  {i:'home',h:'友だちみんなへ、1日1通の手紙'},
- {i:'today',h:'一言や写真を「のこす」と、20時に1通になる'},
+ {i:'today',h:'一言や写真を「のこす」と、21時に1通になる'},
  {i:'seal',h:'18時からは「封をする」で、1日をしめくくれる'},
- {i:'open',h:'書いた人だけ、20時からひらける'},
+ {i:'open',h:'書いた人だけ、21時からひらける'},
  {i:'letter',h:'絵文字とコメントで返す'},
- {h:'時差のある友だち',r:[[MAIL,'日付が先の国から','明日の手紙が、封のまま先に見える'],[CLK,'20時のあとに届いたら','通知が来て、24時間ひらける']]}]},
+ {h:'時差のある友だち',r:[[MAIL,'日付が先の国から','明日の手紙が、封のまま先に見える'],[CLK,'21時のあとに届いたら','通知が来て、24時間ひらける']]}]},
 {id:'note',t:'ノート',ic:NOTE,pg:[
  {i:'start',h:'人数を選んで、ノートをつくる'},
  {i:'invite',h:'リンクを送って、友だちを呼ぶ'},
@@ -109,7 +109,7 @@ const ADD={ios:[...(V26?[[D3,'Safariの「…」']]:[]),[SH,V26?'「共有」':'
 const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
 const rows=r=>`<div class="see">${r.map(([k,b,w])=>`<div>${sv(k,40)}<p><span>${b}</span><b>${w}</b></p></div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
- return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=29" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>${x.s?`<p class="sb">${x.s}</p>`:''}`:''}</section>`};
+ return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=30" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>${x.s?`<p class="sb">${x.s}</p>`:''}`:''}</section>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-os]');if(b){b.closest('[data-add]').innerHTML=addHtml(b.dataset.os)}});
 const leave=()=>{location.href=FIRST?'./#guidedone':'./#settings'};
 
@@ -118,7 +118,7 @@ const P=(c,i)=>C.find(x=>x.id===c).pg[i];
 // どんなアプリか・作った人の思い・こう使うと楽しい（2026-12-25 ユーザー「くわしく」「一冊のノートを作り上げる」「交換日記を身近な街に」）
 const ABOUT=[
  {i:'one',h:'ふたりで、一冊のノートを作り上げる',s:'スマホでする交換日記です。順番に書いて、1か月で一冊。恋人とも、いつもの仲間とも。'},
- {i:'eight',h:'毎晩20時、友だちの今日が届く',s:'書いた人だけが、いっせいにひらけます。しばらく会っていない友だちの毎日も、近くなります。'},
+ {i:'eight',h:'毎晩21時、友だちの今日が届く',s:'書いた人だけが、いっせいにひらけます。しばらく会っていない友だちの毎日も、近くなります。'},
  {i:'town',h:'交換日記を、身近な街に',s:'駅や名所に行くと、そこに来た人の日記が読めます。いつもの駅にも、旅先にも、ひとこと残せます。'}];
 const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP||localStorage.getItem('duari:addSeen')?[]:[{k:'add',h:'ホーム画面に置く'}]),...ABOUT,SEE]};
 
