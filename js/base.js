@@ -155,20 +155,24 @@ const hue = id => {
   return h;
 };
 const left = ms => {
-  const h = Math.floor(ms / 36e5),
-    m = Math.ceil((ms % 36e5) / 6e4);
-  return h ? `${h}時間${m}分` : `${m}分`;
+  const n = Math.ceil(ms / 6e4),
+    h = Math.floor(n / 60);
+  return h ? `${h}時間${n % 60 ? `${n % 60}分` : ''}` : `${n}分`;
 };
 const roughly = ms => (ms < 36e5 ? `${Math.ceil(ms / 6e4)}分` : `${Math.floor(ms / 36e5)}時間`);
+// 今年でない日づけには、年を付ける
+const md = d =>
+  `${d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/'}${d.getMonth() + 1}/${d.getDate()}`;
+const hm = d => d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 const when = t => {
   if (!t) return '';
   const d = new Date(t),
     n = new Date();
-  if (ymd(d) === ymd(n)) return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (ymd(d) === ymd(n)) return hm(d);
   const y = new Date(n);
   y.setDate(n.getDate() - 1);
   if (ymd(d) === ymd(y)) return '昨日';
-  return `${d.getMonth() + 1}/${d.getDate()}`;
+  return md(d);
 };
 const IC = {
   letter:
@@ -249,15 +253,15 @@ const report = n =>
 // 知らない人には、いつそこにいたかを細かく見せない（2026-12-24）
 const dago = t => {
   const n = (Date.now() - t) / 864e5;
-  return n < 7 ? '1週間以内' : n < 31 ? '1か月以内' : '前';
+  return n < 7 ? '1週間以内' : n < 31 ? '1か月以内' : '1か月以上前';
 };
 const dday = t => {
   if (!t) return '—';
   const d = new Date(t);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
+  return md(d);
 };
 const dt = t => {
   if (!t) return '—';
   const d = new Date(t);
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${md(d)} ${hm(d)}`;
 };

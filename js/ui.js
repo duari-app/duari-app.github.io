@@ -488,6 +488,7 @@ function rollStreak() {
     b = streakN();
   stkWas = null;
   if (!e) return;
+  e.parentElement.hidden = b === 0;
   if (!myDays) {
     e.textContent = stkT();
     return;
@@ -527,12 +528,15 @@ function rollStreak() {
 }
 function topNav() {
   const bd = asksN || frN || unseenNews().length;
-  return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd ? '<span class="bd"></span>' : ''}</a><span class="stk" aria-label="つづけた日数"><small>連続</small><b id="stkN">${stkWas ?? stkT()}</b><small>日目</small></span></div>`;
+  return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd ? '<span class="bd"></span>' : ''}</a><span class="stk"${(stkWas ?? stkT()) === 0 ? ' hidden' : ''} aria-label="つづけた日数"><small>連続</small><b id="stkN">${stkWas ?? stkT()}</b><small>日目</small></span></div>`;
 }
 const stkT = () => (myDays ? streakN() : '–'); // 読めていないときに「0」とは言わない
 function refreshTop() {
   const e = $('#stkN');
-  if (e && stkWas == null) e.textContent = stkT();
+  if (e && stkWas == null) {
+    e.textContent = stkT();
+    e.parentElement.hidden = stkT() === 0;
+  }
 }
 
 /* ---------- 名前とアイコン ---------- */
