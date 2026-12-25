@@ -461,7 +461,7 @@ function authGate(sess) {
       const S = {
         age: [
           by ? `${esc(by.name)}さんから` : '生まれた年と月',
-          `${by ? '<p class="gl">毎晩20時に、手紙をひらきあうアプリです。</p>' : ''}${birthSel()}${PAR_C}${TERMS_C}${WORDS_C}`,
+          `${by ? '<p class="gl">毎晩21時に、手紙をひらきあうアプリです。</p>' : ''}${birthSel()}${PAR_C}${TERMS_C}${WORDS_C}`,
           '次へ',
           link('gIn', 'アカウントがある人は、ログイン'),
           ageGo
@@ -569,7 +569,7 @@ function addGate() {
     $('#gStay').onclick = res;
   });
 }
-// 使い方のあと、まだ友だちがいない人に：20時に手紙がひらくのは友だちがいるときだけなので、さそうところまで案内する
+// 使い方のあと、まだ友だちがいない人に：21時に手紙がひらくのは友だちがいるときだけなので、さそうところまで案内する
 function showInvite() {
   const el = document.createElement('div');
   el.id = 'inv';
