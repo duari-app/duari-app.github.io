@@ -266,11 +266,12 @@ function bindRx(root, reload) {
   );
   root.querySelectorAll('[data-rxinfo]').forEach(b => (b.onclick = () => rxSheet(b, reload)));
 }
-// 1つの日記（2026-12-24）：アイコンと名前は、紙の下の太い枠に入れる。枠の色で書いた人が分かる（相手＝黒、自分＝ワイン）
+// 1つの日記（2026-12-24）：手紙と同じで、名前は左上、日付と時刻は右上。アイコンと名前だけを小さい枠に入れ、枠の色で書いた人が分かる（相手＝黒、自分＝ワイン）
 const mdw = s => {
   const [y, m, d] = s.split('-').map(Number);
   return `${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
 };
+const nameTag = (id, d) => `<span class="pn">${av(id, d)}<b>${esc(nameOf(id, d))}</b>${admB(id)}</span>`;
 function entryHtml(p, d) {
   const mine = p.author === me,
     hid = p.hidden && !cur.admin,
@@ -282,30 +283,31 @@ function entryHtml(p, d) {
       ad = p.tz ? ymdIn(p.tz, p.at) : bd;
     // 書いた人の国の日付が違うときだけ、旗をつけて添える
     const lo = ad !== bd ? `<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5, 7)}/${+ad.slice(8, 10)}</span>` : '';
-    when = `${lo}<span class="pt">${mdw(bd)}<br>${esc(tzTime(p.at, bt))}</span>`;
+    when = `${lo}<span class="pt">${mdw(bd)} ${esc(tzTime(p.at, bt))}</span>`;
   }
   return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
    ${p.photo && !hid ? duo(p.photo, src, !mine) : ''}
+   <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
    ${hid ? '<div class="ptx sys">この日記は管理人によって非表示になりました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
    ${note ? `<p class="pnote">${note}</p>` : ''}
-   ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}
-   <div class="ph" data-pu="${esc(p.author)}">${av(p.author, d)}<b>${esc(nameOf(p.author, d))}</b>${admB(p.author)}${when}</div></div>`;
+   ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}</div>`;
 }
 // 字の大きさ：短い文ほど大きく。[文字の大きさ, 行の高さ, 太さ]
 const TXT = [
-  [66, 80, 800],
-  [46, 60, 800],
-  [36, 49, 800],
-  [28, 40, 800],
-  [23, 35, 700],
-  [19, 31, 600],
-  [17, 28, 600]
+  [44, 60, 600],
+  [37, 53, 600],
+  [30, 45, 600],
+  [25, 39, 600],
+  [21, 34, 500],
+  [18, 31, 500],
+  [16, 28, 500]
 ];
 const setText = (el, k, wide = Infinity) => {
   const [f, l, w] = TXT[k],
     z = Math.min(f, wide);
   el.style.fontSize = z + 'px';
   el.style.lineHeight = Math.round((l * z) / f) + 'px';
+  el.style.setProperty('--lh', el.style.lineHeight); // 罫線の間隔も字に合わせる
   el.style.fontWeight = w;
   el._k = k;
 };
@@ -724,7 +726,10 @@ function drawDiary() {
   }).join('');
 
   // だれも書かなかった日は、日付だけの白い紙
-  const blank = cs && !cs.es.length ? `<div class="ent"><div class="pday">${mdw(dateOfDay(cs.g))}</div></div>` : '';
+  const blank =
+    cs && !cs.es.length
+      ? `<div class="ent"><div class="ph"><span class="pt">${mdw(dateOfDay(cs.g))}</span></div></div>`
+      : '';
   const page = cs
     ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d))).join('')}</article>`
     : '';
@@ -749,7 +754,7 @@ function drawDiary() {
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
      page
-       ? `<div id="vw">${page}</div>
+       ? `<div class="nb"><div id="vw">${page}</div></div>
     <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>${dock ? `<div class="dock">${dock}</div>` : ''}`
        : `${st.k === 'wait' && d.mode !== 'random' ? '' : '<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock ? `<div class="dock">${dock}</div>` : ''}`
    }
@@ -1054,15 +1059,15 @@ function drawWriting() {
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
-   <div class="page paper wpaper"><div class="ent me"><div id="phx"></div>
+   <div class="nb"><div class="page paper wpaper"><div class="ent me"><div id="phx"></div>
+    <div class="ph">${nameTag(me, d)}<span class="pt"><span class="pd">${mdw(bymd(d))}</span> <span id="cnt"></span></span></div>
     ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
     <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
       .map(
         ([k, v]) =>
           `<button type="button" data-wx="${k}" aria-pressed="${wx === k}" aria-label="${v[0]}">${v[1]}</button>`
       )
-      .join('')}</span>
-    <div class="ph">${av(me, d)}<b>${esc(nameOf(me, d))}</b>${admB(me)}<span class="pt"><span class="pd">${mdw(bymd(d))}</span><br><span id="cnt"></span></span></div></div></div>
+      .join('')}</span></div></div></div>
    <div class="phb" id="phb"></div>`;
   const ta = $('#ta');
   ta.value = ls.get(key, '');
@@ -1131,10 +1136,10 @@ function drawWriting() {
   $('#phb').after(care(ta));
   // 紙は読む画面と同じ形。画面が低いときだけ、写真のボタンまで入る高さに縮める
   {
-    const c = $('.wpaper'),
+    const c = $('.nb'),
       q = c.getBoundingClientRect(),
       safe = parseFloat(getComputedStyle(app).paddingBottom) || 0,
-      room = innerHeight - q.top - scrollY - $('#phb').offsetHeight - 14 - safe;
+      room = innerHeight - q.top - scrollY - $('#phb').offsetHeight - 20 - safe;
     c.style.height = Math.max(300, Math.min(q.width * 1.5, room)) + 'px';
   }
   const upd = () => {
