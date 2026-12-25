@@ -7047,9 +7047,8 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   font-weight: 700;
   line-height: var(--rw, 30px);
   color: var(--lps);
-  font-variant-numeric: tabular-nums;
   transform-origin: 0 0;
-  letter-spacing: 0;
+  letter-spacing: 0; /* 数字の幅はそろえない：3Dの紙（canvas）では幅をそろえた数字を描けず、封をするときに形が変わる */
 }
 .bt p {
   margin: 0;
