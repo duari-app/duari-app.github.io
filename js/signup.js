@@ -165,11 +165,11 @@ function openFirst() {
     idV = null;
   const draw = () => {
     const n0 = $('#pn')?.value || '';
-    app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めましょう。</p>${IOS_BROWSER && !guest && !FL.test(ls.get('after', '')) ? '<div class="warn"><b>先にホーム画面に追加するのがおすすめです</b>共有ボタン →「ホーム画面に追加」で置いて、そちらから始めてください。</div>' : ''}
+    app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めましょう。</p>
      <div class="prof">${approved ? `<button class="wrap" id="pick" aria-label="${photo ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">` : '<div class="wrap">'}${photo && src(photo) ? `<img class="av xl" src="${esc(src(photo))}" alt="">` : `<span class="av xl" style="--c:${COLORS[hue(me) % COLORS.length]}">${esc(ch1(n0) || '？')}</span>`}${approved ? `<span class="cam">${IC.cam}</span></button>` : '</div>'}</div>
      <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(n0)}"><p>本名でなくて大丈夫。</p></div>
      <div class="card"><h3>ユーザーID</h3>${idField('uidA', idV ?? ids[me] ?? '')}<p>友だちが、このIDであなたをさがせます。</p></div>
-     <button class="btn" id="save">はじめる</button>`;
+     <button class="btn" id="save">次へ</button>`;
     $('#uidA').addEventListener('input', () => {
       idV = $('#uidA').value;
     });
@@ -216,8 +216,14 @@ function openFirst() {
         await saveMe({ name, photo });
         await saveId(nid);
         if (!ls.get('tourSeen', 0)) {
-          ls.set('intro', 1);
           ls.set('myname', name);
+          // 物語はもう見たので、使い方へ。さそうリンクの人は、先に友だちになってから物語へ
+          if (ls.get('stSeen', 0) && !FL.test(ls.get('after', ''))) {
+            ls.set('tourSeen', 1);
+            location.href = 'guide.html?first=1';
+            return;
+          }
+          ls.set('intro', 1);
           if (FL.test(ls.get('after', ''))) {
             const a = ls.get('after', '');
             ls.set('after', '');
@@ -243,11 +249,10 @@ function openFirst() {
 }
 const EM_RE = /^\S+@\S+\.\S+$/;
 // 数字をまちがえても、メールを送り直さずに入れ直せる。check は、合っていれば何も返さず、ちがえばエラーを返す（2026-12-24 総点検88）
-async function askCode(em, check, msg) {
+async function askCode(em, check) {
   for (let say = ''; ;) {
     const ok = await ask(
-      msg ||
-        `<b>メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。迷惑メールにも入っていないか見てください。`,
+      `<b>メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。迷惑メールにも入っていないか見てください。`,
       'たしかめる',
       {
         say,
@@ -328,13 +333,18 @@ async function guestPeek() {
     console.warn(e);
   }
 }
+// 登録は1画面に1つずつ：年と同意 → メール → 届いた数字（2026-12-25 ユーザー決定「物語が先、登録はあと」）。パスワードは聞かず、ほしい人だけ設定で決める
+// 数字を見にメールへ行くあいだにアプリが閉じても続きから入れるように、1時間だけ端末に覚えておく（su）
 function authGate(sess) {
   return new Promise(res => {
-    const had = !!sess,
-      by = !had && guest;
-    let mode = !had && ls.get('hadAcct', 0) ? 'in' : 'new',
-      em0 = '',
-      okEm = '';
+    const by = !sess && guest,
+      su = ls.get('su', null),
+      on = su && Date.now() - su.at < 36e5 ? su : null;
+    let login = on ? !!on.login : !sess && !!ls.get('hadAcct', 0),
+      step = on ? 'code' : login ? 'mail' : 'age',
+      em = on?.em || '',
+      bv = on?.bv || null,
+      type = on?.type || '';
     const el = document.createElement('div');
     el.id = 'gate';
     el.setAttribute('role', 'dialog');
@@ -345,6 +355,7 @@ function authGate(sess) {
         data: { session: s }
       } = await sb.auth.getSession();
       if (!s || s.user?.is_anonymous) return false;
+      ls.set('su', null);
       el.classList.remove('on');
       setTimeout(() => el.remove(), 350);
       res(s);
@@ -352,125 +363,228 @@ function authGate(sess) {
     };
     const err = (e, fb) => {
       console.error(e);
-      const m = String(e?.message || e || '');
-      return /rate|seconds|security purposes/i.test(m) ? '少し待ってからもう一度どうぞ' : fb;
+      return isRate(e) ? '少し待ってからもう一度どうぞ' : fb;
     };
-    const draw = () => {
-      el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>${by ? `${esc(by.name)}さんから` : 'Duari'}</h1>
-       <p class="gl">${by ? (mode === 'new' ? '毎晩20時に、手紙をひらきあうアプリです。' : 'おかえりなさい。') : !had ? (mode === 'new' ? 'はじめに、アカウントをつくります。' : 'おかえりなさい。') : mode === 'new' ? 'いまの記録は、そのまま引き継がれます。' : 'ログインすると、そのアカウントの記録に切りかわります。'}</p>
-       <input type="text" inputmode="email" autocomplete="${mode === 'new' ? 'email' : 'username'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em0)}">
-       <input type="password" autocomplete="${mode === 'new' ? 'new-password' : 'current-password'}" id="gPw" placeholder="パスワード" aria-label="パスワード">
-       ${mode === 'new' ? '<p class="gh">英大文字・小文字・数字・記号で10文字以上</p>' + birthSel() + PAR_C + TERMS_C + WORDS_C + '<button class="btn" id="gGo">アカウントをつくる</button><button type="button" class="linkbtn gsw" data-m="in">アカウントがある人は、ログイン</button>' : '<button class="btn" id="gGo">ログイン</button><div class="glk"><button type="button" class="linkbtn" id="gCode">メールのコードでログイン</button><button type="button" class="linkbtn" id="gReset">パスワードを忘れた</button></div><button type="button" class="linkbtn gsw" data-m="new">はじめての人はこちら</button>'}
-       ${IOS_BROWSER && !by ? '<p class="gn">先にホーム画面に追加して、そちらで始めるのがおすすめです（Safariとホーム画面は、ログインが別々です）。</p>' : ''}</div>`;
-      el.querySelectorAll('[data-m]').forEach(
-        b =>
-          (b.onclick = () => {
-            em0 = $('#gEm').value.trim();
-            mode = b.dataset.m;
-            draw();
-          })
-      );
-      const busy = async (btn, fn) => {
-        btn.disabled = true;
-        actBtn = btn;
+    const isRate = e => /rate|seconds|security purposes/i.test(String(e?.message || e || ''));
+    const go = s => {
+      step = s;
+      unsay(true);
+      draw();
+      // 輪は同じ場所に残し、下だけを入れかえる
+      if (!RM)
+        el.querySelectorAll('.gw > :not(.gm)').forEach(x =>
+          x.animate([{ opacity: 0, transform: 'translateY(8px)' }, {}], { duration: 260, easing: EASE })
+        );
+    };
+    // 登録があるかどうかは、画面では言わない（日記を使っていることを、ほかの人に知らせないため。2026-12-25）。
+    // 登録ずみのメールで新しくつくろうとした人には、ログインの数字を送る。どちらも画面は同じ
+    const sendCode = async () => {
+      let r;
+      if (!login) {
+        const {
+          data: { session: s }
+        } = await sb.auth.getSession();
+        if (!s) {
+          r = await sb.auth.signInAnonymously();
+          if (r.error) throw err(r.error, 'つくれませんでした。少し待ってもう一度どうぞ');
+        }
+        r = await sb.auth.updateUser({ email: em });
+        if (!r.error || !/already|registered|exists/i.test(r.error.message)) return ['email_change', r.error];
+      }
+      r = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
+      return ['email', r.error && /not found|signups not allowed/i.test(r.error.message) ? null : r.error];
+    };
+    const mailGo = async () => {
+      const v = $('#gEm').value.trim();
+      if (!EM_RE.test(v)) throw 'メールアドレスを確かめてください';
+      const sent = v === em && type;
+      em = v;
+      const [t, e] = await sendCode();
+      // さっき同じアドレスへ送ったばかりなら、その数字を入れてもらう
+      if (e && !(sent && isRate(e))) throw err(e, 'メールを送れませんでした。少し待ってもう一度どうぞ');
+      type = t;
+      ls.set('su', { em, bv, type, login, at: Date.now() });
+      go('code');
+    };
+    const codeGo = async () => {
+      const token = $('#otp').value.replace(/\D/g, '');
+      if (token.length < 6) throw '6けたの数字を入れてください';
+      const { error } = await sb.auth.verifyOtp({ email: em, token, type });
+      if (error)
+        throw /fetch|network|load failed/i.test(error.message || '')
+          ? 'つながりませんでした。もう一度どうぞ'
+          : err(error, '数字がちがうか、時間が切れました');
+      if (type === 'email_change') {
+        await sb.auth.refreshSession();
+        const {
+          data: { session: s }
+        } = await sb.auth.getSession();
+        // メールを確かめても一時的なログインのままなら、だれも知らないパスワードを付けて本物のアカウントにする
+        if (s?.user?.is_anonymous) {
+          const r = await sb.auth.updateUser({ password: crypto.randomUUID() + 'A!' });
+          if (r.error) throw err(r.error, 'つくれませんでした。もう一度どうぞ');
+          await sb.auth.refreshSession();
+        }
+        // ここで失敗しても、ひらいたあとにもう一度聞く
         try {
-          await fn();
+          const r = await sb.rpc('agree_terms', bv || {});
+          if (!r.error) await agreeW();
         } catch (e) {
-          tell(errText(e, 'うまくいきませんでした。少し待ってもう一度どうぞ'), { el: btn });
+          console.warn(e);
+        }
+      }
+      if (!(await done())) throw 'もう一度どうぞ';
+    };
+    const pwGo = async () => {
+      em = $('#gEm').value.trim();
+      const pw = $('#gPw').value;
+      if (!EM_RE.test(em)) throw 'メールアドレスを確かめてください';
+      if (!pw) throw 'パスワードを入れてください';
+      const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
+      if (error)
+        throw /invalid/i.test(error.message)
+          ? 'メールかパスワードがちがいます'
+          : /confirm/i.test(error.message)
+            ? 'メールの確認が終わっていません'
+            : err(error, 'ログインできませんでした。少し待ってもう一度どうぞ');
+      if (!(await done())) throw 'ログインできませんでした。もう一度どうぞ';
+    };
+    const ageGo = async () => {
+      bv = birthVal();
+      agreeVal();
+      go('mail');
+    };
+    const emIn = () =>
+      `<input type="text" inputmode="email" autocomplete="${login ? 'username' : 'email'}" autocapitalize="off" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em)}">`;
+    const link = (id, t) => `<button type="button" class="linkbtn gsw" id="${id}">${t}</button>`;
+    const draw = () => {
+      const S = {
+        age: [
+          by ? `${esc(by.name)}さんから` : '生まれた年と月',
+          `${by ? '<p class="gl">毎晩20時に、手紙をひらきあうアプリです。</p>' : ''}${birthSel()}${PAR_C}${TERMS_C}${WORDS_C}`,
+          '次へ',
+          link('gIn', 'アカウントがある人は、ログイン'),
+          ageGo
+        ],
+        mail: [
+          login ? 'ログイン' : 'メールアドレス',
+          emIn(),
+          '次へ',
+          login ? link('gPwd', 'パスワードでログイン') + link('gNew', 'はじめての人はこちら') : '',
+          mailGo
+        ],
+        code: [
+          '届いた6けたの数字',
+          `<p class="gl">${esc(em)}</p><input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" aria-label="6けたの数字">`,
+          '次へ',
+          link('gNo', '届かないとき'),
+          codeGo
+        ],
+        pw: [
+          'ログイン',
+          `${emIn()}<input type="password" autocomplete="current-password" id="gPw" placeholder="パスワード" aria-label="パスワード">`,
+          'ログイン',
+          link('gMail', 'メールの数字でログイン'),
+          pwGo
+        ]
+      }[step];
+      el.dataset.s = step;
+      const back = step === 'code' ? 'mail' : step === 'mail' && !login ? 'age' : '';
+      el.innerHTML = `${back ? `<button type="button" class="gbk" id="gBk" aria-label="もどる">${IC.back}</button>` : ''}<form class="gw" novalidate><img class="gm" src="mark.png" alt=""><h1 tabindex="-1">${S[0]}</h1>${S[1]}<button class="btn" id="gGo">${S[2]}</button>${S[3]}</form>`;
+      el.scrollTop = 0;
+      if (step === 'age' && bv) {
+        $('#byY').value = bv.p_y;
+        $('#byM').value = bv.p_m;
+        $('#gParL').hidden = ageOf(bv.p_y, bv.p_m) >= 18;
+      }
+      const on = (id, fn) => $(id) && ($(id).onclick = fn);
+      on('#gBk', () => go(back));
+      on('#gIn', () => {
+        login = true;
+        type = '';
+        go('mail');
+      });
+      on('#gNew', () => {
+        login = false;
+        type = '';
+        go('age');
+      });
+      on('#gPwd', () => {
+        em = $('#gEm').value.trim();
+        go('pw');
+      });
+      on('#gMail', () => {
+        em = $('#gEm').value.trim();
+        go('mail');
+      });
+      on('#gNo', () =>
+        explain(
+          `<b>届かないとき</b>迷惑メールを見てください。アドレスのまちがいは、もどって直せます。${login ? '登録していないアドレスには、届きません。' : ''}`
+        )
+      );
+      el.querySelector('form').onsubmit = async e => {
+        e.preventDefault();
+        const b = $('#gGo');
+        if (b.disabled) return;
+        b.disabled = true;
+        actBtn = b;
+        try {
+          await S[4]();
+        } catch (x) {
+          tell(errText(x, 'うまくいきませんでした。少し待ってもう一度どうぞ'), { el: b });
         }
         actBtn = null;
-        btn.disabled = false;
+        b.disabled = false;
       };
-      $('#gGo').onclick = e =>
-        busy(e.currentTarget, async () => {
-          const em = $('#gEm').value.trim(),
-            pw = $('#gPw').value;
-          em0 = em;
-          if (!EM_RE.test(em)) throw 'メールアドレスを確かめてください';
-          if (mode === 'in') {
-            if (!pw) throw 'パスワードを入れてください';
-            const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
-            if (error)
-              throw /invalid/i.test(error.message)
-                ? 'メールかパスワードがちがいます'
-                : /confirm/i.test(error.message)
-                  ? 'メールの確認が終わっていません'
-                  : err(error, 'ログインできませんでした。少し待ってもう一度どうぞ');
-            if (!(await done())) throw 'ログインできませんでした。もう一度どうぞ';
-            return;
-          }
-          const w = pwWeak(pw);
-          if (w) throw w;
-          const bv = birthVal();
-          agreeVal();
-          let {
-            data: { session: s }
-          } = await sb.auth.getSession();
-          if (!s) {
-            const r = await sb.auth.signInAnonymously();
-            if (r.error) throw err(r.error, 'つくれませんでした。少し待ってもう一度どうぞ');
-          }
-          // メールの確認まで終わっていて、パスワードだけ失敗したときは、もうメールを送らない（来ないメールを待たせない。2026-12-24 総点検89）
-          if (
-            okEm !== em &&
-            !(s && s.user && !s.user.is_anonymous && (s.user.email || '').toLowerCase() === em.toLowerCase())
-          ) {
-            const { error } = await sb.auth.updateUser({ email: em });
-            // もう使われているメールでも、画面では言わない（下と同じ理由）
-            if (error && !/already|registered|exists/i.test(error.message))
-              throw err(error, 'メールを送れませんでした。少し待ってもう一度どうぞ');
-            if (
-              !(await askCode(
-                em,
-                async code => (await sb.auth.verifyOtp({ email: em, token: code, type: 'email_change' })).error,
-                `<b>メールを見てください</b>${esc(em)} に届いた6けたの数字を入れてください。届かないときは、迷惑メールを見てください。前にアカウントをつくった人は、とじてログインしてください。`
-              ))
-            )
-              return;
-            okEm = em;
-          }
-          const { error: e3 } = await sb.auth.updateUser({ password: pw });
-          if (e3) throw err(e3, 'パスワードを決められませんでした。もう一度どうぞ');
-          await sb.auth.refreshSession();
-          // ここで失敗しても、ひらいたあとにもう一度聞く
-          try {
-            const { error } = await sb.rpc('agree_terms', bv);
-            if (!error) await agreeW();
-          } catch (e) {
-            console.warn(e);
-          }
-          if (!(await done())) throw 'もう一度どうぞ';
-          hush('アカウントをつくりました');
-        });
-      const viaMail = (btn, reset) =>
-        busy(btn, async () => {
-          const em = $('#gEm').value.trim();
-          em0 = em;
-          if (!EM_RE.test(em)) throw 'メールアドレスを入れてから押してください';
-          const { error } = reset
-            ? await sb.auth.resetPasswordForEmail(em)
-            : await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
-          // 登録があるかどうかは、画面では言わない（日記を使っていることを、ほかの人に知らせないため。2026-12-25）
-          if (error && !/not found|signups not allowed/i.test(error.message))
-            throw err(error, '送れませんでした。少し待ってもう一度どうぞ');
-          if (
-            !(await askCode(
-              em,
-              async code =>
-                (await sb.auth.verifyOtp({ email: em, token: code, type: reset ? 'recovery' : 'email' })).error,
-              `<b>登録があれば、メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。届かないときは、迷惑メールと、アドレスのまちがいを見てください。`
-            ))
-          )
-            return;
-          window._pwEm = em;
-          if (reset && !(await newPassword())) return;
-          if (!(await done())) throw 'ログインできませんでした。もう一度どうぞ';
-        });
-      $('#gCode') && ($('#gCode').onclick = e => viaMail(e.currentTarget, false));
-      $('#gReset') && ($('#gReset').onclick = e => viaMail(e.currentTarget, true));
+      // 次の欄へ進んだときは、そのまま打てるようにする
+      if (el.classList.contains('on')) (step === 'age' ? el.querySelector('h1') : el.querySelector('input')).focus();
     };
     document.body.appendChild(el);
     draw();
     requestAnimationFrame(() => el.classList.add('on'));
   });
+}
+// iPhoneのSafariでひらいた人：Safariとホーム画面はログインが別々なので、登録の前にホーム画面への置き方を見せる
+function addGate() {
+  return new Promise(res => {
+    const sv = d =>
+        `<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
+      // iOS 26 からは、共有が「…」の中にある
+      v26 = +(navigator.userAgent.match(/Version\/(\d+)/)?.[1] || 0) >= 26,
+      rows = [
+        ...(v26 ? [[sv('<path d="M5.5 12h.1M12 12h.1M18.5 12h.1" stroke-width="3.2"/>'), '右下の「…」']] : []),
+        [sv('<path d="M12 15V3M8 6.5 12 2.8l4 3.7M7 10.5H5.5v10h13v-10H17"/>'), '「共有」'],
+        [sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'), '「ホーム画面に追加」'],
+        ['<img src="icon-180.png" alt="" width="40" height="40">', '次からは、ここからひらく']
+      ];
+    const el = document.createElement('div');
+    el.id = 'gate';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'ホーム画面に追加');
+    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><ol class="gadd">${rows.map(([i, t]) => `<li><span>${i}</span><b>${t}</b></li>`).join('')}</ol><button type="button" class="linkbtn gsw" id="gStay">このまま使う</button></div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('on'));
+    ls.set('addSeen', 1);
+    $('#gStay').onclick = res;
+  });
+}
+// 使い方のあと、まだ友だちがいない人に：20時に手紙がひらくのは友だちがいるときだけなので、さそうところまで案内する
+function showInvite() {
+  const el = document.createElement('div');
+  el.id = 'inv';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', '友だちをさそう');
+  el.innerHTML = `<div class="ivm"><div class="tne go" aria-hidden="true"><div class="evp"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="fi" src="img/env-flapin.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""></span></div></div><h1>最初の手紙を、<br>誰とひらく？</h1></div><button class="btn" id="ivY">友だちをさそう</button><button type="button" class="linkbtn" id="ivN">あとで</button>`;
+  document.body.appendChild(el);
+  let off = false;
+  const bye = () => {
+    if (off) return;
+    off = true;
+    el.classList.add('bye');
+    setTimeout(() => el.remove(), 360);
+  };
+  bindInvite($('#ivY'), bye);
+  $('#ivN').onclick = bye;
 }
