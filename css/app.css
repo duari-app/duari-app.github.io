@@ -4195,12 +4195,6 @@ html.spfly #gate h1 {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.tne .cap small {
-  display: block;
-  font-size: 12px;
-  color: var(--sub);
-  line-height: 1.3;
-}
 .tnc .opd {
   position: absolute;
   right: 9px;
@@ -7115,15 +7109,9 @@ main:has(#list .dmk2) .plusb {
   border-radius: 4px;
 }
 
-/* 追伸：便せんのつづきに、ワイン色の時刻で書き足す */
-.bt.ps time,
-.psl {
+/* 手紙のつづき：便せんのつづきに、ワイン色の時刻で書き足す */
+.bt.ps time {
   color: var(--wine);
-}
-.psl {
-  font-weight: 800;
-  font-size: 0.82em;
-  margin-right: 0.7em;
 }
 #lt .bt.now textarea {
   background: none;
@@ -7148,23 +7136,6 @@ main:has(#list .dmk2) .plusb {
   color: var(--wine);
   opacity: 1;
   font-weight: 700;
-}
-#lt .bt.now .psl {
-  position: absolute;
-  left: 44px;
-  top: 0;
-  margin: 0;
-  line-height: var(--rw);
-  font-size: calc(var(--fs, 16px) * 0.82);
-  opacity: 0.55;
-  transition: opacity 0.2s;
-  pointer-events: none;
-}
-#lt.psw .bt.now .psl {
-  opacity: 1;
-}
-#lt .bt.p1 textarea {
-  text-indent: 2.214em;
 }
 #lt .ltf #psS {
   display: none;

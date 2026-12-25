@@ -262,7 +262,7 @@ create table public.exchange_asks(
 -- 表：手紙（デイリーレター）
 -- =============================================================
 
--- 開封タブ：デイリーレター（1日1回）。ノートでつながる友だち全員に見え、自分も書いた日だけ20時（自分の国の時刻）にひらく
+-- 開封タブ：デイリーレター（1日1回）。ノートでつながる友だち全員に見え、自分も書いた日だけ21時（自分の国の時刻）にひらく
 create table public.daily_posts(
   id uuid default gen_random_uuid() primary key,
   author uuid not null,
@@ -272,12 +272,12 @@ create table public.daily_posts(
   at timestamptz not null default now(),
   hidden boolean not null default false,
   is_test boolean not null default false,
-  pushed boolean not null default false, -- 20時のあとに届いた手紙の通知を、調べ終えたか
+  pushed boolean not null default false, -- 開封のあとに届いた手紙の通知を、調べ終えたか
   constraint daily_posts_author_day_key unique (author, day)
 );
 
 -- 手紙にためる「1日の断片」。時刻つきの一言と写真。1時間に1つ、1日5つ、写真は3枚まで（2026-12-25 ユーザー決定）
--- 20時（書いた人の国の時刻）に、その日の分が1通の手紙（daily_posts）になる。手紙になったあとも、並びと写真はここから読む
+-- 21時（書いた人の国の時刻）に、その日の分が1通の手紙（daily_posts）になる。手紙になったあとも、並びと写真はここから読む
 create table public.daily_bits(
   id uuid default gen_random_uuid() primary key,
   author uuid not null,
@@ -287,6 +287,7 @@ create table public.daily_bits(
   photo text,
   at timestamptz not null default now(),
   is_test boolean not null default false,
+  more boolean not null default false, -- ひらいたあとに書き足した、手紙のつづき
   check (body <> '' or photo is not null)
 );
 
@@ -509,14 +510,14 @@ create table public.push_prefs(
   off text[] not null default '{}'::text[]
 );
 
--- 20時の通知を、その日に送ったか
+-- 21時の通知を、その日に送ったか
 create table public.push_daily(
   user_id uuid not null,
   day date not null,
   primary key (user_id, day)
 );
 
--- 19時など、種類ごとの通知を、その日に送ったか
+-- 20時の書き忘れなど、種類ごとの通知を、その日に送ったか
 create table public.push_daily_k(
   user_id uuid not null,
   day date not null,
@@ -640,7 +641,8 @@ create index daily_comments_post on public.daily_comments (post_id, at);
 create index daily_comments_unpushed_idx on public.daily_comments (post_id) where (pushed = false);
 create index daily_posts_unpushed_idx on public.daily_posts (at) where (pushed = false);
 create index daily_posts_photo_idx on public.daily_posts (photo) where (photo is not null);
-create unique index daily_bits_hour on public.daily_bits (author, day, extract(hour from tm));
+create unique index daily_bits_hour on public.daily_bits (author, day, extract(hour from tm)) where (not more);
+create index daily_bits_more_idx on public.daily_bits (at) where more;
 create index daily_bits_day_idx on public.daily_bits (day);
 create index daily_bits_photo_idx on public.daily_bits (photo) where (photo is not null);
 create index daily_reactions_photo_idx on public.daily_reactions (photo) where (photo is not null);
@@ -1240,6 +1242,7 @@ language plpgsql security definer set search_path = public as $$
         when 'write_page' then r := to_jsonb(write_page((a->>'p_diary')::uuid, a->>'p_body', a->>'p_weather', a->>'p_topic', a->>'p_photo', a->>'p_tz', a->>'p_cc', (a->>'p_as')::uuid, coalesce((a->>'p_offset')::int, 0)));
         when 'post_today' then perform post_today(a->>'p_body', a->>'p_photo', a->>'p_tz');
         when 'put_bit' then perform put_bit(a->>'p_body', a->>'p_photo', a->>'p_tz');
+        when 'add_more' then perform add_more((a->>'p_post')::uuid, a->>'p_body', a->>'p_tz');
         when 'daily_comment' then perform daily_comment((a->>'p_post')::uuid, a->>'p_body');
         when 'write_landmark_note' then perform write_landmark_note((a->>'p_id')::uuid, a->>'p_body');
         when 'save_bio' then r := to_jsonb(save_bio(a->>'p_bio'));
@@ -1918,16 +1921,16 @@ begin
   if ph >= 3 and p_photo is not null then raise exception '写真は、1日3枚までです'; end if;
   if x.id is null then insert into daily_bits(author, day, tm, body, photo, is_test) values (me, d0, t0, b, p_photo, exists(select 1 from admin_test where user_id = me));
   else update daily_bits set body = b, photo = p_photo where id = x.id; end if;
-  -- 続けて読むと使えない言葉になるものも、ここで止める（20時に手紙にできなくならないように）
+  -- 続けて読むと使えない言葉になるものも、ここで止める（21時に手紙にできなくならないように）
   select string_agg(body, E'\n' order by tm) into j from daily_bits where author = me and day = d0;
   if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
 end $$;
 
 -- 自分の断片。p_tz を渡すと今日の分、渡さなければ全部（思い出の本）
-create or replace function public.my_bits(p_tz text default NULL) returns table(id uuid, day date, tm text, body text, photo text)
+create or replace function public.my_bits(p_tz text default NULL) returns table(id uuid, day date, tm text, body text, photo text, more boolean)
 language sql stable security definer set search_path = public as $$
-  select x.id, x.day, to_char(x.tm, 'FMHH24:MI'), x.body, x.photo from daily_bits x
-  where x.author = auth.uid() and (p_tz is null or x.day = _local_day(p_tz)) order by x.day desc, x.tm
+  select x.id, x.day, to_char(x.tm, 'FMHH24:MI'), x.body, x.photo, x.more from daily_bits x
+  where x.author = auth.uid() and (p_tz is null or x.day = _local_day(p_tz)) order by x.day desc, x.more, case when x.more then x.at end, x.tm
 $$;
 
 create or replace function public.drop_bit(p_id uuid) returns void
@@ -1938,9 +1941,36 @@ $$;
 -- 手紙の中の断片。読んでよい手紙の分だけ返す
 create or replace function public.letter_bits(p_ids uuid[]) returns table(post_id uuid, bits json)
 language sql stable security definer set search_path = public as $$
-  select x.id, json_agg(json_build_object('at', to_char(b.tm, 'FMHH24:MI'), 't', b.body, 'p', b.photo) order by b.tm)
+  select x.id, json_agg(json_build_object('id', b.id, 'at', to_char(b.tm, 'FMHH24:MI'), 't', b.body, 'p', b.photo, 's', b.more) order by b.more, case when b.more then b.at end, b.tm)
   from daily_posts x join daily_bits b on b.author = x.author and b.day = x.day
   where x.id = any(p_ids[1:200]) and _can_view_post(auth.uid(), x.id) group by x.id
+$$;
+
+-- 手紙のつづき。ひらいた自分の手紙に、その日の0時まで何回でも書き足せる（2026-12-25 ユーザー決定）
+create or replace function public.add_more(p_post uuid, p_body text, p_tz text default NULL) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); b text := trim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g')); x daily_posts; j text; n int;
+begin
+  perform _need_profile();
+  perform pg_advisory_xact_lock(hashtext('bits' || me));
+  select * into x from daily_posts where id = p_post and author = me;
+  if not found then raise exception 'もう消えています'; end if;
+  if x.hidden or not _opened(me, x.day) then raise exception 'この手紙はまだひらいていません'; end if;
+  if x.day <> _local_day(p_tz) then raise exception '0時をすぎました。つづきは、今日の手紙に書けます'; end if;
+  if b = '' then raise exception 'なにか書いてから添えましょう'; end if;
+  if char_length(b) > 100 then raise exception 'つづきは、1回100字までです'; end if;
+  select count(*), string_agg(body, E'\n' order by at) into n, j from daily_bits where author = me and day = x.day and more;
+  if n >= 50 then raise exception '今日はたくさん書きました。つづきは、明日の手紙に書けます'; end if;
+  -- 続けて読むと使えない言葉になるものも止める（1日の断片と同じ）
+  j := concat_ws(E'\n', j, b);
+  if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
+  insert into daily_bits(author, day, tm, body, at, is_test, more)
+    values (me, x.day, (_now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo'))::time, b, _now(), x.is_test, true);
+end $$;
+
+create or replace function public.drop_more(p_id uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from daily_bits where id = p_id and author = _me() and more
 $$;
 
 -- その日の断片を1通の手紙にする。p_at は手紙を出した時刻
@@ -1953,8 +1983,8 @@ language sql security definer set search_path = public as $$
   on conflict (author, day) do nothing
 $$;
 
--- 20時をすぎた断片を手紙にする。p_users が空なら全員（5分ごとの作業から）。
--- 出した時刻は20時の1秒前にする。20時ちょうどからは「おそく届いた手紙」の扱いになるため
+-- 21時をすぎた断片を手紙にする。p_users が空なら全員（5分ごとの作業から）。
+-- 出した時刻は21時の1秒前にする。21時ちょうどからは「おそく届いた手紙」の扱いになるため
 create or replace function public._seal_due(p_users uuid[] default NULL) returns void
 language plpgsql security definer set search_path = public as $$
 declare r record;
@@ -1963,7 +1993,7 @@ begin
     where (p_users is null or b.author = any(p_users)) and b.day >= current_date - 3
       and not exists(select 1 from daily_posts x where x.author = b.author and x.day = b.day) and _opened(b.author, b.day)
   loop
-    begin perform _seal_bits(r.author, r.day, least(now(), (r.day + time '20:00') at time zone r.z - interval '1 second'));
+    begin perform _seal_bits(r.author, r.day, least(now(), (r.day + _open_at(r.day)) at time zone r.z - interval '1 second'));
     exception when others then null; end;
   end loop;
 end $$;
@@ -1978,9 +2008,15 @@ begin
   return old;
 end $$;
 
+-- その日の手紙がひらく時刻。2026-12-27の手紙から21時、その前の日の手紙は20時（2026-12-25 ユーザー決定。画面は js/base.js の openH）
+create or replace function public._open_at(p_day date) returns time
+language sql immutable set search_path = public as $$
+  select case when p_day < date '2026-12-27' then time '20:00' else time '21:00' end
+$$;
+
 create or replace function public._opened(p_user uuid, p_day date) returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce(bool_and(_now() >= (p_day + _open_time(p_user)) at time zone z), false) from (
+  select coalesce(bool_and(_now() >= (p_day + _open_time(p_user, p_day)) at time zone z), false) from (
     select coalesce(nullif(tz, ''), 'Asia/Tokyo') z from profiles where id = p_user
     union all select tz_hold from profiles where id = p_user and tz_hold_until > now()) s
 $$;
@@ -2011,7 +2047,7 @@ begin
      or exists(select 1 from restricts where owner = x.author and target = p_viewer)
      or exists(select 1 from blocks b where (b.blocker = p_viewer and b.blocked = x.author) or (b.blocker = x.author and b.blocked = p_viewer)) then return false; end if;
   if not exists(select 1 from daily_posts y where y.author = p_viewer and y.day = x.day) then return false; end if;
-  -- 読めるのは、ひらいてから次の日の20時まで（時差でおそく届いた手紙は、届いてから24時間）。そのあとは書いた人だけのもの（2026-12-24 ユーザー決定）
+  -- 読めるのは、ひらいてから次の日の21時まで（時差でおそく届いた手紙は、届いてから24時間）。そのあとは書いた人だけのもの（2026-12-24 ユーザー決定）
   return _opened(p_viewer, x.day) and (not _opened(p_viewer, x.day + 1) or _now() < x.at + interval '24 hours');
 end $$;
 
@@ -2026,9 +2062,9 @@ begin
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d0 := lt::date;
   if _is_reviewer(me) then perform _review_letters(me, d0); end if;
-  perform _seal_due(array(select me union select f.followee from follows f where f.follower = me)); -- 20時をすぎた断片を、先に手紙にする
+  perform _seal_due(array(select me union select f.followee from follows f where f.follower = me)); -- 21時をすぎた断片を、先に手紙にする
   w := exists(select 1 from daily_posts x where x.author = me and x.day = d0);
-  op := w and lt::time >= _open_time(me) and _opened(me, d0);
+  op := w and lt::time >= _open_time(me, d0) and _opened(me, d0);
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me,
@@ -2051,7 +2087,7 @@ begin
   if me is null then return; end if;
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d1 := lt::date - 1;
-  e := lt::time < _open_time(me);
+  e := lt::time < _open_time(me, lt::date);
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when o.o or x.author = me then x.body end, case when o.o or x.author = me then x.photo end, o.o, w.w, x.author = me,
@@ -2061,7 +2097,7 @@ begin
     left join profiles pr on pr.id = x.author
     cross join lateral (select exists(select 1 from daily_posts y where y.author = me and y.day = x.day) w) w
     cross join lateral (select w.w and _opened(me, x.day) o) o
-  -- 20時までは昨日の分。時差でおそく届いた手紙は、20時をすぎても、届いてから24時間は残す
+  -- 21時までは昨日の分。時差でおそく届いた手紙は、21時をすぎても、届いてから24時間は残す
   where ((e and x.day = d1) or (x.day between d1 - 1 and d1 and x.author <> me and o.o and _now() < x.at + interval '24 hours')) and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
@@ -2432,7 +2468,9 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); a uuid; b text; k text := case when p_comment is null then 'letter' else 'comment' end; r uuid := coalesce(p_comment, p_post);
 begin
   if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
-  if p_comment is null then select author, body into a, b from daily_posts where id = p_post;
+  if p_comment is null then
+    select x.author, concat_ws(E'\n', x.body, (select string_agg(d.body, E'\n' order by d.at) from daily_bits d where d.author = x.author and d.day = x.day and d.more)) into a, b
+      from daily_posts x where x.id = p_post;
   else select user_id, body into a, b from daily_comments where id = p_comment and post_id = p_post; end if;
   if a is null then raise exception 'もう消えています'; end if;
   if a = me or exists(select 1 from reports where reporter = me and ref = r and not handled) then return; end if;
@@ -2594,10 +2632,10 @@ language sql stable security definer set search_path = public as $$
   select exists(select 1 from review_users where user_id = p and owner is null)
 $$;
 
--- 手紙がひらく時刻。審査の人は20時を待たない
-create or replace function public._open_time(p uuid) returns time
+-- 手紙がひらく時刻。審査の人は21時を待たない
+create or replace function public._open_time(p uuid, p_day date) returns time
 language sql stable security definer set search_path = public as $$
-  select case when _is_reviewer(p) then time '00:00' else time '20:00' end
+  select case when _is_reviewer(p) then time '00:00' else _open_at(p_day) end
 $$;
 
 -- 見本の友だちの、その日の手紙。審査の日が分からないので、画面をひらいた日に作る
@@ -2960,7 +2998,7 @@ begin
     app || '#admin-reports', 'rep' from admins a where exists(select 1 from u);
   for r in select distinct s.user_id, coalesce(p.tz, 'Asia/Tokyo') as tz from push_subs s left join profiles p on p.id = s.user_id loop
     begin lt := now() at time zone r.tz; exception when others then lt := now() at time zone 'Asia/Tokyo'; end;
-    if extract(hour from lt) = 19
+    if extract(hour from lt) = extract(hour from _open_at(lt::date)) - 1
        and not exists(select 1 from push_daily_k k where k.user_id = r.user_id and k.day = lt::date and k.kind = 'remind')
        and not exists(select 1 from daily_posts x where x.author = r.user_id and x.day = lt::date)
        and not exists(select 1 from daily_bits x where x.author = r.user_id and x.day = lt::date)
@@ -2968,10 +3006,10 @@ begin
       insert into push_daily_k values (r.user_id, lt::date, 'remind') on conflict do nothing;
       insert into _msg values (r.user_id, 'Duari', 'あと1時間で開封です。デイリーレターを書いて、封をしましょう', app || '#home', 'remind');
     end if;
-    if extract(hour from lt) <> 20 then
+    if extract(hour from lt) <> extract(hour from _open_at(lt::date)) then
       with k as (insert into push_daily_k select r.user_id, x.day, 'open' from daily_posts x join profiles p on p.id = x.author
         where x.author = r.user_id and p.tz_hold_until > now() and x.day between lt::date - 1 and lt::date
-          and _opened(r.user_id, x.day) and (x.day + time '20:00') at time zone p.tz_hold > now() - interval '1 hour'
+          and _opened(r.user_id, x.day) and (x.day + _open_at(x.day)) at time zone p.tz_hold > now() - interval '1 hour'
         on conflict do nothing returning user_id)
       insert into _msg select k.user_id, 'Duari', '開封の時間です。デイリーレターがひらきました', app || '#home', 'open' from k;
       continue;
@@ -2995,18 +3033,27 @@ begin
       insert into _msg values (r.user_id, 'Duari', 'あなたの番のノートがあります', app || '#shelf', 'daily');
     end if;
   end loop;
-  -- 自分の20時のあとに届いた友だちの手紙（時差、または遅く書いた日）。もうひらけて、まだ画面に出ているものだけ（2026-12-24 ユーザー決定）
+  -- 自分の21時のあとに届いた友だちの手紙（時差、または遅く書いた日）。もうひらけて、まだ画面に出ているものだけ（2026-12-24 ユーザー決定）
   with u as (update daily_posts set pushed = true where pushed = false returning id, author, day, at, hidden, is_test)
   insert into _msg select v.id, 'Duari', coalesce(p.name, 'だれか') || 'さんの手紙が届きました。もうひらけます', app || '#home', 'dl-' || u.id
     from u join follows f on f.followee = u.author join follows b on b.follower = u.author and b.followee = f.follower
       join profiles v on v.id = f.follower left join profiles p on p.id = u.author
     where not u.hidden and not u.is_test and _opened(v.id, u.day)
-      and u.at >= (u.day + time '20:00') at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo')
-      and now() < greatest((u.day + 1 + time '20:00') at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo'), u.at + interval '24 hours')
+      and u.at >= (u.day + _open_at(u.day)) at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo')
+      and now() < greatest((u.day + 1 + _open_at(u.day + 1)) at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo'), u.at + interval '24 hours')
       and exists(select 1 from daily_posts y where y.author = v.id and y.day = u.day and y.at < u.at)
       and not exists(select 1 from restricts rs where rs.owner = u.author and rs.target = v.id)
       and not exists(select 1 from blocks bl where (bl.blocker = v.id and bl.blocked = u.author) or (bl.blocker = u.author and bl.blocked = v.id))
       and not exists(select 1 from _msg m where m.user_id = v.id and m.tag = 'open');
+  -- 手紙のつづき。知らせるのは、リアクションかコメントをくれた友だちだけ。同じ手紙では1回だけ（2026-12-25 ユーザー決定）
+  with u as (select b.at, x.id, x.author, x.day from daily_bits b join daily_posts x on x.author = b.author and x.day = b.day
+      where b.more and b.at > now() - interval '15 minutes' and not x.is_test),
+    v as (select post_id, user_id, at from daily_reactions union all select post_id, user_id, at from daily_comments),
+    k as (insert into push_daily_k select distinct v.user_id, u.day, 'more:' || u.id from u join v on v.post_id = u.id
+      where v.user_id <> u.author and v.at < u.at and _can_view_post(v.user_id, u.id)
+      on conflict do nothing returning user_id, kind)
+  insert into _msg select k.user_id, 'Duari', coalesce(p.name, 'だれか') || 'さんが、手紙のつづきを書きました', app || '#home', 'dl-' || x.id
+    from k join daily_posts x on x.id = substr(k.kind, 6)::uuid left join profiles p on p.id = x.author;
   return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
 end $$;
 
@@ -3892,6 +3939,7 @@ grant execute on function
   public.invite_to_diary(uuid, uuid), public.my_diary_invites(), public.answer_diary_invite(uuid, boolean),
   public.cancel_diary_invite(uuid, uuid), public.ask_exchange(uuid), public.my_asks(), public.answer_ask(uuid, boolean, text, text),
   public.post_today(text, text, text), public.put_bit(text, text, text), public.my_bits(text), public.drop_bit(uuid), public.letter_bits(uuid[]),
+  public.add_more(uuid, text, text), public.drop_more(uuid),
   public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
   public.last_night(text), public.my_posts(), public.daily_thread(uuid),
   public.daily_rx(uuid[]), public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
