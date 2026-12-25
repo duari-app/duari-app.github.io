@@ -39,7 +39,7 @@ function paperTexture(W, H, text, dateLabel, F) {
   }
   const pad = 20,
     top = 50,
-    lh = 30,
+    lh = (F && F.lh) || 30,
     fam = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
   g.strokeStyle = 'rgba(142,36,48,.22)';
   g.lineWidth = 1;
@@ -61,7 +61,20 @@ function paperTexture(W, H, text, dateLabel, F) {
   g.fillText(dateLabel, pad, 20 + 15);
   g.font = F && F.body ? F.body.font : `400 16px ${fam}`;
   ls(F && F.body && F.body.ls);
-  const lines = (F && F.lines ? F.lines : wrapLines(g, text, W - pad * 2)).slice(0, Math.floor((H - top - 30) / lh));
+  if (F && F.rows) {
+    g.textBaseline = 'alphabetic';
+    F.rows.forEach(r => {
+      g.font = r.font;
+      ls(r.ls);
+      g.fillStyle = r.color;
+      const m = g.measureText('あ');
+      g.fillText(r.t, r.x, r.y + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
+    });
+  }
+  const lines = (F && F.rows ? [] : F && F.lines ? F.lines : wrapLines(g, text, W - pad * 2)).slice(
+    0,
+    Math.floor((H - top - 30) / lh)
+  );
   g.fillStyle = '#100b0d';
   g.strokeStyle = 'rgba(16,11,13,.55)';
   g.lineWidth = 0.3;

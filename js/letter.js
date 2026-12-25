@@ -3,8 +3,69 @@
 // 手紙の画面と便せんの行き来：同じ1枚の紙が、大きくなって手前に来る・元の場所に戻る（2026-12-23）
 let paperGo = null,
   paperOn = null;
+// 1日の断片：時刻つきの一言と写真を今日の便せんにためて、20時に1通の手紙になる（2026-12-25 ユーザー決定）
+let myBits = { d: '', L: [] };
+const bitsOf = () => (myBits.d === ymd() ? myBits.L : []);
+async function loadBits() {
+  const d = ymd(),
+    L = ((await rpc('my_bits', { p_tz: myTz || 'Asia/Tokyo' })) || []).map(b => ({
+      id: b.id,
+      at: b.tm,
+      t: b.body,
+      p: b.photo
+    }));
+  await sign(L.map(b => b.p));
+  myBits = { d, L };
+}
+// ひらける手紙に、断片の並びをつける
+async function withBits(L) {
+  const p_ids = L.filter(x => x.id && (x.mine || x.opened)).map(x => x.id);
+  if (!p_ids.length) return;
+  const by = Object.fromEntries(
+    ((await rpc('letter_bits', { p_ids }).catch(() => null)) || []).map(r => [r.post_id, r.bits])
+  );
+  L.forEach(x => (x.bits = by[x.id]));
+}
+// 朝から順に現れる動きを、もう見たか。1行だけの手紙には付けない
+const ltNew = x =>
+  !!x.bits && !x.mine && !RM && x.bits.length + x.bits.some(b => b.p) > 1 && !ls.get('ltPlay', []).includes(x.id);
+// 断片の並び。時刻・一言・写真で1行。小さいカードも大きい紙も同じ並び。only=時刻だけ（まだ読んでいない手紙）
+const bitRows = (L, only) =>
+  `<div class="bts${only ? ' only' : ''}">${L.map(b => `<div class="bt${b.p ? ' hp' : ''}"><time>${b.at}</time><p>${esc(b.t || '')}</p></div>`).join('')}</div>`;
+// 写真は便せんのうしろにはさむ。古い順に左から。slot=次の1枚をとる所
+const bitTk = (L, slot = '', hide) => {
+  const A = L.filter(b => b.p && src(b.p)),
+    n = A.length + (slot ? 1 : 0);
+  return n
+    ? `<div class="tk" style="--n:${n}">${A.map((b, i) => `<figure class="duo" style="--i:${n - 1 - i}${hide ? ';visibility:hidden' : ''}"><img class="bk" src="${esc(src(b.p))}" alt="写真"></figure>`).join('')}${slot}</div>`
+    : '';
+};
+// 文が増えたら、字を少しずつ小さくして1枚におさめる
+const fitBits = (root, H) => {
+  const t = root.querySelector('.lpt'),
+    b = t && t.querySelector('.bts');
+  if (!b) return;
+  phrase(b);
+  for (const [f, l] of [
+    [16, 30],
+    [15, 27],
+    [14, 24],
+    [13, 21]
+  ]) {
+    t.style.setProperty('--fs', f + 'px');
+    t.style.setProperty('--rw', l + 'px');
+    const a = t.querySelector('textarea');
+    if (a) {
+      a.style.height = l + 'px';
+      a.style.height = Math.max(l, Math.round(a.scrollHeight / l) * l) + 'px';
+    }
+    if (b.offsetHeight + (a ? a.offsetHeight : 0) <= H) break;
+  }
+};
 const paperMini = v =>
-  `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><p class="${v ? '' : 'nt'}">${v ? esc(v) : '今日あったことを、ひとこと。'}</p>${IC.pen}`;
+  bitsOf().length
+    ? `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><div class="mb"><i class="lpr"></i>${bitRows(bitsOf())}</div>${IC.pen}${bitTk(bitsOf())}`
+    : `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><p class="${v ? '' : 'nt'}">${v ? esc(v) : '今日あったことを、ひとこと。'}</p>${IC.pen}`;
 // いまの画面をそのまま上に重ねておく（下で次の画面に描きかえて、重ねた分をうすくして消す）
 function paperKeep() {
   const a = app.getBoundingClientRect(),
@@ -36,8 +97,15 @@ function paperFly(l, S, L, grow, to, text) {
     F = document.createElement('div');
   F.className = 'pfly';
   Object.assign(F.style, { width: L.width + 'px', height: L.height + 'px' });
-  F.innerHTML = `<div class="tnw" style="width:${S.width}px;height:${S.height}px;transform:scale(${1 / k})">${paperMini(text)}</div><div class="tdcard"><div class="tdd">${new Date().getMonth() + 1}月${new Date().getDate()}日</div><textarea tabindex="-1" readonly placeholder="今日あったことを、ひとこと。"></textarea><span class="tdn">${[...text].length} / 200</span></div>`;
-  F.querySelector('textarea').value = text;
+  F.innerHTML = `<div class="tnw" style="width:${S.width}px;height:${S.height}px;transform:scale(${1 / k})">${paperMini(text)}</div><div class="tdcard">${(grow ? to : l.querySelector('#tdCard')).innerHTML.replace(/ id="[^"]*"/g, '')}</div>`;
+  {
+    const a = (grow ? to : l).querySelector('textarea'),
+      b = F.querySelector('textarea');
+    if (a && b) {
+      b.value = a.value;
+      b.style.height = a.style.height;
+    }
+  }
   F.inert = true;
   F.setAttribute('aria-hidden', 'true');
   document.body.appendChild(F);
@@ -59,21 +127,154 @@ function paperFly(l, S, L, grow, to, text) {
   }
   const big = F.querySelector('.tdcard'),
     small = F.querySelector('.tnw');
-  big.animate(
-    grow
-      ? [{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }]
-      : [{ opacity: 1 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }],
-    o
-  );
-  small.animate(
-    grow
-      ? [{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }]
-      : [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }],
-    o
-  );
+  if (bitsOf().length) {
+    // 日づけ・時刻・一言・写真・罫線は、それぞれ同じ1つの物として、小さい紙の場所から大きい紙の場所へ動く
+    phrase(F);
+    const at = e => {
+        const r = e.getBoundingClientRect();
+        return { x: r.left, y: r.top, w: r.width, h: r.height };
+      },
+      cs = (e, p) => parseFloat(getComputedStyle(e)[p]),
+      mix = (a, b, q) => a + (b - a) * q,
+      sg = (u, a, b) => Math.min(1, Math.max(0, (u - a) / (b - a))),
+      go = (e, f) =>
+        e &&
+        e.animate(
+          Array.from({ length: n + 1 }, (_, i) => {
+            const e = mj(i / n);
+            return f(grow ? e : 1 - e, grow ? i / n : 1 - i / n);
+          }),
+          o
+        ),
+      text = (m, b, swap) => {
+        const A = at(m),
+          B = at(b),
+          z = 1 / k,
+          s0 = (cs(m, 'fontSize') * z) / cs(b, 'fontSize'),
+          ca = A.y + (cs(m, 'lineHeight') * z) / 2,
+          lb = cs(b, 'lineHeight'),
+          cb = B.y + lb / 2;
+        b.style.transformOrigin = m.style.transformOrigin = '0 0';
+        go(b, (q, u) => {
+          const s = mix(s0, 1, q);
+          return {
+            transform: `translate(${(A.x - B.x) * (1 - q)}px,${mix(ca, cb, q) - B.y - (s * lb) / 2}px) scale(${s})`,
+            opacity: swap ? sg(u, 0.4, 0.75) : 1,
+            ...(swap
+              ? {
+                  clipPath: `inset(-4px -4px ${Math.max(0, B.h - mix(24 / k, Math.max(B.h, b.closest('.bt').offsetHeight), q) / s)}px -4px)`
+                }
+              : {})
+          };
+        });
+        if (!swap) {
+          m.style.visibility = 'hidden';
+          return;
+        }
+        const la = cs(m, 'lineHeight');
+        go(m, (q, u) => {
+          const s = mix(1, 1 / s0, q);
+          return {
+            transform: `translate(${(mix(A.x, B.x, q) - A.x) * k}px,${(mix(ca, cb, q) - A.y) * k - (s * la) / 2}px) scale(${s})`,
+            opacity: 1 - sg(u, 0.05, 0.35)
+          };
+        });
+      },
+      box = (m, b) => {
+        const A = at(m),
+          B = at(b);
+        b.style.transformOrigin = '0 0';
+        go(b, q => ({
+          transform: `translate(${(A.x - B.x) * (1 - q)}px,${(A.y - B.y) * (1 - q)}px) scale(${mix(A.w / B.w, 1, q)},${mix(A.h / B.h, 1, q)})`
+        }));
+        m.style.visibility = 'hidden';
+      },
+      late = e => go(e, (q, u) => ({ opacity: sg(u, 0.78, 1) }));
+    text(small.querySelector('b'), big.querySelector('.tdd'));
+    {
+      const m = small.querySelector('.lpr'),
+        b = big.querySelector('.lpr'),
+        A = at(m),
+        B = at(b);
+      b.style.transformOrigin = '0 0';
+      go(b, q => ({
+        transform: `translate(${(A.x - B.x) * (1 - q)}px,${(A.y - B.y) * (1 - q)}px) scale(${mix(A.w / B.w, 1, q)},${mix(24 / k / 30, 1, q)})`
+      }));
+      m.style.visibility = 'hidden';
+    }
+    const R0 = [...small.querySelectorAll('.bt')];
+    [...big.querySelectorAll('.bt')].forEach((r, i) => {
+      const m = R0[i],
+        p = r.querySelector('p,textarea');
+      if (!m) {
+        [...r.children].forEach(late);
+        return;
+      }
+      text(m.querySelector('time'), r.querySelector('time'));
+      // 書いている行の時刻は、赤から灰色へ少しずつ変わる
+      if (r.matches('.now')) {
+        const c = [m, r].map(e => getComputedStyle(e.querySelector('time')).color);
+        r.querySelector('time').animate({ color: grow ? c : c.reverse() }, o);
+      }
+      text(m.querySelector('p'), p, true);
+    });
+    // うしろの写真は、紙の下の層で、同じ1枚が大きくなる
+    {
+      const T0 = grow ? l.querySelector('#tnW .tk') : to.querySelector('.tk'),
+        T1 = (grow ? to.parentElement : l.querySelector('#tdCard').parentElement).querySelector('.tk'),
+        H0 = [T0, T1].filter(Boolean),
+        W = document.createElement('div'),
+        A = T0 ? [...T0.children] : [];
+      F.querySelectorAll('.tnw .tk').forEach(e => e.remove());
+      W.className = 'pfp';
+      document.body.append(W);
+      const O1 = grow ? L : { left: L.left, top: L.top };
+      (T1 ? [...T1.children] : []).forEach((b, i) => {
+        const a = A[i],
+          w = b.offsetWidth,
+          h = b.offsetHeight,
+          z = b.cloneNode(true),
+          M = new DOMMatrix(getComputedStyle(b).transform),
+          rot = (Math.atan2(M.b, M.a) * 180) / Math.PI,
+          cx = O1.left + b.offsetLeft + w / 2,
+          cy = O1.top + b.offsetTop + h / 2;
+        z.removeAttribute('id');
+        z.style.cssText = `position:absolute;left:0;top:0;right:auto;width:${w}px;height:${h}px;margin:0;transform-origin:0 0`;
+        W.append(z);
+        const s0 = a ? a.offsetWidth / w : 0.42,
+          x0 = a ? S.left + a.offsetLeft + a.offsetWidth / 2 : S.left + S.width - 32,
+          y0 = a ? S.top + a.offsetTop + a.offsetHeight / 2 : S.top + 40;
+        go(z, q => ({
+          transform: `translate(${mix(x0, cx, q)}px,${mix(y0, cy, q)}px) rotate(${rot}deg) scale(${mix(s0, 1, q)}) translate(${-w / 2}px,${-h / 2}px)`
+        }));
+      });
+      H0.forEach(e => (e.style.visibility = 'hidden'));
+      F._w = () => {
+        W.remove();
+        H0.forEach(e => (e.style.visibility = ''));
+      };
+    }
+    go(small.querySelector(':scope > svg'), (q, u) => ({ opacity: 1 - sg(u, 0, 0.35) }));
+    small.style.overflow = 'visible';
+    small.querySelectorAll('.bt,.bts,.mb').forEach(e => (e.style.overflow = 'visible'));
+  } else
+    big.animate(
+      grow
+        ? [{ opacity: 0 }, { opacity: 0, offset: 0.25 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }]
+        : [{ opacity: 1 }, { opacity: 0, offset: 0.6 }, { opacity: 0 }],
+      o
+    );
+  if (!bitsOf().length)
+    small.animate(
+      grow
+        ? [{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }]
+        : [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }],
+      o
+    );
   l.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D * 0.7, fill: 'both', easing: 'ease-out' });
   const p = (paperOn = Promise.race([F.animate(ks, o).finished.catch(() => {}), wait(D + 400)]).then(() => {
     to.style.visibility = '';
+    F._w && F._w();
     F.remove();
     l.remove();
     if (paperOn === p) paperOn = null;
@@ -93,9 +294,10 @@ const AHEAD = '時差のぶん、あとでひらきます'; // 国を移った�
 let homeC = null,
   homeAt = 0; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
 async function openHome() {
+  if (view === 'today' && bitKeep) bitKeep({ leave: true }).catch(tell); // 書いた一言は、もどるだけでたまる
   const back =
     view === 'today' && !RM && !swiped && $('#tdCard') && !$('.tdw.sealing')
-      ? { r: $('#tdCard').getBoundingClientRect(), v: $('#tdB').value, l: paperKeep() }
+      ? { r: $('#tdCard').getBoundingClientRect(), v: $('#tdB')?.value || '', l: paperKeep() }
       : null;
   view = 'home';
   stopSubs();
@@ -177,7 +379,7 @@ async function openHome() {
   // ひらいた手紙と自分の手紙は、封筒から出した便せんそのもの。並び（だれ・写真・文）は、押して大きくしたときの紙と同じ（2026-12-23 見本）
   const tcard = x => {
     if (!x.mine && (!x.opened || sealed(x))) return envCard(x, x.opened);
-    const ph = x.photo && src(x.photo),
+    const ph = !x.bits && x.photo && src(x.photo),
       op = x.opened && !x.mine,
       rx = x.rx || x.cm;
     return `<div class="tnc ltpaper${ph ? ' wp' : ''}${op || rx ? ' ft' : ''}"${x.id ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''}>${letterIn(x, ph)}${
@@ -218,7 +420,7 @@ async function openHome() {
     const late = new Date().getHours() >= 20;
     const fN = tn.filter(x => !x.mine).length;
     // 20時までは数字の上の一言で、条件（書く）と、ひらく時刻と数をまとめて伝える
-    const cond = fN && `${tw ? '' : '書くと、'}20:00に${fN}通ひらきます`;
+    const cond = fN && `${tw || bitsOf().length ? '' : '書くと、'}20:00に${fN}通ひらきます`;
     const sub =
       late &&
       (!tw
@@ -455,7 +657,8 @@ async function openHome() {
   };
   const tonight = async () => {
     const L = order((await rpc('tonight', { p_tz: myTz || null })) || []);
-    await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av]))]);
+    await withBits(L);
+    await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]);
     return L;
   };
   const ahead = async () => {
@@ -696,11 +899,16 @@ async function openHome() {
       ahead()
         .then(L => (an = L))
         .catch(() => {}),
+      Promise.resolve(bitGo)
+        .catch(() => {})
+        .then(loadBits)
+        .catch(() => {}),
       rpc('last_night', { p_tz: myTz || null })
         .then(async r => {
           ln = (r || []).sort((a, b) => b.opened - a.opened);
           ok1 = true;
-          await Promise.all([kinds(ln), sign(ln.flatMap(x => [x.photo, x.photo_av]))]);
+          await withBits(ln);
+          await Promise.all([kinds(ln), sign(ln.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]);
         })
         .catch(() => {})
     ]);
@@ -837,14 +1045,21 @@ async function letterOut(c, html) {
 const ltAv = (id, name, ph, c = '') =>
   `<span class="ltca ${c}" style="background:${COLORS[hue(id) % COLORS.length]}">${ph && src(ph) ? `<img src="${esc(src(ph))}" alt="">` : esc(ch1(name || '?'))}</span>`;
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
-const letterIn = (x, ph) =>
-  `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i><p>${esc(x.body || '')}</p></div>`;
+const letterIn = (x, ph) => {
+  const nw = ltNew(x);
+  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(x.bits, nw) : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
+}; // 20時に自動で出た手紙の時刻は19:59:59なので、1秒足して20:00と出す
 // 手紙・コメントを管理人に知らせる／自分の手紙を消す（2026-12-24 総点検63）
 async function reportLetter(post, comment) {
   askWhy(comment ? 'このコメント' : 'この手紙', w =>
     rpc('report_letter', { p_post: post, p_comment: comment || null, p_reason: w })
   );
 }
+const dropPhoto = p =>
+  (onCf(p) ? sb.rpc('photo_drop', { p_path: p }) : sb.storage.from('photos').remove([p])).then(
+    () => {},
+    () => {}
+  );
 async function deleteLetter(x, after) {
   if (
     !(await ask(
@@ -857,11 +1072,7 @@ async function deleteLetter(x, after) {
   // 先に手紙を消す。消せなかったのに、写真だけがなくなることがないように（2026-12-24 総点検75）
   guardLite(async () => {
     await rpc('delete_my_letter', { p_day: x.day });
-    if (x.photo)
-      (onCf(x.photo) ? sb.rpc('photo_drop', { p_path: x.photo }) : sb.storage.from('photos').remove([x.photo])).then(
-        () => {},
-        () => {}
-      );
+    new Set([x.photo, ...(x.bits || []).map(b => b.p)]).forEach(p => p && dropPhoto(p));
     homeC = memC = null;
     hush('手紙を消しました');
     after();
@@ -916,7 +1127,7 @@ async function openLetter(x, onClose, card) {
     const old = el.querySelector('.ltw'),
       st = el.querySelector('.ltb')?.scrollTop || 0;
     const html = `<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><button class="nbtn r" id="ltM" aria-label="そのほかの操作">${IC.more}</button></div>
-    <div class="ltb"><div class="ltl ltpaper">${letterIn(x, x.photo && src(x.photo))}</div>
+    <div class="ltb"><div class="ltl ltpaper">${letterIn(x, !x.bits && x.photo && src(x.photo))}</div>
     <div class="ltr" role="group" aria-label="リアクション">${Object.entries(RX)
       .map(
         ([k, v]) =>
@@ -1114,14 +1325,144 @@ async function openLetter(x, onClose, card) {
       });
   };
   draw();
+  el.querySelectorAll('.tk .duo').forEach(f => (f.onclick = () => el._open && !el.matches('.pl') && viewPhoto(f)));
+  if (x.bits) fitBits(el.querySelector('.ltl'), el.querySelector('.ltb').clientHeight - 58 - 62 - 80 - 22);
   // 押したカードが、そのまま手紙の紙に広がる。閉じるときは同じカードに戻る（2026-12-23）
   const opened = (
     !RM && card && card.isConnected ? letterMorph(el, card, true) : fade(el, 0, 1).finished.catch(() => {})
   ).then(() => {
     el._open = 1;
   });
+  if (el.querySelector('.bts.only')) {
+    el.classList.add('pl');
+    await opened;
+    await playBits(el, x);
+  }
   await load();
 }
+// 朝からの断片が、1つずつ便せんにのって、1通の手紙になる
+async function playBits(el, x) {
+  const pl = el.querySelector('.ltl'),
+    B = pl.querySelector('.bts'),
+    W = pl.getBoundingClientRect();
+  phrase(pl);
+  B.classList.remove('only');
+  const A = [],
+    an = (e, k, o) => {
+      const a = e.animate(k, { fill: 'both', ...o });
+      A.push(a);
+      return a;
+    };
+  let t = 250,
+    gi = 0;
+  const GS = [...pl.querySelectorAll('.tk .duo')],
+    G = [],
+    LHp = parseFloat(getComputedStyle(B.querySelector('p')).lineHeight);
+  [...B.children].forEach((r, i) => {
+    const p = r.querySelector('p'),
+      g = x.bits[i].p ? GS[gi++] : null,
+      chars = [],
+      w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT),
+      N = [];
+    let n;
+    while ((n = w.nextNode())) N.push(n);
+    N.forEach(n => {
+      const f = document.createDocumentFragment();
+      for (const c of n.data) {
+        if (c === '\u200b') {
+          f.append(c);
+          continue;
+        }
+        const s = document.createElement('span');
+        s.textContent = c;
+        f.append(s);
+        chars.push(s);
+      }
+      n.replaceWith(f);
+    });
+    const st = Math.min(48, 1900 / (chars.length || 1));
+    chars.forEach((s, j) =>
+      an(s, [{ opacity: 0 }, { opacity: 1 }], { duration: 170, delay: t + j * st, easing: 'ease-out' })
+    );
+    const tw = chars.length * st + 170;
+    if (g) {
+      // 大きい写真が文の下に来て、小さくなりながら紙の上へ出て、うしろにすべりこむ
+      const w = g.offsetWidth,
+        h = g.offsetHeight,
+        gx = g.offsetLeft,
+        gy = g.offsetTop,
+        M = new DOMMatrix(getComputedStyle(g).transform),
+        rot = (Math.atan2(M.b, M.a) * 180) / Math.PI,
+        bw = 246,
+        k = bw / w,
+        bh = h * k,
+        V = el.querySelector('.ltf').getBoundingClientRect().top - 14 - W.top,
+        pr = p.getBoundingClientRect();
+      let y = pr.top - W.top + Math.round(textH(p) / LHp) * LHp + 10;
+      if (y + bh > V) y = Math.max(-50, pr.top - W.top - bh - 8);
+      const z = g.cloneNode(true);
+      z.style.cssText = `position:absolute;z-index:${60 + i};left:${gx}px;top:${gy}px;right:auto;width:${w}px;height:${h}px;margin:0;visibility:hidden`;
+      pl.append(z);
+      G.push(z);
+      const lift = h + gy + 5,
+        dx = W.width / 2 - (gx + w / 2),
+        dy = y + bh / 2 - (gy + h / 2),
+        D = 560,
+        hold = Math.max(950, tw - 300),
+        S = 640,
+        all = D + hold + S,
+        a = t + 120,
+        T = (x, y, r, s) => `translate(${x}px,${y}px) rotate(${r}deg) scale(${s})`;
+      an(
+        z,
+        [
+          { transform: T(dx + W.width, dy + 30, 7, k), offset: 0, easing: 'cubic-bezier(.16,.8,.24,1)' },
+          { transform: T(dx, dy, 0, k), offset: D / all, easing: 'linear' },
+          { transform: T(dx, dy, 0, k), offset: (D + hold) / all, easing: 'cubic-bezier(.5,0,.25,1)' },
+          { transform: T(0, -lift, rot, 1), offset: 1 }
+        ],
+        { duration: all, delay: a }
+      );
+      an(z, [{ visibility: 'visible' }, { visibility: 'visible' }], { duration: all, delay: a, fill: 'none' });
+      an(
+        z,
+        [
+          { boxShadow: '0 4px 10px rgba(30,15,5,.3)' },
+          { boxShadow: '0 4px 10px rgba(30,15,5,.3)', offset: (D + hold) / all },
+          { boxShadow: '0 0 0 .5px #0006' }
+        ],
+        { duration: all, delay: a }
+      );
+      an(
+        g,
+        [
+          { transform: T(0, -lift, rot, 1), visibility: 'visible' },
+          { transform: T(0, 0, rot, 1), visibility: 'visible' }
+        ],
+        { duration: 420, delay: a + all, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }
+      );
+      t = a + all - 120;
+    } else t += Math.max(tw, 700) + 350;
+  });
+  const end = t + 200;
+  let done;
+  const fin = new Promise(r => (done = r));
+  pl.onclick = () => A.forEach(a => a.finish());
+  Promise.all(A.map(a => a.finished)).then(done, done);
+  await fin;
+  pl.onclick = null;
+  GS.forEach(e => (e.style.visibility = ''));
+  A.forEach(a => a.cancel());
+  G.forEach(e => e.remove());
+  pl.style.zIndex = '';
+  el.classList.remove('pl');
+  ls.set('ltPlay', [...ls.get('ltPlay', []), x.id].slice(-200));
+}
+const textH = e => {
+  const r = document.createRange();
+  r.selectNodeContents(e);
+  return r.getBoundingClientRect().height;
+};
 // 手紙を開く・閉じる：カードがそのまま広がって紙になる。形（場所・大きさ・角の丸み）は外側の1枚だけで決め、中身はその中で入れかわる（2026-12-23）
 async function letterMorph(el, card, open) {
   phrase(el);
@@ -1236,6 +1577,51 @@ async function letterMorph(el, card, open) {
       };
     });
   }
+  const R0 = [...c.querySelectorAll('.bt')],
+    R1 = [...back.querySelectorAll('.bt')];
+  R1.forEach((r, i) => {
+    const o = R0[i],
+      T1 = r.querySelector('time'),
+      P1 = r.querySelector('p');
+    const vis =
+      o &&
+      o.getBoundingClientRect().bottom <=
+        c.querySelector('.lpt').getBoundingClientRect().bottom - (c.matches('.ft') ? 20 : 0) + 1;
+    if (!vis) {
+      [T1, P1].forEach(e => go(e, fd(0.55, 0.95, 0, 1)));
+      return;
+    }
+    const T0 = o.querySelector('time'),
+      P0 = o.querySelector('p');
+    const a = at(T0),
+      b = at(T1);
+    move(T1, a, b, a.h / b.h);
+    T0.style.visibility = 'hidden';
+    if (r.parentElement.matches('.only')) return;
+    {
+      const a = at(P0),
+        b = at(P1),
+        k = parseFloat(getComputedStyle(P0).fontSize) / parseFloat(getComputedStyle(P1).fontSize),
+        dy = (24 - 30 * k) / 2;
+      go(P1, u => {
+        const q = mj(u);
+        return {
+          transform: `translate(${(a.x - b.x) * (1 - q)}px,${(a.y + dy - b.y) * (1 - q)}px) scale(${mix(k, 1, q)})`,
+          opacity: seg(u, 0.4, 0.8)
+        };
+      });
+      go(P0, u => {
+        const q = mj(u);
+        return {
+          transform: `translate(${(b.x - a.x) * q}px,${(b.y - a.y - dy) * q}px) scale(${mix(1, 1 / k, q)})`,
+          opacity: 1 - seg(u, 0.1, 0.5)
+        };
+      });
+    }
+  });
+  c.querySelectorAll('.bt').forEach((o, i) => {
+    if (i >= 0 && o.querySelector('time').style.visibility !== 'hidden') o.style.visibility = 'hidden';
+  });
   // 文は、1行目の頭がずっと同じ場所にいるまま、行が長くなる。2行目からは、消えてから書きなおされる
   const [t0, t1] = q1('.lpt p'),
     fc = e => {
@@ -1250,8 +1636,8 @@ async function letterMorph(el, card, open) {
           return at(r);
         }
     };
-  const a = fc(t0),
-    b = fc(t1);
+  const a = t0 && fc(t0),
+    b = t1 && fc(t1);
   if (a && b) {
     const fs = e => parseFloat(getComputedStyle(e).fontSize),
       k = fs(t0) / fs(t1),
@@ -1317,6 +1703,12 @@ async function letterMorph(el, card, open) {
   });
   card.style.visibility = '';
   if (open) {
+    p.querySelector('.tk')?.animate([{ transform: 'translateY(92px)' }, { transform: 'none' }], {
+      duration: 380,
+      delay: 60,
+      easing: EASE,
+      fill: 'backwards'
+    });
     p.style.visibility = '';
     el.style.background = '';
   }
@@ -1360,6 +1752,13 @@ function ltView(r, del) {
         close();
       }, b);
 }
+const CAM =
+  '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>';
+let bitKeep = null, // いま書いている一言をためる。書く画面をはなれるときに呼ぶ
+  bitGo = null; // ためている途中の仕事
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && view === 'today' && bitKeep) bitKeep().catch(() => {});
+});
 async function openToday() {
   if (!approved) {
     location.replace('#start');
@@ -1390,87 +1789,184 @@ async function openToday() {
   };
   if (!go && (await wrote())) return;
   stopSubs();
-  let photo = null,
-    blob = null;
   const dlOf = () => {
       const n = new Date();
       return `${n.getMonth() + 1}月${n.getDate()}日`;
     },
+    late = () => new Date().getHours() >= 20,
     noteOf = () =>
-      `友だち全員への手紙です。${new Date().getHours() >= 20 ? '今日はもう20時をすぎたので、封をするとすぐにひらきます。' : '20時に、いっせいにひらきます。'}`;
+      late() ? '封をすると、すぐに友だちにひらきます。' : '20:00に、このまま手紙になって友だちにひらきます。',
+    hr = b => +b.at.split(':')[0];
   let dl = dlOf(),
-    dk = 'tdraft-' + ymd();
+    dk = 'tdraft-' + ymd(),
+    cur = null, // いまの1時間の断片（もうためた分）
+    blob = null, // とったばかりで、まだ送っていない写真
+    path = null, // いまの断片の写真
+    busy = null,
+    idle = 0;
+  const pick = () => {
+      cur = bitsOf().find(b => hr(b) === new Date().getHours()) || null;
+      path = cur?.p || null;
+    },
+    text = () => ($('#tdB') ? $('#tdB').value.trim() : cur?.t || ''),
+    past = () => bitsOf().filter(b => b !== cur),
+    room = () => 200 - past().reduce((n, b) => n + [...b.t].length + 1, 0),
+    put = (t, p) => say('put_bit', { p_body: t, p_photo: p, p_tz: myTz || null });
+  // いまの行をためる。1時間をまたいでいたら、前の分を消して今の時刻で入れなおす
+  const save = async (t, d) => {
+    if (blob && !path) {
+      const b = blob,
+        u = await upload('daily/' + me, b);
+      if (blob === b) path = u;
+      else dropPhoto(u);
+    }
+    if (cur && cur.t === t && (cur.p || null) === path) return;
+    if (!cur && !t && !path) return;
+    if (cur && hr(cur) !== new Date().getHours()) {
+      await rpc('drop_bit', { p_id: cur.id });
+      cur = null;
+    }
+    const old = cur?.p;
+    await put(t, path);
+    if (old && old !== path) dropPhoto(old);
+    if (ls.get(d, '').trim() === t) ls.set(d, '');
+    blob = null;
+    await loadBits();
+    pick();
+  };
+  // force=20時をすぎていてもためる（封をするとき）。leave=手紙の画面へもどるとき。送り終わるのを待たずに、小さい便せんにも出しておく
+  const keep = async ({ force, leave } = {}) => {
+    clearTimeout(idle);
+    if (late() && !force) return;
+    const t = text(),
+      d = dk;
+    if (leave && (t || path || blob)) {
+      if (blob) urls.now = snap();
+      const b = { id: cur?.id, at: cur?.at || hm(new Date()), t, p: blob ? 'now' : path };
+      myBits = { d: ymd(), L: [...past(), b] };
+    } else if (leave && cur) myBits = { d: ymd(), L: past() };
+    while (busy) await busy.catch(() => {});
+    busy = bitGo = save(t, d);
+    try {
+      await busy;
+    } finally {
+      busy = null;
+    }
+  };
   // 書いているあいだに0時や20時をまたいだら、紙の日づけ・下書き・下の一言を今に合わせる（届くのは封をした日の手紙。2026-12-24 総点検70）
+  let was = late();
   const today = () => {
     const c = $('#tdCard');
     if (view !== 'today' || !c || $('.tdw.sealing')) return;
-    const k = 'tdraft-' + ymd();
+    const k = 'tdraft-' + ymd(),
+      n = new Date(),
+      t = $('#tdB');
     if (k !== dk) {
-      ls.set(k, $('#tdB').value);
+      ls.set(k, text());
       ls.set(dk, '');
       dk = k;
       dl = dlOf();
-      c.querySelector('.tdd').textContent = dl;
+      pick();
+      draw();
     }
+    // 20時の少し前に、書きかけもためておく。20時になったら、手紙になっているか確かめる
+    if (n.getHours() === 19 && n.getMinutes() === 59 && n.getSeconds() >= 40) keep().catch(() => {});
+    if (late() && !was) wrote();
+    was = late();
+    // 次の1時間になったら、ためた一言は上の行になり、新しい行がひらく
+    if (cur && hr(cur) !== n.getHours() && !busy && !blob && t && document.activeElement !== t && text() === cur.t) {
+      t.value = '';
+      pick();
+      draw();
+    } else if (!cur && t) $('.bt.now time').textContent = hm(n);
     const p = $('.tdnote'),
-      t = noteOf();
-    if (p.dataset.t !== t) {
-      p.dataset.t = t;
-      p.textContent = t;
+      m = noteOf();
+    if (p.dataset.t !== m) {
+      p.dataset.t = m;
+      p.textContent = m;
       phrase(p);
     }
   };
   clearInterval(window._tdI);
   window._tdI = setInterval(() => (view === 'today' ? today() : clearInterval(window._tdI)), 2000);
+  bitKeep = keep;
+  const snap = () => (blob ? blob.u || (blob.u = URL.createObjectURL(blob)) : path && src(path)),
+    fit = () => $('#tdCard') && fitBits($('#tdCard'), $('#tdCard .lpt').clientHeight);
   const draw = () => {
-    const v = $('#tdB')?.value || ls.get(dk, '');
+    const v = $('#tdB')?.value || ls.get(dk, '') || cur?.t || '',
+      L = past(),
+      open = L.length < 5,
+      ph = L.filter(b => b.p),
+      now = snap(),
+      slot =
+        !open || (!now && ph.length > 2)
+          ? ''
+          : now
+            ? `<figure class="duo" id="tdP" style="--i:0"><img class="bk" src="${esc(now)}" alt="いまの写真"></figure>`
+            : `<button class="duo slot" id="tdP" style="--i:0" aria-label="写真をとる">${CAM}</button>`;
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><textarea id="tdB" maxlength="400" placeholder="今日あったことを、ひとこと。" aria-label="デイリーレター"></textarea><span class="tdn" id="tdC">0 / 200</span></div></div>
-   <div class="tdf">${blob ? `<div class="tdph"><img src="${URL.createObjectURL(blob)}" alt=""><button class="linkbtn" id="tdR">写真を外す</button></div>` : ''}
-   <div class="tdbs">${blob ? '' : `<button class="btn sub" id="tdP">写真をつける</button>`}<button class="btn" id="tdS">封をする</button></div>
+   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
+   <div class="tdf"><div class="tdbs"><button class="btn" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');
-    t.value = v;
-    $('#tdC').textContent = [...t.value].length + ' / 200';
-    t.oninput = () => {
-      const cp = [...t.value];
-      if (cp.length > 200) t.value = cp.slice(0, 200).join('');
-      $('#tdC').textContent = Math.min(cp.length, 200) + ' / 200';
-      ls.set(dk, t.value);
-    };
-    $('.tdf').prepend(care(t));
-    $('#tdP') &&
-      ($('#tdP').onclick = () =>
-        guardLite(async () => {
-          const f = await pickFile();
-          if (!f) return;
-          blob = await shrink(f);
-          photo = null;
-          draw();
-        }));
-    $('#tdR') &&
-      ($('#tdR').onclick = () => {
-        blob = photo = null;
-        draw();
-      }); // 送りかけた写真も忘れる（2026-12-24 総点検69）
+    if (t) {
+      t.value = v;
+      t.oninput = () => {
+        const cp = [...t.value],
+          n = Math.max(0, room());
+        if (cp.length > n) t.value = cp.slice(0, n).join('');
+        ls.set(dk, t.value);
+        fit();
+        clearTimeout(idle);
+        if (!late()) idle = setTimeout(() => view === 'today' && keep().catch(() => {}), 4000);
+      };
+      t.onblur = () => view === 'today' && !$('.tdw.sealing') && keep().catch(tell);
+      $('.tdf').prepend(care(t));
+    }
+    fit();
+    // ためた行を押すと、消せる
+    app.querySelectorAll('.bts .bt').forEach((r, i) => {
+      r.setAttribute('role', 'button');
+      r.tabIndex = 0;
+      r.onclick = () => sheet([{ label: `${L[i].at}の分を消す`, red: true, go: () => drop(L[i]) }]);
+      r.onkeydown = e => {
+        if (e.key === 'Enter') r.onclick();
+      };
+    });
+    app.querySelectorAll('.tk .duo:not(#tdP)').forEach(f => (f.onclick = () => viewPhoto(f)));
+    const P = $('#tdP');
+    if (P)
+      P.onclick = () =>
+        now
+          ? sheet([
+              { label: '写真を見る', go: () => viewPhoto(P) },
+              { label: '写真を外す', red: true, go: () => shot(null) }
+            ])
+          : guardLite(async () => {
+              const f = await shoot('environment');
+              if (f) shot(await shrink(f, 640));
+            });
     $('#tdS').onclick = e =>
       guardLite(async () => {
         today();
-        const b = $('#tdB').value.trim();
-        if (!b) throw 'なにか書いてから封をしましょう';
-        const card = $('#tdCard');
-        if (blob && !photo) photo = await upload('daily/' + me, blob);
+        if (!text() && !path && !blob && !past().length) throw 'なにか書いてから封をしましょう';
+        await keep({ force: true });
+        const L = bitsOf(),
+          b = L.map(x => x.t)
+            .filter(Boolean)
+            .join('\n');
         await sure(
           'td:' + dk,
-          () => say('post_today', { p_body: b, p_photo: photo, p_tz: myTz || null }),
+          () => say('post_today', { p_body: '', p_photo: null, p_tz: myTz || null }),
           async () => ((await rpc('tonight', { p_tz: myTz || null })) || []).some(x => x.mine)
         );
         ls.set(dk, '');
         homeC = null;
+        const card = $('#tdCard');
         // 送っている途中で画面を離れていたら、動きは見せずに終える（2026-12-24 総点検73）
-        if (view !== 'today' || !card.isConnected) {
+        if (view !== 'today' || !card) {
           await loadDays();
           refreshTop();
           if (view === 'home') openHome();
@@ -1478,8 +1974,20 @@ async function openToday() {
           return;
         }
         const kb = document.activeElement === $('#tdB');
-        $('#tdB').blur();
         $('.tdw').classList.add('sealing');
+        $('#tdB')?.blur();
+        // 入力らんを、ためた行と同じ形にしてから封をする。うしろの写真は、紙のかげへ下がる
+        const rows = card.querySelector('.bts');
+        card.querySelector('.bt.now')?.remove();
+        rows.outerHTML = bitRows(L);
+        fit();
+        const tk = $('.tdq > .tk');
+        if (tk)
+          tk.animate([{ transform: 'none' }, { transform: 'translateY(96px)' }], {
+            duration: RM ? 1 : 300,
+            easing: 'cubic-bezier(.5,0,.7,.4)',
+            fill: 'forwards'
+          }).finished.then(() => tk.remove());
         await wait(kb ? 450 : 320);
         stkWas = myDays ? streakN() : null;
         await loadDays();
@@ -1490,12 +1998,38 @@ async function openToday() {
             location.hash = 'home';
           }
         };
-        await sealFx(b, { card: $('#tdCard'), date: dl, under });
+        await sealFx(b, { card, date: dl, under });
         under();
         await wait(60);
         rollStreak();
       }, e.currentTarget);
   };
+  // 写真をとった・外した：うしろの紙が、とった写真に入れかわる
+  const shot = b => {
+    if (view !== 'today') return;
+    blob = b;
+    path = null;
+    draw();
+    const P = $('#tdP');
+    if (b && P && !RM)
+      P.animate([{ transform: 'translateY(-56px) rotate(5deg)' }, { transform: getComputedStyle(P).transform }], {
+        duration: 520,
+        easing: EASE
+      });
+    if (!late()) keep().catch(tell);
+  };
+  const drop = b =>
+    guardLite(async () => {
+      await rpc('drop_bit', { p_id: b.id });
+      if (b.p) dropPhoto(b.p);
+      const r = [...app.querySelectorAll('.bts .bt')][past().indexOf(b)];
+      if (r) await new Promise(k => shrinkOut(r, k));
+      await loadBits();
+      pick();
+      if (view === 'today') draw();
+    });
+  if (!go) await loadBits().catch(() => {});
+  pick();
   if (go) {
     // 便せんを押して来た：同じ紙が大きくなる動きだけにして、画面全体の動きは重ねない
     draw();
