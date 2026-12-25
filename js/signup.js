@@ -42,7 +42,7 @@ const birthSel = () => {
 function birthVal() {
   const y = +($('#byY')?.value || 0),
     m = +($('#byM')?.value || 0);
-  if (!y || !m) throw '生まれた年と月をえらんでください';
+  if (!y || !m) throw '生まれた年と月を選んでください';
   const a = ageOf(y, m);
   if (a < 13) throw 'Duariは13歳から使えます';
   if (a < 18 && !$('#gPar')?.checked) throw '保護者の同意のらんに、チェックを入れてください';
@@ -119,7 +119,7 @@ async function ageGate() {
       const opts = birthSel();
       if (
         !(await ask(
-          '<b>知らない人とつながる前に</b>生まれた年と月をえらんでください。知らない人とのノートは18歳からです。相手には見えません。あとから変えられないので、正しく選んでください。',
+          '<b>知らない人とつながる前に</b>生まれた年と月を選んでください。知らない人とのノートは18歳からです。相手には見えません。あとから変えられないので、正しく選んでください。',
           'つぎへ',
           { opts }
         ))
@@ -127,7 +127,7 @@ async function ageGate() {
         return false;
       b = { y: +($('#byY')?.value || 0), m: +($('#byM')?.value || 0) };
       if (!b.y || !b.m) {
-        await explain('生まれた年と月をえらんでください。');
+        await explain('生まれた年と月を選んでください。');
         return false;
       }
     }

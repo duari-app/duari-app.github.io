@@ -368,11 +368,11 @@ function drawMap() {
             spiderfyOnMaxZoom: true,
             chunkedLoading: true,
             iconCreateFunction: c => {
-              const n = c.getAllChildMarkers().reduce((t, m) => t + (m.options.w || 1), 0);
-              const sz = n < 10 ? 28 : n < 100 ? 32 : n < 1000 ? 36 : 42;
+              const n = c.getAllChildMarkers().reduce((t, m) => t + (m.options.w || 0), 0); // 数字は日記の数。日記のない駅や名所は数えない
+              const sz = n < 100 ? 32 : 38;
               return L.divIcon({
-                className: 'clu',
-                html: `<span style="width:${sz}px;height:${sz}px">${n}</span>`,
+                className: 'clu' + (n ? ' lm' : ''),
+                html: `<span style="width:${sz}px;height:${sz}px">${n || IC.place}</span>`,
                 iconSize: [sz, sz]
               });
             }
@@ -381,7 +381,7 @@ function drawMap() {
       const pts = [];
       lms.forEach(l => {
         clus.addLayer(
-          L.marker([l.lat, l.lng], { icon: pinIcon('lm', l.n), title: l.name }).on('click', () => {
+          L.marker([l.lat, l.lng], { icon: pinIcon('lm', l.n), w: l.n, title: l.name }).on('click', () => {
             location.hash = 'lm-' + l.id;
           })
         );

@@ -1993,6 +1993,17 @@ begin
       where c.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = c.user_id) or (b.blocker = c.user_id and b.blocked = me))), '[]'::json));
 end $$;
 
+-- 手紙に付いた絵文字の種類（多い順）。見てよい手紙の分だけ返す
+create or replace function public.daily_rx(p_ids uuid[]) returns table(post_id uuid, kinds text[])
+language sql stable security definer set search_path = public as $$
+  select t.id, array_agg(t.kind order by t.c desc, t.kind) from (
+    select r.post_id id, r.kind, count(*) c from daily_reactions r
+    where r.post_id = any(p_ids[1:200]) and r.kind is not null and _can_view_post(auth.uid(), r.post_id)
+      and not exists(select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = r.user_id) or (b.blocker = r.user_id and b.blocked = auth.uid()))
+    group by 1, 2) t
+  group by t.id
+$$;
+
 create or replace function public.daily_react(p_post uuid, p_kind text default NULL) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
@@ -3643,7 +3654,7 @@ grant execute on function
   public.cancel_diary_invite(uuid, uuid), public.ask_exchange(uuid), public.my_asks(), public.answer_ask(uuid, boolean, text, text),
   public.post_today(text, text, text), public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
   public.last_night(text), public.friend_letters(uuid), public.my_posts(), public.daily_thread(uuid),
-  public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
+  public.daily_rx(uuid[]), public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
   public.delete_my_letter(date), public.is_friend(uuid), public.is_friend_txt(text), public.friend_state(uuid),
   public.friend_request(uuid), public.friend_remove(uuid), public.my_friends(), public.friend_asks(), public.friend_suggestions(),
   public.hide_suggestion(uuid), public.restrict_user(uuid, boolean), public.my_friend_link(boolean),
