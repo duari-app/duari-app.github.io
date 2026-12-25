@@ -109,6 +109,12 @@ begin
   return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
 end $$;
 
+-- 中だけで使う2つは、アプリの利用者からは呼べない
+revoke all on function public._push_collect() from public, anon, authenticated;
+revoke all on function public._push_kind(text) from public, anon, authenticated;
+grant execute on function public._push_collect() to service_role;
+grant execute on function public._push_kind(text) to service_role;
+
 insert into announcements(key, title, body) values ('2026-12-25-ahead-letters', '時差のある友だちの手紙が、分かりやすくなりました',
   '日付が先の国の友だちが書いた手紙は、「Tomorrow」に封のまま出ます。20時のあとに届いた手紙は、通知でお知らせします。');
 notify pgrst, 'reload schema';
