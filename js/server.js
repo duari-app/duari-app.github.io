@@ -95,7 +95,7 @@ function mergeReads(r) {
   ls.set('ltRead', [...new Set([...L, ...sl])].slice(-200));
   for (let i = 0; i < up.length; i += 300) markRead(up.slice(i, i + 300));
 }
-const PUSH_WHAT = 'あなたの番や、日記が届いたときに知らせます。';
+const PUSH_WHAT = '手紙がひらいたときと、あなたの番に届きます。';
 
 /* ---------- 呼び出しと写真 ---------- */
 const NETERR = 'うまくいきませんでした。もう一度どうぞ';

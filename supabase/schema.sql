@@ -2958,8 +2958,8 @@ $$;
 create or replace function public._push_friends() returns table(endpoint text, p256dh text, auth text, title text, body text, url text, tag text)
 language sql security definer set search_path = public as $$
   with u as (update friend_events set pushed = true where pushed = false returning from_user, to_user, kind)
-  select s.endpoint, s.p256dh, s.auth, 'Duari',
-    coalesce(p.name, 'だれか') || case when u.kind = 'ok' then 'さんと友だちになりました' else 'さんから、フレンドリクエストが届きました' end,
+  select s.endpoint, s.p256dh, s.auth, coalesce(p.name, 'だれか'),
+    case when u.kind = 'ok' then '友だちになりました' else 'フレンドリクエストが届きました' end,
     'https://duari-app.github.io/#follows', 'fr-' || u.kind || '-' || u.from_user
   from u join push_subs s on s.user_id = u.to_user left join profiles p on p.id = u.from_user
   where exists(select 1 from follows f where f.follower = u.from_user and f.followee = u.to_user)
@@ -2969,10 +2969,29 @@ language sql security definer set search_path = public as $$
     and not public.is_banned(u.from_user)
 $$;
 
--- 通報が届いたら、管理人みんなに通知する（5分ごとの通知でまとめて）
+-- その日の手紙を書いた友だちの数と、通知の題に出す名前（「ゆきお、みさき、そうた」「ゆきお、みさき、ほか2人」。題は1行なので、長い名前は1人だけ出す）
+create or replace function public._push_letters(p_user uuid, p_day date) returns table(n int, who text)
+language sql stable security definer set search_path = public as $$
+  with x as (select coalesce(p.name, 'だれか') as name, row_number() over (order by x.at desc, x.id) as i
+      from daily_posts x left join profiles p on p.id = x.author
+      where x.day = p_day and x.author <> p_user and not x.hidden and not x.is_test
+        and exists(select 1 from follows a where a.follower = p_user and a.followee = x.author)
+        and exists(select 1 from follows b where b.follower = x.author and b.followee = p_user)
+        and not exists(select 1 from restricts rs where rs.owner = x.author and rs.target = p_user)
+        and not exists(select 1 from blocks bl where (bl.blocker = p_user and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = p_user))),
+    c as (select count(*)::int as n, max(name) filter (where i = 1) as a, max(name) filter (where i = 2) as b, max(name) filter (where i = 3) as d from x)
+  select c.n, case when c.n < 2 then c.a
+    when char_length(c.a || c.b) > 10 then c.a || '、ほか' || (c.n - 1) || '人'
+    when c.n = 2 then c.a || '、' || c.b
+    when c.n = 3 and char_length(c.a || c.b || c.d) <= 12 then c.a || '、' || c.b || '、' || c.d
+    else c.a || '、' || c.b || '、ほか' || (c.n - 2) || '人' end from c
+$$;
+
+-- スマホの通知を集める。題はだれから（人がいないときは何のことか）、文はなにがあったかを一言（2026-12-25）
+-- iPhoneは題のすぐ下に「from Duari」を必ず出すので、題に「Duari」とは書かない。手紙や日記の中身も書かない
 create or replace function public._push_collect() returns table(endpoint text, p256dh text, auth text, title text, body text, url text, tag text)
 language plpgsql security definer set search_path = public as $$
-declare r record; pg pages; d diaries; h uuid; lt timestamp; n_open int; app text := 'https://duari-app.github.io/';
+declare r record; pg pages; d diaries; h uuid; lt timestamp; app text := 'https://duari-app.github.io/';
 begin
   create temp table if not exists _msg(user_id uuid, title text, body text, url text, tag text) on commit drop;
   for pg in update pages set pushed = true where pushed = false and deliver_at <= now() returning * loop
@@ -2980,21 +2999,26 @@ begin
     if not found or d.is_test or (d.closed and coalesce(d.closed_reason, '') = 'block') then continue; end if;
     h := case when pg.n = (select max(n) from pages where diary_id = d.id) and not d.closed and (_today(d, 0) > _month_end(d.start_date)) is not true then _holder(d, pg, _today(d, 0)) end;
     insert into _msg
-      select dm.user_id, 'Duari',
-             coalesce(p.name, 'だれか') || ' さんの日記が届きました' || case when dm.user_id = h then '。次はあなたの番です' else '' end,
+      select dm.user_id, coalesce(p.name, 'だれか'),
+             '日記が届きました' || case when dm.user_id = h then '。次はあなたの番です' else '' end,
              app || '#d-' || d.code, 'd-' || d.code
       from diary_members dm left join profiles p on p.id = pg.author
       where dm.diary_id = d.id and dm.user_id <> pg.author;
   end loop;
   with u as (update daily_comments set pushed = true where pushed = false returning daily_comments.post_id, daily_comments.user_id)
-  insert into _msg select x.author, 'Duari', coalesce(p.name, 'だれか') || 'さんが、あなたのデイリーレターにコメントしました', app || '#home', 'dc-' || x.id
+  insert into _msg select x.author, coalesce(p.name, 'だれか'), 'あなたの手紙にコメントしました', app || '#home', 'dc-' || x.id
     from u join daily_posts x on x.id = u.post_id left join profiles p on p.id = u.user_id where x.author <> u.user_id;
   with u as (update notices set pushed = true where pushed = false returning notices.user_id, notices.kind, notices.body, notices.url)
-  insert into _msg select u.user_id, 'Duari', case when u.kind in ('nudge','invite','info') then u.body else '管理人からお知らせがあります' end, app || coalesce(u.url, ''), 'n-' || u.kind from u;
+  insert into _msg select u.user_id,
+      case u.kind when 'nudge' then coalesce(substring(u.body from 'で、あなたの番です。(.*) さんが日記を待っています'), 'あなたの番')
+        when 'invite' then coalesce(substring(u.body from '^(.*?)さんから、'), 'ノートへの招待') when 'info' then 'ノートのお知らせ' else '管理人から' end,
+      case u.kind when 'nudge' then 'あなたの日記を待っています' when 'invite' then regexp_replace(u.body, '^.*?さんから、', '')
+        when 'info' then u.body else 'お知らせがあります' end,
+      app || coalesce(u.url, ''), 'n-' || u.kind from u;
   with u as (update announcements set pushed = true where pushed = false returning announcements.title)
-  insert into _msg select distinct ps.user_id, 'Duariのお知らせ', u.title, app || '#news', 'news' from u cross join push_subs ps;
+  insert into _msg select distinct ps.user_id, 'お知らせ', u.title, app || '#news', 'news' from u cross join push_subs ps;
   with u as (update reports set pushed = true where pushed = false returning reports.id)
-  insert into _msg select a.user_id, 'Duari', '管理人への知らせが' || (select count(*) from u) || '件届きました。管理人画面で確かめてください',
+  insert into _msg select a.user_id, '管理人への知らせ', (select count(*) from u) || '件届きました',
     app || '#admin-reports', 'rep' from admins a where exists(select 1 from u);
   for r in select distinct s.user_id, coalesce(p.tz, 'Asia/Tokyo') as tz from push_subs s left join profiles p on p.id = s.user_id loop
     begin lt := now() at time zone r.tz; exception when others then lt := now() at time zone 'Asia/Tokyo'; end;
@@ -3004,38 +3028,34 @@ begin
        and not exists(select 1 from daily_bits x where x.author = r.user_id and x.day = lt::date)
        and exists(select 1 from follows a join follows b on b.follower = a.followee and b.followee = a.follower where a.follower = r.user_id) then
       insert into push_daily_k values (r.user_id, lt::date, 'remind') on conflict do nothing;
-      insert into _msg values (r.user_id, 'Duari', 'あと1時間で開封です。デイリーレターを書いて、封をしましょう', app || '#home', 'remind');
+      insert into _msg select r.user_id, '開封まで、あと1時間',
+        case when w.n = 0 then '今日の手紙は、まだ白紙です' when w.n = 1 then w.who || 'さんの手紙が、封のまま待っています'
+          else w.n || '通の手紙が、封のまま待っています' end, app || '#today', 'remind' from _push_letters(r.user_id, lt::date) w;
     end if;
     if extract(hour from lt) <> extract(hour from _open_at(lt::date)) then
       with k as (insert into push_daily_k select r.user_id, x.day, 'open' from daily_posts x join profiles p on p.id = x.author
         where x.author = r.user_id and p.tz_hold_until > now() and x.day between lt::date - 1 and lt::date
           and _opened(r.user_id, x.day) and (x.day + _open_at(x.day)) at time zone p.tz_hold > now() - interval '1 hour'
-        on conflict do nothing returning user_id)
-      insert into _msg select k.user_id, 'Duari', '開封の時間です。デイリーレターがひらきました', app || '#home', 'open' from k;
+        on conflict do nothing returning user_id, day)
+      insert into _msg select k.user_id, coalesce(w.who, 'あなたの手紙'), case when w.n > 0 then '手紙がひらきました' else 'ひらきました' end,
+        app || '#home', 'open' from k cross join lateral _push_letters(k.user_id, k.day) w;
       continue;
     end if;
     if not exists(select 1 from push_daily_k k where k.user_id = r.user_id and k.day = lt::date and k.kind = 'open')
        and exists(select 1 from daily_posts x where x.author = r.user_id and x.day = lt::date) and _opened(r.user_id, lt::date) then
       insert into push_daily_k values (r.user_id, lt::date, 'open') on conflict do nothing;
-      select count(*) into n_open from daily_posts x
-        where x.day = lt::date and x.author <> r.user_id and not x.hidden and not x.is_test
-          and exists(select 1 from follows a where a.follower = r.user_id and a.followee = x.author)
-          and exists(select 1 from follows b where b.follower = x.author and b.followee = r.user_id)
-          and not exists(select 1 from restricts rs where rs.owner = x.author and rs.target = r.user_id)
-          and not exists(select 1 from blocks bl where (bl.blocker = r.user_id and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = r.user_id));
-      insert into _msg values (r.user_id, 'Duari',
-        case when n_open > 0 then '開封の時間です。友だち' || n_open || '人のデイリーレターがひらきました' else '開封の時間です。あなたの手紙がひらきました' end,
-        app || '#home', 'open');
+      insert into _msg select r.user_id, coalesce(w.who, 'あなたの手紙'), case when w.n > 0 then '手紙がひらきました' else 'ひらきました' end,
+        app || '#home', 'open' from _push_letters(r.user_id, lt::date) w;
     end if;
     if exists(select 1 from push_daily pd where pd.user_id = r.user_id and pd.day = lt::date) then continue; end if;
     insert into push_daily values (r.user_id, lt::date);
     if _my_turn(r.user_id) then
-      insert into _msg values (r.user_id, 'Duari', 'あなたの番のノートがあります', app || '#shelf', 'daily');
+      insert into _msg values (r.user_id, 'あなたの番', 'ノートが待っています', app || '#shelf', 'daily');
     end if;
   end loop;
   -- 自分の21時のあとに届いた友だちの手紙（時差、または遅く書いた日）。もうひらけて、まだ画面に出ているものだけ（2026-12-24 ユーザー決定）
   with u as (update daily_posts set pushed = true where pushed = false returning id, author, day, at, hidden, is_test)
-  insert into _msg select v.id, 'Duari', coalesce(p.name, 'だれか') || 'さんの手紙が届きました。もうひらけます', app || '#home', 'dl-' || u.id
+  insert into _msg select v.id, coalesce(p.name, 'だれか'), '手紙が届きました。もうひらけます', app || '#home', 'dl-' || u.id
     from u join follows f on f.followee = u.author join follows b on b.follower = u.author and b.followee = f.follower
       join profiles v on v.id = f.follower left join profiles p on p.id = u.author
     where not u.hidden and not u.is_test and _opened(v.id, u.day)
@@ -3052,7 +3072,7 @@ begin
     k as (insert into push_daily_k select distinct v.user_id, u.day, 'more:' || u.id from u join v on v.post_id = u.id
       where v.user_id <> u.author and v.at < u.at and _can_view_post(v.user_id, u.id)
       on conflict do nothing returning user_id, kind)
-  insert into _msg select k.user_id, 'Duari', coalesce(p.name, 'だれか') || 'さんが、手紙のつづきを書きました', app || '#home', 'dl-' || x.id
+  insert into _msg select k.user_id, coalesce(p.name, 'だれか'), '手紙のつづきを書きました', app || '#home', 'dl-' || x.id
     from k join daily_posts x on x.id = substr(k.kind, 6)::uuid left join profiles p on p.id = x.author;
   return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
 end $$;
