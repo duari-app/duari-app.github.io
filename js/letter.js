@@ -399,7 +399,7 @@ async function openHome() {
   const sealed = x => x.opened && !x.mine && !!x.id && !ltRead(x.id);
   // まだ読んでいない手紙は、封をして送り出すときと同じ封筒で見せる（2026-12-22 ユーザー決定）。go=いま押してひらける
   const envCard = (x, go) =>
-    `<div class="tne${go ? ' go' : ''}" data-id="${esc(x.id || '')}"${go ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''} aria-label="${esc(x.name)}の手紙、${go ? '未開封。押すとひらきます' : 'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author, x.name, x.photo_av)}<div><b>${esc(x.name)}</b></div></div></div>`;
+    `<div class="tne${go ? ' go' : ''}" data-id="${esc(x.id || '')}"${go ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''} aria-label="${esc(x.name)}の手紙、${go ? '未開封。押すとひらきます' : 'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="wx" src="img/wax-b.webp" alt=""></span></div><div class="cap">${ltAv(x.author, x.name, x.photo_av)}<div><b>${esc(x.name)}</b></div></div></div>`;
   // ひらいた手紙と自分の手紙は、封筒から出した便せんそのもの。並び（だれ・写真・文）は、押して大きくしたときの紙と同じ（2026-12-23 見本）
   const tcard = x => {
     if (!x.mine && (!x.opened || sealed(x))) return envCard(x, x.opened);

@@ -171,7 +171,7 @@ async function sealFx3d(M, text, o = {}) {
   }
   const LW = rc ? rc.width : Math.min(W * 0.68, 280);
   const d = fxLayer(
-    `<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="img/wax-a.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div>
+    `<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="img/wax-b.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div>
    <p class="lhint">手紙は送りました。長押しで封をしてください</p>
    <p class="fxt"><b>封をしました</b><span>${sealNote()}</span></p>`,
     'fxseal fx3' + (rc ? ' inpl' : '')
@@ -345,7 +345,7 @@ async function sealFxCss(text) {
   const d = fxLayer(
     `<div class="stg" style="--w:${LW}px;--h:${LH}px;--ph:${h}px">
    <div class="ev"><div class="eb"></div><div class="lt"><div class="pn p2"><div class="fa">${tx(h)}</div></div><div class="pn p3"><div class="fa">${tx(2 * h)}</div><i class="bf"></i></div><div class="pn p1"><div class="fa">${tx(0)}</div><i class="bf"></i></div></div><div class="ef"></div><div class="fl"><i></i></div>
-    <div class="wxb"><img class="wx2" src="img/wax-a.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div></div>
+    <div class="wxb"><img class="wx2" src="img/wax-b.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div></div>
    <p class="fxt"><b>封をしました</b><span>${sealNote()}</span></p>`,
     'fxseal'
   );
@@ -991,7 +991,7 @@ async function readyOpen() {
   if (openScene && !openScene.lost && openScene.w === w && openScene.h === h) return openScene;
   const M = await loadFx3d(),
     wax = new Image();
-  wax.src = 'img/wax-a.webp';
+  wax.src = 'img/wax-b.webp';
   await wax.decode();
   dropOpen();
   return (openScene = M.makeOpenScene({ w, h, wax }));
