@@ -62,27 +62,37 @@ const sRow = (ic, t, o = {}) => {
 const sNav = (t, back) =>
   `<div class="nav"><a class="nbtn l" href="${back}" aria-label="戻る">${IC.back}</a><span class="t">${t}</span><span class="nbtn"></span></div>`;
 const MAILTO = 'duari.app@gmail.com';
-// 意見のメール。項目を先に書いておき、空いている所をうめるだけで送れるようにする
+// 意見のメール。宛名・あいさつ・名乗り・結び・署名まで書いておき、【 】の下の空いた所をうめるだけで送れるようにする
 const sayMail = () => {
-  const dev = IS_IOS ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'パソコン',
+  const name = myProf().name || '',
+    dev = IS_IOS ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'パソコン',
     how = NATIVE ? 'アプリ' : STANDALONE ? 'ホーム画面から' : 'ブラウザから';
   const body = [
-    '空いている所に書いて、送ってください。',
-    '書かない所があっても大丈夫です。',
+    'Duari 運営 御中',
     '',
-    '■ どの画面のことですか',
+    'お世話になっております。',
+    `Duariを利用しております、${name}と申します。`,
     '',
+    '気づいたことがあり、ご連絡いたしました。',
     '',
-    '■ 何がありましたか',
-    '',
-    '',
-    '■ どうなるとうれしいですか',
+    '【該当の画面】',
     '',
     '',
-    '■ 使っている端末',
-    `${dev}（${how}）`
+    '【内容】',
+    '',
+    '',
+    '【要望】',
+    '',
+    '',
+    'お忙しいところ恐れ入りますが、',
+    'ご確認のほど、よろしくお願いいたします。',
+    '',
+    '----------------',
+    name,
+    `利用端末：${dev}（${how}）`,
+    '----------------'
   ].join('\r\n');
-  return `mailto:${MAILTO}?subject=${encodeURIComponent('Duariへの意見')}&body=${encodeURIComponent(body)}`;
+  return `mailto:${MAILTO}?subject=${encodeURIComponent('Duariに関する意見のご連絡')}&body=${encodeURIComponent(body)}`;
 };
 const sndOn = () => !!ls.get('snd', 1);
 function openSettings() {
@@ -91,7 +101,7 @@ function openSettings() {
   app.innerHTML = `${sNav('設定', '#me')}
    <div class="grp"><a class="srw me" href="#account" aria-label="アカウント">${av(me, null, '')}<span class="nm"><b>${esc(myProf().name || '')}</b><small id="sId">${ids[me] ? '@' + esc(ids[me]) : ''}</small></span>${IC.chev}</a></div>
    <div class="sec">設定</div><div class="grp">${sRow(SD.ring, '通知', { href: '#set-push', v: pushIsOn() ? 'オン' : 'オフ' })}${sRow(SD.lock, 'プライバシー', { href: '#set-privacy' })}${sRow(SD.snd, '音', { id: 'sSnd', on: sndOn() })}${sRow(SD.box, 'データ', { href: '#set-data' })}</div>
-   <div class="sec">Duariについて</div><div class="grp">${sRow(SD.book, '説明書', { href: 'guide.html' })}${sRow(SD.say, '意見を送る', { href: sayMail() })}${sRow(SD.info, 'このアプリについて', { href: '#set-about' })}${isOwner ? sRow(SD.shield, '管理人', { href: '#admin' }) : ''}</div>`;
+   <div class="sec">Duariについて</div><div class="grp">${sRow(SD.book, '説明書', { href: 'guide.html' })}${sRow(SD.say, '意見を送る', { href: esc(sayMail()) })}${sRow(SD.info, 'このアプリについて', { href: '#set-about' })}${isOwner ? sRow(SD.shield, '管理人', { href: '#admin' }) : ''}</div>`;
   $('#sSnd').onclick = e => {
     const v = !sndOn();
     ls.set('snd', v ? 1 : 0);
