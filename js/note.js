@@ -52,6 +52,7 @@ async function loadDiary(code) {
         sb.from('page_reactions').select('page_id,user_id,kind,photo,at').in('page_id', pids).order('at')
       );
       pages.forEach(p => (p.reacts = rs.filter(r => r.page_id === p.id)));
+      await loadProfiles(rs.map(r => r.user_id));
     } catch (e) {
       console.warn(e);
     }
@@ -643,25 +644,17 @@ function turnTouch(vw, pi, len) {
     st = null,
     T = null,
     d = 0;
-  vw.addEventListener(
-    'touchstart',
-    e => {
-      const t = e.touches[0];
-      st = e.touches.length > 1 || t.clientX < 24 || $('.pgt') ? 'no' : null;
+  const start = (t, no) => {
+      st = no || $('.pgt') ? 'no' : null;
       x0 = t.clientX;
       y0 = t.clientY;
       t0 = performance.now();
       T = null;
       d = 0;
     },
-    { passive: true }
-  );
-  vw.addEventListener(
-    'touchmove',
-    e => {
+    move = (e, t) => {
       if (st === 'no') return;
-      const t = e.touches[0],
-        dx = t.clientX - x0,
+      const dx = t.clientX - x0,
         dy = t.clientY - y0;
       if (!st) {
         // 横へ動きそうなら、画面が縦にゆれはじめる前に止める（ゆれると、めくれる紙と下の画面がずれる）
@@ -691,9 +684,7 @@ function turnTouch(vw, pi, len) {
       T.sp = 0.5 * (T.sp || 0) + (0.5 * (dx * d - (T.v || 0))) / (innerWidth * 0.8) / Math.max(4, now - (T.at || t0));
       T.at = now;
       T.v = dx * d;
-    },
-    { passive: false }
-  );
+    };
   const end = ok => () => {
     if (st !== 'on' || !T) return;
     const v = T.v || 0;
@@ -701,9 +692,45 @@ function turnTouch(vw, pi, len) {
     T = null;
     st = 'no';
   };
+  vw.addEventListener('touchstart', e => start(e.touches[0], e.touches.length > 1 || e.touches[0].clientX < 24), {
+    passive: true
+  });
+  vw.addEventListener('touchmove', e => move(e, e.touches[0]), { passive: false });
   vw.addEventListener('touchend', end(true));
   vw.addEventListener('touchcancel', end(false));
+  // パソコンのマウスでも、横に引くとめくれる
+  vw.addEventListener('mousedown', e => {
+    if (e.button) return;
+    start(e);
+    const drag = m => {
+        move(m, m);
+        if (T) getSelection().removeAllRanges();
+      },
+      up = () => {
+        removeEventListener('mousemove', drag);
+        removeEventListener('mouseup', up);
+        if (!T) return;
+        end(true)();
+        // 離した所にある写真や「続きを読む」を、押したことにしない
+        const no = c => {
+          c.stopPropagation();
+          c.preventDefault();
+        };
+        addEventListener('click', no, { capture: true, once: true });
+        setTimeout(() => removeEventListener('click', no, true));
+      };
+    addEventListener('mousemove', drag);
+    addEventListener('mouseup', up);
+  });
+  vw.addEventListener('dragstart', e => e.preventDefault());
 }
+// パソコンでは、左右の矢印キーでもめくれる
+addEventListener('keydown', e => {
+  const n = cur?.pi + { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!(n >= 0 && n < cur.len) || view !== 'diary' || cur.writing || LAYERS.length || $('.pgt,#sheet.on,#dlg.on'))
+    return;
+  if (!e.target.closest?.('input,textarea,select')) turnPage(n);
+});
 // そっと知らせる：1日1回。知らせたあとは、同じボタンの字が「知らせました」に変わって、その日はそのまま残る
 const nudgeHtml = (d, last) => {
   const v = ls.get('nudged-' + d.id, null);
@@ -825,6 +852,7 @@ function drawDiary() {
     cur.pi = fu >= 0 ? fu : sheets.length - 1;
   }
   const pi = Math.max(0, Math.min(cur.pi, sheets.length - 1));
+  cur.len = sheets.length;
   const cs = sheets[pi];
   const cu = cs ? cs.es.find(unread) : null;
   const head = {

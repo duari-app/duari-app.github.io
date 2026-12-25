@@ -176,6 +176,7 @@ main {
   overflow-x: auto;
   scrollbar-width: none;
   font-size: 14px;
+  padding-bottom: 5px; /* 名前の丸に付く絵文字の下が切れないように */
 }
 .ltr + .rxs {
   margin-top: 8px;
@@ -796,6 +797,13 @@ textarea {
 }
 .testbar ~ main .nav {
   top: 28px;
+}
+/* 1画面におさめるノートは、帯の分だけ低くする（中では動かないので、見出しは下げない） */
+.testbar ~ main.fit {
+  height: calc(100dvh - 29px);
+}
+.testbar ~ main.fit .nav {
+  top: 0;
 }
 .tsel {
   font-size: 14px;
@@ -4887,6 +4895,13 @@ main > :is(.nav, .warn):has(+ .nb) {
   width: 14px;
   height: 14px;
 }
+/* 自分の枠はワイン色なので、管理人の印は白地にする */
+.paper .ent.me .admb path:first-of-type {
+  fill: #fff;
+}
+.paper .ent.me .admb path:last-of-type {
+  stroke: var(--wine);
+}
 .paper .ph .pt,
 .paper .ph .lo {
   flex: none;
@@ -6781,6 +6796,13 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   color: inherit;
   font-weight: 600;
 }
+.tnc .lpf .sl img {
+  width: 16px;
+  height: 16px;
+}
+.tnc .lpf:has(.sl) {
+  white-space: nowrap;
+}
 .tnc .lpf .tcm {
   margin: 0 0 0 auto;
   opacity: 1;
@@ -6852,6 +6874,24 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   }
 }
 @media (max-width: 374px) {
+  .tnc .lpf .sl {
+    gap: 2px;
+  }
+  .tnc .lpf:has(.sl) > span {
+    font-size: 10px;
+  }
+  /* 友だちの行：名前と説明がつぶれないように、ボタンは下の段に置く */
+  .nr:has(> .fwho + .btn) {
+    flex-wrap: wrap;
+  }
+  .nr > .fwho:has(+ .btn) {
+    flex: 1 0 calc(100% - 60px);
+  }
+  .nr > .fwho + .btn {
+    order: 1;
+    flex: 1 0 calc(100% - 52px);
+    margin-left: 52px;
+  }
   /* 日付と、うしろの写真が重ならないように */
   .nb > .dn {
     font-size: 100px;

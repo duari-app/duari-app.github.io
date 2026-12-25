@@ -2350,7 +2350,7 @@ begin
   insert into open_accounts(user_id, at) values (me, _now()) on conflict (user_id) do nothing;
 end $$;
 
--- 友だちの友だちの手紙。今日の分と、21時までは昨日の分（eve）。1日10通まで、共通の友だちが多い順。via＝だれの友だちか
+-- 友だちの友だちの手紙。今日の分と、21時までは昨日の分（eve）。1日10通まで、共通の友だちが多い順。via＝だれの友だちか（その人も公開のときだけ。非公開なら出さない）
 create or replace function public.open_letters(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, via text, eve boolean)
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
@@ -2366,7 +2366,7 @@ begin
     select x.*, x.day < d0 e, _opened(me, x.day) and exists(select 1 from daily_posts y where y.author = me and y.day = x.day) o,
       exists(select 1 from daily_posts y where y.author = me and y.day = x.day) w, v.n vn, v.c vc
     from daily_posts x
-      cross join lateral (select count(*) c, min(q.name) n from follows a join follows b on b.follower = a.followee and b.followee = x.author
+      cross join lateral (select count(*) c, min(q.name) filter (where _is_open(q.id)) n from follows a join follows b on b.follower = a.followee and b.followee = x.author
         left join profiles q on q.id = a.followee where a.follower = me and _is_friend(me, a.followee) and _is_friend(a.followee, x.author)) v
     where x.author = any(fof) and (x.day = d0 or (x.day = d0 - 1 and not _opened(me, d0))) and _open_post(x) and _open_ok(me, x.author)),
   r as (select p.*, row_number() over (partition by p.day order by p.vc desc, p.id) k from p)
