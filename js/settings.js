@@ -183,10 +183,18 @@ async function openSetPrivacy() {
   stopSubs();
   app.innerHTML = `${sNav('プライバシー', '#settings')}<div id="pv"><p class="empty ld">読み込んでいます…</p></div>`;
   tabs('me');
-  let L = null;
+  let L = null,
+    to = null; // アカウントが公開か。can は公開を選べるか（18歳から）
   try {
-    L = (await rpc('my_privacy')) || [];
+    [L, to] = await Promise.all([rpc('my_privacy'), rpc('my_letter_to').catch(() => null)]);
+    L = L || [];
   } catch (e) {}
+  const opt = (v, n) =>
+    `<button class="srw" role="radio" aria-checked="${to.open === v}" data-to="${v ? 1 : ''}"><b>${n}${keyB(!v)}</b>${SI('<path d="m5 12.500 4.500 4.500L19 7.500"/>', 22)}</button>`;
+  const toNote = () =>
+    to.open
+      ? 'プロフィールと手紙を、友だちの友だちも見られます。手紙を読めるのは、その日に書いた人だけです。'
+      : 'プロフィールと手紙は、友だちだけが見られます。';
   const draw = () => {
     const o = $('#pv');
     if (!o || view !== 'set-privacy') return;
@@ -200,9 +208,34 @@ async function openSetPrivacy() {
       return `<div class="sec">${t}</div><div class="grp">${R.length ? R.map(x => `<div class="srw"><span class="av" style="--c:${COLORS[hue(x.id) % COLORS.length]}">${esc(ch1(x.name))}</span><b>${esc(x.name)}</b><button class="btn sml sub" data-un="${k}" data-u="${esc(x.id)}" aria-label="${esc(x.name)}さんの${l}">${l}</button></div>`).join('') : `<p class="snone">${none}</p>`}</div>`;
     };
     o.innerHTML =
+      (to?.can && !NATIVE
+        ? `<div class="sec">アカウント</div><div class="grp pvo" role="radiogroup" aria-label="アカウント">${opt(false, '非公開')}${opt(true, '公開')}</div><p class="snote" id="pvN">${toNote()}</p>`
+        : '') +
       sec('手紙を見せない人', 'restrict', '制限をやめる', 'いません') +
       sec('ブロックした人', 'block', '解除する', 'いません') +
       `<div class="sec">招待リンク</div><div class="grp">${sRow('', 'リンクを作り直す', { id: 'pvL', bare: 1 })}</div>`;
+    o.querySelectorAll('[data-to]').forEach(
+      b =>
+        (b.onclick = async () => {
+          const v = !!b.dataset.to;
+          if (v === to.open) return;
+          if (
+            v &&
+            !(await ask(
+              '<b>アカウントを公開にしますか？</b>プロフィールと、次に書く手紙から、友だちの友だちも見られるようになります。',
+              '公開にする'
+            ))
+          )
+            return;
+          guardLite(async () => {
+            await rpc('set_letter_to', { p_open: v });
+            to.open = v;
+            homeC = null;
+            o.querySelectorAll('[data-to]').forEach(x => x.setAttribute('aria-checked', !!x.dataset.to === v));
+            $('#pvN').textContent = toNote();
+          }, b);
+        })
+    );
     $('#pvL').onclick = async () => {
       if (
         !(await ask(
