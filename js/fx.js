@@ -425,7 +425,14 @@ async function noteFx3d(M, card, o) {
     H = innerHeight,
     r = card.getBoundingClientRect(),
     d = o.d;
-  await wait(220); // 使わない天気が紙から消えるのを待つ
+  const cover = card.closest('.nb');
+  // はさんだ写真を先に中へしまい、使わない天気が紙から消えるのも待つ
+  cover.querySelector('.tk')?.animate([{ transform: 'none' }, { transform: 'translateY(64px)' }], {
+    duration: 220,
+    easing: 'ease-in',
+    fill: 'forwards'
+  });
+  await wait(230);
   const right = await paintCard(M, card);
   // 左のページ：前に書いた人の日記（読めるものだけ）。画面の外に同じ紙を作って写す
   const op = ls.get('opened-' + (cur && cur.code), {});
@@ -439,7 +446,7 @@ async function noteFx3d(M, card, o) {
   const lp = box.firstChild;
   fitPaper(lp, r.height);
   lp.style.height = r.height + 'px';
-  const lc = await paintCard(M, lp);
+  const lc = await paintCard(M, lp, false);
   box.remove();
   const next = holderOf(d, { author: o.writer }) || o.writer;
   const mem = (d.members || []).slice(0, 6);
@@ -466,6 +473,7 @@ async function noteFx3d(M, card, o) {
   await Promise.race([S.ready, wait(500)]);
   S.stateAt(0);
   card.style.visibility = 'hidden';
+  cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); // 画面の革の背は、3Dの左のページがひらくのに合わせて消える
   f.classList.add('on');
   const rad = parseFloat(getComputedStyle(card).borderTopRightRadius) || 0;
   pageClip(S.canvas, r, W, H, rad, 0);
@@ -519,10 +527,12 @@ async function noteFx3d(M, card, o) {
   if (o.under) await Promise.all([wait(850), Promise.race([o.under(), wait(4000)])]);
   else await wait(850);
   f.classList.add('out');
+  tuck($('.nb'), null, 260);
   await wait(380);
   S.dispose();
   f.remove();
   card.style.visibility = '';
+  cover.getAnimations().forEach(a => a.cancel());
 }
 // 届いたノートをひらく（2026-12-21）：書き終えたときの逆。黒い本が届いて、横たわり、ひらいて、しおりが上がり、ページに近づく
 // よその場所の写真をそのまま描くと、canvas が「汚れて」3D のページが真っ黒になる（iPhoneで確認）。描いてよい写真か先に確かめる
@@ -549,7 +559,7 @@ const corsImg = src =>
     setTimeout(() => res(null), 1200);
   });
 // 画面のノートの紙を、見えているとおりに絵にする
-async function paintCard(M, card) {
+async function paintCard(M, card, gut = true) {
   const alt = new Map(),
     pics = [...card.querySelectorAll('img')];
   pics.forEach(i => (i.loading = 'eager'));
@@ -610,8 +620,25 @@ async function paintCard(M, card) {
   card.querySelectorAll('.ent').forEach(e => {
     const q = at(e);
     M.drawPaper(x, q.x, q.y, q.w, q.h, getComputedStyle(e).backgroundColor);
+    // 罫線（css の .ptx::before・.ta と同じ）：文のうしろに引き、文の下の3行で消えていく
+    const t = e.querySelector('.ptx:not(.sys),.ta');
+    if (!t) return;
+    const tq = at(t),
+      l = parseFloat(getComputedStyle(t).lineHeight),
+      ta = t.matches('.ta'),
+      fade = !ta && !t.matches('.clamp') ? l * 3 : 0;
+    x.save();
+    x.beginPath();
+    x.rect(q.x, q.y, q.w, ta ? tq.y + tq.h - q.y : q.h);
+    x.clip();
+    for (let y = l; y <= tq.h + fade + 1; y += l) {
+      const a = fade ? Math.min(1, (tq.h + fade - y) / fade) : 1;
+      x.fillStyle = `rgba(142,36,48,${0.24 * a})`;
+      x.fillRect(tq.x, tq.y + y - 1, tq.w, 1);
+    }
+    x.restore();
   });
-  card.querySelectorAll('.duo,.duo img,.ph,.av,.rxi,.rxi img,.rxa,svg').forEach(e => {
+  card.querySelectorAll('.pn,.av,.rxi,.rxi img,.rxa,svg').forEach(e => {
     const q = at(e),
       st = getComputedStyle(e),
       o = alpha(e);
@@ -694,6 +721,15 @@ async function paintCard(M, card) {
     F.lines.forEach((t, i) => x.fillText(t, q.x, q.y - ta.scrollTop + (i + 0.5) * l + 0.5));
     x.restore();
   }
+  // とじ目の影（css の .paper::before と同じ）。左のページは3Dの明かりだけにまかせる
+  if (gut) {
+    const g = x.createLinearGradient(0, 0, 18, 0);
+    g.addColorStop(0, 'rgba(42,28,22,.25)');
+    g.addColorStop(0.45, 'rgba(42,28,22,.063)');
+    g.addColorStop(1, 'rgba(42,28,22,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 18, r.height);
+  }
   return c;
 }
 async function openNoteFx(n, from, d, covered) {
@@ -738,7 +774,7 @@ async function openNoteFx(n, from, d, covered) {
   const lc = document.createElement('canvas');
   lc.width = right.width;
   lc.height = right.height;
-  M.drawPaper(lc.getContext('2d'), 0, 0, lc.width, lc.height, '#efedea');
+  M.drawPaper(lc.getContext('2d'), 0, 0, lc.width, lc.height, getComputedStyle(card).backgroundColor);
   const nm = from ? (from === me ? 'あなた' : nameOf(from, d) + 'さん') : '';
   const f = fxLayer(
     `<div class="stg3"></div><p class="fxt fxtop">${nm ? `<b>${esc(nm)}から届きました</b>` : ''}</p>`,
@@ -751,12 +787,16 @@ async function openNoteFx(n, from, d, covered) {
     f.remove();
     return;
   }
+  const cover = card.closest('.nb'),
+    tk = cover && cover.querySelector('.tk'); // はさんだ写真は、ノートが置かれてから出てくる
   f.style.background = 'radial-gradient(120% 70% at 50% 40%,#34261e,#0a0909 62%)';
   S.canvas.style.opacity = '0';
   fade(f, 0, 1, { duration: 320 })
     .finished.catch(() => {})
     .then(() => {
       card.style.visibility = 'hidden';
+      if (cover) cover.style.opacity = '0';
+      if (tk) tk.style.visibility = 'hidden';
       covered && covered();
     });
   S.stateAt(S.END);
@@ -799,6 +839,7 @@ async function openNoteFx(n, from, d, covered) {
       S.stateAt(tt);
       pageClip(cv, rr, W, H, rad, tt);
       if (tt < 300) f.classList.remove('done');
+      if (cover) cover.style.opacity = tt < 14 ? 1 - tt / 14 : 0; // ページが元の場所に着くころ、画面の革の背が出てくる
       if (tt < 260) {
         const A = Math.max(0, tt - 10) / 250;
         f.style.background = `radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`;
@@ -808,6 +849,9 @@ async function openNoteFx(n, from, d, covered) {
     requestAnimationFrame(tick);
   });
   card.style.visibility = '';
+  if (cover) cover.style.opacity = '';
+  if (tk) tk.style.visibility = '';
+  tuck(cover, null, 120);
   f.style.transition = 'opacity .35s';
   f.style.opacity = '0';
   await wait(360);

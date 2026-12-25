@@ -31,7 +31,7 @@ const tex = (c, srgb = true) => {
   return t;
 };
 
-// 画面のノートと同じ紙を canvas に描く（色は、白い紙かワインの紙）
+// 画面のノートと同じ紙を canvas に描く（色は手紙の便せんと同じ --lp）
 export function drawPaper(x, l, t, w, h, color) {
   x.fillStyle = color;
   x.fillRect(l, t, w, h);
@@ -145,10 +145,10 @@ export function makeNoteScene(
   const rT = tex(right),
     lT = tex(left);
   const [ec, ex] = cv(16, 512);
-  ex.fillStyle = '#e6e3df';
+  ex.fillStyle = '#ebe1ce';
   ex.fillRect(0, 0, 16, 512);
   for (let y = 0; y < 512; y += 3) {
-    ex.fillStyle = `rgba(90,86,84,${0.12 + rnd() * 0.18})`;
+    ex.fillStyle = `rgba(104,86,62,${0.12 + rnd() * 0.18})`;
     ex.fillRect(0, y, 16, 1);
   }
   const eT = tex(ec),

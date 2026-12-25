@@ -266,11 +266,32 @@ function bindRx(root, reload) {
   );
   root.querySelectorAll('[data-rxinfo]').forEach(b => (b.onclick = () => rxSheet(b, reload)));
 }
-// 1つの日記（2026-12-24）：アイコンと名前は、紙の下の太い枠に入れる。枠の色で書いた人が分かる（相手＝黒、自分＝ワイン）
+// 1つの日記（2026-12-24）：手紙と同じで、名前は左上、日付と時刻は右上。アイコンと名前だけを小さい枠に入れ、枠の色で書いた人が分かる（相手＝黒、自分＝ワイン）
 const mdw = s => {
   const [y, m, d] = s.split('-').map(Number);
   return `${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
 };
+const nameTag = (id, d) => `<span class="pn">${av(id, d)}<b>${esc(nameOf(id, d))}</b>${admB(id)}</span>`;
+// 写真は、ページのうしろにはさむ。上のはしがノートからのぞき、押すと引き出されて大きくなる（2026-12-25 ユーザー決定「はさむ」）
+const tucked = L =>
+  `<div class="tk${L.length > 2 ? ' tk3' : ''}" style="--n:${L.length}">${L.map((h, i) => h.replace('class="duo"', `class="duo" style="--i:${L.length - 1 - i}"`)).join('')}</div>`;
+// 前の写真（old）をノートの中にしまい、今の写真を下から出す
+function tuck(nb, old, delay = 0) {
+  if (RM || !nb) return;
+  const t = nb.querySelector('.tk'),
+    down = { transform: 'translateY(64px)' },
+    up = { transform: 'none' },
+    had = old && old.childElementCount;
+  if (had) {
+    const c = old.cloneNode(true),
+      rm = () => c.remove();
+    c.className += ' go';
+    nb.append(c);
+    c.animate([up, down], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(rm, rm);
+  }
+  if (t && t.childElementCount)
+    t.animate([down, up], { duration: 380, delay: delay + (had ? 200 : 0), easing: EASE, fill: 'backwards' });
+}
 function entryHtml(p, d) {
   const mine = p.author === me,
     hid = p.hidden && !cur.admin,
@@ -282,30 +303,30 @@ function entryHtml(p, d) {
       ad = p.tz ? ymdIn(p.tz, p.at) : bd;
     // 書いた人の国の日付が違うときだけ、旗をつけて添える
     const lo = ad !== bd ? `<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5, 7)}/${+ad.slice(8, 10)}</span>` : '';
-    when = `${lo}<span class="pt">${mdw(bd)}<br>${esc(tzTime(p.at, bt))}</span>`;
+    when = `${lo}<span class="pt">${mdw(bd)} ${esc(tzTime(p.at, bt))}</span>`;
   }
   return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
-   ${p.photo && !hid ? duo(p.photo, src, !mine) : ''}
+   <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
    ${hid ? '<div class="ptx sys">この日記は管理人によって非表示になりました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
    ${note ? `<p class="pnote">${note}</p>` : ''}
-   ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}
-   <div class="ph" data-pu="${esc(p.author)}">${av(p.author, d)}<b>${esc(nameOf(p.author, d))}</b>${admB(p.author)}${when}</div></div>`;
+   ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}</div>`;
 }
 // 字の大きさ：短い文ほど大きく。[文字の大きさ, 行の高さ, 太さ]
 const TXT = [
-  [66, 80, 800],
-  [46, 60, 800],
-  [36, 49, 800],
-  [28, 40, 800],
-  [23, 35, 700],
-  [19, 31, 600],
-  [17, 28, 600]
+  [44, 60, 600],
+  [37, 53, 600],
+  [30, 45, 600],
+  [25, 39, 600],
+  [21, 34, 500],
+  [18, 31, 500],
+  [16, 28, 500]
 ];
 const setText = (el, k, wide = Infinity) => {
   const [f, l, w] = TXT[k],
     z = Math.min(f, wide);
   el.style.fontSize = z + 'px';
   el.style.lineHeight = Math.round((l * z) / f) + 'px';
+  el.style.setProperty('--lh', el.style.lineHeight); // 罫線の間隔も字に合わせる
   el.style.fontWeight = w;
   el._k = k;
 };
@@ -335,7 +356,7 @@ function fitPaper(pp, H) {
   pp.classList.toggle('two', m === 2);
   pp.classList.toggle('many', m > 2);
   L.forEach(x => {
-    const down = (m > 2 ? 3 : m > 1 ? 2 : 0) + (x.parentElement.querySelector('.duo') ? 2 : 0);
+    const down = m > 2 ? 3 : m > 1 ? 2 : 0;
     setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth, down));
   });
   const last = TXT.length - 1,
@@ -371,7 +392,6 @@ function openFull(e, d) {
     bye(o, 340);
     cur.reload();
   });
-  o.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
   o.querySelectorAll('.ph[data-pu]').forEach(
     x =>
       (x.onclick = ev => {
@@ -403,7 +423,8 @@ function turnPage(n, drag) {
     return c;
   };
   const old = copy(vw, r.height),
-    was = [...app.childNodes];
+    was = [...app.childNodes],
+    tk = $('.nb > .tk');
   cur.pi = n;
   drawDiary();
   phrase(app);
@@ -474,6 +495,7 @@ function turnPage(n, drag) {
       if (app.firstChild === was[0]) app.replaceChildren(...next);
       else drawDiary();
     }
+    tuck($('.nb'), tk, drag ? 0 : 160);
     if (await run(1, ms, ease)) L.remove();
   };
   set(0);
@@ -724,7 +746,10 @@ function drawDiary() {
   }).join('');
 
   // だれも書かなかった日は、日付だけの白い紙
-  const blank = cs && !cs.es.length ? `<div class="ent"><div class="pday">${mdw(dateOfDay(cs.g))}</div></div>` : '';
+  const blank =
+    cs && !cs.es.length
+      ? `<div class="ent"><div class="ph"><span class="pt">${mdw(dateOfDay(cs.g))}</span></div></div>`
+      : '';
   const page = cs
     ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d))).join('')}</article>`
     : '';
@@ -749,7 +774,7 @@ function drawDiary() {
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
      page
-       ? `<div id="vw">${page}</div>
+       ? `<div class="nb">${tucked(cs.es.filter(e => e.photo && !unread(e) && (!e.hidden || cur.admin)).map(e => duo(e.photo, src, e.author !== me)))}<div id="vw">${page}</div></div>
     <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>${dock ? `<div class="dock">${dock}</div>` : ''}`
        : `${st.k === 'wait' && d.mode !== 'random' ? '' : '<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock ? `<div class="dock">${dock}</div>` : ''}`
    }
@@ -828,7 +853,7 @@ function drawDiary() {
       else if (a === 'next') guard(nextVolume, e.currentTarget);
     });
   bindRx(app, () => cur.reload());
-  app.querySelectorAll('#vw .duo').forEach(f => (f.onclick = () => viewPhoto(f)));
+  app.querySelectorAll('.tk .duo').forEach(f => (f.onclick = () => viewPhoto(f)));
   app.querySelectorAll('#vw .ph[data-pu],.nav .t[data-pu]').forEach(
     x =>
       (x.onclick = e => {
@@ -1054,50 +1079,47 @@ function drawWriting() {
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
-   <div class="page paper wpaper"><div class="ent me"><div id="phx"></div>
+   <div class="nb"><div class="tk"></div><div class="page paper wpaper"><div class="ent me">
+    <div class="ph">${nameTag(me, d)}<span class="pt"><span class="pd">${mdw(bymd(d))}</span> <span id="cnt"></span></span></div>
     ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
     <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
       .map(
         ([k, v]) =>
           `<button type="button" data-wx="${k}" aria-pressed="${wx === k}" aria-label="${v[0]}">${v[1]}</button>`
       )
-      .join('')}</span>
-    <div class="ph">${av(me, d)}<b>${esc(nameOf(me, d))}</b>${admB(me)}<span class="pt"><span class="pd">${mdw(bymd(d))}</span><br><span id="cnt"></span></span></div></div></div>
+      .join('')}</span></div></div></div>
    <div class="phb" id="phb"></div>`;
   const ta = $('#ta');
   ta.value = ls.get(key, '');
   cur.ph = cur.ph && cur.ph.code === code ? cur.ph : { code, back: null };
-  // 写真のボタンは紙の外に置く（紙の上は字と写真だけ）。つけた写真だけ紙の上に見せる
-  let noPh = false;
+  // 写真のボタンは紙の外に置く（紙の上は字と写真だけ）。つけた写真だけ紙のうしろにはさむ
+  let noPh = false,
+    first = true;
   // 書いている字も、届いたときと同じ大きさにする
   const fitTa = () => {
     // 入力らんは iPhone で左右に3pxずつ勝手な余白がつくので、そのぶん狭く見る
-    let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, $('#phx img') ? 2 : 0, true);
+    let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, 0, true);
     if (!ta.value) k = Math.max(k, 4);
-    // 写真があるときは、字の分だけ場所を取り、残りを写真にする
-    const pic = $('#phx .duo'),
-      room = pic ? ta.offsetHeight + pic.offsetHeight - 120 : 0;
-    ta.style.flex = pic ? '0 0 0px' : '';
-    ta.style.minHeight = pic ? '0' : '';
-    const max = pic ? room : ta.clientHeight;
     setText(ta, k, wide);
-    while (k < TXT.length - 1 && ta.scrollHeight > max + 2) setText(ta, ++k);
-    if (pic) ta.style.flex = `0 0 ${Math.min(max, ta.scrollHeight)}px`;
+    while (k < TXT.length - 1 && ta.scrollHeight > ta.clientHeight + 2) setText(ta, ++k);
   };
   const drawPh = () => {
-    const x = $('#phx'),
+    const x = $('.nb > .tk'),
       y = $('#phb');
     if (!x || !y) return;
-    const ph = cur.ph;
+    const ph = cur.ph,
+      old = x.cloneNode(true);
     if (d.mode === 'random' || noPh) {
       cur.ph.back = null;
       x.innerHTML = '';
-      fitTa();
+      if (!first) tuck(x.parentElement, old);
       y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真はつけられません。</p>`;
       return;
     }
     x.innerHTML = ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '';
-    fitTa();
+    x.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
+    if (!first) tuck(x.parentElement, old);
+    first = false;
     y.innerHTML = ph.back
       ? '<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>'
       : `<button type="button" class="btn sub" id="ph1">${IC.cam}写真をつける</button>`;
@@ -1131,10 +1153,10 @@ function drawWriting() {
   $('#phb').after(care(ta));
   // 紙は読む画面と同じ形。画面が低いときだけ、写真のボタンまで入る高さに縮める
   {
-    const c = $('.wpaper'),
+    const c = $('.nb'),
       q = c.getBoundingClientRect(),
       safe = parseFloat(getComputedStyle(app).paddingBottom) || 0,
-      room = innerHeight - q.top - scrollY - $('#phb').offsetHeight - 14 - safe;
+      room = innerHeight - q.top - scrollY - $('#phb').offsetHeight - 20 - safe;
     c.style.height = Math.max(300, Math.min(q.width * 1.5, room)) + 'px';
   }
   const upd = () => {

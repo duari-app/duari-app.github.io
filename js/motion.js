@@ -175,7 +175,7 @@ function swap(kind, draw) {
     y = scrollY,
     vw = $('#vw'),
     vs = vw ? vw.scrollTop : 0,
-    pa = kind === 'paper' && app.querySelector('.paper'),
+    pa = kind === 'paper' && app.querySelector('.nb'),
     A = pa && pa.getBoundingClientRect();
   swapping = true;
   let r;
@@ -202,7 +202,7 @@ function swap(kind, draw) {
   if (vw) vw.scrollTop = vs;
   const an = [],
     go = (e, k, o) => an.push(e.animate(k, { duration: 400, easing: EASE, fill: 'both', ...o }));
-  const pb = pa && app.querySelector('.paper');
+  const pb = pa && app.querySelector('.nb');
   if (kind === 'paper' && !pb) kind = 'fade';
   if (kind === 'push') {
     app.classList.add('mv');
@@ -231,9 +231,9 @@ function swap(kind, draw) {
     const B = pb.getBoundingClientRect(),
       d = A.height - B.height,
       dy = A.top - B.top,
-      ins = v => `inset(-24px -24px ${v}px -24px)`,
+      ins = v => `inset(-64px -24px ${v}px -24px)`,
       o = { duration: 420 };
-    // 読む紙と書く紙は同じ1枚。位置と高さをつなぎ、上に書いてあるものだけを入れかえる
+    // 読むノートと書くノートは同じ1冊。位置と高さをつなぎ、上に書いてあるものだけを入れかえる
     go(
       pb,
       [
@@ -251,8 +251,13 @@ function swap(kind, draw) {
       o
     );
     go(pa, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 150, easing: 'linear' });
-    [...pa.children].forEach(e => go(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' }));
-    [...pb.children].forEach(e =>
+    // はさんだ写真は、しまってから、次の画面の写真を出す
+    tuck(pb, pa.querySelector('.tk'));
+    pa.querySelector('.tk')?.replaceChildren();
+    pa.querySelectorAll('.ent').forEach(e =>
+      go(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' })
+    );
+    pb.querySelectorAll('.ent').forEach(e =>
       go(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 200, easing: 'ease-out' })
     );
     const rest = (root, p) => {
