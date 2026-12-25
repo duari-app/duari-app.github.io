@@ -1366,7 +1366,13 @@ async function openLetter(x, onClose, card) {
       r.setAttribute('role', 'button');
       r.tabIndex = 0;
       r.onclick = () =>
-        sheet([{ label: `${b.at}の分を消す`, red: true, go: () => guardLite(() => psTurn(() => rpc('drop_more', { p_id: b.id }))) }]);
+        sheet([
+          {
+            label: `${b.at}の分を消す`,
+            red: true,
+            go: () => guardLite(() => psTurn(() => rpc('drop_more', { p_id: b.id })))
+          }
+        ]);
       r.onkeydown = e => {
         if (e.key === 'Enter') r.onclick();
       };
@@ -1445,7 +1451,12 @@ async function openLetter(x, onClose, card) {
       h0 = pl.offsetHeight,
       f0 = parseFloat(pt.style.getPropertyValue('--fs')),
       rows = () => [...pt.querySelectorAll('.bt')],
-      y0 = Object.fromEntries(rows().map(r => [r.dataset.k ?? (add ? psN(x) + 'n' : 'now'), r.offsetTop + r.parentElement.offsetTop * !!r.closest('.bts')]));
+      y0 = Object.fromEntries(
+        rows().map(r => [
+          r.dataset.k ?? (add ? psN(x) + 'n' : 'now'),
+          r.offsetTop + r.parentElement.offsetTop * !!r.closest('.bts')
+        ])
+      );
     const at0 = pt.querySelector('.now')?.offsetTop;
     pt.querySelector('.bts').remove();
     pt.querySelector('.now')?.remove();
@@ -1504,7 +1515,12 @@ function ink(p) {
     for (const c of n.data) {
       const s = document.createElement('span');
       s.textContent = c;
-      s.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 260, delay: i++ * st, fill: 'backwards', easing: 'ease-out' });
+      s.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+        duration: 260,
+        delay: i++ * st,
+        fill: 'backwards',
+        easing: 'ease-out'
+      });
       f.append(s);
     }
     n.replaceWith(f);
