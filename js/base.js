@@ -38,9 +38,9 @@ const jd = s => {
   return `${m}月${d}日（${WD[new Date(y, m - 1, d).getDay()]}）`;
 };
 const LIMIT = 400;
-// 手紙がひらく時刻。2026-12-27の手紙から21時、その前の日の手紙は20時（サーバーの _open_at と同じ）。ストアの審査のアカウントだけ、待たずに読める（0時）
+// 手紙がひらく時刻。2026-12-25の手紙から21時、その前の日の手紙は20時（サーバーの _open_at と同じ）。ストアの審査のアカウントだけ、待たずに読める（0時）
 let OPEN_NOW = false;
-const openH = (d = new Date()) => (OPEN_NOW ? 0 : ymd(d) < '2026-12-27' ? 20 : 21);
+const openH = (d = new Date()) => (OPEN_NOW ? 0 : ymd(d) < '2026-12-25' ? 20 : 21);
 const nextDay = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
 const isOpen = () => new Date().getHours() >= openH();
 let TEST = false,
