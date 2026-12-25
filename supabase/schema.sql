@@ -1055,7 +1055,7 @@ begin
   insert into handle_finds(user_id) values (me);
   return query select p.id, p.name, p.handle, p.id = me, (s.j->>'friend')::boolean or (s.j->>'sent')::boolean, (s.j->>'friend')::boolean or (s.j->>'received')::boolean
     from profiles p cross join lateral (select public.friend_state(p.id) j) s
-    where p.handle = h and not (duari_in.mixed(me, p.id) and _adult(me) and not _is_friend(me, p.id) and not exists(select 1 from follows w where w.follower = p.id and w.followee = me)) and not is_banned(p.id)
+    where p.handle = h and not duari_in.apart(me, p.id) and not is_banned(p.id)
       and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = p.id) or (b.blocker = p.id and b.blocked = me));
 end $$;
 
@@ -1284,6 +1284,13 @@ language sql stable security definer set search_path = public as $$
 create or replace function duari_in.mixed(a uuid, b uuid) returns boolean
 language sql stable security definer set search_path = public as $$
     select exists(select 1 from birthdays where user_id = a) and exists(select 1 from birthdays where user_id = b) and _adult(a) <> _adult(b)
+  $$;
+
+-- 知り合いではない、大人と18歳未満。どちらからもIDで見つからず、フレンドリクエストも送れない
+create or replace function duari_in.apart(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+    select duari_in.mixed(a, b) and not _is_friend(a, b)
+      and not exists(select 1 from diary_members x join diary_members y on y.diary_id = x.diary_id where x.user_id = a and y.user_id = b)
   $$;
 
 -- 知らない人とつながれるのは1日3回まで
@@ -2426,7 +2433,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(least(me, p_user)::text || greatest(me, p_user)::text, 0));
   if exists(select 1 from follows where follower = me and followee = p_user) then return friend_state(p_user); end if;
   back := exists(select 1 from follows where follower = p_user and followee = me);
-  if not back and duari_in.mixed(me, p_user) and _adult(me) and not exists(select 1 from diary_members a join diary_members b on b.diary_id = a.diary_id where a.user_id = me and b.user_id = p_user) then raise exception 'この人には送れません'; end if;
+  if duari_in.apart(me, p_user) then raise exception 'この人には送れません'; end if;
   if not back and (select count(*) from friend_events where from_user = me and kind = 'ask' and at > now() - interval '1 day') >= 30 then
     raise exception '今日はたくさん送りました。また明日どうぞ'; end if;
   insert into follows(follower, followee) values (me, p_user) on conflict do nothing;
