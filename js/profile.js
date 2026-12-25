@@ -431,7 +431,7 @@ function bindInvite(b, done) {
   b.onclick = () =>
     guardLite(async () => {
       if (!myLink) await loadLink();
-      const t = `Duariで、毎晩20時に手紙をひらきあおう。\n${myLink}`;
+      const t = `Duariで、毎晩21時に手紙をひらきあおう。\n${myLink}`;
       if (navigator.share) {
         try {
           await navigator.share({ text: t });
@@ -482,7 +482,7 @@ async function openGuest(code) {
   const ok = x && !x.me && !x.friend;
   app.innerHTML = `<div class="nav"></div><div class="gst">${x ? `<span class="av xl" style="--c:${COLORS[hue(code) % COLORS.length]}">${esc(ch1(x.name))}</span>` : ''}
    <h1 class="big">${!x ? 'このリンクは、もう使えません' : x.me ? 'あなたのリンクです' : x.friend ? `${esc(x.name)}さんとは、もう友だちです` : `${esc(x.name)}さんと<br>友だちになりますか？`}</h1>
-   ${ok ? '<p class="lead">おたがいの手紙が、毎晩20時に読めるようになります。</p>' : !x ? '<p class="lead">友だちに、新しいリンクをもらってください。</p>' : ''}
+   ${ok ? '<p class="lead">おたがいの手紙が、毎晩21時に読めるようになります。</p>' : !x ? '<p class="lead">友だちに、新しいリンクをもらってください。</p>' : ''}
    <button class="btn" id="gY">${ok ? '友だちになる' : 'つぎへ'}</button>${ok ? '<button class="linkbtn" id="gN">今はしない</button>' : ''}</div>`;
   $('#gN') && ($('#gN').onclick = next);
   $('#gY').onclick = e => {
