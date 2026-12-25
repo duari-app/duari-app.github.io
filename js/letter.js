@@ -308,7 +308,7 @@ const cdNow = () => {
   return Math.min((b - a) / 1000 - 1, Math.ceil((b - n) / 1000));
 };
 const homeKey = () => ymd() + isOpen(); // 日づけか開封の時刻をまたぐと変わる
-const AHEAD = '時差のぶん、あとでひらきます'; // 国を移った日は、前の国の21時まで待つ（2026-12-24 総点検62）
+const AHEAD = '時差の分、遅れてひらきます'; // 国を移った日は、前の国の21時まで待つ（2026-12-24 総点検62）
 let homeC = null,
   homeAt = 0; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
 async function openHome() {
@@ -321,7 +321,7 @@ async function openHome() {
   stopSubs();
   app.innerHTML = `${topNav()}
    <h1 class="big">${TN}</h1>
-   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読みこんでいます…'}</div>` : ''}
+   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読み込んでいます…'}</div>` : ''}
    <div id="pa"></div><div id="hm"></div>`;
   // iPhoneのSafariで使っている人に、通知はホーム画面から、と一度だけ伝える（2026-12-24 点検17）
   if (ready && me && approved && IS_IOS && !STANDALONE && !ls.get('iosHomeTip', 0)) {
@@ -351,7 +351,7 @@ async function openHome() {
       }, e.currentTarget);
     $('#paN').onclick = () => {
       ls.set('pushAsk', 1);
-      paBye('プロフィールの設定で、オンにできます');
+      paBye('設定から、いつでもオンにできます');
     };
     const paBye = t => {
       const c = $('#pa').firstElementChild,
@@ -445,14 +445,14 @@ async function openHome() {
       at2 = openH(nextDay()) + ':00';
     const fN = tn.filter(x => !x.mine).length;
     // 開封までは数字の上の一言で、条件（書く）と、ひらく時刻と数をまとめて伝える
-    const cond = fN && `${tw || bitsOf().length ? '' : '書くと、'}${at}に${fN}通ひらきます`;
+    const cond = fN && `${tw || bitsOf().length ? '' : '書くと、'}${at}に${fN}通ひらけます`;
     const sub =
       late &&
       (!tw
         ? '書いて封をすると、すぐに読めます'
         : tn.some(x => !x.mine && !x.opened)
           ? AHEAD
-          : fN && `明日の${at2}まで、ここにあります`);
+          : fN && `明日の${at2}まで読めます`);
     // 今日まだ書いていなければ、自分の便せんがいちばん前。押すとそのまま書く画面になる
     const wr = got && !tw,
       ns = wr ? 3 : 4;
@@ -466,14 +466,14 @@ async function openHome() {
     const k0 = $('.cdn .k');
     $('#hm').innerHTML =
       `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
-      ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件あります</a>` : ''}
-      ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件あります</a>` : ''}
+      ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件届いています</a>` : ''}
+      ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
       <div class="sec">今日</div>
       ${tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
-      ${tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読みこむ</button>' : '<p class="empty ld">読みこんでいます…</p>'}
-      ${noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちをさそう</a>' : ''}
+      ${tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
+      ${noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
       ${an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
-      ${ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらきません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
+      ${ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
       ${gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
     $('#cdP')?.replaceWith(clk.el);
     clk.fit();
@@ -527,8 +527,8 @@ async function openHome() {
           } else if (!tn.some(sealed)) {
             const d = $('#cdD'),
               f = $('#tnF');
-            if (d && tn.some(y => y.mine) && isOpen()) d.textContent = '今日の封はひらきました';
-            if (f && tn[0]?.opened) f.textContent = '今日の封は、ぜんぶひらきました';
+            if (d && tn.some(y => y.mine) && isOpen()) d.textContent = '今日の手紙は、全部ひらきました';
+            if (f && tn[0]?.opened) f.textContent = '今日の手紙は、全部ひらきました';
           }
         }
       };
@@ -585,7 +585,7 @@ async function openHome() {
                 ? `${at}にひらきます`
                 : x.wrote
                   ? AHEAD
-                  : '書かなかった日の分です'
+                  : '書かなかったので、ひらけません'
         );
         if (!RM)
           e.querySelector('.evp').animate(
@@ -925,7 +925,7 @@ async function openHome() {
         sm = go ? null : document.createElement('small'),
         lt = go ? null : LFX.lit(e);
       if (sm) {
-        sm.textContent = 'いま届きました';
+        sm.textContent = '今、届きました';
         e.querySelector('.cap > div').append(sm);
       }
       LFX.slideIn(e, { rot: -8, x: -20, delay: 120 + 210 * i++ }).then(async () => {
@@ -1143,7 +1143,7 @@ const dropPhoto = p =>
 async function deleteLetter(x, after) {
   if (
     !(await ask(
-      `<b>この手紙を消しますか？</b>${String(x.day) >= ymd(new Date(Date.now() - 864e5)) ? '同じ日の友だちの手紙も、読めなくなります。' : ''}コメントとリアクションも消えて、もとにはもどせません。`,
+      `<b>この手紙を消しますか？</b>${String(x.day) >= ymd(new Date(Date.now() - 864e5)) ? '同じ日の友だちの手紙も読めなくなります。' : ''}コメントとリアクションも消えて、元には戻せません。`,
       '消す',
       { red: true }
     ))
@@ -1207,7 +1207,7 @@ async function openLetter(x, onClose, card) {
     });
     const old = el.querySelector('.ltw'),
       st = el.querySelector('.ltb')?.scrollTop || 0;
-    const html = `<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="とじる">${IC.close}</button><span class="t">デイリーレター</span><button class="nbtn r" id="ltM" aria-label="そのほかの操作">${IC.more}</button></div>
+    const html = `<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="閉じる">${IC.close}</button><span class="t">デイリーレター</span><button class="nbtn r" id="ltM" aria-label="その他の操作">${IC.more}</button></div>
     <div class="ltb"><div class="ltl ltpaper">${letterIn(x, !x.bits && x.photo && src(x.photo))}</div>
     <div class="ltr" role="group" aria-label="リアクション">${Object.entries(RX)
       .map(
@@ -1222,7 +1222,7 @@ async function openLetter(x, onClose, card) {
         : thBad
           ? RETRY
           : `<div class="sec lts">${IC.talk}コメント${th.comments.length ? ` ${th.comments.length}` : ''}</div>
-    ${th.comments.length ? th.comments.map(c => `<div class="ltc">${ltAv(c.user_id, c.name, c.photo_av)}<div><b>${esc(c.user_id === me ? 'あなた' : c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id === me ? `<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>` : `<button class="nbtn lmo" data-cm="${esc(c.id)}" aria-label="${esc(c.name)}さんのコメントのそのほかの操作">${IC.more}</button>`}</div>`).join('') : '<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`
+    ${th.comments.length ? th.comments.map(c => `<div class="ltc">${ltAv(c.user_id, c.name, c.photo_av)}<div><b>${esc(c.user_id === me ? 'あなた' : c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id === me ? `<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>` : `<button class="nbtn lmo" data-cm="${esc(c.id)}" aria-label="${esc(c.name)}さんのコメントのその他の操作">${IC.more}</button>`}</div>`).join('') : '<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`
     }
     </div><div class="ltf">${ltAv(me, myProf().name, myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
     // 描き直すのは、紙より下のリアクションとコメントだけ。入力らんは作り直さない（打っている途中で切れないように。2026-12-24 総点検83）
@@ -1463,7 +1463,7 @@ async function openLetter(x, onClose, card) {
       guardLite(async () => {
         const v = t.value.trim();
         if (!v) return;
-        if (!psOpen(x)) throw '0時をすぎました。つづきは、今日の手紙に書けます';
+        if (!psOpen(x)) throw '日付が変わりました。今日の手紙に書いてください';
         const n = psN(x),
           k = 'ps:' + x.id + n + v;
         await psTurn(
@@ -2027,11 +2027,7 @@ async function openToday() {
       if (L.some(x => x.mine)) {
         homeC = null;
         location.replace('#home');
-        tell(
-          isOpen()
-            ? '今日のデイリーレターは、もうひらいています'
-            : `今日のデイリーレターは書きました。${openH()}:00にひらきます`
-        );
+        tell(isOpen() ? '今日の手紙は、もうひらいています' : `今日の手紙は、もう書きました。${openH()}:00にひらきます`);
         return true;
       }
     } catch (e) {}
@@ -2045,11 +2041,11 @@ async function openToday() {
     },
     late = isOpen,
     noteOf = () => {
-      if (late()) return '封をすると、すぐに友だちにひらきます。';
+      if (late()) return '封をすると、すぐに友だちへ届きます。';
       const n = 5 - bitsOf().length,
         h = new Date().getHours() + 1;
-      if (!edit && n > 0 && h < openH()) return `今日あと${n}つ。次は${h}:00から書けます。`;
-      return `${edit && n > 0 ? `今日あと${n}つ。` : ''}${openH()}:00に、1通の手紙になります。`;
+      if (!edit && n > 0 && h < openH()) return `今日はあと${n}つ。次は${h}:00から書けます。`;
+      return `${edit && n > 0 ? `今日はあと${n}つ。` : ''}${openH()}:00に、1通の手紙になります。`;
     },
     hr = b => +b.at.split(':')[0];
   let dl = dlOf(),
@@ -2169,10 +2165,10 @@ async function openToday() {
           ? ''
           : now
             ? `<figure class="duo" id="tdP" style="--i:0"><img class="bk" src="${esc(now)}" alt="いまの写真"></figure>`
-            : `<button class="duo slot" id="tdP" style="--i:0" aria-label="写真をとる">${CAM}</button>`;
+            : `<button class="duo slot" id="tdP" style="--i:0" aria-label="写真を撮る">${CAM}</button>`;
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
-    app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
+    app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
    <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
    <div class="tdf"><div class="tdbs">${late() ? '' : open ? '<button class="btn" id="tdK">のこす</button>' : cur && !edit ? '<button class="btn sub" id="tdE">書き直す</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
@@ -2223,7 +2219,7 @@ async function openToday() {
     $('#tdS').onclick = e =>
       guardLite(async () => {
         today();
-        if (!text() && !path && !blob && !past().length) throw 'なにか書いてから封をしましょう';
+        if (!text() && !path && !blob && !past().length) throw '何か書いてから封をしてください';
         if (
           !late() &&
           !(await ask(`<b>今日の手紙に封をしますか？</b>${openH()}:00にひらくまで、書き足せません。`, '封をする'))
@@ -2284,7 +2280,7 @@ async function openToday() {
   // 「のこす」：書いた行が紙に書きこまれて、写真がうしろにおさまる。封をする動きとは分けて、短く終える
   const leaveBit = async () => {
     today();
-    if (!text() && !path && !blob) throw '一言か写真を、のこしましょう';
+    if (!text() && !path && !blob) throw 'ひとことか写真をのこしてください';
     $('#tdB')?.blur();
     await keep();
     if (view !== 'today' || !cur || late()) return;

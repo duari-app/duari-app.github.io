@@ -3,12 +3,12 @@
 async function askDelete() {
   return (
     (await ask(
-      '<b>アカウントを消しますか？</b>ノートに書いた日記は「退会した人」の名前で残ります（写真は外れます）。グループからはぬけ、ふたりや知らない人とのノートは終わりになります。デイリーレター、みんなの日記、友だち、写真、紹介、ペンネームは消えます。通報に関わる記録は1年残ります。',
-      'つぎへ',
+      '<b>アカウントを消しますか？</b>デイリーレター、みんなの日記、友だち、写真、ひとこと紹介、ペンネームは消えます。ノートに書いた日記は、写真を外して「退会した人」の名前で残ります。グループからは抜け、ふたりや知らない人とのノートは終わります。通報に関わる記録は1年残ります。',
+      '次へ',
       { red: true }
     )) &&
     (await ask(
-      '<b>本当に消しますか？</b>元には戻せません。同じメールアドレスで、あとから新しくアカウントをつくることはできます。',
+      '<b>本当に消しますか？</b>元には戻せません。同じメールアドレスで、新しく登録し直すことはできます。',
       'アカウントを消す',
       { red: true }
     ))
@@ -60,7 +60,7 @@ const sRow = (ic, t, o = {}) => {
     : `<button class="srw${o.red ? ' red' : ''}"${at}>${i}${o.red || o.bare ? '' : e}</button>`;
 };
 const sNav = (t, back) =>
-  `<div class="nav"><a class="nbtn l" href="${back}" aria-label="もどる">${IC.back}</a><span class="t">${t}</span><span class="nbtn"></span></div>`;
+  `<div class="nav"><a class="nbtn l" href="${back}" aria-label="戻る">${IC.back}</a><span class="t">${t}</span><span class="nbtn"></span></div>`;
 const MAILTO = 'duari.app@gmail.com';
 const sndOn = () => !!ls.get('snd', 1);
 function openSettings() {
@@ -88,13 +88,13 @@ const PUSH_KINDS = [
   [
     'デイリーレター',
     [
-      ['remind', '20時の書き忘れ'],
-      ['open', '21時の開封'],
+      ['remind', '書き忘れ（20時）'],
+      ['open', '開封（21時）'],
       ['comment', 'コメント']
     ]
   ],
   [
-    'そのほか',
+    'その他',
     [
       ['note', 'ノート'],
       ['friend', '友だち'],
@@ -106,7 +106,7 @@ function openSetPush() {
   view = 'set-push';
   stopSubs();
   let off = null;
-  const no = PUSH_OK ? '' : IS_IOS && !STANDALONE ? 'ホーム画面のDuariでオンにできます' : 'この端末では使えません';
+  const no = PUSH_OK ? '' : IS_IOS && !STANDALONE ? 'ホーム画面のDuariからオンにできます' : 'この端末では使えません';
   app.innerHTML = `${sNav('通知', '#settings')}<div class="grp">${sRow(SD.ring, '通知', { id: 'bPush2', on: pushIsOn() })}</div><div id="pk"></div>`;
   tabs('me');
   const draw = () => {
@@ -181,7 +181,7 @@ function openSetPush() {
 async function openSetPrivacy() {
   view = 'set-privacy';
   stopSubs();
-  app.innerHTML = `${sNav('プライバシー', '#settings')}<div id="pv"><p class="empty ld">読みこんでいます…</p></div>`;
+  app.innerHTML = `${sNav('プライバシー', '#settings')}<div id="pv"><p class="empty ld">読み込んでいます…</p></div>`;
   tabs('me');
   let L = null;
   try {
@@ -202,7 +202,7 @@ async function openSetPrivacy() {
     o.innerHTML =
       sec('手紙を見せない人', 'restrict', '制限をやめる', 'いません') +
       sec('ブロックした人', 'block', '解除する', 'いません') +
-      `<div class="sec">さそうリンク</div><div class="grp">${sRow('', 'リンクを作り直す', { id: 'pvL', bare: 1 })}</div>`;
+      `<div class="sec">招待リンク</div><div class="grp">${sRow('', 'リンクを作り直す', { id: 'pvL', bare: 1 })}</div>`;
     $('#pvL').onclick = async () => {
       if (
         !(await ask(
@@ -225,7 +225,7 @@ async function openSetPrivacy() {
           if (
             !(await ask(
               bl
-                ? `<b>${esc(x.name)}さんのブロックを解除しますか？</b>友だちには、自動でもどりません。`
+                ? `<b>${esc(x.name)}さんのブロックを解除しますか？</b>友だちに戻るには、もう一度リクエストを送ってください。`
                 : `<b>${esc(x.name)}さんに手紙を見せますか？</b>相手には伝わりません。`,
               bl ? '解除する' : '見せる'
             ))
@@ -250,7 +250,7 @@ async function openSetPrivacy() {
 async function openSetData() {
   view = 'set-data';
   stopSubs();
-  app.innerHTML = `${sNav('データ', '#settings')}<div class="grp">${sRow(SD.mail, '手紙を書き出す', { id: 'dOut' })}${sRow(SD.box, 'ためた写真を消す', { id: 'dClr' })}</div>`;
+  app.innerHTML = `${sNav('データ', '#settings')}<div class="grp">${sRow(SD.mail, '手紙を書き出す', { id: 'dOut' })}${sRow(SD.box, '写真のキャッシュを消す', { id: 'dClr' })}</div>`;
   tabs('me');
   const val = (id, t) => {
     const e = $(id + ' .sv');
@@ -302,12 +302,12 @@ async function openSetData() {
   };
   $('#dClr').onclick = async () => {
     if (!(await cnt())) {
-      tell('ためた写真はありません');
+      tell('キャッシュはありません');
       return;
     }
     if (
       !(await ask(
-        '<b>ためた写真を消しますか？</b>この端末の空きが増えます。写真そのものは消えず、見るときにまた読みこみます。',
+        '<b>写真のキャッシュを消しますか？</b>この端末の空き容量が増えます。写真そのものは消えません。',
         '消す'
       ))
     )
@@ -326,8 +326,8 @@ function openSetAbout() {
     d = v ? new Date(v * 1000) : null;
   const c = (n, w, u) =>
     `<a class="srw" href="${u}" target="_blank" rel="noopener"><b>${n}</b><span class="sv">${w}</span>${IC.chev}</a>`;
-  app.innerHTML = `${sNav('このアプリについて', '#settings')}<div class="abt"><img src="mark.png" alt=""><b>Duari</b>${d ? `<small>${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日の版</small>` : ''}</div>
-   <div class="sec">使わせてもらっているもの</div><div class="grp">${c('OpenStreetMap', '地図', 'https://www.openstreetmap.org/copyright')}${c('Wikidata', '駅と名所', 'https://www.wikidata.org/')}${c('OpenFreeMap', '地図の絵', 'https://openfreemap.org/')}${c('Leaflet', '地図の表示', 'https://leafletjs.com/')}${c('three.js', '立体の動き', 'https://threejs.org/')}${c('BudouX', '文の改行', 'https://github.com/google/budoux')}</div><div class="sec">誰が読めるか</div><div class="card abtx"><p>ノートの日記は、そのノートのメンバーが読めます。デイリーレターは、その日に自分も書いた友だちが21時から読めます。みんなの日記は、その名所に来た人みんなが読めます。</p><p>管理人が読める文は、通報されたもの、みんなの日記、プロフィールです。</p></div><div class="sec">きまり</div><div class="grp">${sRow('', '利用規約', { href: 'terms.html' })}${sRow('', 'プライバシーポリシー', { href: 'privacy.html' })}</div>`;
+  app.innerHTML = `${sNav('このアプリについて', '#settings')}<div class="abt"><img src="mark.png" alt=""><b>Duari</b>${d ? `<small>${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 更新</small>` : ''}</div>
+   <div class="sec">使っている地図と技術</div><div class="grp">${c('OpenStreetMap', '地図', 'https://www.openstreetmap.org/copyright')}${c('Wikidata', '駅と名所', 'https://www.wikidata.org/')}${c('OpenFreeMap', '地図の絵', 'https://openfreemap.org/')}${c('Leaflet', '地図の表示', 'https://leafletjs.com/')}${c('three.js', '3Dの動き', 'https://threejs.org/')}${c('BudouX', '文章の改行', 'https://github.com/google/budoux')}</div><div class="sec">誰が読めるか</div><div class="card abtx"><p>ノートの日記は、そのノートのメンバーが読めます。デイリーレターは、その日に自分も書いた友だちが21時から読めます。みんなの日記は、その場所に来た人みんなが読めます。</p><p>管理人が読めるのは、通報されたもの、みんなの日記、プロフィールです。</p></div><div class="sec">規約</div><div class="grp">${sRow('', '利用規約', { href: 'terms.html' })}${sRow('', 'プライバシーポリシー', { href: 'privacy.html' })}</div>`;
   tabs('me');
 }
 function openAccount() {
@@ -340,7 +340,7 @@ function openAccount() {
     if (view !== 'account') return;
     const p = myProf(),
       has = !!(p.photo && src(p.photo));
-    app.innerHTML = `<div class="nav"><a class="nbtn l" href="#settings" aria-label="もどる">${IC.back}</a><span class="t">アカウント</span><span class="nbtn"></span></div>
+    app.innerHTML = `<div class="nav"><a class="nbtn l" href="#settings" aria-label="戻る">${IC.back}</a><span class="t">アカウント</span><span class="nbtn"></span></div>
     <div class="prof"><button class="wrap" id="pick" aria-label="${has ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">${av(me, null, 'xl')}<span class="cam">${IC.cam}</span></button>
      ${ed('aNm', 'ペンネーム', esc(p.name || ''), 'n')}${ed('aId', 'ユーザーID', ids[me] ? '@' + esc(ids[me]) : me in ids ? 'IDを決める' : '', 'i')}${ed('aBio', 'ひとこと紹介', bios[me] ? esc(bios[me]) : me in bios ? '紹介を書く' : '', '')}</div>
     <div class="grp">${sRow(SD.key, 'パスワードを決める', { id: 'bPw', bare: 1 })}${sRow(SD.out, 'ログアウト', { id: 'bOut', bare: 1 })}</div>
@@ -402,7 +402,7 @@ function openAccount() {
     $('#bOut').onclick = async () => {
       if (
         !(await ask(
-          `<b>ログアウトしますか？</b>${hasDraft() ? '書きかけの文は消えます。' : '別のアカウントにも、ここから切りかえられます。'}`,
+          `<b>ログアウトしますか？</b>${hasDraft() ? '書きかけの文は消えます。' : '別のアカウントでログインすることもできます。'}`,
           'ログアウト',
           { red: true }
         ))

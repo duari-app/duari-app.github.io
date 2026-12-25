@@ -76,32 +76,32 @@ const MAIL='<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 6.5
 const SEE={h:'誰に見える？',r:[[MAIL,'デイリーレター','友だち。次の日の21時まで'],[NOTE,'ノート','そのノートのメンバー'],[PIN,'みんなの日記','その場所に来た人']]};
 // 困ったとき・アカウント（2026-12-24 点検44）
 const SHD='<path d="M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6z"/>',FLG='<path d="M6 21V4M6 4h10l-2 4 2 4H6"/>',BLK='<circle cx="12" cy="12" r="8"/><path d="M6.500 6.500l11 11"/>',AGE='<circle cx="12" cy="8" r="3.500"/><path d="M5 20c1-4 3.800-6 7-6s6 2 7 6"/>',OUT='<path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9"/>',TRS='<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>';
-const SAFE={h:NATIVE?'困ったとき':'知らない人と、困ったとき',r:[...(NATIVE?[]:[[AGE,'知らない人とのノート','18歳から使える。本名・学校・住所は書かない']]),[FLG,'通報','いやな日記は、その下から'],[BLK,'ブロック','「…」から。解除は設定の「プライバシー」'],[SHD,'管理人','読めるのは、通報されたもの・みんなの日記・プロフィール']]};
-const ACCT={h:'アカウント',r:[[OUT,'ログアウト','プロフィールの歯車→「アカウント」'],[TRS,'アカウントを消す','同じ画面の下から。ノートの日記は「退会した人」で残ります']]};
+const SAFE={h:NATIVE?'困ったとき':'知らない人と、困ったとき',r:[...(NATIVE?[]:[[AGE,'知らない人とのノート','18歳から使える。本名・学校・住所は書かない']]),[FLG,'通報','いやな投稿は、「…」から'],[BLK,'ブロック','「…」から。解除は設定の「プライバシー」'],[SHD,'管理人','読めるのは、通報されたもの・みんなの日記・プロフィール']]};
+const ACCT={h:'アカウント',r:[[OUT,'ログアウト','プロフィールの歯車→「アカウント」'],[TRS,'アカウントを消す','同じ画面の下から。ノートの日記は「退会した人」の名前で残る']]};
 const CLK='<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>';
 const C=[
 {id:'letter',t:'デイリーレター',ic:MAIL,pg:[
  {i:'home',h:'友だちみんなへ、1日1通の手紙'},
- {i:'today',h:'「のこす」でためて、21時に1通になる'},
- {i:'seal',h:'「封をする」で先に届く。長押しでスタンプ'},
- {i:'open',h:'書いた人だけ、21時からひらける'},
- {i:'letter',h:'絵文字とコメントで返す'},
+ {i:'today',h:'のこしたひとことが、21時に1通の手紙になる'},
+ {i:'seal',h:'書き終えたら、長押しで封をする'},
+ {i:'open',h:'書いた人だけ、21時にひらける'},
+ {i:'letter',h:'リアクションとコメントを送れる'},
  {i:'cont',h:'ひらいたあとも、0時までつづきを書ける'},
- {h:'時差のある友だち',r:[[MAIL,'日付が先の国から','明日の手紙が、封のまま先に見える'],[CLK,'21時のあとに届いたら','通知が来て、24時間ひらける']]}]},
+ {h:'時差のある友だち',r:[[MAIL,'日付が先に変わる国から','明日の手紙が、封をしたまま届く'],[CLK,'21時を過ぎて届いたら','通知が来て、24時間読める']]}]},
 {id:'note',t:'ノート',ic:NOTE,pg:[
- {i:'start',h:'人数を選んで、ノートをつくる'},
+ {i:'start',h:'人数を選んで、ノートを作る'},
  {i:'invite',h:'リンクを送って、友だちを呼ぶ'},
- {i:'shelf',h:'赤い印は、あなたの番か新しいページ'},
- {i:'write',h:'書いて届けると、次の人の番'},
+ {i:'shelf',h:'赤い点は、自分の番か、新しいページ'},
+ {i:'write',h:'書いて届けると、次の人の番になる'},
  {i:'more',h:'やめたいときは、右上の「…」'}]},
 {id:'place',t:'みんなの日記',ic:PIN,pg:[
- {i:'map',h:'その場所に行くと、読める日記'},
- {i:'spot',h:'読んだら、ひとこと残す'},
- ...(NATIVE?[]:[{i:'ask',h:'名前を押して、交換日記を申しこむ'}])]},
+ {i:'map',h:'その場所に行くと、日記が読める'},
+ {i:'spot',h:'来た人どうしで、ひとこと残せる'},
+ ...(NATIVE?[]:[{i:'ask',h:'名前を押すと、交換日記を申し込める'}])]},
 {id:'friend',t:'友だち',ic:'<circle cx="8.500" cy="9" r="3.200"/><circle cx="15.500" cy="9" r="3.200"/><path d="M3 19c.8-3 2.900-4.600 5.500-4.600S13.200 16 14 19M10 19c.8-3 2.900-4.600 5.500-4.600S20.200 16 21 19"/>',pg:[
- {i:'follow',h:'IDで、友だちをさがす'},
- {i:'mutual',h:'リクエストに答えると、友だち'},
- {i:'fsheet',h:'手紙を見せたくない人は、制限する'},
+ {i:'follow',h:'IDで友だちを探す'},
+ {i:'mutual',h:'リクエストを受けると、友だちになる'},
+ {i:'fsheet',h:'手紙を見せたくないときは「制限する」'},
  SEE,SAFE,ACCT]}];
 const SH=sv('<path d="M12 15V3M8 6.5 12 2.8l4 3.7M7 10.5H5.5v10h13v-10H17"/>',34),PL=sv('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',34),DT=sv('<path d="M12 5.5v.1M12 12v.1M12 18.5v.1" stroke-width="3.2"/>',34),RG='<img src="icon-180.png" alt="" width="40" height="40">';
 // iOS 26 のSafariは、共有が「…」の中にある
@@ -110,7 +110,7 @@ const ADD={ios:[...(V26?[[D3,'Safariの「…」']]:[]),[SH,V26?'「共有」':'
 const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
 const rows=r=>`<div class="see">${r.map(([k,b,w])=>`<div>${sv(k,40)}<p><span>${b}</span><b>${w}</b></p></div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
- return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=31" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>${x.s?`<p class="sb">${x.s}</p>`:''}`:''}</section>`};
+ return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=32" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>${x.s?`<p class="sb">${x.s}</p>`:''}`:''}</section>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-os]');if(b){b.closest('[data-add]').innerHTML=addHtml(b.dataset.os)}});
 const leave=()=>{location.href=FIRST?'./#guidedone':'./#settings'};
 
@@ -125,7 +125,7 @@ const BASIC={id:'basic',t:'使い方',pg:[...(HOMEAPP||localStorage.getItem('dua
 
 function contents(){
  document.title='Duariの説明書';
- g.innerHTML=`<div class="nav"><button class="nb" id="x" aria-label="アプリにもどる">${BK}</button><span class="t">説明書</span><span class="nb"></span></div>
+ g.innerHTML=`<div class="nav"><button class="nb" id="x" aria-label="アプリに戻る">${BK}</button><span class="t">説明書</span><span class="nb"></span></div>
  <div class="top"><div class="tiles">${C.map(c=>`<button class="tile" data-c="${c.id}">${sv(c.ic,48)}<b>${c.t}</b></button>`).join('')}</div>
  <button class="tile w" id="st">${sv('<circle cx="12" cy="12" r="9"/><path d="M10 8.600v6.800l5.400-3.400z"/>',28)}<b>物語をもう一度見る</b></button></div>`;
  $('#x').onclick=leave;$('#st').onclick=()=>{location.href='story.html?v='+Date.now()};
@@ -139,7 +139,7 @@ function chapter(c,i=0){
  <div class="rail" id="r">${c.pg.map(page).join('')}</div>
  <div class="ft"><button class="btn sub" id="pv" aria-label="前へ">${BK}</button><button class="btn" id="nx"></button></div>`;
  const r=$('#r'),bars=[...g.querySelectorAll('.bar i')];let at=-1;
- const set=k=>{if(k===at)return;at=k;bars.forEach((b,j)=>b.classList.toggle('on',j<=k));$('#pv').classList.toggle('no',!k);$('#nx').textContent=k<n-1?'次へ':basic?'はじめる':'わかった';
+ const set=k=>{if(k===at)return;at=k;bars.forEach((b,j)=>b.classList.toggle('on',j<=k));$('#pv').classList.toggle('no',!k);$('#nx').textContent=k<n-1?'次へ':basic?'はじめる':'OK';
   if($('#sk'))$('#sk').style.visibility=k<n-1?'':'hidden';if(!basic)history.replaceState(null,'','#'+c.id+(k?'-'+(k+1):''))};
  const go=k=>r.scrollTo({left:k*r.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  r.onscroll=()=>set(Math.max(0,Math.min(n-1,Math.round(r.scrollLeft/r.clientWidth))));
