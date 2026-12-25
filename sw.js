@@ -4,6 +4,8 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch (_) { m = { body: e.data && e.data.text() }; }
+  // 「あと1時間」がおくれて届いたら（電源を切っていたときなど）、時刻のいらない文にする。手紙がひらくのは21時
+  if (m.tag === 'remind' && new Date().getHours() !== 20) { m.title = '今日の手紙'; m.body = 'まだ白紙です'; }
   e.waitUntil((async () => {
     const reg = self.registration, at = Date.now();
     await reg.showNotification(m.title || 'Duari', {
