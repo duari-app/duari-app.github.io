@@ -297,19 +297,16 @@ function paperFly(l, S, L, grow, to, text) {
   }));
   return p;
 }
+// 次の開封まで、あと何秒か。切り上げ：0になるのが、ちょうど開封の時刻。
+// 開封と開封の間は、いつも24時間とはかぎらない（夏時間の切りかわりや、開封の時刻が変わる夜）
 const cdNow = () => {
   const n = new Date(),
-    t = new Date(n);
-  t.setHours(openH(n), 0, 0, 0);
-  let max = 86399;
-  if (t <= n) {
-    const m = nextDay(n);
-    max += (openH(m) - openH(n)) * 3600; // 時刻が変わる前の夜だけ、24時間より長い
-    t.setTime(m.setHours(openH(m)));
-  }
-  const x = Math.min(max, Math.ceil((t - n) / 1000));
-  return [(x / 3600) | 0, ((x % 3600) / 60) | 0, x % 60].map(v => String(v).padStart(2, '0')).join(':');
-}; // 次の開封まで。切り上げ：0になるのが、ちょうど開封の時刻
+    at = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), openH(d)),
+    a = at(n);
+  if (a > n) return Math.ceil((a - n) / 1000);
+  const b = at(nextDay(n));
+  return Math.min((b - a) / 1000 - 1, Math.ceil((b - n) / 1000));
+};
 const homeKey = () => ymd() + isOpen(); // 日づけか開封の時刻をまたぐと変わる
 const AHEAD = '時差のぶん、あとでひらきます'; // 国を移った日は、前の国の21時まで待つ（2026-12-24 総点検62）
 let homeC = null,
@@ -386,8 +383,11 @@ async function openHome() {
     late1 = false,
     zero = false,
     gone = null,
-    fl = null,
+    sec0 = 99, // 1つ前に出した残り秒
+    renewing = false,
     tickOn = null;
+  const clk = LFX.clock();
+  clk.set(cdNow());
   const hm0 = $('#hm'),
     here = () => view === 'home' && $('#hm') === hm0; // show：開封の動きの最中（描き直しは終わってから）。zero：数字を0で止めておく。
   // bad：通信できず、今日の手紙が読めていない（書いていないとは言わない。2026-12-24 総点検68）
@@ -440,7 +440,6 @@ async function openHome() {
     const tw = tn.some(x => x.mine);
     const codes = Object.keys(info);
     const gos = codes.filter(c => info[c].go);
-    const cd = () => (zero ? '00:00:00' : cdNow());
     const late = isOpen(),
       at = openH() + ':00',
       at2 = openH(nextDay()) + ':00';
@@ -464,8 +463,9 @@ async function openHome() {
         : more[k]
           ? `<div class="tng tnm${L[0].opened ? ' op' : k === 'y' && !L[0].wrote ? ' mini' : ''}">${L.slice(n).map(tcard).join('')}</div>`
           : `<button class="tnn tnr" data-more="${k}">ほか${L.length - n}人${IC.chev}</button>`;
+    const k0 = $('.cdn .k');
     $('#hm').innerHTML =
-      `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : `<div class="t" id="cdT">${cd()}</div>`}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
+      `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件あります</a>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件あります</a>` : ''}
       <div class="sec">今日</div>
@@ -475,6 +475,14 @@ async function openHome() {
       ${an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
       ${ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらきません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
       ${gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
+    $('#cdP')?.replaceWith(clk.el);
+    clk.fit();
+    const k1 = $('.cdn .k');
+    if (k0 && !RM && k0.textContent !== k1.textContent && k0.className === k1.className) {
+      const t = k1.textContent;
+      k1.textContent = k0.textContent;
+      LFX.swap(k1, t);
+    }
     const bind = el => {
       const x = [...tn, ...ln].find(y => y.id === el.dataset.lt);
       if (!x) return;
@@ -586,44 +594,28 @@ async function openHome() {
           );
       });
     shut($('#hm'));
-    // 1秒ごとの数字。残り10秒からは紙のようにめくれ、0になったら openNow（2026-12-24）
-    const fx = !RM && window.LFX,
-      tick = () => {
-        const e = $('#cdT');
-        if (!e || !here() || zero) return;
-        const v = cd(),
-          n = /^00:00:(\d\d)$/.test(v) ? +v.slice(6) : 99,
-          big = fx && !late && !document.hidden;
+    // 1秒ごとに数字がめくれる。残り10秒で封筒がさがり、0になったら openNow
+    const tick = () => {
+        if (!here() || zero) return;
+        const s = cdNow(),
+          seen = !RM && !document.hidden && !busy();
         if (homeKey() !== hk) {
-          if (big && got && new Date().getHours() === openH() && fl && fl.el === e) {
-            openNow(tw);
+          if (isOpen() && !late && sec0 <= 10 && got && seen) {
+            openNow();
             return;
           }
-          setTimeout(
-            () => {
-              if (here()) route();
-            },
-            1000 + Math.random() * 2500
-          );
-          return;
-        } /* 全員が同じ瞬間に読みに行かないよう、少しずらす（2026-12-22） */
-        if (big && n <= 10 && n > 0 && got && !$('.tne.op')) {
-          if (!fl || fl.el !== e) {
-            fl?.end();
-            e.textContent = v;
-            fl = LFX.flip(e);
-          } else fl.to(v);
-          if (tw && !gone && !busy()) {
-            show = true;
-            gone = LFX.away(leave());
-          }
-        } else {
-          if (fl) {
-            fl.end();
-            fl = null;
-          }
-          e.textContent = v;
+          renew();
+        } else if (!late && s <= 10 && (tw || bitsOf().length) && got && seen && !gone) {
+          show = true;
+          gone = LFX.away(leave());
         }
+        sec0 = s;
+        if (clk.busy) {
+          clearTimeout(window._cdI);
+          window._cdI = setTimeout(tick, 50); // 大きさが変わり終わったら、すぐ追いつく
+          return;
+        }
+        put(s, seen);
         next();
       },
       next = () => {
@@ -640,6 +632,18 @@ async function openHome() {
         new Image().src = src(x.photo);
       });
     tabs('home');
+  };
+  // 数字を出す。桁がへって大きくなるときは、下の並びもいっしょに動く
+  const put = (s, move) => {
+    const r = clk.set(s, { move: move && clk.el.getBoundingClientRect().bottom > 0 });
+    if (r.dy && move) [$('#cdD'), ...under()].forEach(e => e && LFX.shift(e, 0, -r.dy, { duration: LFX.ZOOM }));
+    return r.done;
+  };
+  // 数字の下にあるもの全部
+  const under = () => {
+    const L = [];
+    for (let e = $('.cdn')?.nextElementSibling; e; e = e.nextElementSibling) L.push(e);
+    return L;
   };
   const busy = () => !!(paperOn || document.querySelector('#lt,#pf,#sheet.on,#dlg.on,.fxbook,.tne.op'));
   // さがっていくもの：友だちの封筒と、その下ぜんぶ。自分の手紙だけが残る
@@ -689,84 +693,137 @@ async function openHome() {
     await sign(L.map(x => x.photo_av));
     return L;
   };
-  // 開封の時刻ちょうど（2026-12-24）：数字を0で止め、手紙を読みに行き、封筒を1通ずつすべりこませる。並んだら、次の開封までの数字へめくれる。封は今までどおり自分で押してひらく
-  const openNow = async tw => {
+  const lastNight = async () => {
+    const L = ((await rpc('last_night', { p_tz: myTz || null })) || []).sort((a, b) => b.opened - a.opened);
+    await withBits(L).catch(() => {});
+    await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]).catch(
+      () => {}
+    );
+    return L;
+  };
+  const keep = () => {
+    hk = homeKey();
+    dated();
+    homeC = { k: hk, me, tn, ln, an };
+    homeAt = Date.now();
+  };
+  // 開いたまま日づけや開封の時刻をまたいだとき：数字はそのまま進み、下の手紙だけが入れかわる
+  const renew = async () => {
+    if (renewing) return;
+    renewing = true;
+    await wait(1000 + Math.random() * 2500); // 全員が同じ瞬間に読みに行かないよう、少しずらす（2026-12-22）
+    const L = here() && !busy() && (await Promise.all([tonight(), lastNight(), ahead()]).catch(() => 0));
+    renewing = false;
+    if (!here() || L === false || busy() || document.querySelector('.tne.op')) return; // 重ねた画面を閉じたら、次の1秒でもう一度
+    if (!L) {
+      route();
+      return;
+    }
+    if (!RM) await Promise.all(under().map(e => fade(e, 1, 0, { fill: 'forwards' }).finished.catch(() => {})));
+    if (!here()) return;
+    [tn, ln, an] = L;
+    got = true;
+    bad = show = late1 = false;
+    gone = null;
+    keep();
+    draw(true);
+    phrase($('#hm'));
+    if (!RM) [$('#cdD'), $('.cdn .k.now'), ...under()].forEach(e => e && fade(e, 0, 1, { duration: 360 }));
+  };
+  // 開封の時刻ちょうど（2026-12-24）：数字を0で止め、手紙を読みに行く。読めたら、数字が次の開封までの大きさにしりぞき、あいた所に封筒が1通ずつすべりこむ。封は今までどおり自分で押してひらく
+  const openNow = async () => {
     show = zero = true;
+    let tw = tn.some(x => x.mine) || bitsOf().length > 0; // ためた一言は、時刻になるとサーバーが1通の手紙にする
     const t0 = Date.now(),
-      f0 = fl.to('00:00:00'),
+      f0 = put(0, true),
       out = () => {
         zero = show = false;
-        fl?.end();
-        fl = null;
+        gone = null;
+        sec0 = 99;
       };
     try {
-      if (!tw) {
-        await wait(1000 + Math.random() * 1500);
-        out();
-        if (here()) route();
-        return;
-      }
-      gone = gone || LFX.away(leave(), { D: 600 });
+      if (tw) gone = gone || LFX.away(leave(), { D: 600 });
       await wait(Math.random() * 900); // 全員が同じ瞬間に読みに行かないように
       // 端末の時計が少し進んでいると、サーバーではまだ開封の前のことがある。そのときは少し待ってもう一度
       let L = null;
       for (let i = 0; i < 3 && here(); i++) {
         if (i) await wait(1300);
         L = await tonight().catch(() => null);
-        if (L && (L.every(x => x.mine) || L.some(x => !x.mine && x.opened))) break;
+        if (L && (!tw || L.every(x => x.mine) || L.some(x => !x.mine && x.opened))) break;
       }
-      await Promise.all([f0, gone]);
-      if (!here()) {
-        return;
-      }
+      await Promise.all([f0, gone, wait(Math.max(0, t0 + 1250 - Date.now()))]);
+      if (!here()) return;
+      if (L) tw = L.some(x => x.mine);
       if (!L) {
         out();
         route();
         return;
       }
       if (paperOn) await paperOn;
-      const y0 = $('#tnToday')?.getBoundingClientRect().top,
-        k0 = $('.cdn .k')?.textContent,
-        nx = $('#hm');
+      // まだ書いていない日は、最後の紙がめくれて白紙になり、下の並びが上がってくる
+      if (!tw)
+        await Promise.all([
+          clk.set(null, { move: true }).done,
+          ...[$('.cdn .k'), ...leave().filter(e => !e.matches('#tnToday .tne'))].map(e =>
+            fade(e, 1, 0, { duration: 400, fill: 'forwards' }).finished.catch(() => {})
+          )
+        ]);
+      else await (gone = gone || LFX.away(leave(), { D: 600 }));
+      if (!here()) return;
+      const slide = !!gone,
+        pw = $('#tnW'),
+        y0 = $('#tnToday')?.getBoundingClientRect().top;
       tn = L;
       ln = [];
-      hk = homeKey();
-      dated();
-      homeC = { k: hk, me, tn, ln, an };
-      homeAt = Date.now();
+      keep();
       draw(true);
-      phrase(nx);
-      fl.end();
-      fl = LFX.flip($('#cdT'));
-      fl.hold();
+      phrase($('#hm'));
+      zero = false;
+      if (tw) clk.set(cdNow(), { move: true });
       const g = $('#tnToday'),
         dy = g && y0 != null ? y0 - g.getBoundingClientRect().top : 0,
-        k = $('.cdn .k'),
-        k1 = k.textContent;
-      if (k0 && k0 !== k1) {
-        k.textContent = k0;
-        LFX.swap(k, k1);
+        nw = $('.cdn .k.now');
+      if (nw) fade(nw, 0, 1, { duration: 400 });
+      if ($('#cdD')) fade($('#cdD'), 0, 1, { duration: 400, delay: tw ? 760 : 150 });
+      for (const e of under()) {
+        LFX.shift(e, 0, dy, { duration: LFX.ZOOM });
+        if (g && g.compareDocumentPosition(e) & 4) fade(e, 0, 1, { duration: 500, delay: tw ? 1900 : 500 });
       }
-      fade($('#cdD'), 0, 1, { duration: 400, delay: 300 });
-      for (let e = $('.cdn').nextElementSibling; e; e = e.nextElementSibling) {
-        LFX.shift(e, 0, dy);
-        if (g && g.compareDocumentPosition(e) & 4) fade(e, 0, 1, { duration: 500, delay: 1900 });
+      tickOn();
+      // ためた一言が1通の手紙になった：同じ場所の紙の字だけが、すっと入れかわる
+      const me1 = pw && !$('#tnW') && g?.querySelector('.tnc');
+      if (me1) {
+        const b = me1.getBoundingClientRect(),
+          a = g.getBoundingClientRect();
+        pw.removeAttribute('id');
+        pw.inert = true;
+        Object.assign(pw.style, {
+          position: 'absolute',
+          left: b.left - a.left + 'px',
+          top: b.top - a.top + 'px',
+          width: b.width + 'px',
+          height: b.height + 'px'
+        });
+        g.style.position = 'relative';
+        g.append(pw);
+        fade(pw, 1, 0, { duration: 500, fill: 'forwards' }).finished.then(
+          () => pw.remove(),
+          () => pw.remove()
+        );
       }
       const R = [-9, 8, -6],
         X = [-26, 22, -14];
-      await Promise.all(
-        [...(g ? g.querySelectorAll('.tne') : [])].map((e, i) =>
-          LFX.slideIn(e, { rot: R[i % 3], x: X[i % 3], delay: 120 + i * 210 })
-        )
-      );
-      await wait(Math.max(0, t0 + 3000 - Date.now()));
-      if (!here()) return;
-      await fl.to(cdNow(), { stag: 48 });
+      if (slide)
+        await Promise.all(
+          [...(g ? g.querySelectorAll('.tne') : [])].map((e, i) =>
+            LFX.slideIn(e, { rot: R[i % 3], x: X[i % 3], delay: 260 + i * 210 })
+          )
+        );
       out();
-      if (late1) {
+      if (late1 && here()) {
         late1 = false;
         draw();
-      } else tickOn();
+      }
     } catch (e) {
       console.error(e);
       out();
@@ -821,8 +878,7 @@ async function openHome() {
           e => $('#tnToday') && $('#tnToday').compareDocumentPosition(e) & 4
         ),
       s0 = sec().find(e => e.matches('.sec')),
-      y0 = s0 && box(s0).top,
-      c0 = $('#hm .sec span')?.textContent || '';
+      y0 = s0 && box(s0).top;
     tn = L;
     dated();
     homeC = { k: hk, me, tn, ln, an };
@@ -879,21 +935,6 @@ async function openHome() {
         document.body.append(e);
         LFX.away([e], { D: 800 }).then(() => e.remove());
       }
-    const c = $('#hm .sec span'),
-      m0 = c0.match(/^\d+/),
-      m1 = c?.textContent.match(/^\d+/);
-    if (m0 && m1 && m0[0] !== m1[0] && m0[0].length === m1[0].length) {
-      const n = document.createElement('span'),
-        rest = c.textContent.slice(m1[0].length);
-      n.className = 'cnt';
-      n.textContent = m0[0];
-      c.textContent = rest;
-      c.prepend(n);
-      const f = LFX.flip(n);
-      wait(1150)
-        .then(() => f.to(m1[0]))
-        .then(() => f.end());
-    }
   };
   draw();
   if (back) {
@@ -926,12 +967,10 @@ async function openHome() {
         .catch(() => {})
         .then(loadBits)
         .catch(() => {}),
-      rpc('last_night', { p_tz: myTz || null })
-        .then(async r => {
-          ln = (r || []).sort((a, b) => b.opened - a.opened);
+      lastNight()
+        .then(L => {
+          ln = L;
           ok1 = true;
-          await withBits(ln);
-          await Promise.all([kinds(ln), sign(ln.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]);
         })
         .catch(() => {})
     ]);
@@ -957,6 +996,8 @@ async function openHome() {
   const bl = document.querySelector('.nav .bell');
   if (bl && (asksN || frN) && !bl.querySelector('.bd')) bl.insertAdjacentHTML('beforeend', '<span class="bd"></span>');
   if (here()) {
+    addEventListener('resize', clk.fit);
+    unsub.push(() => removeEventListener('resize', clk.fit));
     const pk = setInterval(peek, 3e4);
     unsub.push(() => clearInterval(pk));
   }
@@ -2172,10 +2213,7 @@ async function openToday() {
         if (!text() && !path && !blob && !past().length) throw 'なにか書いてから封をしましょう';
         if (
           !late() &&
-          !(await ask(
-            `<b>今日の手紙に封をしますか？</b>${openH()}:00にひらくまで、書き足せません。`,
-            '封をする'
-          ))
+          !(await ask(`<b>今日の手紙に封をしますか？</b>${openH()}:00にひらくまで、書き足せません。`, '封をする'))
         )
           return;
         await keep({ force: true });
