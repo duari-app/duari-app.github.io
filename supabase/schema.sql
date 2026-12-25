@@ -282,6 +282,7 @@ create table public.daily_posts(
   hidden boolean not null default false,
   is_test boolean not null default false,
   pushed boolean not null default false, -- 開封のあとに届いた手紙の通知を、調べ終えたか
+  open boolean not null default false, -- 公開のアカウントで書いた手紙（友だちの友だちまで読める）
   constraint daily_posts_author_day_key unique (author, day)
 );
 
@@ -319,6 +320,12 @@ create table public.daily_comments(
   body text not null check ((char_length(body) >= 1) and (char_length(body) <= 200)),
   at timestamptz not null default now(),
   pushed boolean not null default false
+);
+
+-- 公開にしている人（ここにいない人は非公開＝南京錠）。at＝公開にした時。その前に書いた手紙は出さない（2026-12-25 ユーザー決定）
+create table public.open_accounts(
+  user_id uuid primary key,
+  at timestamptz not null default now()
 );
 
 -- 手紙を見せない相手
@@ -868,7 +875,7 @@ create or replace function public.my_status() returns json
 language sql stable security definer set search_path = public as $$
     select json_build_object('approved', public.is_approved(), 'admin', public.is_admin(), 'has_admin', exists(select 1 from admins),
       'terms', exists(select 1 from agreements where user_id = auth.uid() and ver >= 1),
-      'words', exists(select 1 from agreements where user_id = auth.uid() and ver >= 3),
+      'words', exists(select 1 from agreements where user_id = auth.uid() and ver >= 4),
       'birth', exists(select 1 from birthdays where user_id = auth.uid()),
       'review', _is_reviewer(auth.uid()))
   $$;
@@ -911,11 +918,11 @@ language plpgsql security definer set search_path = public as $$
     return true;
   end $$;
 
--- 同意の画面が変わったので、一度だけ聞き直す
+-- 同意の画面や規約が変わったら、数を上げて一度だけ聞き直す（3＝見守り、4＝アカウントの公開）
 create or replace function public.agree_watch() returns boolean
 language plpgsql security definer set search_path = public as $$
   begin
-    update agreements set ver = 3, at = now() where user_id = _me();
+    update agreements set ver = 4, at = now() where user_id = _me();
     if not found then raise exception '先に利用規約への同意が要ります'; end if;
     return true;
   end $$;
@@ -1000,7 +1007,7 @@ create or replace function public.can_see_bio(p_user uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select p_user = auth.uid() or public.is_admin() or (
     not exists(select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = p_user) or (b.blocker = p_user and b.blocked = auth.uid()))
-    and (public._is_friend(auth.uid(), p_user)
+    and (public._is_friend(auth.uid(), p_user) or public._open_ok(auth.uid(), p_user)
       or exists(select 1 from diary_members a join diary_members b on b.diary_id = a.diary_id
                 where a.user_id = auth.uid() and b.user_id = p_user)
       or exists(select 1 from exchange_asks x where x.from_user = p_user and x.to_user = auth.uid() and x.status = 'wait')))
@@ -1121,6 +1128,7 @@ begin
   delete from landmark_presence where user_id = me;
   delete from follows where follower = me or followee = me;
   delete from restricts where owner = me or target = me;
+  delete from open_accounts where user_id = me;
   delete from suggest_hides where owner = me or target = me;
   delete from blocks where blocker = me or blocked = me;
   delete from diary_invites where from_user = me or to_user = me;
@@ -2011,9 +2019,9 @@ $$;
 -- 手紙の中の断片。読んでよい手紙の分だけ返す
 create or replace function public.letter_bits(p_ids uuid[]) returns table(post_id uuid, bits json)
 language sql stable security definer set search_path = public as $$
-  select x.id, json_agg(json_build_object('id', b.id, 'at', to_char(b.tm, 'FMHH24:MI'), 't', b.body, 'p', b.photo, 's', b.more) order by b.more, case when b.more then b.at end, b.tm)
-  from daily_posts x join daily_bits b on b.author = x.author and b.day = x.day
-  where x.id = any(p_ids[1:200]) and _can_view_post(auth.uid(), x.id) group by x.id
+  select x.id, json_agg(json_build_object('id', b.id, 'at', to_char(b.tm, 'FMHH24:MI'), 't', b.body, 'p', case when v.f then b.photo end, 's', b.more) order by b.more, case when b.more then b.at end, b.tm)
+  from daily_posts x cross join lateral (select _can_view_post(auth.uid(), x.id) f) v join daily_bits b on b.author = x.author and b.day = x.day
+  where x.id = any(p_ids[1:200]) and (v.f or _can_open_post(auth.uid(), x.id)) and (v.f or b.body <> '') group by x.id
 $$;
 
 -- 手紙のつづき。ひらいた自分の手紙に、その日の0時まで5回書き足せる（消すと、その分また書ける）（2026-12-25 ユーザー決定）
@@ -2036,6 +2044,8 @@ begin
   if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
   insert into daily_bits(author, day, tm, body, at, is_test, more)
     values (me, x.day, (_now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo'))::time, b, _now(), x.is_test, true);
+  -- 非公開に戻したあとに書いたつづきは、また公開にしても出さない
+  if x.open and not _is_open(me) then update daily_posts set open = false where id = x.id; end if;
 end $$;
 
 create or replace function public.drop_more(p_id uuid) returns void
@@ -2193,13 +2203,19 @@ $$;
 -- selfie: true が返るときだけ、アプリは自撮りのボタンを出す
 create or replace function public.daily_thread(p_post uuid) returns json
 language plpgsql stable security definer set search_path = public as $$
-declare me uuid := auth.uid();
+declare me uuid := auth.uid(); a uuid := (select author from daily_posts where id = p_post);
 begin
-  if me is null or not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  if me is null or not _can_read_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  -- 友だちの友だちには、絵文字の数だけを見せる。コメントと、だれが押したかは出さない
+  if not _can_view_post(me, p_post) then
+    return json_build_object('selfie', false, 'comments', '[]'::json,
+      'reactions', coalesce((select json_agg(json_build_object('user_id', case when r.user_id = me then me end, 'kind', r.kind, 'at', r.at) order by r.at)
+        from daily_reactions r where r.post_id = p_post and r.kind is not null), '[]'::json));
+  end if;
   return json_build_object(
     'selfie', true,
-    'reactions', coalesce((select json_agg(json_build_object('user_id', r.user_id, 'kind', r.kind, 'photo', r.photo, 'photo_av', p.photo, 'name', coalesce(p.name, 'だれか'), 'at', r.at) order by r.at)
-      from daily_reactions r left join profiles p on p.id = r.user_id
+    'reactions', coalesce((select json_agg(json_build_object('user_id', case when k.f then r.user_id end, 'kind', r.kind, 'photo', case when k.f then r.photo end, 'photo_av', case when k.f then p.photo end, 'name', case when k.f then coalesce(p.name, 'だれか') end, 'at', r.at) order by r.at)
+      from daily_reactions r left join profiles p on p.id = r.user_id cross join lateral (select r.user_id in (me, a) or _is_friend(a, r.user_id) f) k
       where r.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = r.user_id) or (b.blocker = r.user_id and b.blocked = me))), '[]'::json),
     'comments', coalesce((select json_agg(json_build_object('id', c.id, 'user_id', c.user_id, 'name', coalesce(p.name, 'だれか'), 'photo_av', p.photo, 'body', c.body, 'at', c.at) order by c.at)
       from daily_comments c left join profiles p on p.id = c.user_id
@@ -2211,7 +2227,7 @@ create or replace function public.daily_rx(p_ids uuid[]) returns table(post_id u
 language sql stable security definer set search_path = public as $$
   select t.id, array_agg(t.kind order by t.c desc, t.kind) from (
     select r.post_id id, r.kind, count(*) c from daily_reactions r
-    where r.post_id = any(p_ids[1:200]) and r.kind is not null and _can_view_post(auth.uid(), r.post_id)
+    where r.post_id = any(p_ids[1:200]) and r.kind is not null and _can_read_post(auth.uid(), r.post_id)
       and not exists(select 1 from blocks b where (b.blocker = auth.uid() and b.blocked = r.user_id) or (b.blocker = r.user_id and b.blocked = auth.uid()))
     group by 1, 2) t
   group by t.id
@@ -2222,7 +2238,7 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
 begin
   if p_kind is not null then perform _need_profile(); end if;
-  if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  if not _can_read_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
   if p_kind is null then delete from daily_reactions where post_id = p_post and user_id = me; return; end if;
   if not duari_in.emoji_ok(p_kind) then raise exception 'このリアクションは使えません'; end if;
   insert into daily_reactions(post_id, user_id, kind) values (p_post, me, p_kind)
@@ -2254,6 +2270,128 @@ $$;
 
 
 -- =============================================================
+-- 仕組み：公開のアカウント（2026-12-25 ユーザー決定。手紙とプロフィールを、友だちの友だちまで見せる）
+-- =============================================================
+
+-- いま公開か。18歳から。止められた人と、注視中の人は、公開にしていても出さない
+create or replace function public._is_open(p_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from open_accounts where user_id = p_user) and _adult(p_user) and not is_banned(p_user) and not duari_in.watched(p_user)
+$$;
+
+-- 友だちの友だちとして、p_author の公開のものを見てよいか。見る人も18歳から
+create or replace function public._open_ok(p_viewer uuid, p_author uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p_viewer <> p_author and _is_open(p_author) and _adult(p_viewer) and not is_banned(p_viewer)
+    and not exists(select 1 from restricts where owner = p_author and target = p_viewer)
+    and not exists(select 1 from blocks b where (b.blocker = p_viewer and b.blocked = p_author) or (b.blocker = p_author and b.blocked = p_viewer))
+    and exists(select 1 from follows a join follows b on b.follower = a.followee and b.followee = p_author
+      where a.follower = p_viewer and _is_friend(p_viewer, a.followee) and _is_friend(a.followee, p_author))
+$$;
+
+-- プロフィールの手紙の本を見てよいか。友だちの友だちと、友だち
+create or replace function public._book_ok(p_viewer uuid, p_author uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(_open_ok(p_viewer, p_author) or (_is_open(p_author) and _is_friend(p_viewer, p_author)
+    and not exists(select 1 from restricts where owner = p_author and target = p_viewer)), false)
+$$;
+
+-- 公開の手紙として出してよいか。通報された手紙は、管理人が確かめるまで外す
+create or replace function public._open_post(x daily_posts) returns boolean
+language sql stable security definer set search_path = public as $$
+  select x.open and not x.hidden and not x.is_test and not exists(select 1 from reports r where r.ref = x.id and r.kind = 'letter' and not r.handled)
+$$;
+
+-- 友だちの友だちの手紙を読めるか。その日に自分も書いた人だけ・時間の決まりは、友だちの手紙と同じ（_can_view_post）
+create or replace function public._can_open_post(p_viewer uuid, p_post uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare x daily_posts;
+begin
+  select * into x from daily_posts where id = p_post;
+  if not found or not _open_post(x) or not _open_ok(p_viewer, x.author) then return false; end if;
+  if not exists(select 1 from daily_posts y where y.author = p_viewer and y.day = x.day) then return false; end if;
+  return _opened(p_viewer, x.day) and (not _opened(p_viewer, x.day + 1) or _now() < x.at + interval '24 hours');
+end $$;
+
+-- 読んで、絵文字を押せるか。コメントと写真は友だちだけ（_can_view_post のまま）
+create or replace function public._can_read_post(p_viewer uuid, p_post uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select _can_view_post(p_viewer, p_post) or _can_open_post(p_viewer, p_post)
+$$;
+
+-- 手紙ができるときに、公開かどうかを決める。公開にする前に書いた一言が入っている日と、写真だけの手紙は、友だちだけ
+create or replace function public._post_open() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare o timestamptz := (select at from open_accounts where user_id = new.author);
+begin
+  new.open := o is not null and _is_open(new.author)
+    and not exists(select 1 from daily_bits where author = new.author and day = new.day and at < o)
+    and (not exists(select 1 from daily_bits where author = new.author and day = new.day) or exists(select 1 from daily_bits where author = new.author and day = new.day and body <> ''));
+  return new;
+end $$;
+
+-- 設定：open=公開か、can=公開を選べるか（18歳から）、today=今日の手紙が友だちの友だちにも読まれるか
+create or replace function public.my_letter_to(p_tz text default NULL) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('open', o.at is not null, 'can', _adult(auth.uid()),
+    'today', o.at is not null and _is_open(auth.uid()) and not exists(select 1 from daily_bits where author = auth.uid() and day = _local_day(p_tz) and at < o.at))
+  from (select (select at from open_accounts where user_id = auth.uid()) at) o
+$$;
+
+create or replace function public.set_letter_to(p_open boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if not coalesce(p_open, false) then delete from open_accounts where user_id = me; return; end if;
+  perform _need_profile(); perform _need_approved();
+  if not _adult(me) then raise exception '公開にできるのは、18歳からです'; end if;
+  if not exists(select 1 from agreements where user_id = me and ver >= 4) then raise exception '新しい利用規約への同意が要ります。Duariをひらき直してください'; end if;
+  if is_banned(me) or duari_in.watched(me) then raise exception '今は、公開にできません'; end if;
+  insert into open_accounts(user_id, at) values (me, _now()) on conflict (user_id) do nothing;
+end $$;
+
+-- 友だちの友だちの手紙。今日の分と、21時までは昨日の分（eve）。1日10通まで、共通の友だちが多い順。via＝だれの友だちか
+create or replace function public.open_letters(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, via text, eve boolean)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid(); d0 date := _local_day(p_tz); fof uuid[];
+begin
+  if me is null or not _adult(me) then return; end if;
+  fof := array(select distinct b.followee from follows a join follows b on b.follower = a.followee join open_accounts o on o.user_id = b.followee
+    where a.follower = me and b.followee <> me and _is_friend(me, a.followee) and not _is_friend(me, b.followee));
+  if cardinality(fof) = 0 then return; end if;
+  perform _seal_due(fof);
+  return query
+  with p as (
+    select x.*, x.day < d0 e, _opened(me, x.day) and exists(select 1 from daily_posts y where y.author = me and y.day = x.day) o,
+      exists(select 1 from daily_posts y where y.author = me and y.day = x.day) w, v.n vn, v.c vc
+    from daily_posts x
+      cross join lateral (select count(*) c, min(q.name) n from follows a join follows b on b.follower = a.followee and b.followee = x.author
+        left join profiles q on q.id = a.followee where a.follower = me and _is_friend(me, a.followee) and _is_friend(a.followee, x.author)) v
+    where x.author = any(fof) and (x.day = d0 or (x.day = d0 - 1 and not _opened(me, d0))) and _open_post(x) and _open_ok(me, x.author)),
+  r as (select p.*, row_number() over (partition by p.day order by p.vc desc, p.id) k from p)
+  select r.author, coalesce(pr.name, 'だれか'), pr.photo, r.at, case when r.o then r.body end, r.o, r.w, false, r.id,
+    (select count(*)::int from daily_reactions dr where dr.post_id = r.id), r.vn, r.e
+  from r left join profiles pr on pr.id = r.author where r.k <= 10 order by r.e, r.k;
+end $$;
+
+-- プロフィールの手紙の本。公開にしてからの手紙のうち、その日に自分も書いた分。写真は出さない（2026-12-25 ユーザー決定）
+create or replace function public.open_book(p_user uuid) returns table(day date, body text, photo text)
+language sql stable security definer set search_path = public as $$
+  select x.day, x.body, null::text from daily_posts x
+  where x.author = p_user and _book_ok(auth.uid(), p_user) and _open_post(x) and _opened(auth.uid(), x.day)
+    and exists(select 1 from daily_posts y where y.author = auth.uid() and y.day = x.day)
+  order by x.day desc
+$$;
+
+-- 南京錠を付ける人（非公開の人）
+create or replace function public.shut_ids(p_ids uuid[]) returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select p.id from profiles p where p.id = any(p_ids[1:200]) and not exists(select 1 from open_accounts o where o.user_id = p.id)
+$$;
+
+
+-- =============================================================
 -- 仕組み：友だち
 -- =============================================================
 
@@ -2276,7 +2414,8 @@ language sql stable security definer set search_path = public as $$
     exists(select 1 from follows where follower = p_user and followee = auth.uid()) b,
     exists(select 1 from friend_declines where owner = auth.uid() and target = p_user) d)
   select json_build_object('friend', a and b, 'sent', a and not b, 'received', b and not a and not d,
-    'restricted', exists(select 1 from restricts where owner = auth.uid() and target = p_user)) from x
+    'restricted', exists(select 1 from restricts where owner = auth.uid() and target = p_user),
+    'open', _book_ok(auth.uid(), p_user), 'shut', not exists(select 1 from open_accounts where user_id = p_user)) from x
 $$;
 
 -- リクエストを送る。相手から届いていれば、そのまま友だちになる
@@ -2542,7 +2681,7 @@ create or replace function public.report_letter(p_post uuid, p_comment uuid, p_r
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); a uuid; b text; k text := case when p_comment is null then 'letter' else 'comment' end; r uuid := coalesce(p_comment, p_post);
 begin
-  if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
+  if not (_can_view_post(me, p_post) or (p_comment is null and _can_open_post(me, p_post))) then raise exception 'この手紙はまだひらいていません'; end if;
   if p_comment is null then
     select x.author, concat_ws(E'\n', x.body, (select string_agg(d.body, E'\n' order by d.at) from daily_bits d where d.author = x.author and d.day = x.day and d.more)) into a, b
       from daily_posts x where x.id = p_post;
@@ -2806,7 +2945,7 @@ end $$;
 -- 写真アイコン：本人・管理人・友だち・知らない人モード以外のノートで一緒の人
 create or replace function public.can_see_photo(p_user uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select p_user = auth.uid() or public.is_admin() or public._is_friend(auth.uid(), p_user) or exists(
+  select p_user = auth.uid() or public.is_admin() or public._is_friend(auth.uid(), p_user) or public._open_ok(auth.uid(), p_user) or exists(
     select 1 from diary_members a
     join diary_members b on b.diary_id = a.diary_id
     join diaries d on d.id = a.diary_id
@@ -3366,6 +3505,7 @@ language plpgsql security definer set search_path = public as $$
     insert into restricts(owner, target) select b, target from restricts where owner = a and target <> b on conflict do nothing;
     insert into restricts(owner, target) select owner, b from restricts where target = a and owner <> b on conflict do nothing;
     delete from restricts where a in (owner, target);
+    delete from open_accounts where user_id = a;
     insert into blocks(blocker, blocked) select blocker, b from blocks where blocked = a and blocker <> b on conflict do nothing;
     insert into reads(user_id, key) select b, key from reads where user_id = a on conflict do nothing;
   end $$;
@@ -3875,6 +4015,7 @@ create trigger safe before insert on public.daily_comments for each row execute 
 create trigger keep before delete on public.daily_posts for each row execute function public._keep();
 create trigger ng before insert or update of body on public.daily_bits for each row execute function public._ng_guard('body');
 create trigger safe before insert or update of body on public.daily_bits for each row execute function public._safe_guard('body');
+create trigger post_open before insert on public.daily_posts for each row execute function public._post_open();
 create trigger bits after delete on public.daily_posts for each row execute function public._bits_gone();
 create trigger ng before insert on public.daily_posts for each row execute function public._ng_guard('body');
 create trigger safe before insert on public.daily_posts for each row execute function public._safe_guard('body');
@@ -4016,6 +4157,7 @@ grant execute on function
   public.cancel_diary_invite(uuid, uuid), public.ask_exchange(uuid), public.my_asks(), public.answer_ask(uuid, boolean, text, text),
   public.post_today(text, text, text), public.put_bit(text, text, text), public.keep_bit(uuid, text, text, text), public.my_bits(text), public.drop_bit(uuid), public.letter_bits(uuid[]),
   public.add_more(uuid, text, text), public.drop_more(uuid),
+  public.my_letter_to(text), public.set_letter_to(boolean), public.open_letters(text), public.open_book(uuid), public.shut_ids(uuid[]),
   public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
   public.last_night(text), public.my_posts(), public.daily_thread(uuid),
   public.daily_rx(uuid[]), public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
