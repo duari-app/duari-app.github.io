@@ -34,19 +34,47 @@ async function sealFx(text, o = {}) {
   if (o.card) o.card.style.visibility = 'hidden';
   return sealFxCss(text);
 }
+const inkOf = e => {
+  const c = getComputedStyle(e);
+  return {
+    font: `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`,
+    ls: c.letterSpacing === 'normal' ? '0px' : c.letterSpacing,
+    color: c.color
+  };
+};
+// 断片の並ぶ手紙：時刻と一言を1行ずつ、紙の上の場所（行の真ん中）といっしょに取り出す
+function letterRows(card) {
+  const r0 = card.getBoundingClientRect(),
+    rows = [],
+    rg = document.createRange(),
+    tw = document.createTreeWalker(card.querySelector('.bts'), NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = tw.nextNode())) {
+    let i = 0,
+      el = null,
+      L = null;
+    for (const ch of n.data) {
+      rg.setStart(n, i);
+      rg.setEnd(n, (i += ch.length));
+      const q = rg.getClientRects()[0];
+      if (!q || !q.width) continue;
+      if (el !== n || q.top > L.top + 4) {
+        L = { ...inkOf(n.parentElement), t: '', x: q.left - r0.left, y: q.top + q.height / 2 - r0.top, top: q.top };
+        el = n;
+        rows.push(L);
+      }
+      L.t += ch;
+    }
+  }
+  const lh = parseFloat(getComputedStyle(card.querySelector('.lpt')).getPropertyValue('--rw')) || 30;
+  return { rows, lh };
+}
 // 画面の便せんの書体と改行位置を、そのまま3Dの紙に写す
 function letterFonts(card) {
   if (!card) return null;
   const ta = card.querySelector('textarea'),
     dt = card.querySelector('.tdd');
-  if (!ta) return null;
-  const f = e => {
-    const c = getComputedStyle(e);
-    return {
-      font: `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`,
-      ls: c.letterSpacing === 'normal' ? '0px' : c.letterSpacing
-    };
-  };
+  if (!ta) return card.querySelector('.bts') ? { date: dt ? inkOf(dt) : null, ...letterRows(card) } : null;
   const c = getComputedStyle(ta),
     m = document.createElement('div');
   Object.assign(m.style, {
@@ -91,7 +119,7 @@ function letterFonts(card) {
   }
   lines.push(cur);
   m.remove();
-  return { date: dt ? f(dt) : null, body: f(ta), lines };
+  return { date: dt ? inkOf(dt) : null, body: inkOf(ta), lines };
 }
 async function sealFx3d(M, text, o = {}) {
   // 2026-12-21 ユーザー決定: 封筒は赤をやめクリーム色の紙。閉じ口に先にロウを垂らしておき、長押しでスタンプを押して封をして送る
@@ -874,7 +902,7 @@ window.DuariFx = { sealFx: (t, o) => sealFx(t, o), sendFx: t => sendFx(t) };
 async function openBook(btn, items, label, md) {
   if (btn._op) return;
   btn._op = 1;
-  await sign(items.map(x => x.photo).filter(Boolean));
+  await sign(items.flatMap(x => [x.photo, ...(x.bits || []).map(b => b.p)]).filter(Boolean));
   btn._op = 0;
   if (!btn.isConnected) return; // 写真は、ひらく本の分だけ用意する
   const img = btn.querySelector('img'),
@@ -897,13 +925,21 @@ async function openBook(btn, items, label, md) {
     const t = new Date(+yy, +mm - 1, +dd);
     return `${+mm}月${+dd}日<small>（${wd[t.getDay()]}）</small>`;
   };
+  const pics = x => {
+    const P = (x.bits ? x.bits.map(b => b.p) : [x.photo]).filter(p => p && src(p));
+    return P.length > 1
+      ? `<div class="pis">${P.map(p => `<img src="${esc(src(p))}" alt="">`).join('')}</div>`
+      : P.length
+        ? `<img class="pi" src="${esc(src(P[0]))}" alt="">`
+        : '';
+  };
   const leaves = [
     `<div class="lf cv" style="z-index:${n + 2}"><div class="fr"><img src="img/bookf-${m}.webp" alt=""></div><div class="bk2"></div></div>`
   ]
     .concat(
       L.map(
         (x, k) =>
-          `<div class="lf" style="z-index:${n + 1 - k}"><div class="fr pgx"><div class="ph">${dl(x)}</div>${x.photo && src(x.photo) ? `<img class="pi" src="${esc(src(x.photo))}" alt="">` : ''}<p>${esc(x.body)}</p><span class="pn">${k + 1}</span></div><div class="bk2 pb"></div></div>`
+          `<div class="lf" style="z-index:${n + 1 - k}"><div class="fr pgx"><div class="ph">${dl(x)}</div>${pics(x)}${x.bits ? bitRows(x.bits) : `<p>${esc(x.body)}</p>`}<span class="pn">${k + 1}</span></div><div class="bk2 pb"></div></div>`
       )
     )
     .join('');

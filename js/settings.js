@@ -267,7 +267,7 @@ async function openSetData() {
   // 共有の画面は押した直後でないと開けないので、先に読んでおく
   let P = null;
   const load = async () => {
-    P = await rpcAll('my_posts');
+    P = await myLetters();
     val('#dOut', P.length + '通');
   };
   $('#dOut').onclick = e => {
@@ -277,7 +277,10 @@ async function openSetData() {
       if (!P.length) throw 'まだ手紙がありません';
       const t = [...P]
         .sort((x, y) => (String(x.day) < String(y.day) ? -1 : 1))
-        .map(x => `${String(x.day).replace(/-/g, '/')}\n${x.body || ''}${x.photo ? '\n（写真あり）' : ''}`)
+        .map(
+          x =>
+            `${String(x.day).replace(/-/g, '/')}\n${x.bits ? x.bits.map(b => `${b.at} ${b.t}${b.p ? '（写真あり）' : ''}`).join('\n') : (x.body || '') + (x.photo ? '\n（写真あり）' : '')}`
+        )
         .join('\n\n');
       const f = new File(['\ufeff' + t + '\n'], `duari-${ymd()}.txt`, { type: 'text/plain' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) {
