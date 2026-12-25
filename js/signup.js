@@ -7,7 +7,7 @@ const TERMS_C =
 // 書いた文を機械で確かめることへの同意。規約とは別に、自分でチェックを入れてもらう（2026-12-24 ユーザー決定「2つとも直す」）
 // くわしい中身はポリシー第5条に任せ、画面は短くする。何に同意するか（確かめる・記録する）は、ここに残す
 const WORDS_C =
-  '<label class="gck"><input type="checkbox" id="gCk"><span>書いた文を機械で確かめ、危ない文を止めた回数を記録することに同意します（<a href="privacy.html#a5">くわしく</a>）</span></label>';
+  '<label class="gck"><input type="checkbox" id="gCk"><span>書いた文を機械で確かめ、危ない文を止めた回数を記録することに同意します（<a href="privacy.html#a5">詳しく</a>）</span></label>';
 // 18歳未満の年と月をえらんだときだけ、保護者の同意のらんを出す（2026-12-24）
 const PAR_C =
   '<label class="gck" id="gParL" hidden><input type="checkbox" id="gPar"><span>保護者の同意をもらっています</span></label>';
@@ -25,7 +25,7 @@ const agreeW = async () => {
   return r.error?.code === 'PGRST202' ? sb.rpc('agree_words') : r;
 }; // SQL を入れる前は、前の同意だけ
 function agreeVal() {
-  if (!$('#gTm').checked || !$('#gCk').checked) throw '同意のらんに、2つともチェックを入れてください';
+  if (!$('#gTm').checked || !$('#gCk').checked) throw '2つとも、同意のチェックを入れてください';
 }
 const birthSel = () => {
   const now = new Date().getFullYear();
@@ -45,7 +45,7 @@ function birthVal() {
   if (!y || !m) throw '生まれた年と月を選んでください';
   const a = ageOf(y, m);
   if (a < 13) throw 'Duariは13歳から使えます';
-  if (a < 18 && !$('#gPar')?.checked) throw '保護者の同意のらんに、チェックを入れてください';
+  if (a < 18 && !$('#gPar')?.checked) throw '保護者の同意に、チェックを入れてください';
   return { p_y: y, p_m: m };
 }
 // 前の置き場所（GitHub Pages）からひらいた人を、新しいアドレスへ案内する（2026-12-24 ユーザー「引越ししよう」）
@@ -56,8 +56,8 @@ function movedGate() {
   el.id = 'gate';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-label', 'ひっこしました');
-  el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>ひっこしました</h1><p class="gl">新しいDuariをひらいて、${IS_IOS ? '共有ボタン' : 'メニュー'}から「ホーム画面に追加」。同じメールアドレスでログインすると、続きから使えます。</p><a class="btn" id="mGo" href="${esc(MOVED + location.hash)}" target="_blank" rel="noopener">新しいDuariをひらく</a><p class="gh gt">前のアイコンは、消してだいじょうぶです。</p></div>`;
+  el.setAttribute('aria-label', '引っ越しました');
+  el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>引っ越しました</h1><p class="gl">新しいDuariをひらいて、${IS_IOS ? '共有ボタン' : 'メニュー'}から「ホーム画面に追加」してください。同じメールアドレスでログインすると、続きから使えます。</p><a class="btn" id="mGo" href="${esc(MOVED + location.hash)}" target="_blank" rel="noopener">新しいDuariをひらく</a><p class="gh gt">前のアイコンは、消しても大丈夫です。</p></div>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('on'));
   // 新しいほうで通知をオンにしたとき、二重に届かないように、前のほうは止める
@@ -77,7 +77,7 @@ function termsGate(hasBirth) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', '利用規約');
-    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">利用規約が新しくなりました。</p>${hasBirth ? '' : birthSel() + PAR_C}${TERMS_C}${WORDS_C}<button class="btn" id="tGo">同意してつづける</button>${isOwner ? '' : '<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
+    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">利用規約が新しくなりました。</p>${hasBirth ? '' : birthSel() + PAR_C}${TERMS_C}${WORDS_C}<button class="btn" id="tGo">同意して続ける</button>${isOwner ? '' : '<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     const busy = async (b, fn) => {
@@ -119,8 +119,8 @@ async function ageGate() {
       const opts = birthSel();
       if (
         !(await ask(
-          '<b>知らない人とつながる前に</b>生まれた年と月を選んでください。知らない人とのノートは18歳からです。相手には見えません。あとから変えられないので、正しく選んでください。',
-          'つぎへ',
+          '<b>生まれた年と月を選んでください</b>知らない人とのノートは、18歳から使えます。相手には見えません。あとから変えられません。',
+          '次へ',
           { opts }
         ))
       )
@@ -138,7 +138,7 @@ async function ageGate() {
   }
   if (!ok) {
     await explain(
-      '<b>知らない人とのノートは、18歳からです</b>友だちとのノートとデイリーレターは、今までどおり使えます。'
+      '<b>知らない人とのノートは、18歳から使えます</b>友だちとのノートとデイリーレターは、今までどおり使えます。'
     );
     return false;
   }
@@ -149,8 +149,8 @@ async function yamiNote() {
   if (ls.get('yami', 0)) return true;
   if (
     !(await ask(
-      '<b>仕事のさそいは、禁止です</b>「かんたんに稼げる」は、闇バイトかもしれません。ほかのアプリへのさそいにも答えないで、通報してください。もう関わってしまったら、警察の #9110 へ。',
-      'わかった'
+      '<b>仕事の誘いは禁止です</b>「簡単に稼げる」は、闇バイトかもしれません。ほかのアプリに誘われても答えず、通報してください。もう関わってしまったときは、警察の #9110 に相談してください。',
+      'OK'
     ))
   )
     return false;
@@ -167,8 +167,8 @@ function openFirst() {
     const n0 = $('#pn')?.value || '';
     app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めましょう。</p>
      <div class="prof">${approved ? `<button class="wrap" id="pick" aria-label="${photo ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">` : '<div class="wrap">'}${photo && src(photo) ? `<img class="av xl" src="${esc(src(photo))}" alt="">` : `<span class="av xl" style="--c:${COLORS[hue(me) % COLORS.length]}">${esc(ch1(n0) || '？')}</span>`}${approved ? `<span class="cam">${IC.cam}</span></button>` : '</div>'}</div>
-     <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(n0)}"><p>本名でなくて大丈夫。</p></div>
-     <div class="card"><h3>ユーザーID</h3>${idField('uidA', idV ?? ids[me] ?? '')}<p>友だちが、このIDであなたをさがせます。</p></div>
+     <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(n0)}"><p>本名でなくても大丈夫です。</p></div>
+     <div class="card"><h3>ユーザーID</h3>${idField('uidA', idV ?? ids[me] ?? '')}<p>友だちは、このIDであなたを探せます。</p></div>
      <button class="btn" id="save">次へ</button>`;
     $('#uidA').addEventListener('input', () => {
       idV = $('#uidA').value;
@@ -252,16 +252,16 @@ const EM_RE = /^\S+@\S+\.\S+$/;
 async function askCode(em, check) {
   for (let say = ''; ;) {
     const ok = await ask(
-      `<b>メールを送りました</b>${esc(em)} に届いた6けたの数字を入れてください。迷惑メールにも入っていないか見てください。`,
-      'たしかめる',
+      `<b>メールを送りました</b>${esc(em)} に届いた6桁の数字を入れてください。届かないときは、迷惑メールも見てください。`,
+      '確かめる',
       {
         say,
         check: () => {
           const n = $('#otp').value.replace(/\D/g, '').length;
-          if (n < 6) tell('6けたの数字を入れてください');
+          if (n < 6) tell('6桁の数字を入れてください');
           return n >= 6;
         },
-        opts: '<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="6けたの数字" aria-label="数字" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:.2em">'
+        opts: '<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="6桁の数字" aria-label="数字" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:.2em">'
       }
     );
     if (!ok) return false;
@@ -269,29 +269,33 @@ async function askCode(em, check) {
     if (!e) return true;
     console.error(e);
     say = /fetch|network|load failed/i.test(e.message || '')
-      ? 'つながりませんでした。もう一度どうぞ'
+      ? 'つながりませんでした。もう一度試してください'
       : /rate|seconds|security purposes/i.test(e.message || '')
-        ? '少し待ってからもう一度どうぞ'
-        : '数字がちがうか、時間が切れました';
+        ? '少し待ってから、もう一度試してください'
+        : '数字が違うか、期限が切れています';
   }
 }
 function pwWeak(pw) {
   if (pw.length < 10) return 'パスワードは10文字以上にしてください';
   if (!/[a-z]/.test(pw) || !/[A-Z]/.test(pw) || !/\d/.test(pw) || !/[^A-Za-z0-9]/.test(pw))
-    return 'パスワードは英小文字・英大文字・数字・記号（!や#など）をすべて入れてください';
+    return '英小文字・英大文字・数字・記号（!や#など）を、すべて入れてください';
   return '';
 }
 async function newPassword() {
   for (let say = ''; ;) {
-    const ok = await ask('<b>新しいパスワード</b>英小文字・英大文字・数字・記号をまぜて10文字以上。', '決める', {
-      say,
-      check: () => {
-        const w = pwWeak($('#npw').value);
-        if (w) tell(w);
-        return !w;
-      },
-      opts: '<input type="password" autocomplete="new-password" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード" style="width:100%;box-sizing:border-box">'
-    });
+    const ok = await ask(
+      '<b>新しいパスワード</b>10文字以上で、英小文字・英大文字・数字・記号をすべて入れてください。',
+      '決める',
+      {
+        say,
+        check: () => {
+          const w = pwWeak($('#npw').value);
+          if (w) tell(w);
+          return !w;
+        },
+        opts: '<input type="password" autocomplete="new-password" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード" style="width:100%;box-sizing:border-box">'
+      }
+    );
     if (!ok) return false;
     const pw = $('#npw')?.value || '';
     let { error } = await sb.auth.updateUser({ password: pw });
@@ -312,7 +316,7 @@ async function newPassword() {
     }
     if (error) {
       console.error(error);
-      say = error.code === 'same_password' ? '前と同じパスワードです' : '決められませんでした。もう一度どうぞ';
+      say = error.code === 'same_password' ? '前と同じパスワードです' : '決められませんでした。もう一度試してください';
       continue;
     }
     return true;
@@ -363,7 +367,7 @@ function authGate(sess) {
     };
     const err = (e, fb) => {
       console.error(e);
-      return isRate(e) ? '少し待ってからもう一度どうぞ' : fb;
+      return isRate(e) ? '少し待ってから、もう一度試してください' : fb;
     };
     const isRate = e => /rate|seconds|security purposes/i.test(String(e?.message || e || ''));
     const go = s => {
@@ -386,7 +390,7 @@ function authGate(sess) {
         } = await sb.auth.getSession();
         if (!s) {
           r = await sb.auth.signInAnonymously();
-          if (r.error) throw err(r.error, 'つくれませんでした。少し待ってもう一度どうぞ');
+          if (r.error) throw err(r.error, '登録できませんでした。少し待ってから試してください');
         }
         r = await sb.auth.updateUser({ email: em });
         if (!r.error || !/already|registered|exists/i.test(r.error.message)) return ['email_change', r.error];
@@ -401,19 +405,19 @@ function authGate(sess) {
       em = v;
       const [t, e] = await sendCode();
       // さっき同じアドレスへ送ったばかりなら、その数字を入れてもらう
-      if (e && !(sent && isRate(e))) throw err(e, 'メールを送れませんでした。少し待ってもう一度どうぞ');
+      if (e && !(sent && isRate(e))) throw err(e, 'メールを送れませんでした。少し待ってから試してください');
       type = t;
       ls.set('su', { em, bv, type, login, at: Date.now() });
       go('code');
     };
     const codeGo = async () => {
       const token = $('#otp').value.replace(/\D/g, '');
-      if (token.length < 6) throw '6けたの数字を入れてください';
+      if (token.length < 6) throw '6桁の数字を入れてください';
       const { error } = await sb.auth.verifyOtp({ email: em, token, type });
       if (error)
         throw /fetch|network|load failed/i.test(error.message || '')
-          ? 'つながりませんでした。もう一度どうぞ'
-          : err(error, '数字がちがうか、時間が切れました');
+          ? 'つながりませんでした。もう一度試してください'
+          : err(error, '数字が違うか、期限が切れています');
       if (type === 'email_change') {
         await sb.auth.refreshSession();
         const {
@@ -422,7 +426,7 @@ function authGate(sess) {
         // メールを確かめても一時的なログインのままなら、だれも知らないパスワードを付けて本物のアカウントにする
         if (s?.user?.is_anonymous) {
           const r = await sb.auth.updateUser({ password: crypto.randomUUID() + 'A!' });
-          if (r.error) throw err(r.error, 'つくれませんでした。もう一度どうぞ');
+          if (r.error) throw err(r.error, '登録できませんでした。もう一度試してください');
           await sb.auth.refreshSession();
         }
         // ここで失敗しても、ひらいたあとにもう一度聞く
@@ -433,7 +437,7 @@ function authGate(sess) {
           console.warn(e);
         }
       }
-      if (!(await done())) throw 'もう一度どうぞ';
+      if (!(await done())) throw 'もう一度試してください';
     };
     const pwGo = async () => {
       em = $('#gEm').value.trim();
@@ -443,11 +447,11 @@ function authGate(sess) {
       const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
       if (error)
         throw /invalid/i.test(error.message)
-          ? 'メールかパスワードがちがいます'
+          ? 'メールアドレスかパスワードが違います'
           : /confirm/i.test(error.message)
             ? 'メールの確認が終わっていません'
-            : err(error, 'ログインできませんでした。少し待ってもう一度どうぞ');
-      if (!(await done())) throw 'ログインできませんでした。もう一度どうぞ';
+            : err(error, 'ログインできませんでした。少し待ってから試してください');
+      if (!(await done())) throw 'ログインできませんでした。もう一度試してください';
     };
     const ageGo = async () => {
       bv = birthVal();
@@ -463,7 +467,7 @@ function authGate(sess) {
           by ? `${esc(by.name)}さんから` : '生まれた年と月',
           `${by ? '<p class="gl">毎晩21時に、手紙をひらきあうアプリです。</p>' : ''}${birthSel()}${PAR_C}${TERMS_C}${WORDS_C}`,
           '次へ',
-          link('gIn', 'アカウントがある人は、ログイン'),
+          link('gIn', 'アカウントがある人はログイン'),
           ageGo
         ],
         mail: [
@@ -474,8 +478,8 @@ function authGate(sess) {
           mailGo
         ],
         code: [
-          '届いた6けたの数字',
-          `<p class="gl">${esc(em)}</p><input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" aria-label="6けたの数字">`,
+          '届いた6桁の数字',
+          `<p class="gl">${esc(em)}</p><input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" aria-label="6桁の数字">`,
           '次へ',
           link('gNo', '届かないとき'),
           codeGo
@@ -484,13 +488,13 @@ function authGate(sess) {
           'ログイン',
           `${emIn()}<input type="password" autocomplete="current-password" id="gPw" placeholder="パスワード" aria-label="パスワード">`,
           'ログイン',
-          link('gMail', 'メールの数字でログイン'),
+          link('gMail', 'メールに届く数字でログイン'),
           pwGo
         ]
       }[step];
       el.dataset.s = step;
       const back = step === 'code' ? 'mail' : step === 'mail' && !login ? 'age' : '';
-      el.innerHTML = `${back ? `<button type="button" class="gbk" id="gBk" aria-label="もどる">${IC.back}</button>` : ''}<form class="gw" novalidate><img class="gm" src="mark.png" alt=""><h1 tabindex="-1">${S[0]}</h1>${S[1]}<button class="btn" id="gGo">${S[2]}</button>${S[3]}</form>`;
+      el.innerHTML = `${back ? `<button type="button" class="gbk" id="gBk" aria-label="戻る">${IC.back}</button>` : ''}<form class="gw" novalidate><img class="gm" src="mark.png" alt=""><h1 tabindex="-1">${S[0]}</h1>${S[1]}<button class="btn" id="gGo">${S[2]}</button>${S[3]}</form>`;
       el.scrollTop = 0;
       if (step === 'age' && bv) {
         $('#byY').value = bv.p_y;
@@ -519,7 +523,7 @@ function authGate(sess) {
       });
       on('#gNo', () =>
         explain(
-          `<b>届かないとき</b>迷惑メールを見てください。アドレスのまちがいは、もどって直せます。${login ? '登録していないアドレスには、届きません。' : ''}`
+          `<b>届かないとき</b>迷惑メールに入っていないか見てください。アドレスを間違えたときは、戻って直せます。${login ? '登録していないアドレスには届きません。' : ''}`
         )
       );
       el.querySelector('form').onsubmit = async e => {
@@ -531,7 +535,7 @@ function authGate(sess) {
         try {
           await S[4]();
         } catch (x) {
-          tell(errText(x, 'うまくいきませんでした。少し待ってもう一度どうぞ'), { el: b });
+          tell(errText(x, 'できませんでした。少し待ってから試してください'), { el: b });
         }
         actBtn = null;
         b.disabled = false;
@@ -575,8 +579,8 @@ function showInvite() {
   el.id = 'inv';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-label', '友だちをさそう');
-  el.innerHTML = `<div class="ivm"><div class="tne go" aria-hidden="true"><div class="evp"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="fi" src="img/env-flapin.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""></span></div></div><h1>最初の手紙を、<br>誰とひらく？</h1></div><button class="btn" id="ivY">友だちをさそう</button><button type="button" class="linkbtn" id="ivN">あとで</button>`;
+  el.setAttribute('aria-label', '友だちを誘う');
+  el.innerHTML = `<div class="ivm"><div class="tne go" aria-hidden="true"><div class="evp"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="fi" src="img/env-flapin.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""></span></div></div><h1>最初の手紙を、<br>誰とひらく？</h1></div><button class="btn" id="ivY">友だちを誘う</button><button type="button" class="linkbtn" id="ivN">あとで</button>`;
   document.body.appendChild(el);
   let off = false;
   const bye = () => {

@@ -104,17 +104,17 @@ const WHY = [
   '18歳未満が心配',
   '命が心配',
   '個人情報を聞かれた・書かれた',
-  '闇バイト・薬物などのさそい',
+  '闇バイト・薬物などの誘い',
   'その他'
 ];
 // 通報の理由を聞いて送る。通報の入口は、どれもこれを使う
 async function askWhy(what, send, more = '') {
   let why = '';
   if (
-    !(await ask(`<b>${what}を通報</b>相手には伝わりません。${more}`, '通報', {
+    !(await ask(`<b>${what}を通報しますか？</b>相手には伝わりません。${more}`, '通報', {
       opts:
         WHY.map((w, i) => `<label><input type="radio" name="why" value="${i}">${w}</label>`).join('') +
-        '<input type="text" id="whyT" maxlength="50" placeholder="どんなこと？（なくても送れます）" aria-label="くわしく">',
+        '<input type="text" id="whyT" maxlength="50" placeholder="詳しく（書かなくても送れます）" aria-label="詳しく">',
       check: () => {
         const e = document.querySelector('input[name=why]:checked');
         if (!e) {
@@ -134,7 +134,7 @@ async function askWhy(what, send, more = '') {
     await send(why);
     if (why === '命が心配')
       explain(
-        '<b>通報しました</b>いま命があぶないときは、待たずに電話してください。日本の外では、その国の番号へ。<span class="tels"><a href="tel:110">警察<i>110</i></a><a href="tel:119">救急<i>119</i></a></span>'
+        '<b>通報しました</b>命の危険があるときは、今すぐ電話してください。海外では、その国の緊急の番号へかけてください。<span class="tels"><a href="tel:110">警察<i>110</i></a><a href="tel:119">救急<i>119</i></a></span>'
       );
     else tell('通報しました');
   });
@@ -151,7 +151,7 @@ function care(ta) {
   b.hidden = true;
   b.onclick = () =>
     explain(
-      '<b>話を聞いてくれるところ</b>電話は無料です。<span class="tels"><a href="tel:0120061338">#いのちSOS<i>0120-061-338・24時間</i></a><a href="tel:0120279338">よりそいホットライン<i>0120-279-338・24時間</i></a><a href="tel:0120997777">チャイルドライン（18歳まで）<i>0120-99-7777・16〜21時（12/29〜1/3は休み）</i></a><a href="https://findahelpline.com/" target="_blank" rel="noopener">日本の外にいるとき<i>findahelpline.com</i></a></span>'
+      '<b>話を聞いてくれるところ</b>電話は無料です。<span class="tels"><a href="tel:0120061338">#いのちSOS<i>0120-061-338・24時間</i></a><a href="tel:0120279338">よりそいホットライン<i>0120-279-338・24時間</i></a><a href="tel:0120997777">チャイルドライン（18歳まで）<i>0120-99-7777・16〜21時（12/29〜1/3は休み）</i></a><a href="https://findahelpline.com/" target="_blank" rel="noopener">海外にいるとき<i>findahelpline.com</i></a></span>'
     );
   const f = () => {
     b.hidden = !CARE.test(ta.value);
@@ -234,7 +234,7 @@ const logo = `<span class="logo"><img class="lgm" src="mark.png" alt=""><span cl
 const CFG = window.DUARI_CONFIG || {};
 const APP_URL = CFG.appUrl || location.origin + location.pathname;
 const NOSETUP = 'まだ準備ができていません（config.js に Supabase の情報が入っていません）。';
-const NOCONN = 'つながりませんでした。ひらき直してください。';
+const NOCONN = 'つながりませんでした。アプリをひらき直してください。';
 let sb = null,
   ready = false,
   failMsg = '',

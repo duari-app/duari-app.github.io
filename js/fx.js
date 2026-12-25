@@ -18,6 +18,8 @@ const loadFx3d = () =>
     fx3d = null;
     throw e;
   }));
+// 開封の時刻を過ぎてから封をした手紙は、すぐに届く
+const sealNote = () => (isOpen() ? '友だちに届きました' : `${openH()}時に、いっせいにひらきます`);
 async function sealFx(text, o = {}) {
   if (RM) return;
   try {
@@ -130,8 +132,8 @@ async function sealFx3d(M, text, o = {}) {
   const LW = rc ? rc.width : Math.min(W * 0.68, 280);
   const d = fxLayer(
     `<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="img/wax-a.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div>
-   <p class="lhint">手紙は届けました。長押しで、スタンプを押す</p>
-   <p class="fxt"><b>封をしました</b><span>${openH()}時に、いっせいにひらきます</span></p>`,
+   <p class="lhint">手紙は送りました。長押しで封をしてください</p>
+   <p class="fxt"><b>封をしました</b><span>${sealNote()}</span></p>`,
     'fxseal fx3' + (rc ? ' inpl' : '')
   );
   const stg = d.querySelector('.stg3'),
@@ -302,7 +304,7 @@ async function sealFxCss(text) {
     `<div class="stg" style="--w:${LW}px;--h:${LH}px;--ph:${h}px">
    <div class="ev"><div class="eb"></div><div class="lt"><div class="pn p2"><div class="fa">${tx(h)}</div></div><div class="pn p3"><div class="fa">${tx(2 * h)}</div><i class="bf"></i></div><div class="pn p1"><div class="fa">${tx(0)}</div><i class="bf"></i></div></div><div class="ef"></div><div class="fl"><i></i></div>
     <div class="wxb"><img class="wx2" src="img/wax-a.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div><i class="fxs"></i><i class="fxs"></i><i class="fxs"></i></div></div></div>
-   <p class="fxt"><b>封をしました</b><span>${openH()}時に、いっせいにひらきます</span></p>`,
+   <p class="fxt"><b>封をしました</b><span>${sealNote()}</span></p>`,
     'fxseal'
   );
   const sp = d.querySelector('.stp2'),
@@ -947,7 +949,7 @@ async function openBook(btn, items, label, md) {
   const d = fxLayer(
     `<div class="fly" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px;transform:${T0}"><img class="fa" src="${esc(img.getAttribute('src'))}" alt=""><img class="fb" src="img/bookf-${m}.webp" alt=""></div>
     <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}ページ書きました。</p></div></div>${leaves}</div>
-    <div class="rdi" style="top:${Y + H + 18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx bkm" aria-label="このページのそのほかの操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,
+    <div class="rdi" style="top:${Y + H + 18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx bkm" aria-label="このページのその他の操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,
     'fxbook'
   );
   img.style.visibility = 'hidden';

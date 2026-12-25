@@ -321,7 +321,7 @@ function entryHtml(p, d, day) {
   }
   return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
    <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
-   ${hid ? '<div class="ptx sys">この日記は管理人によって非表示になりました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
+   ${hid ? '<div class="ptx sys">管理人が、この日記を非表示にしました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
    ${note ? `<p class="pnote">${note}</p>` : ''}
    ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}</div>`;
 }
@@ -393,7 +393,7 @@ function openFull(e, d) {
   $('#full')?.remove();
   const o = document.createElement('div');
   o.id = 'full';
-  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="fx" aria-label="とじる">${IC.back}</button></div><div class="fbody paper">${entryHtml(e, d)}</div>`;
+  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="fx" aria-label="閉じる">${IC.back}</button></div><div class="fbody paper">${entryHtml(e, d)}</div>`;
   const close = () => {
     if (o._bye) return;
     bye(o, 340);
@@ -716,7 +716,7 @@ function drawDiary() {
     tomorrow: '今日はもう書きました',
     theirs: `${nameOf(st.holder, d)}さんの番`,
     transit: st.mine ? '配達中' : 'ノートが向かっています',
-    wait: d.mode === 'random' ? 'つながる相手をさがしています' : grp ? '仲間を待っています' : '相手を待っています',
+    wait: d.mode === 'random' ? 'つながる相手を探しています' : grp ? '仲間を待っています' : '相手を待っています',
     full: `${monthOf(d, pages)}月のノートを書き終えました`,
     closed: 'この交換日記は終わりました',
     admin: '管理人として閲覧中'
@@ -735,7 +735,7 @@ function drawDiary() {
   // いつまでに書けば番が回らないか
   const due = st.k === 'mine' && !cu && fu < 0 && turnLeft(d, last);
   if (due)
-    dock += `<p class="dn">${due < 864e5 ? `書かないと、あと${roughly(due)}で` : `${byWhen(due)}までに書かないと、`}${grp ? '次の人' : '相手'}の番</p>`;
+    dock += `<p class="dn">${due < 864e5 ? `あと${roughly(due)}で、` : `${byWhen(due)}までに書かないと、`}${grp ? '次の人' : '相手'}の番になります</p>`;
   if (fuE) cur.autoNext = true; // 読んでいないページがあれば、先に読めるように次の月へ進まない（2026-12-24 総点検106）
   if (st.k === 'full' && !cur.admin && !d.next && !cur.autoNext && !(TEST && TOFF && !d.test)) {
     cur.autoNext = true;
@@ -757,7 +757,7 @@ function drawDiary() {
   const page = cs
     ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))}さんから届いています</b></div>` : entryHtml(e, d, dateOfDay(cs.g)))).join('')}</article>`
     : '';
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="もどる">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="戻る">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
     [
       head,
       ...(() => {
@@ -773,7 +773,7 @@ function drawDiary() {
     ]
       .filter(Boolean)
       .join('・')
-  )}</small></span>${cur.admin ? '<span class="nbtn"></span>' : `<button class="nbtn r" id="more" aria-label="そのほかの操作">${IC.more}</button>`}</div>
+  )}</small></span>${cur.admin ? '<span class="nbtn"></span>' : `<button class="nbtn r" id="more" aria-label="その他の操作">${IC.more}</button>`}</div>
    ${st.k === 'wait' && d.mode !== 'random' ? `<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><p>リンクをひらくだけで参加できます。</p></div>` : ''}
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
@@ -831,7 +831,7 @@ function drawDiary() {
   const link = `${APP_URL}#d-${code}`;
   $('#sh') &&
     ($('#sh').onclick = async () => {
-      const t = `Duariで交換日記しよう！\n${link}\n（ひらいて「参加する」を押してね。はじめての人は「アカウントをつくる」から。iPhoneは、Safariの共有ボタンから「ホーム画面に追加」してひらくと通知も届くよ。そのときは「はじめる」でこの合言葉を入れてね：${code}）`;
+      const t = `Duariで交換日記しよう！\n${link}\nひらいて「参加する」を押してね。\niPhoneは、Safariの共有ボタンから「ホーム画面に追加」すると、通知も届くよ。そのときは、ノートの「＋」でこの合言葉を入れてね：${code}`;
       try {
         if (navigator.share) {
           await navigator.share({ text: t });
@@ -908,13 +908,14 @@ function moreMenu(st, cp) {
   if (grp) set.push({ label: 'グループの名前と写真', go: () => setTimeout(groupSettings, 260) });
   set.push({ label: `日付の基準（${flag(baseCc(d))} ${tzName(baseTz(d))}）`, go: tzPicker });
   set.push({
-    label: pinned ? '固定をやめる' : '一番上に固定',
+    label: pinned ? '固定を外す' : '一番上に固定',
     go: () => {
       ls.set('pins', pinned ? pins.filter(x => x !== code) : [...pins, code]);
-      tell(pinned ? '固定をやめました' : '一番上に固定しました');
+      tell(pinned ? '固定を外しました' : '一番上に固定しました');
     }
   });
-  if (d.prev) set.push({ label: `${(d.vol || 2) - 1}冊目を読む`, go: () => (location.hash = 'd-' + d.prev) });
+  if (d.prev)
+    set.push({ label: `前のノート（${(d.vol || 2) - 1}冊目）を読む`, go: () => (location.hash = 'd-' + d.prev) });
   items.push({ label: 'ノートの設定', go: sub(set) });
   if ((d.mode === 'pair' || d.mode === 'group') && !d.closed && (d.members || []).length < (d.max || 2))
     items.push({ label: '友だちをこのノートに招待', go: () => setTimeout(() => inviteSheet(d), 260) });
@@ -929,7 +930,7 @@ function moreMenu(st, cp) {
   if (d.mode === 'random' && pid && !d.closed)
     help.push({ label: `${nameOf(pid, d)}さんをブロック`, red: true, go: () => blockPartner(pid) });
   if (!d.closed && st.k !== 'full' && (d.members || []).length > 1)
-    help.push({ label: grp ? 'このノートからぬける' : 'この交換日記を終わりにする', red: true, go: endDiary });
+    help.push({ label: grp ? 'このノートから抜ける' : 'この交換日記を終わりにする', red: true, go: endDiary });
   if (!d.closed && (d.members || []).length < 2) help.push({ label: 'このノートを消す', red: true, go: endDiary });
   if (help.length) items.push({ label: '困ったとき', go: sub(help) });
   if (d.closed && d.closedBy === me && !grp && d.closedReason !== 'block')
@@ -948,7 +949,7 @@ async function endDiary() {
   const grp = d.mode === 'group';
   const alone = (d.members || []).length < 2;
   if (grp && !alone) {
-    if (!(await ask('<b>このノートからぬけますか？</b>ノートはほかの仲間で回り続けます。', 'ぬける', { red: true })))
+    if (!(await ask('<b>このノートから抜けますか？</b>ノートは、残ったメンバーで続きます。', '抜ける', { red: true })))
       return;
     return guard(async () => {
       await rpc('leave_diary', { p_diary: d.id });
@@ -958,8 +959,8 @@ async function endDiary() {
   if (
     !(await ask(
       alone
-        ? '<b>このノートを消しますか？</b>まだ誰も参加していないので、ノートの一覧から消えます。'
-        : '<b>この交換日記を終わりにしますか？</b>読み返しはできます。',
+        ? '<b>このノートを消しますか？</b>一覧から消えて、元には戻せません。'
+        : '<b>この交換日記を終わりにしますか？</b>今までの日記は、あとからも読めます。',
       alone ? '消す' : '終わりにする',
       { red: true }
     ))
@@ -974,7 +975,7 @@ async function endDiary() {
 async function blockPartner(pid) {
   const { d } = cur;
   if (
-    !(await ask(`<b>${esc(nameOf(pid, d))}さんをブロックしますか？</b>この人とは二度とつながりません。`, 'ブロック', {
+    !(await ask(`<b>${esc(nameOf(pid, d))}さんをブロックしますか？</b>この人とは、もうつながりません。`, 'ブロック', {
       red: true
     }))
   )
@@ -991,7 +992,7 @@ async function groupSettings() {
   const has = !!gPh[d.id];
   sheet([
     {
-      label: `名前を変える（いま ${gName(d)}）`,
+      label: `名前を変える（今は「${gName(d)}」）`,
       go: async () => {
         await wait(250);
         const ok = await ask('<b>グループの名前</b>', '保存', {
@@ -1016,7 +1017,7 @@ async function groupSettings() {
         guardLite(async () => {
           const f = await pickFile();
           if (!f) return;
-          tell('写真を読みこんでいます', { wait: 1 });
+          tell('写真を読み込んでいます', { wait: 1 });
           const b = await cropPhoto(f, 480, () =>
             [...document.querySelectorAll(`#app [data-gid="${d.id}"]`)].find(e => e.offsetWidth)
           );
@@ -1082,7 +1083,7 @@ function drawWriting() {
   let today = dayOf(d, pages, bymd(d));
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
-  app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
+  app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="閉じる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
    <div class="nb">${bigDay(bymd(d))}<div class="tk"></div><div class="page paper wpaper"><div class="ent me">
     <div class="ph">${nameTag(me, d)}<span class="pt" id="cnt"></span></div>
     ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
@@ -1117,7 +1118,7 @@ function drawWriting() {
       cur.ph.back = null;
       x.innerHTML = '';
       if (!first) slip(x.parentElement, old, x);
-      y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真はつけられません。</p>`;
+      y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真をつけられません。</p>`;
       return;
     }
     x.innerHTML = ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '';
@@ -1231,10 +1232,10 @@ function drawWriting() {
     }
     sync();
     const text = ta.value.trim();
-    if (!text) return tell('なにか書いてから届けましょう');
+    if (!text) return tell('何か書いてから届けてください');
     if (
       !(await ask(
-        `<b>この日記を届けますか？</b>${d.mode === 'random' ? '相手' : 'このノートの人'}にだけ${d.delivery === 'slow' ? '、8時間後に' : '、すぐに'}届きます。届けた日記は書き直せません。`,
+        `<b>この日記を届けますか？</b>${d.mode === 'random' ? '相手' : 'このノートのメンバー'}にだけ${d.delivery === 'slow' ? '、8時間後に' : '、すぐに'}届きます。届けた日記は書き直せません。`,
         '届ける'
       ))
     )
