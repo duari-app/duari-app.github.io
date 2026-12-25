@@ -413,7 +413,7 @@ async function openHome() {
               ? x.rk
                 ? x.rk
                     .slice(0, 2)
-                    .map(k => RX[k])
+                    .map(k => esc(rxE(k)))
                     .join('') + (x.rx > 1 ? ' ' + x.rx : '')
                 : `♡ ${x.rx}`
               : ''
@@ -1166,6 +1166,7 @@ async function openLetter(x, onClose, card) {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'デイリーレター');
   let rkOn = false,
+    tapNow = null, // いま出ている並びの押し方（選んでいるあいだに描き直されることがある）
     th = { reactions: [], comments: [] },
     changed = false,
     loaded = false,
@@ -1201,21 +1202,12 @@ async function openLetter(x, onClose, card) {
   document.body.appendChild(el);
   const draw = () => {
     const mine = th.reactions.find(r => r.user_id === me);
-    const cnt = {};
-    th.reactions.forEach(r => {
-      if (r.kind) cnt[r.kind] = (cnt[r.kind] || 0) + 1;
-    });
     const old = el.querySelector('.ltw'),
       st = el.querySelector('.ltb')?.scrollTop || 0;
     const html = `<div class="ltw"><div class="nav"><button class="nbtn l" id="ltX" aria-label="閉じる">${IC.close}</button><span class="t">デイリーレター</span><button class="nbtn r" id="ltM" aria-label="その他の操作">${IC.more}</button></div>
     <div class="ltb"><div class="ltl ltpaper">${letterIn(x, !x.bits && x.photo && src(x.photo))}</div>
-    <div class="ltr" role="group" aria-label="リアクション">${Object.entries(RX)
-      .map(
-        ([k, v]) =>
-          `<button data-rk="${k}" aria-pressed="${mine?.kind === k}" class="${mine?.kind === k ? 'on' : ''}">${v}${cnt[k] ? `<i>${cnt[k]}</i>` : ''}</button>`
-      )
-      .join('')}</div>
-    ${th.reactions.length ? `<div class="ltx">${th.reactions.map((r, i) => `<button data-rv="${i}"><span class="ltxi${r.photo && src(r.photo) ? ' ph' : ''}">${r.photo && src(r.photo) ? `<img src="${esc(src(r.photo))}" alt="自撮り">` : ltAv(r.user_id, r.name, r.photo_av) + `<i>${r.kind ? RX[r.kind] || '' : ''}</i>`}</span><small>${esc(r.user_id === me ? 'あなた' : r.name)}</small></button>`).join('')}</div>` : ''}
+    ${rxRow(th.reactions, true)}
+    ${th.reactions.length ? `<div class="ltx">${th.reactions.map((r, i) => `<button data-rv="${i}"><span class="ltxi${r.photo && src(r.photo) ? ' ph' : ''}">${r.photo && src(r.photo) ? `<img src="${esc(src(r.photo))}" alt="自撮り">` : ltAv(r.user_id, r.name, r.photo_av) + `<i>${esc(rxE(r.kind))}</i>`}</span><small>${esc(r.user_id === me ? 'あなた' : r.name)}</small></button>`).join('')}</div>` : ''}
     ${
       !loaded
         ? ''
@@ -1266,40 +1258,38 @@ async function openLetter(x, onClose, card) {
       who(n, c.user_id, o);
       if (c.user_id !== me) n.onclick = () => r.querySelector('.ltca').onclick();
     });
-    el.querySelectorAll('[data-rk]').forEach(
+    const tap = b =>
+      !(mine?.kind !== b.dataset.rk && stopped()) &&
+      guardLite(async () => {
+        if (rkOn) return;
+        rkOn = true;
+        const k = b.dataset.rk,
+          on = mine?.kind !== k;
+        let s = null;
+        try {
+          if (on && !RM && window.LFX) s = LFX.stamp(el.querySelector('.ltl'), b, k, rxE(k));
+          await Promise.all([rpc('daily_react', { p_post: x.id, p_kind: on ? k : null }), s?.hit]);
+          changed = true;
+          await load();
+        } catch (e) {
+          s?.undo();
+          draw();
+          throw e;
+        } finally {
+          rkOn = false;
+        }
+      });
+    el.querySelectorAll('[data-rk]').forEach(b => (b.onclick = () => tap(b)));
+    el.querySelectorAll('[data-rp]').forEach(
       b =>
         (b.onclick = () =>
-          !(mine?.kind !== b.dataset.rk && stopped()) &&
-          guardLite(async () => {
-            if (rkOn) return;
-            rkOn = true;
-            const k = b.dataset.rk,
-              on = mine?.kind !== k;
-            let s = null;
-            try {
-              if (on && !RM && window.LFX) s = LFX.stamp(el.querySelector('.ltl'), b, k, RX[k]);
-              await Promise.all([rpc('daily_react', { p_post: x.id, p_kind: on ? k : null }), s?.hit]);
-              changed = true;
-              await load();
-            } catch (e) {
-              s?.undo();
-              throw e;
-            } finally {
-              rkOn = false;
-            }
-          }))
+          rxPick(
+            () => el.querySelector('.ltr'),
+            x => tapNow(x)
+          ))
     );
-    // 自分のリアクションは、便せんにハンコとして残る（2026-12-24）
-    const pl = el.querySelector('.ltl'),
-      mk = [...pl.querySelectorAll('.rkm')].pop();
-    if (mine?.kind !== mk?.dataset.k && window.LFX) {
-      if (mk) RM ? mk.remove() : LFX.lift(mk);
-      if (mine?.kind) {
-        const m = LFX.mark(mine.kind, RX[mine.kind]);
-        pl.append(m);
-        if (!RM) fade(m, 0, 0.93);
-      }
-    }
+    tapNow = tap;
+    rkSync(el.querySelector('.ltl'), mine?.kind);
     el.querySelectorAll('[data-rv]').forEach(
       b =>
         (b.onclick = () => {
@@ -1981,7 +1971,7 @@ function ltView(r, del) {
   o.className = 'top';
   const my = r.user_id === me,
     u = r.photo && src(r.photo);
-  o.innerHTML = `<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i><div class="bigc${u ? ' ph' : ''}">${u ? `<img src="${esc(u)}" alt="自撮り" draggable="false">` : `<span class="em">${RX[r.kind] || ''}</span>`}</div>${my ? '<b class="nm">あなた</b>' : `<button class="nm who">${esc(r.name)}</button>`}<span class="tm">${r.at ? esc(dt(Date.parse(r.at))) : ''}</span>${my ? '<button class="linkb" style="color:var(--red)">取り消す</button>' : ''}</div>`;
+  o.innerHTML = `<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i><div class="bigc${u ? ' ph' : ''}">${u ? `<img src="${esc(u)}" alt="自撮り" draggable="false">` : `<span class="em">${esc(rxE(r.kind))}</span>`}</div>${my ? '<b class="nm">あなた</b>' : `<button class="nm who">${esc(r.name)}</button>`}<span class="tm">${r.at ? esc(dt(Date.parse(r.at))) : ''}</span>${my ? '<button class="linkb" style="color:var(--red)">取り消す</button>' : ''}</div>`;
   const close = () => bye(o);
   layer(o, close);
   document.body.appendChild(o);

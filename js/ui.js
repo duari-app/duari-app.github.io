@@ -398,6 +398,142 @@ window.addEventListener('popstate', e => {
     history.back();
   }
 });
+/* 全部の絵文字から1つ選ぶ（2026-12-25）。一覧は vendor/emoji-ja.json（作り方は tools/emoji.mjs）。
+   この端末で出せない新しい絵文字は、並べない */
+let emoAll = null;
+const toned = (e, n) =>
+  n ? e.replace(/(\p{Emoji_Modifier_Base})\uFE0F?/gu, '$1' + String.fromCodePoint(0x1f3fa + n)) : e;
+const yomi = s =>
+  s
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+// 色のついた1つの絵になれば出せる（出せないと、白黒の四角か、2つ以上に分かれた絵になる）
+function emoCan(e) {
+  const c = document.createElement('canvas'),
+    x = c.getContext('2d', { willReadFrequently: true });
+  c.width = c.height = 32;
+  x.font = `20px ${getComputedStyle(document.body).fontFamily}`;
+  if (x.measureText(e).width > x.measureText('😀').width * 1.4) return false;
+  x.fillText(e, 2, 24);
+  const d = x.getImageData(0, 0, 32, 32).data;
+  for (let i = 0; i < d.length; i += 4)
+    if (d[i + 3] > 99 && Math.abs(d[i] - d[i + 1]) + Math.abs(d[i + 1] - d[i + 2]) > 24) return true;
+  return false;
+}
+async function loadEmoji() {
+  const r = await fetch('vendor/emoji-ja.json');
+  if (!r.ok) throw NETERR;
+  const ok = {};
+  return (await r.json()).map(g =>
+    g
+      .map(l => {
+        const [e, v, w, t] = l.split('|');
+        return { e, v, w: yomi(w), t };
+      })
+      .filter(x => !x.v || (ok[x.v] ??= emoCan(x.e)))
+  );
+}
+function pickEmoji(done) {
+  const o = document.createElement('div');
+  o.id = 'emo';
+  const MARK = ['😀', '👋', '🐻', '🍔', '🚗', '⚽', '💡', '🏁'],
+    NAME = ['顔', '人と体', '動物と自然', '食べ物', '旅行と場所', '遊び', '物と記号', '旗'];
+  o.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-label="絵文字を選ぶ"><i class="grab"></i>
+    <div class="et"><label>${IC.search}<input type="search" placeholder="さがす" aria-label="絵文字をさがす" autocomplete="off" enterkeyhint="search"></label><button class="ek" aria-label="肌の色を変える"></button></div>
+    <div class="el"></div>
+    <div class="eg" role="group" aria-label="種類">${MARK.map((m, i) => `<button data-g="${i}" aria-label="${NAME[i]}">${m}</button>`).join('')}</div></div>`;
+  const vv = window.visualViewport,
+    fit = () => {
+      o.style.top = vv.offsetTop + 'px';
+      o.style.bottom = Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px';
+    },
+    close = () => {
+      vv?.removeEventListener('resize', fit);
+      vv?.removeEventListener('scroll', fit);
+      bye(o);
+    };
+  vv?.addEventListener('resize', fit);
+  vv?.addEventListener('scroll', fit);
+  const box = o.querySelector('.el'),
+    inp = o.querySelector('input'),
+    ek = o.querySelector('.ek'),
+    tabs = [...o.querySelectorAll('[data-g]')],
+    last = ls.get('emoLast', []);
+  let G = null,
+    skin = ls.get('emoSkin', 0);
+  const face = x => (!skin || !x.t ? x.e : x.t === '1' ? toned(x.e, skin) : x.t.split(' ')[skin - 1]),
+    cells = L => L.map(e => `<button>${esc(e)}</button>`).join(''),
+    draw = () => {
+      ek.textContent = toned('✋', skin);
+      if (!G) return;
+      const q = yomi(inp.value.trim());
+      if (q) {
+        const L = G.flat().filter(x => x.w.includes(q) || x.e === inp.value.trim());
+        box.innerHTML = L.length ? `<div>${cells(L.map(face))}</div>` : '<p class="empty">見つかりません</p>';
+      } else
+        box.innerHTML =
+          (last.length ? `<div class="last">${cells(last)}</div>` : '') +
+          G.map(
+            (g, i) => `<div data-s="${i}" style="height:${Math.ceil(g.length / 8) * 44}px">${cells(g.map(face))}</div>`
+          ).join('');
+      spy();
+    },
+    // いま見えている種類に印を付ける
+    spy = () => {
+      const S = [...box.querySelectorAll('[data-s]')],
+        now = S.filter(s => s.offsetTop <= box.scrollTop + 60).pop() || S[0];
+      tabs.forEach(b => b.classList.toggle('on', b.dataset.g === now?.dataset.s));
+    };
+  box.onscroll = spy;
+  box.addEventListener('touchstart', e => box.scrollTop > 0 && e.stopPropagation(), { passive: true });
+  box.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b || o._bye) return;
+    const v = b.textContent;
+    ls.set('emoLast', [v, ...last.filter(x => x !== v)].slice(0, 16));
+    close();
+    setTimeout(() => done(v), RM ? 0 : 240);
+  };
+  inp.oninput = () => {
+    draw();
+    box.scrollTop = 0;
+  };
+  ek.onclick = () => {
+    const y = box.scrollTop;
+    ls.set('emoSkin', (skin = (skin + 1) % 6));
+    draw();
+    box.scrollTop = y;
+  };
+  tabs.forEach(
+    b =>
+      (b.onclick = () => {
+        if (inp.value) {
+          inp.value = '';
+          draw();
+        }
+        const s = box.querySelector(`[data-s="${b.dataset.g}"]`);
+        if (s) box.scrollTop = s.offsetTop;
+      })
+  );
+  o.onclick = e => e.target === o && close();
+  draw();
+  layer(o, close);
+  document.body.appendChild(o);
+  pull(o, '.sh', close);
+  (emoAll ||= loadEmoji()).then(
+    g => {
+      G = g;
+      draw();
+      arrive(box.children);
+    },
+    () => {
+      emoAll = null;
+      close();
+      tell(NETERR);
+    }
+  );
+}
 function stopSubs() {
   clearTimeout(tick);
   if (typeof lmap !== 'undefined' && lmap) {

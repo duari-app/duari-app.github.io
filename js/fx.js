@@ -675,7 +675,7 @@ async function paintCard(M, card) {
     }
     x.restore();
   });
-  card.querySelectorAll('.pn,.av,.rxi,.rxi img,.rxa,svg').forEach(e => {
+  card.querySelectorAll('.pn,.av,.ltr button,svg').forEach(e => {
     const q = at(e),
       st = getComputedStyle(e),
       o = alpha(e);
@@ -700,14 +700,13 @@ async function paintCard(M, card) {
       x.fillRect(q.x, q.y, q.w, q.h);
     }
     x.restore();
-    if (st.borderTopStyle === 'dashed') {
+    if (e.matches('.ltr button')) {
       x.save();
       x.globalAlpha = o;
       x.strokeStyle = st.borderTopColor;
-      x.lineWidth = 1.5;
-      x.setLineDash([4, 3]);
+      x.lineWidth = 1;
       x.beginPath();
-      x.arc(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 - 0.75, 0, 7);
+      x.roundRect(q.x + 0.5, q.y + 0.5, q.w - 1, q.h - 1, rad);
       x.stroke();
       x.restore();
     }
@@ -725,7 +724,7 @@ async function paintCard(M, card) {
   let nd;
   while ((nd = tw.nextNode())) {
     const pe = nd.parentElement;
-    if (!pe || pe.closest('svg,select,textarea') || !nd.nodeValue.trim()) continue;
+    if (!pe || pe.closest('svg,select,textarea,.rkm') || !nd.nodeValue.trim()) continue;
     const st = getComputedStyle(pe),
       o = alpha(pe);
     if (st.visibility === 'hidden' || st.display === 'none' || !o) continue;
@@ -747,6 +746,20 @@ async function paintCard(M, card) {
       x.fillText(ch, q.left - r.left, q.top - r.top + q.height / 2 + dy);
     }
   }
+  // リアクションのハンコは、かたむけて押す
+  card.querySelectorAll('.rkm').forEach(e => {
+    const q = at(e),
+      st = getComputedStyle(e);
+    x.save();
+    x.globalAlpha = +st.opacity;
+    x.globalCompositeOperation = 'multiply';
+    x.font = `${st.fontSize} ${st.fontFamily}`;
+    x.textAlign = 'center';
+    x.translate(q.x + q.w / 2, q.y + q.h / 2);
+    x.rotate((-11 * Math.PI) / 180);
+    x.fillText(e.textContent, 0, mid());
+    x.restore();
+  });
   x.globalAlpha = 1;
   // 書いている途中の紙は、入力らんの字も同じ行の分け方で描く
   const ta = card.querySelector('textarea');

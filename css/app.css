@@ -135,76 +135,73 @@ main {
   line-height: 1.15;
   margin: 6px 4px 14px;
 }
-.rxi {
-  width: 34px !important;
-  height: 34px !important;
-  font-size: 17px !important;
-}
-.rxa {
-  width: 34px !important;
-  height: 34px !important;
-}
-.rxw {
-  width: auto !important;
-}
-.rxw .rxn {
-  display: none;
-}
+/* リアクション：絵文字5つの並び（.ltr は手紙の画面と同じ物）と、付けた人 */
 .rx {
+  margin-top: 10px;
+}
+.ltr {
   display: flex;
   gap: 8px;
-  flex-wrap: nowrap;
+}
+.ltr button {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 20px;
+  position: relative;
+  color: #fff;
+}
+.ltr svg {
+  display: block;
+  margin: auto;
+}
+.ltr button.on {
+  border-color: #c4283f;
+  background: rgba(196, 40, 63, 0.18);
+}
+.ltr i {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 3px;
+  vertical-align: middle;
+}
+.rxs {
+  display: flex;
+  gap: 10px;
   overflow-x: auto;
   scrollbar-width: none;
-  align-items: center;
+  font-size: 14px;
+}
+.ltr + .rxs {
   margin-top: 8px;
 }
-.rx > * {
+.rxv {
+  position: relative;
   flex: none;
-}
-.rxw {
+  width: 40px;
+  height: 38px;
+  padding: 0;
   border: 0;
   background: none;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  width: 52px;
-  color: inherit;
+  text-align: left;
 }
-.rxi {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--fill);
-  display: grid;
-  place-items: center;
-  font-size: 21px;
+.rxv .av {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
 }
-.rxi img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.rxn {
-  font-size: 11px;
-  line-height: 1.2;
-  color: var(--sub);
-  max-width: 52px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.rxa {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1.5px dashed var(--line);
-  color: var(--sub);
-  display: grid;
-  place-items: center;
+.rxv i {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-style: normal;
+  font-size: 17px;
+  line-height: 1;
 }
 .ns {
   -webkit-touch-callout: none;
@@ -908,19 +905,6 @@ textarea {
 #rxs .bigc .em {
   font-size: 96px;
 }
-#rxs .bdge {
-  position: absolute;
-  right: 4%;
-  bottom: 4%;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--card);
-  display: grid;
-  place-items: center;
-  font-size: 26px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-}
 #rxs .nm {
   font-size: 17px;
   font-weight: 600;
@@ -929,24 +913,124 @@ textarea {
   font-size: 13px;
   color: var(--sub);
 }
-#rxs .row2 {
+/* 全部の絵文字から選ぶ */
+#emo {
+  position: fixed;
+  inset: 0;
+  z-index: 830;
+  background: rgba(0, 0, 0, 0.4);
   display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  max-width: 100%;
-  padding: 16px 4px 2px;
-  scrollbar-width: none;
+  align-items: flex-end;
+  justify-content: center;
+  animation: bgIn 0.3s ease;
 }
-#rxs .row2 button {
-  border: 0;
-  background: none;
-  padding: 0;
+#emo .sh {
+  width: 100%;
+  max-width: 600px;
+  height: min(480px, 92%);
+  background: var(--card);
+  border-radius: 22px 22px 0 0;
+  padding: 10px 0 env(safe-area-inset-bottom);
+  display: flex;
+  flex-direction: column;
+  animation: up 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+}
+#emo .grab {
   flex: none;
-  opacity: 0.55;
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 12px;
+  border-radius: 3px;
+  background: var(--line);
 }
-#rxs .row2 button.on {
+#emo .et {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 8px;
+}
+#emo label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--fill);
+  color: var(--sub);
+}
+#emo label svg {
+  flex: none;
+}
+#emo input,
+#emo input:focus {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#emo button {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+#emo .ek {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+}
+#emo .el {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 0 10px;
+}
+#emo .el > div {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-auto-rows: 44px;
+  align-content: start;
+  content-visibility: auto;
+}
+#emo .el > .last {
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+#emo .el button {
+  font-size: 28px;
+  line-height: 1;
+}
+#emo .el button:active {
+  transform: scale(1.25);
+}
+#emo .eg {
+  flex: none;
+  display: flex;
+  padding: 4px 10px;
+  border-top: 1px solid var(--line);
+}
+#emo .eg button {
+  flex: 1;
+  height: 44px;
+  font-size: 20px;
+  opacity: 0.45;
+}
+#emo .eg button.on {
   opacity: 1;
 }
+
 #pview {
   position: fixed;
   inset: 0;
@@ -3949,30 +4033,7 @@ html.spfly #gate h1 {
   word-break: break-word;
 }
 #lt .ltr {
-  display: flex;
-  gap: 8px;
   margin-top: 14px;
-}
-#lt .ltr button {
-  flex: 1;
-  height: 44px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 20px;
-  position: relative;
-  color: #fff;
-}
-#lt .ltr button.on {
-  border-color: #c4283f;
-  background: rgba(196, 40, 63, 0.18);
-}
-#lt .ltr i {
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 700;
-  margin-left: 3px;
-  vertical-align: middle;
 }
 #lt .ltc {
   display: flex;
@@ -4233,10 +4294,6 @@ html.spfly #gate h1 {
 }
 #lt .nav {
   margin: 0;
-}
-#lt .ltr button {
-  min-width: 0;
-  padding: 0;
 }
 #lt .ltx {
   display: flex;
@@ -4960,15 +5017,36 @@ main > :is(.nav, .warn):has(+ .nb) {
   box-shadow: none;
 }
 .paper .rx {
+  position: static;
   margin: 12px 0 0;
+  background: var(--pp); /* 罫線を、並びの下に通さない */
 }
-.paper .rxi {
-  background: var(--pl);
+.paper .ltr button {
+  border-color: #d3c8b8;
+  background: #efe6d8;
+  color: var(--pi);
 }
-.paper .rxa {
-  background: var(--pp);
-  border-color: var(--ps);
-  color: var(--ps);
+.paper .ltr button.on {
+  border-color: #c4283f;
+  background: #f0d0c8;
+}
+/* ハンコを押す所：文のすぐ下、絵文字の並びのすぐ上 */
+.rkh {
+  position: relative;
+  flex: none;
+  height: 0;
+}
+.rkh .rkm {
+  right: -6px;
+  bottom: 0;
+}
+.paper.two .rkm {
+  font-size: 44px;
+}
+.paper.many .rkm {
+  font-size: 32px;
+  right: -20px;
+  bottom: -22px;
 }
 /* 同じ日に2つ・3つ以上 */
 .paper.two .ent {
@@ -4999,11 +5077,28 @@ main > :is(.nav, .warn):has(+ .nb) {
 .paper.many .rx {
   margin-top: 6px;
 }
-.paper.many .rxi,
-.paper.many .rxa {
-  width: 28px !important;
-  height: 28px !important;
-  font-size: 15px !important;
+.paper.two .ltr button {
+  height: 40px;
+}
+.paper.many .ltr + .rxs {
+  margin-top: 4px;
+}
+.paper.many .rxv {
+  width: 30px;
+  height: 27px;
+}
+.paper.many .rxv .av {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+.paper.many .rxv i {
+  font-size: 13px;
+}
+.paper.many .ltr button {
+  height: 34px;
+  font-size: 17px;
+  border-radius: 11px;
 }
 /* まだひらいていない日記 */
 .paper .env2 {
@@ -6329,9 +6424,6 @@ main:has(#list .dmk2) .plusb {
 }
 
 /* 動き（2026-12-23）つづき：重ねた画面のしまいかたと、ページめくり */
-#rxs.still .sh {
-  animation: none;
-}
 .fx.fxbook .fly .fa {
   transition: opacity 0.1s;
 }
@@ -6349,13 +6441,15 @@ main:has(#list .dmk2) .plusb {
   opacity: 0;
   transition: opacity 0.2s;
 }
-#rxs.bye {
+#rxs.bye,
+#emo.bye {
   animation: bgOut 0.24s ease both;
 }
 #lt.bye {
   animation: fadeOut 0.24s ease both;
 }
-#rxs.bye .sh {
+#rxs.bye .sh,
+#emo.bye .sh {
   animation: downOut 0.24s cubic-bezier(0.4, 0, 0.8, 0.4) both;
 }
 #lt.bye:has(.cgw) {
@@ -6587,7 +6681,9 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   #tzp,
   #pf,
   #rxs,
-  #rxs .sh {
+  #rxs .sh,
+  #emo,
+  #emo .sh {
     animation: none !important;
   }
 }
@@ -6930,7 +7026,7 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   width: 120px;
   height: 120px;
 }
-#lt .ltl.rk {
+:is(#lt .ltl, .nb, .fbody).rk {
   z-index: 3;
   transform-origin: 30% 20%;
   outline: 1px solid transparent;
