@@ -479,9 +479,9 @@ async function noteFx3d(M, card, o) {
   const lc = await paintCard(M, lp);
   box.remove();
   const next = holderOf(d, { author: o.writer }) || o.writer;
-  const mem = (d.members || []).slice(0, 6);
+  const mem = d.members || [];
   const f = fxLayer(
-    `<div class="stg3"></div><div class="nfa">${mem.map(id => `<span class="nfv${id === o.writer ? ' on' : ''}" data-id="${esc(id)}">${av(id, d)}<small>${esc(id === me ? 'あなた' : nameOf(id, d))}</small></span>`).join('')}</div>
+    `<div class="stg3"></div><div class="nfa${mem.length > 5 ? ' two' : ''}">${mem.map(id => `<span class="nfv${id === o.writer ? ' on' : ''}" data-id="${esc(id)}">${av(id, d)}<small>${esc(id === me ? 'あなた' : nameOf(id, d))}</small></span>`).join('')}</div>
     <p class="fxt"><b>${esc(next === me ? 'あなた' : nameOf(next, d) + 'さん')}に渡しました</b><span>次は、${esc(next === me ? 'あなた' : nameOf(next, d) + 'さん')}の番です</span></p>`,
     'fxnote fx3'
   );
