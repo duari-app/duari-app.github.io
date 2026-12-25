@@ -4,13 +4,21 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch (_) { m = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(m.title || 'Duari', {
-    body: m.body || '',
-    tag: m.tag || undefined,
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
-    data: { url: m.url || './' }
-  }));
+  e.waitUntil((async () => {
+    const reg = self.registration, at = Date.now();
+    await reg.showNotification(m.title || 'Duari', {
+      body: m.body || '',
+      tag: m.tag || undefined,
+      icon: 'icon-192.png',
+      badge: 'img/badge.png', // Androidの上の帯に出る小さい印。白い形だけが使われる
+      data: { url: m.url || './', at }
+    });
+    // iPhoneは同じ札（tag）でも重ねて残すので、前の分は自分で消す。ひらいたら「あと1時間」も消す
+    try {
+      for (const n of await reg.getNotifications())
+        if (n.tag && n.data && n.data.at && n.data.at !== at && (n.tag === m.tag || (m.tag === 'open' && n.tag === 'remind'))) n.close();
+    } catch (_) { /* 消せないときは、残るだけ */ }
+  })());
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
