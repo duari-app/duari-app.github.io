@@ -521,7 +521,9 @@ async function openHome() {
         if (!off) {
           n.classList.add('ov');
           el.appendChild(n);
-          await n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: RM ? 160 : 360, fill: 'both' }).finished.catch(() => {});
+          await n
+            .animate([{ opacity: 0 }, { opacity: 1 }], { duration: RM ? 160 : 360, fill: 'both' })
+            .finished.catch(() => {});
           if (!el.isConnected) return;
           n.getAnimations().forEach(a => a.cancel());
           n.classList.remove('ov');
