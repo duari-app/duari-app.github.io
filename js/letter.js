@@ -2019,7 +2019,7 @@ async function openToday() {
     if (n.getHours() === openH() - 1 && n.getMinutes() === 59 && n.getSeconds() >= 40) keep().catch(() => {});
     if (late() && !was) wrote();
     was = late();
-    if (eve() !== !!$('#tdS') && !busy && document.activeElement !== t) draw();
+    if ((eve() !== !!$('#tdS') || (late() && $('#tdK'))) && !busy && document.activeElement !== t) draw();
     else if (!cur && t) $('.bt.now time').textContent = hm(n);
     const p = $('.tdnote'),
       m = noteOf();
