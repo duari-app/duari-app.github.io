@@ -1,10 +1,10 @@
 -- ===== アカウントの「非公開（南京錠）/ 公開」。公開の人の手紙とプロフィールを、友だちの友だちまで見せる（2026-12-25 ユーザー決定）=====
 -- 先に画面（規約とポリシーの新しい版）を公開してから流す。流すと、次にひらいたときに規約への同意を一度だけ聞く。公開を選べるのは、同意した人だけ。
 -- 変わる所だけを入れかえ、合わない所があれば何も変えずに止まる。新しい関数の説明は schema.sql に。
+-- ----- 1つ目 -----
 do $go$
 begin
   if to_regclass('public.open_accounts') is not null then raise exception 'もう入っています'; end if;
-  if (select md5(regexp_replace(regexp_replace(prosrc, '--[^\n]*', '', 'g'), '\s+', '', 'g')) from pg_proc where oid = 'public.daily_thread(uuid)'::regprocedure) <> '479ade9c3a827d4888509393542c027e' then raise exception '合わない所があります thread'; end if;
 end $go$;
 alter table public.daily_posts add column open boolean not null default false;
 create table public.open_accounts(
@@ -56,23 +56,15 @@ begin
     and (not exists(select 1 from daily_bits where author = new.author and day = new.day) or exists(select 1 from daily_bits where author = new.author and day = new.day and body <> ''));
   return new;
 end $$;
-create or replace function public.my_letter_to(p_tz text default NULL) returns json
-language sql stable security definer set search_path = public as $$
-  select json_build_object('open', o.at is not null, 'can', _adult(auth.uid()),
-    'today', o.at is not null and _is_open(auth.uid()) and not exists(select 1 from daily_bits where author = auth.uid() and day = _local_day(p_tz) and at < o.at))
-  from (select (select at from open_accounts where user_id = auth.uid()) at) o
-$$;
-create or replace function public.set_letter_to(p_open boolean) returns void
-language plpgsql security definer set search_path = public as $$
-declare me uuid := _me();
+create trigger post_open before insert on public.daily_posts for each row execute function public._post_open();
+revoke execute on function public._is_open(uuid), public._open_ok(uuid,uuid), public._book_ok(uuid,uuid), public._open_post(daily_posts), public._can_open_post(uuid,uuid), public._can_read_post(uuid,uuid), public._post_open() from public, anon, authenticated;
+select '1つ目が入りました' as "結果";
+-- ----- 2つ目 -----
+do $go$
 begin
-  if not coalesce(p_open, false) then delete from open_accounts where user_id = me; return; end if;
-  perform _need_profile(); perform _need_approved();
-  if not _adult(me) then raise exception '公開にできるのは、18歳からです'; end if;
-  if not exists(select 1 from agreements where user_id = me and ver >= 4) then raise exception '新しい利用規約への同意が要ります。Duariをひらき直してください'; end if;
-  if is_banned(me) or duari_in.watched(me) then raise exception '今は、公開にできません'; end if;
-  insert into open_accounts(user_id, at) values (me, _now()) on conflict (user_id) do nothing;
-end $$;
+  if to_regclass('public.open_accounts') is null then raise exception '前のSQLがまだです'; end if;
+  if to_regprocedure('public.open_letters(text)') is not null then raise exception 'もう入っています'; end if;
+end $go$;
 create or replace function public.open_letters(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, via text, eve boolean)
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
@@ -107,15 +99,21 @@ create or replace function public.shut_ids(p_ids uuid[]) returns setof uuid
 language sql stable security definer set search_path = public as $$
   select p.id from profiles p where p.id = any(p_ids[1:200]) and not exists(select 1 from open_accounts o where o.user_id = p.id)
 $$;
-create trigger post_open before insert on public.daily_posts for each row execute function public._post_open();
+revoke execute on function public.open_letters(text), public.open_book(uuid), public.shut_ids(uuid[]) from public, anon, authenticated;
+grant execute on function public.open_letters(text), public.open_book(uuid), public.shut_ids(uuid[]) to authenticated;
+select '2つ目が入りました' as "結果";
+-- ----- 3つ目 -----
+do $go$
+begin
+  if to_regprocedure('public.open_letters(text)') is null then raise exception '前のSQLがまだです'; end if;
+  if pg_get_functiondef('public.can_see_bio(uuid)'::regprocedure) like '%_open_ok%' then raise exception 'もう入っています'; end if;
+end $go$;
 do $go$
 declare r record; d text;
 begin
   for r in select * from (values
     (1, 'public._merge_letters(uuid,uuid)', $q$er, target);$q$, $q$er, target);
     delete from open_accounts where user_id = a;$q$),
-    (2, 'public.agree_watch()', $q$s set ver = 3, at = now()$q$, $q$s set ver = 4, at = now()$q$),
-    (3, 'public.my_status()', $q$ and ver >= 3),$q$, $q$ and ver >= 4),$q$),
     (4, 'public.can_see_bio(uuid)', $q$d(), p_user)$q$, $q$d(), p_user) or public._open_ok(auth.uid(), p_user)$q$),
     (5, 'public.delete_my_account()', $q$restricts where owner = me or target = me;$q$, $q$restricts where owner = me or target = me;
   delete from open_accounts where user_id = me;$q$),
@@ -133,6 +131,26 @@ begin
     'open', _book_ok(auth.uid(), p_user), 'shut', not exists(select 1 from open_accounts where user_id = p_user)) from x$q$),
     (11, 'public.report_letter(uuid,uuid,text)', $q$  if not _can_view_post(me, p_post) then raise$q$, $q$  if not (_can_view_post(me, p_post) or (p_comment is null and _can_open_post(me, p_post))) then raise$q$),
     (12, 'public.can_see_photo(uuid)', $q$ p_user) or exists($q$, $q$ p_user) or public._open_ok(auth.uid(), p_user) or exists($q$)
+  ) v(i, f, a, b) order by i loop
+    d := pg_get_functiondef(r.f::regprocedure);
+    if length(d) - length(replace(d, r.a, '')) <> length(r.a) then raise exception '合わない所があります %', r.i; end if;
+    execute replace(d, r.a, r.b);
+  end loop;
+end $go$;
+select '3つ目が入りました' as "結果";
+-- ----- 4つ目 -----
+do $go$
+begin
+  if substring(pg_get_functiondef('public.can_see_bio(uuid)'::regprocedure) from '_open_ok') is null then raise exception '前のSQLがまだです'; end if;
+  if to_regprocedure('public.my_letter_to(text)') is not null then raise exception 'もう入っています'; end if;
+  if (select md5(regexp_replace(regexp_replace(prosrc, '--[^\n]*', '', 'g'), '\s+', '', 'g')) from pg_proc where oid = 'public.daily_thread(uuid)'::regprocedure) <> '479ade9c3a827d4888509393542c027e' then raise exception '合わない所があります thread'; end if;
+end $go$;
+do $go$
+declare r record; d text;
+begin
+  for r in select * from (values
+    (2, 'public.agree_watch()', $q$s set ver = 3, at = now()$q$, $q$s set ver = 4, at = now()$q$),
+    (3, 'public.my_status()', $q$ and ver >= 3),$q$, $q$ and ver >= 4),$q$)
   ) v(i, f, a, b) order by i loop
     d := pg_get_functiondef(r.f::regprocedure);
     if length(d) - length(replace(d, r.a, '')) <> length(r.a) then raise exception '合わない所があります %', r.i; end if;
@@ -159,7 +177,24 @@ begin
       from daily_comments c left join profiles p on p.id = c.user_id
       where c.post_id = p_post and not exists(select 1 from blocks b where (b.blocker = me and b.blocked = c.user_id) or (b.blocker = c.user_id and b.blocked = me))), '[]'::json));
 end $$;
-revoke execute on function public._book_ok(uuid,uuid), public.open_book(uuid), public._is_open(uuid), public._open_ok(uuid,uuid), public._open_post(daily_posts), public._can_open_post(uuid,uuid), public._can_read_post(uuid,uuid), public._post_open(), public.my_letter_to(text), public.set_letter_to(boolean), public.open_letters(text), public.shut_ids(uuid[]) from public, anon, authenticated;
-grant execute on function public.my_letter_to(text), public.set_letter_to(boolean), public.open_letters(text), public.open_book(uuid), public.shut_ids(uuid[]) to authenticated;
+create or replace function public.my_letter_to(p_tz text default NULL) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('open', o.at is not null, 'can', _adult(auth.uid()),
+    'today', o.at is not null and _is_open(auth.uid()) and not exists(select 1 from daily_bits where author = auth.uid() and day = _local_day(p_tz) and at < o.at))
+  from (select (select at from open_accounts where user_id = auth.uid()) at) o
+$$;
+create or replace function public.set_letter_to(p_open boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if not coalesce(p_open, false) then delete from open_accounts where user_id = me; return; end if;
+  perform _need_profile(); perform _need_approved();
+  if not _adult(me) then raise exception '公開にできるのは、18歳からです'; end if;
+  if not exists(select 1 from agreements where user_id = me and ver >= 4) then raise exception '新しい利用規約への同意が要ります。Duariをひらき直してください'; end if;
+  if is_banned(me) or duari_in.watched(me) then raise exception '今は、公開にできません'; end if;
+  insert into open_accounts(user_id, at) values (me, _now()) on conflict (user_id) do nothing;
+end $$;
+revoke execute on function public.my_letter_to(text), public.set_letter_to(boolean) from public, anon, authenticated;
+grant execute on function public.my_letter_to(text), public.set_letter_to(boolean) to authenticated;
 notify pgrst, 'reload schema';
-select '入りました' as "結果";
+select '4つ目が入りました' as "結果";
