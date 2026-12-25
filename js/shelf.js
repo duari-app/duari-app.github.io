@@ -46,7 +46,7 @@ function rowOf(code) {
         }[st.k];
   const done = st.k === 'full' || st.k === 'closed';
   const pinned = ls.get('pins', []).includes(code);
-  return `<a class="nr ${st.k === 'mine' ? 'go' : ''} ${done ? 'done' : ''}" href="#d-${esc(code)}">${icon}<div class="nm"><div><b>${esc(name)}</b>${d.test || d.vol > 1 || d.mode === 'random' ? `<span class="md">${[d.test ? 'テスト' : '', d.mode === 'random' ? MODE.random : '', d.vol > 1 ? `${d.vol}冊目` : ''].filter(Boolean).join('・')}</span>` : ''}</div><p>${esc(msg || '')}</p></div><span class="rt">${pinned ? `<span class="pin">${IC.pin}</span>` : ''}<small>${esc(when(l?.at || d.created))}</small>${i.go ? '<span class="dot"></span>' : ''}</span></a>`;
+  return `<a class="nr ${st.k === 'mine' ? 'go' : ''} ${done ? 'done' : ''}" href="#d-${esc(code)}">${icon}<div class="nm"><div${grp ? ' class="one"' : ''}><b>${esc(name)}</b>${d.test || d.vol > 1 || d.mode === 'random' ? `<span class="md">${[d.test ? 'テスト' : '', d.mode === 'random' ? MODE.random : '', d.vol > 1 ? `${d.vol}冊目` : ''].filter(Boolean).join('・')}</span>` : ''}</div><p>${esc(msg || '')}</p></div><span class="rt">${pinned ? `<span class="pin">${IC.pin}</span>` : ''}<small>${esc(when(l?.at || d.created))}</small>${i.go ? '<span class="dot"></span>' : ''}</span></a>`;
 }
 function drawShelf() {
   if (view !== 'shelf') return;
@@ -70,7 +70,7 @@ function drawShelf() {
     });
   }
   const t = c => info[c].last?.at || info[c].d.created || 0;
-  // 上がふたり（知らない人も）、下がグループ（2026-12-24 ユーザー決定）。それぞれの中は、固定・自分の番・新しい順、終わったノートは最後
+  // 上が2人（知らない人も）、下がグループ（2026-12-24 ユーザー決定）。それぞれの中は、固定・自分の番・新しい順、終わったノートは最後
   const end = c => ['full', 'closed'].includes(info[c].st.k),
     my = c => info[c].st.k === 'mine';
   codes.sort((a, b) => end(a) - end(b) || pins.includes(b) - pins.includes(a) || my(b) - my(a) || t(b) - t(a));
@@ -80,7 +80,7 @@ function drawShelf() {
   $('#list').innerHTML = !all
     ? `<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから参加できます。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>`
     : (grp(
-        'ふたり',
+        '2人',
         codes.filter(c => info[c].d.mode !== 'group')
       ) +
         grp(
@@ -100,7 +100,7 @@ function drawShelf() {
             label:
               d.mode === 'random'
                 ? '知らない人・相手を探しています'
-                : `${d.mode === 'group' ? 'グループ「' + gName(d) + '」' : 'ふたり'}・合言葉 ${d.code || c}`,
+                : `${d.mode === 'group' ? 'グループ「' + gName(d) + '」' : '2人'}・合言葉 ${d.code || c}`,
             go: () => (location.hash = 'd-' + c)
           };
         })
@@ -150,7 +150,7 @@ async function openAsks() {
   });
   if (invs.length) app.querySelector('.nav .t').textContent = a.length ? '申し込みと招待' : 'ノートへの招待';
   const iv = invs.length
-    ? `${a.length ? '<div class="sec">ノートへの招待</div>' : ''}<div class="grp">${invs.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode === 'group' ? `グループ「${esc(x.gname || 'グループ')}」` : 'ふたりの交換日記'}・${esc((x.members || []).join('、'))}</span><div class="row"><button class="btn sml" data-iy="${esc(x.id)}">参加する</button><button class="btn sml sub" data-in="${esc(x.id)}">断る</button></div></div>`).join('')}</div>`
+    ? `${a.length ? '<div class="sec">ノートへの招待</div>' : ''}<div class="grp">${invs.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode === 'group' ? (x.gname && x.gname !== 'グループ' ? `グループ「${esc(x.gname)}」` : 'グループ') : '2人の交換日記'}・${esc((x.members || []).join('、'))}</span><div class="row"><button class="btn sml" data-iy="${esc(x.id)}">参加する</button><button class="btn sml sub" data-in="${esc(x.id)}">断る</button></div></div>`).join('')}</div>`
     : '';
   box.innerHTML =
     iv +
@@ -337,7 +337,7 @@ function openStart() {
   };
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf" aria-label="戻る">${IC.back}</a><span class="t">はじめる</span><span class="nbtn"></span></div>
    <div class="stiles"${STRANGERS ? '' : ' hidden'}>
-    <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜6人で</span></button>
+    <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜10人で</span></button>
     <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
    </div>
    <div class="card" id="cfg" hidden></div>
@@ -358,56 +358,29 @@ function openStart() {
         }
         t.classList.add('on');
         cfg.hidden = false;
-        cfg.innerHTML = `<div class="seg" role="radiogroup" aria-label="人数">${[2, 3, 4, 5, 6].map(n => `<label><input type="radio" name="gm" value="${n}" ${n === 2 ? 'checked' : ''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">8時間後に届く</label></div><button class="btn" id="bMk">ノートを作る</button>`;
+        cfg.innerHTML = `<div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">8時間後に届く</label></div><button class="btn" id="bMk">ノートを作る</button>`;
         grow(cfg);
-        cfg.querySelectorAll('input[name=gm]').forEach(
-          r =>
-            (r.onchange = () => {
-              const g = $('#gn'),
-                h = +r.value < 3;
-              if (h === g.hidden) return;
-              if (h)
-                shrinkOut(g, () => {
-                  g.hidden = true;
-                });
-              else {
-                g.hidden = false;
-                grow(g);
-              }
-            })
-        );
         $('#bMk').onclick = e =>
           guard(async () => {
-            const n = +document.querySelector('input[name=gm]:checked').value,
-              dl = document.querySelector('input[name=dl]:checked')?.value || 'now';
+            const dl = document.querySelector('input[name=dl]:checked')?.value || 'now';
             if (!Object.keys(info).length) await refreshInfo().catch(() => {});
             const had = unsure.had || (unsure.had = new Set(Object.keys(info)));
             const r = await sure(
               'mk',
               () =>
-                rpc(
-                  'create_diary',
-                  n === 2
-                    ? { p_mode: 'pair', p_delivery: dl, p_max: 2, p_tz: myTz || null, p_cc: myCc || null }
-                    : {
-                        p_mode: 'group',
-                        p_delivery: dl,
-                        p_max: n,
-                        p_gname: $('#gn').value.trim() || 'グループ',
-                        p_gcolor: GCOLORS[hue(Date.now()) % GCOLORS.length],
-                        p_tz: myTz || null,
-                        p_cc: myCc || null
-                      }
-                ),
+                rpc('create_diary', {
+                  p_mode: 'pair', // 3人目が入ると、サーバーがグループに変える
+                  p_delivery: dl,
+                  p_max: 10,
+                  p_tz: myTz || null,
+                  p_cc: myCc || null
+                }),
               async () => {
                 await refreshInfo();
                 const c = Object.keys(info).find(c => {
                   const x = info[c].d;
                   return (
-                    !had.has(c) &&
-                    x.mode === (n === 2 ? 'pair' : 'group') &&
-                    x.created > _realNow() - 6e5 &&
-                    (x.members || []).length === 1
+                    !had.has(c) && x.mode === 'pair' && x.created > _realNow() - 6e5 && (x.members || []).length === 1
                   );
                 });
                 return c && { code: c };

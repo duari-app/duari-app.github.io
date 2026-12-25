@@ -459,6 +459,20 @@ main {
   font-size: 16px;
   font-weight: 600;
 }
+/* 名前を付けていないグループは、メンバーの名前が並んで長くなる。1行におさめる */
+.nr .one {
+  display: flex;
+  align-items: baseline;
+}
+.nr .one b {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nr .one .md {
+  flex: none;
+}
 .nr .md {
   font-size: 12px;
   color: var(--sub);
@@ -1087,6 +1101,12 @@ main.fit > * {
   flex-direction: column;
   gap: 8px;
   padding-bottom: env(safe-area-inset-bottom);
+}
+/* 項目が多いとき（10人のメンバーなど）は、中だけを上下に動かす */
+.sheet .grp {
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 130px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .sheet .grp button {
   display: block;
@@ -5746,6 +5766,26 @@ main:has(#list .dmk2) .plusb {
   gap: 22px;
   opacity: var(--ua, 0);
   z-index: 2;
+}
+/* 6人からは2段にする */
+.fx.fxnote .nfa.two {
+  flex-wrap: wrap;
+  gap: 14px 0;
+  max-width: 355px;
+  margin: 0 auto;
+  bottom: calc(env(safe-area-inset-bottom) + 48px);
+}
+.fx.fxnote .two .nfv {
+  width: 20%;
+}
+.fx.fxnote .two .nfv small {
+  max-width: calc(100% - 6px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fx.fxnote .two + .fxt {
+  bottom: calc(env(safe-area-inset-bottom) + 232px);
 }
 .fx.fxnote .nfv {
   position: relative;

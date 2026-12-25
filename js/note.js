@@ -774,7 +774,7 @@ function drawDiary() {
       .filter(Boolean)
       .join('・')
   )}</small></span>${cur.admin ? '<span class="nbtn"></span>' : `<button class="nbtn r" id="more" aria-label="その他の操作">${IC.more}</button>`}</div>
-   ${st.k === 'wait' && d.mode !== 'random' ? `<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><p>リンクをひらくだけで参加できます。</p></div>` : ''}
+   ${st.k === 'wait' && d.mode !== 'random' ? `<div class="card"><h3>合言葉</h3><div class="code">${esc(code)}</div><button class="btn" id="sh">リンクを送る</button><p>リンクをひらくだけで参加できます。${d.max > 2 ? `${d.max}人まで。` : ''}</p></div>` : ''}
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
      page
@@ -828,25 +828,7 @@ function drawDiary() {
   app.querySelectorAll('[data-go]').forEach(x => (x.onclick = () => goP(+x.dataset.go)));
   const vw = $('#vw');
   if (vw) turnTouch(vw, pi, sheets.length);
-  const link = `${APP_URL}#d-${code}`;
-  $('#sh') &&
-    ($('#sh').onclick = async () => {
-      const t = `Duariで交換日記しよう！\n${link}\nひらいて「参加する」を押してね。\niPhoneは、Safariの共有ボタンから「ホーム画面に追加」すると、通知も届くよ。そのときは、ノートの「＋」でこの合言葉を入れてね：${code}`;
-      try {
-        if (navigator.share) {
-          await navigator.share({ text: t });
-          return;
-        }
-      } catch (e) {
-        if (e?.name === 'AbortError') return;
-      }
-      try {
-        await navigator.clipboard.writeText(t);
-        tell('コピーしました。LINEなどに貼れます', { el: $('#sh') });
-      } catch (e) {
-        explain(esc(t).replace(/\n/g, '<br>'));
-      }
-    });
+  $('#sh') && ($('#sh').onclick = () => sendLink(code, $('#sh')));
   $('#dk') &&
     ($('#dk').onclick = e => {
       const a = e.currentTarget.dataset.a;
@@ -896,6 +878,25 @@ function drawDiary() {
       Math.min(nt - now + 1500, 60000)
     );
 }
+// ノートに入れるリンクを送る。白紙のノートと「このノートに招待」で使う
+async function sendLink(code, el) {
+  const link = `${APP_URL}#d-${code}`;
+  const t = `Duariで交換日記しよう！\n${link}\nひらいて「参加する」を押してね。\niPhoneは、Safariの共有ボタンから「ホーム画面に追加」すると、通知も届くよ。そのときは、ノートの「＋」でこの合言葉を入れてね：${code}`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ text: t });
+      return;
+    }
+  } catch (e) {
+    if (e?.name === 'AbortError') return;
+  }
+  try {
+    await navigator.clipboard.writeText(t);
+    tell('コピーしました。LINEなどに貼れます', { el });
+  } catch (e) {
+    explain(esc(t).replace(/\n/g, '<br>'));
+  }
+}
 function moreMenu(st, cp) {
   const { d, code, pages } = cur;
   const grp = d.mode === 'group';
@@ -918,7 +919,7 @@ function moreMenu(st, cp) {
     set.push({ label: `前のノート（${(d.vol || 2) - 1}冊目）を読む`, go: () => (location.hash = 'd-' + d.prev) });
   items.push({ label: 'ノートの設定', go: sub(set) });
   if ((d.mode === 'pair' || d.mode === 'group') && !d.closed && (d.members || []).length < (d.max || 2))
-    items.push({ label: '友だちをこのノートに招待', go: () => setTimeout(() => inviteSheet(d), 260) });
+    items.push({ label: 'このノートに招待', go: () => setTimeout(() => inviteSheet(d), 260) });
   const others = (d.members || []).filter(v => v !== me);
   if (others.length)
     items.push({

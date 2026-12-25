@@ -139,7 +139,7 @@ create table public.diaries(
   id uuid default gen_random_uuid() primary key,
   code text not null unique check (code ~ '^[A-Z0-9]{6}$'),
   mode text not null check (mode in ('pair', 'group', 'random')),
-  max_members int not null default 2 check ((max_members >= 1) and (max_members <= 6)),
+  max_members int not null default 2 check ((max_members >= 1) and (max_members <= 10)),
   delivery text not null default 'now' check (delivery in ('now', 'slow')),
   vol int not null default 1,
   prev_id uuid references public.diaries(id) on delete set null,
@@ -1326,7 +1326,7 @@ language plpgsql security definer set search_path = public as $$
 declare d diaries;
 begin
   insert into diaries(code, mode, max_members, delivery, created_by, tz, cc, gname, gcolor, is_test)
-  values (_gen_code(), p_mode, greatest(2, least(6, coalesce(p_max, 2))),
+  values (_gen_code(), p_mode, greatest(2, least(10, coalesce(p_max, 2))),
           case when p_mode = 'random' then 'slow' else coalesce(p_delivery, 'now') end,
           p_by, _valid_tz(p_tz), case when _valid_tz(p_tz) is null then null else left(p_cc, 2) end,
           case when p_mode = 'group' then coalesce(nullif(left(trim(p_gname), 16), ''), 'グループ') end,
@@ -1337,7 +1337,23 @@ begin
   return d;
 end $$;
 
--- 2人・グループのノートをつくる
+-- 通知の文でのグループの呼び方。名前を付けていなければ「グループ」だけ
+create or replace function public._gword(p_gname text) returns text
+language sql immutable set search_path = public as $$
+  select case when coalesce(p_gname, 'グループ') = 'グループ' then 'グループ' else 'グループ「' || p_gname || '」' end
+$$;
+
+-- 2人のノートに3人目が入ったら、グループにする
+create or replace function public._to_group() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from diary_members where diary_id = new.diary_id) > 2 then
+    update diaries set mode = 'group', gname = 'グループ', gcolor = '#2f2f2f' where id = new.diary_id and mode = 'pair';
+  end if;
+  return null;
+end $$;
+
+-- 友だちとのノートをつくる。人数は決めずに、あとから p_max 人まで入れる（3人目で _to_group がグループに変える）
 create or replace function public.create_diary(p_mode text, p_delivery text default 'now', p_max int default 2, p_gname text default NULL, p_gcolor text default NULL, p_tz text default NULL, p_cc text default NULL) returns json
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); nick text := _need_profile(); d diaries;
@@ -1347,7 +1363,7 @@ begin
   if not is_admin() and (select count(*) from diaries where created_by = me and mode in ('pair','group') and vol = 1
       and created_at > now() - interval '1 day') >= 10 then
     raise exception '今日はたくさんノートをつくりました。また明日どうぞ'; end if;
-  d := _new_diary(p_mode, me, nick, case when p_mode = 'pair' then 2 else p_max end, p_delivery, p_tz, p_cc, p_gname, p_gcolor, false);
+  d := _new_diary(p_mode, me, nick, p_max, p_delivery, p_tz, p_cc, p_gname, p_gcolor, false);
   return json_build_object('id', d.id, 'code', d.code);
 end $$;
 
@@ -1372,6 +1388,13 @@ begin
     insert into join_fails(user_id) values (me);
     return json_build_object('error', 'その合言葉のノートは見つかりませんでした');
   end if;
+  if exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
+    return json_build_object('id', d.id, 'code', d.code);
+  end if;
+  -- 月が変わっていたら、いまの月のノートに入る（前の月のページは見せない）
+  while d.next_id is not null loop
+    select * into d from diaries where id = d.next_id for update;
+  end loop;
   if exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
     return json_build_object('id', d.id, 'code', d.code);
   end if;
@@ -1607,7 +1630,7 @@ begin
     nm := coalesce((select name from profiles where id = me), 'だれか');
     insert into notices(user_id, kind, body)
       select m.user_id, 'info',
-        nm || ' さんが、' || case when d.mode = 'group' then 'グループ「' || coalesce(d.gname, 'グループ') || '」' else 'ノート' end
+        nm || ' さんが、' || case when d.mode = 'group' then _gword(d.gname) else 'ノート' end
         || 'の日付の基準を変えました。ページの日付が変わることがあります。'
       from diary_members m where m.diary_id = p_diary and m.user_id <> me;
   end if;
@@ -1684,7 +1707,7 @@ begin
   insert into nudges(diary_id, from_user, day) values (d.id, me, today) on conflict do nothing;
   if not found then raise exception '今日はもう知らせました。また明日どうぞ'; end if;
   nm := coalesce((select name from profiles where id = me), 'だれか');
-  t := case when d.mode = 'group' then 'グループ「' || coalesce(d.gname, 'グループ') || '」' else nm || ' さんとのノート' end;
+  t := case when d.mode = 'group' then _gword(d.gname) else nm || ' さんとのノート' end;
   insert into notices(url, user_id, kind, body) values ('#d-' || d.code, holder, 'nudge', t || 'で、あなたの番です。' || nm || ' さんが日記を待っています。');
 end $$;
 
@@ -1773,7 +1796,7 @@ begin
   if exists(select 1 from diary_invites where diary_id = d.id and to_user = p_user and status = 'wait') then raise exception 'もう招待しています'; end if;
   if (select count(*) from diary_invites where from_user = me and at > now() - interval '1 day') >= 20 then raise exception '今日はたくさん招待しました。また明日どうぞ'; end if;
   insert into diary_invites(diary_id, from_user, to_user) values (d.id, me, p_user);
-  gn := case when d.mode = 'group' then '「' || coalesce(d.gname, 'グループ') || '」の' else '' end;
+  gn := case when d.mode = 'group' then _gword(d.gname) || 'の' else '' end;
   if not d.is_test then
     insert into notices(url, user_id, kind, body) values ('#asks', p_user, 'invite', nick || 'さんから、' || gn || '交換日記ノートに招待が届きました');
   end if;
@@ -1799,6 +1822,10 @@ begin
   if not found then raise exception 'この招待はもうありません'; end if;
   if not coalesce(p_ok, false) then update diary_invites set status = 'no', answered_at = now() where id = i.id; return json_build_object('ok', false); end if;
   select * into d from diaries where id = i.diary_id for update;
+  -- 月が変わっていたら、いまの月のノートに入る（前の月のページは見せない）
+  while d.next_id is not null loop
+    select * into d from diaries where id = d.next_id for update;
+  end loop;
   if not found or d.closed then update diary_invites set status = 'gone' where id = i.id; raise exception 'このノートは終わっています'; end if;
   if exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
     update diary_invites set status = 'ok', answered_at = now() where id = i.id; return json_build_object('id', d.id, 'code', d.code); end if;
@@ -3835,6 +3862,7 @@ create trigger tz_hold before update of tz on public.profiles for each row execu
 create trigger wall before insert on public.follows for each row execute function public._review_wall('follower', 'followee');
 create trigger wall before insert on public.exchange_asks for each row execute function public._review_wall('from_user', 'to_user');
 create trigger wall before insert on public.diary_members for each row execute function public._review_wall();
+create trigger to_group after insert on public.diary_members for each row execute function public._to_group();
 create trigger ctx before insert on public.reports for each row execute function public._report_context();
 create trigger mail after insert on public.reports for each row execute function public._report_mail();
 
