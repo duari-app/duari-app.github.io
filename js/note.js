@@ -286,10 +286,10 @@ function entryHtml(p, d) {
     when = `${lo}<span class="pt">${mdw(bd)} ${esc(tzTime(p.at, bt))}</span>`;
   }
   return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
-   ${p.photo && !hid ? duo(p.photo, src, !mine) : ''}
    <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
    ${hid ? '<div class="ptx sys">この日記は管理人によって非表示になりました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
    ${note ? `<p class="pnote">${note}</p>` : ''}
+   ${p.photo && !hid ? duo(p.photo, src, !mine) : ''}
    ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}</div>`;
 }
 // 字の大きさ：短い文ほど大きく。[文字の大きさ, 行の高さ, 太さ]
@@ -337,13 +337,16 @@ function fitPaper(pp, H) {
   pp.classList.toggle('two', m === 2);
   pp.classList.toggle('many', m > 2);
   L.forEach(x => {
-    const down = (m > 2 ? 3 : m > 1 ? 2 : 0) + (x.parentElement.querySelector('.duo') ? 2 : 0);
+    const down = (m > 2 ? 3 : m > 1 ? 2 : 0) + (x.parentElement.querySelector('.duo') ? 1 : 0);
     setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth, down));
   });
   const last = TXT.length - 1,
     lh = TXT[last][1],
     over = () => pp.offsetHeight - H > 1,
     rows = x => Math.round(x.offsetHeight / lh);
+  // あふれるときは、字より先に写真を小さくする
+  pp.classList.remove('sm');
+  pp.classList.toggle('sm', over());
   while (over()) {
     const x = L.filter(e => e._k < last).sort((a, b) => a._k - b._k || b.offsetHeight - a.offsetHeight)[0];
     if (!x) break;
@@ -1059,9 +1062,9 @@ function drawWriting() {
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
-   <div class="nb"><div class="page paper wpaper"><div class="ent me"><div id="phx"></div>
+   <div class="nb"><div class="page paper wpaper"><div class="ent me">
     <div class="ph">${nameTag(me, d)}<span class="pt"><span class="pd">${mdw(bymd(d))}</span> <span id="cnt"></span></span></div>
-    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
+    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div id="phx"></div>
     <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
       .map(
         ([k, v]) =>
@@ -1077,17 +1080,10 @@ function drawWriting() {
   // 書いている字も、届いたときと同じ大きさにする
   const fitTa = () => {
     // 入力らんは iPhone で左右に3pxずつ勝手な余白がつくので、そのぶん狭く見る
-    let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, $('#phx img') ? 2 : 0, true);
+    let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, $('#phx img') ? 1 : 0, true);
     if (!ta.value) k = Math.max(k, 4);
-    // 写真があるときは、字の分だけ場所を取り、残りを写真にする
-    const pic = $('#phx .duo'),
-      room = pic ? ta.offsetHeight + pic.offsetHeight - 120 : 0;
-    ta.style.flex = pic ? '0 0 0px' : '';
-    ta.style.minHeight = pic ? '0' : '';
-    const max = pic ? room : ta.clientHeight;
     setText(ta, k, wide);
-    while (k < TXT.length - 1 && ta.scrollHeight > max + 2) setText(ta, ++k);
-    if (pic) ta.style.flex = `0 0 ${Math.min(max, ta.scrollHeight)}px`;
+    while (k < TXT.length - 1 && ta.scrollHeight > ta.clientHeight + 2) setText(ta, ++k);
   };
   const drawPh = () => {
     const x = $('#phx'),

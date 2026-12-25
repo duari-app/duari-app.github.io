@@ -632,8 +632,8 @@ async function paintCard(M, card, gut = true) {
     x.restore();
   });
   card.querySelectorAll('.duo,.duo img,.pn,.av,.rxi,.rxi img,.rxa,svg').forEach(e => {
-    const q = at(e),
-      st = getComputedStyle(e),
+    let q = at(e);
+    const st = getComputedStyle(e),
       o = alpha(e);
     if (!q.w || !o || st.visibility === 'hidden') return;
     const rad = Math.min(
@@ -642,6 +642,22 @@ async function paintCard(M, card, gut = true) {
     );
     x.save();
     x.globalAlpha = o;
+    // 貼った写真は、画面と同じ傾きと影で描く
+    const d = e.closest('.duo');
+    if (d) {
+      const m = new DOMMatrix(getComputedStyle(d).transform);
+      x.translate(q.x + q.w / 2, q.y + q.h / 2);
+      x.rotate(Math.atan2(m.b, m.a));
+      q = { x: -e.offsetWidth / 2, y: -e.offsetHeight / 2, w: e.offsetWidth, h: e.offsetHeight };
+      if (d === e) {
+        x.shadowColor = 'rgba(42,28,22,.4)';
+        x.shadowBlur = 12 * S;
+        x.shadowOffsetY = 5 * S;
+        x.fillStyle = st.backgroundColor;
+        x.fillRect(q.x + 2, q.y + 2, q.w - 4, q.h - 4);
+        x.shadowColor = 'transparent';
+      }
+    }
     x.beginPath();
     x.roundRect(q.x, q.y, q.w, q.h, rad);
     x.clip();

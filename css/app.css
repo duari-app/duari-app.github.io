@@ -716,7 +716,6 @@ textarea {
   position: relative;
   margin: 8px 0 2px;
   width: 88px;
-  transition: width 0.2s;
   aspect-ratio: 3/4;
   background: var(--fill);
   border-radius: 12px;
@@ -4769,7 +4768,6 @@ html.spfly #gate h1 {
 .paper .ph .lo + .pt {
   margin-left: 0;
 }
-/* 写真は紙の上いっぱい。文が短いほど大きくなる */
 .duo {
   position: relative;
   width: 88px;
@@ -4780,19 +4778,40 @@ html.spfly #gate h1 {
   overflow: hidden;
   cursor: pointer;
 }
+/* 写真は、文のあとに小さく貼る。日記の主役は文（2026-12-25 ユーザー「写真をでっかく置くと日記じゃなくなるかも」）。押すと大きく見られる */
 .paper .duo {
-  flex: 1 0 200px;
-  width: auto;
-  aspect-ratio: auto;
-  margin: -18px -20px 14px -22px;
-  border-radius: 0;
+  flex: none;
+  align-self: flex-end;
+  width: var(--dw, 156px);
+  margin: 14px 2px 6px;
+  border-radius: 3px;
+  background: #ddd2c0;
+  overflow: visible;
+  transform: rotate(2.2deg);
+  box-shadow:
+    0 1px 1px #2a1c1640,
+    0 6px 14px -3px #2a1c1666;
 }
 .paper .duo .bk {
-  position: absolute;
-  inset: 0;
+  border-radius: 3px;
 }
-.paper .duo ~ .ptx {
-  margin-bottom: 0;
+/* 写真を手に取っているあいだは、紙の上に影を残さない */
+.paper .duo:has(.bk[style*='hidden']) {
+  background: none;
+  box-shadow: none;
+}
+.paper.sm,
+.wpaper {
+  --dw: 114px;
+}
+/* 写真の左に、リアクションと天気を並べる */
+.paper .ent:has(.duo) .rx,
+.wpaper .ent:has(.duo) .wx {
+  position: absolute;
+  left: 22px;
+  bottom: 14px;
+  max-width: calc(100% - var(--dw, 156px) - 52px);
+  margin: 0;
 }
 .paper .rx {
   margin: 12px 0 0;
@@ -4812,16 +4831,20 @@ html.spfly #gate h1 {
 .paper.two .ph {
   margin-bottom: 8px;
 }
+.paper.two {
+  --dw: 96px;
+}
 .paper.two .duo {
-  flex-basis: 110px;
-  margin: -12px -20px 12px -22px;
+  margin: 8px 2px 4px;
 }
 .paper.many .ent {
   padding: 10px 16px 8px 20px;
 }
+.paper.many {
+  --dw: 54px;
+}
 .paper.many .duo {
-  flex-basis: 90px;
-  margin: -10px -16px 10px -20px;
+  margin: 4px 2px 2px;
 }
 .paper.many .ph {
   height: 28px;
@@ -4871,9 +4894,6 @@ html.spfly #gate h1 {
 .wpaper #phx {
   display: contents;
 }
-.wpaper .duo {
-  flex: 1 1 120px;
-}
 .wpaper .ta,
 .wpaper .ta:focus {
   flex: 1 1 0;
@@ -4897,6 +4917,13 @@ html.spfly #gate h1 {
   display: flex;
   gap: 2px;
   margin: 8px 0 0 -8px;
+}
+.wpaper .ent:has(.duo) .wx {
+  left: 14px;
+  gap: 0;
+}
+.wpaper .ent:has(.duo) .wx button {
+  width: 36px;
 }
 .wpaper .wx button {
   width: 40px;
@@ -4939,9 +4966,6 @@ main.sent .wx {
   padding: 0;
   overflow-y: auto;
   border-radius: 7px 18px 18px 7px;
-}
-#full .fbody.paper .duo {
-  flex-basis: 46vh;
 }
 /* 読む画面：紙は思い出の本のページと同じ形（2026-12-21 ユーザー決定）。ノートと点を真ん中に、ボタンは下に置く */
 main.fit > .nb {
