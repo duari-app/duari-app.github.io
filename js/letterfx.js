@@ -135,12 +135,20 @@ window.LFX = (() => {
     };
     const th = (p, k) => Math.PI * mj(Math.pow(cl((p - LAG * k) / (1 - LAG)), 1.12));
     // list の1つ＝{a 前の字, b 次の字, p めくれ具合, x, w, S いまの場所と大きさ, R 絵の大きさ}
-    const paint = (list, h) => {
+    // from があれば、そこより右だけを描き直す（毎秒のめくれは、変わる字の所だけでよい）
+    const paint = (list, h, from) => {
       const H = h * 1.16,
         hg = Math.round((H / 2) * K) / K, // 折り目を画面の点にそろえる（ずれると細い線が出る）
         P = H * 9,
         cx = L0 + W / 2;
       g.setTransform(1, 0, 0, 1, 0, 0);
+      g.save();
+      if (from != null) {
+        g.beginPath();
+        g.rect(Math.max(0, Math.floor((L0 + from) * K)), 0, cv.width, cv.height);
+        g.clip();
+        list = list.filter(o => o.x + o.w > from);
+      }
       g.clearRect(0, 0, cv.width, cv.height);
       g.setTransform(K, 0, 0, K, 0, Math.round((top + (base - h) * 0.08) * K));
       const img = (o, c, sy, sh, x, y, w, hh) => {
@@ -148,9 +156,9 @@ window.LFX = (() => {
           f = G.height / H;
         g.drawImage(G, 0, sy * f, G.width, sh * f, x, y, w, hh);
       };
-      const mv = [],
-        dots = [];
-      for (const o of list) {
+      const dots = [];
+      // 左から1字ずつ描く。右の字が、左の紙の上になる
+      for (const o of [...list].reverse()) {
         const G = (o.S / o.R) * glyph(o.b, o.R).gp;
         o.gx = L0 + o.x - G;
         o.gw = o.w + G * 2;
@@ -161,9 +169,6 @@ window.LFX = (() => {
         }
         img(o, o.b, 0, hg, o.gx, 0, o.gw, hg);
         img(o, o.a, hg, H - hg, o.gx, hg, o.gw, H - hg);
-        mv.push(o);
-      }
-      for (const o of mv) {
         const A = th(o.p, 0.5),
           d = (180 * A) / Math.PI,
           e = L0 + o.x + o.cut,
@@ -181,14 +186,9 @@ window.LFX = (() => {
         g.fillStyle = q;
         g.fillRect(e, hg, pw, hg);
         g.globalAlpha = 1;
-      }
-      // 左から順に。右の紙が上になる
-      for (const o of mv.reverse()) {
-        const N = Math.max(8, Math.round(Math.min(hg * 1.5, 90))),
+        const N = Math.max(8, Math.round(Math.min(hg * 0.9, 80))),
           ds = hg / N,
-          R = [],
-          e = L0 + o.x + o.cut,
-          pw = o.w - o.cut * 2;
+          R = [];
         let y = 0,
           z = 0;
         for (let j = 0; j < N; j++) {
@@ -231,6 +231,7 @@ window.LFX = (() => {
         const k = o.k ?? 1;
         if (k > 0) img(o, ':', 0, H, o.gx + (o.gw * (1 - k)) / 2, (H * (1 - k)) / 2, o.gw * k, H * k);
       }
+      g.restore();
     };
     const still = A => {
       size(A.h);
@@ -276,8 +277,9 @@ window.LFX = (() => {
       get busy() {
         return !!raf;
       },
-      // 数字を変える。move なら紙がめくれ、桁の数が変わるときは大きさも変わる。もどり値の dy は、高さがどれだけ変わったか
-      set(s, { move = false, D = 480, stag = 48 } = {}) {
+      // 数字を変える。by は、進みぐあい（0〜1）を毎コマ受け取る：下の並びを同じコマで動かすため（別々に動かすと、重いときにずれて重なる）。move なら紙がめくれ、桁の数が変わるときは大きさも変わる。もどり値の dy は、高さがどれだけ変わったか
+      // 1時間より前は、めくれるのを短くして目立たせない（電池にもやさしい）
+      set(s, { move = false, D = s >= 3600 ? 340 : 480, stag = 48, by } = {}) {
         fin();
         const A = now;
         sec = s;
@@ -321,6 +323,9 @@ window.LFX = (() => {
           });
         }
         const Z = zoom ? ZOOM : 0,
+          // 場所が変わらない字の右から描き直す。紙は遠近で少し広がるので、そのぶん左も
+          mvd = its.filter(o => o.a !== o.b || Math.abs(o.u.x - o.v.x) > 0.01),
+          from = Z ? null : Math.min(...mvd.map(o => Math.min(o.u.x, o.v.x))) - W * 0.06,
           T = Math.max(Z, D + stag * Math.max(0, f - 1));
         size(big);
         const frame = q => {
@@ -338,8 +343,10 @@ window.LFX = (() => {
               p: o.f < 0 ? 1 : cl((q - o.f * stag) / D),
               k: o.io ? mj(cl(o.io > 0 ? (q / Z - 0.35) / 0.65 : 1 - q / Z / 0.65)) : 1
             })),
-            mix(A.h, B.h, e)
+            mix(A.h, B.h, e),
+            from
           );
+          by?.(e);
         };
         frame(0);
         return {
@@ -347,6 +354,7 @@ window.LFX = (() => {
           done: new Promise(ok => {
             over = () => {
               if (now === B) still(B);
+              by?.(1);
               ok();
             };
             let t0 = 0;
@@ -451,6 +459,10 @@ window.LFX = (() => {
             { duration: 640, easing: 'linear', fill: 'backwards', ...o }
           )
         );
+
+  // 数字の大きさといっしょに動く。dy だけずれた所から、いまの所へ
+  const ride = (els, dy) => e =>
+    els.forEach(x => (x.style.transform = e < 1 && dy ? `translate3d(0,${dy * (1 - e)}px,0)` : ''));
 
   // 字がその場で入れかわる（上へ消えて、下から出る）
   function swap(el, to) {
@@ -646,5 +658,5 @@ window.LFX = (() => {
       () => e.remove()
     );
   }
-  return { clock, ZOOM, away, slideIn, shift, swap, lit, stamp, mark, lift };
+  return { clock, ZOOM, away, slideIn, shift, ride, swap, lit, stamp, mark, lift };
 })();

@@ -635,8 +635,15 @@ async function openHome() {
   };
   // 数字を出す。桁がへって大きくなるときは、下の並びもいっしょに動く
   const put = (s, move) => {
-    const r = clk.set(s, { move: move && clk.el.getBoundingClientRect().bottom > 0 });
-    if (r.dy && move) [$('#cdD'), ...under()].forEach(e => e && LFX.shift(e, 0, -r.dy, { duration: LFX.ZOOM }));
+    let go = null;
+    const r = clk.set(s, { move: move && clk.el.getBoundingClientRect().bottom > 0, by: e => go?.(e) });
+    if (r.dy && clk.busy) {
+      go = LFX.ride(
+        [$('#cdD'), ...under()].filter(e => e),
+        -r.dy
+      );
+      go(0);
+    }
     return r.done;
   };
   // 数字の下にあるもの全部
@@ -779,14 +786,19 @@ async function openHome() {
       draw(true);
       phrase($('#hm'));
       zero = false;
-      if (tw) clk.set(cdNow(), { move: true });
+      let go = null;
+      if (tw) clk.set(cdNow(), { move: true, by: e => go?.(e) });
       const g = $('#tnToday'),
         dy = g && y0 != null ? y0 - g.getBoundingClientRect().top : 0,
         nw = $('.cdn .k.now');
       if (nw) fade(nw, 0, 1, { duration: 400 });
       if ($('#cdD')) fade($('#cdD'), 0, 1, { duration: 400, delay: tw ? 760 : 150 });
+      if (tw) {
+        go = LFX.ride(under(), dy);
+        go(0);
+      }
       for (const e of under()) {
-        LFX.shift(e, 0, dy, { duration: LFX.ZOOM });
+        if (!tw) LFX.shift(e, 0, dy, { duration: LFX.ZOOM });
         if (g && g.compareDocumentPosition(e) & 4) fade(e, 0, 1, { duration: 500, delay: tw ? 1900 : 500 });
       }
       tickOn();
@@ -860,6 +872,7 @@ async function openHome() {
   const peek = async () => {
     if (document.hidden || !here() || show || !got || busy() || homeKey() !== hk) return;
     const [L, A] = await Promise.all([tonight().catch(() => null), ahead().catch(() => an)]);
+    if (clk.busy) await wait(900); // 数字の大きさが変わっている途中で、並びを変えない
     if (!L || !here() || show || busy() || homeKey() !== hk) return;
     homeAt = Date.now();
     const sig = A => JSON.stringify(A.map(x => [x.id, x.opened, x.rx, x.rk, x.cm, x.name, x.photo_av]));
