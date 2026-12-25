@@ -14,9 +14,7 @@ const b64u = x => {
 const pushIsOn = () => PUSH_OK && Notification.permission === 'granted' && !!ls.get('push', 0);
 async function pushSave(ask) {
   if (!PUSH_OK)
-    throw IS_IOS && !STANDALONE
-      ? 'ホーム画面のDuariからオンにできます'
-      : 'このスマホのブラウザは通知に対応していません';
+    throw IS_IOS && !STANDALONE ? 'ホーム画面のDuariからオンにできます' : 'このブラウザでは通知を使えません';
   if (ask) {
     const r = await Notification.requestPermission();
     if (r !== 'granted') throw 'スマホの設定アプリで、Duariの通知を許可してください';
@@ -98,16 +96,44 @@ function mergeReads(r) {
 const PUSH_WHAT = 'あなたの番や、日記が届いたときに知らせます。';
 
 /* ---------- 呼び出しと写真 ---------- */
-const NETERR = 'うまくいきませんでした。もう一度どうぞ';
+const NETERR = 'できませんでした。もう一度試してください';
+// サーバーの文の言い方を、画面の文にそろえる（2026-12-25）。データベースの関数を次に直すときに、もとの文も直す
+const SOFT = [
+  [/また明日どうぞ/, '明日また試してください'],
+  [/もう一度どうぞ/, 'もう一度試してください'],
+  [/1時間ほどおいてからどうぞ/, '1時間ほど待ってから試してください'],
+  [/取り消してからどうぞ/, '取り消してください'],
+  [/次の月のノートへどうぞ/, '次の月のノートに書いてください'],
+  [/^0時をすぎました。.*/, '日付が変わりました。今日の手紙に書いてください'],
+  [/^IDの \. は.*/, '「.」は、最初と最後には使えません。2つ続けても使えません'],
+  [
+    /(て|で)から(届け|封をし|添え|送り|置き)ましょう/,
+    (_, a, b) => `${a}から${{ 送り: '送っ' }[b] || (b === '置き' ? '置い' : b)}てください`
+  ],
+  [/同意が要ります/, '同意が必要です'],
+  [/始められません/, 'ノートを始められません'],
+  [/とじて/, '閉じて'],
+  [/えらんで/, '選んで'],
+  [/さがし/, '探し'],
+  [/まちがえ/, '間違え'],
+  [/まちがい/, '間違い'],
+  [/つくり/, '作り'],
+  [/つくっ/, '作っ'],
+  [/申しこ/, '申し込'],
+  [/くり返し/, '繰り返し'],
+  [/なにか/, '何か'],
+  [/^いま/, '今']
+];
+const soft = t => SOFT.reduce((s, [a, b]) => s.replace(a, b), String(t));
 // サーバーが理由を返したらその文、それ以外は決まった文
 const rpcErr = (fn, error) => {
   console.error(fn, error);
-  return error.code === 'P0001' ? error.message : NETERR;
+  return error.code === 'P0001' ? soft(error.message) : NETERR;
 };
 async function rpc(fn, args = {}) {
   const { data, error } = await sb.rpc(fn, args);
   if (error) throw rpcErr(fn, error);
-  if (data && typeof data === 'object' && data.error) throw data.error;
+  if (data && typeof data === 'object' && data.error) throw soft(data.error);
   return data;
 }
 // 何通あっても全部読む（サーバーは1回に1,000行までしか返さない）
@@ -116,7 +142,7 @@ async function say(fn, args) {
   const { data, error } = await sb.rpc('say', { p_fn: fn, p_args: args });
   if (error?.code === 'PGRST202') return rpc(fn, args);
   if (error) throw rpcErr(fn, error);
-  if (data.error) throw data.error;
+  if (data.error) throw soft(data.error);
   return data.ok;
 }
 async function rpcAll(fn, args = {}) {
@@ -153,7 +179,7 @@ async function sure(key, fn, chk) {
     throw e;
   }
 }
-const RETRY = '<button class="tnn tnr" data-re>もう一度読みこむ</button>';
+const RETRY = '<button class="tnn tnr" data-re>もう一度読み込む</button>';
 const retry = (o, fn) => {
   const b = o && o.querySelector('[data-re]');
   if (b)
@@ -398,7 +424,7 @@ function joinByCode(v, btn) {
   }, btn);
 }
 // 招待制はやめた（2026-12-24 ユーザー決定）。これが出るのは、管理人が新しい登録を止めているときと、上限の人数に届いたときだけ
-const INVITE_ONLY = '<b>いまは新しい登録を止めています</b>友だちからノートのリンクか合言葉が届いた人は、使えます。';
+const INVITE_ONLY = '<b>今は新しい登録を受け付けていません</b>友だちからノートのリンクか合言葉をもらった人は使えます。';
 
 // いちばん新しいページの見出しだけを読む（2026-12-22）。サーバーにまだ無いときは、前の読み方にもどす
 const lastPages = ids => rpc('page_last', { p_ids: ids }).catch(() => rpc('page_heads', { p_ids: ids }));
