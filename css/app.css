@@ -4168,17 +4168,13 @@ html.spfly #gate h1 {
   opacity: 0.5;
   transform: translateY(2px) translateZ(-5.6px);
 }
-.tne .fo,
-.tne .fi {
+.tne .fo {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-}
-.tne .fi {
-  transform: rotateY(180deg);
 }
 .tne .wx {
   position: absolute;
@@ -4191,10 +4187,6 @@ html.spfly #gate h1 {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
-.tne .wx.r {
-  transform: translateZ(0.2px) rotateY(180deg);
-  filter: brightness(0.4);
-}
 .tne:not(.go) .evp {
   filter: brightness(0.5) saturate(0.8);
 }
@@ -4202,62 +4194,6 @@ html.spfly #gate h1 {
   position: absolute;
   inset: 0;
   z-index: 3;
-}
-.tne .sheet {
-  position: absolute;
-  left: 0;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-.tne .pn {
-  position: absolute;
-  left: 0;
-  right: 0;
-  transform-style: preserve-3d;
-}
-.tne .p0 {
-  transform-origin: 50% 100%;
-}
-.tne .p2 {
-  transform-origin: 50% 0;
-}
-.tne .in {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-}
-.tne .fl {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transform: translateZ(0.3px);
-}
-.tne .fl > .tnc {
-  width: 100%;
-  height: 100%;
-}
-.tne .cv {
-  position: absolute;
-  left: 0;
-}
-.tne .cv > .tnc {
-  width: 100%;
-  height: 100%;
-}
-.tne .dk {
-  position: absolute;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-}
-.tne .ou {
-  position: absolute;
-  inset: 0;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  transform: rotateX(180deg);
 }
 .tne .cap {
   flex: none;
@@ -6888,31 +6824,6 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
 .lfly > .cg {
   overflow: visible;
 }
-.tne .p0 .in {
-  border-radius: 6px 6px 0 0;
-}
-.tne .p2 .in {
-  border-radius: 0 0 6px 6px;
-}
-.tne .p0 .ou {
-  border-radius: 0 0 6px 6px;
-}
-.tne .p2 .ou {
-  border-radius: 6px 6px 0 0;
-}
-.tne .cv > .tnc {
-  border-radius: 0 !important;
-}
-.tne .ou {
-  background: linear-gradient(#efe6d4, #faf4e8);
-}
-.tne .p1 .in {
-  top: -0.8px;
-  bottom: -0.8px;
-}
-.tne .p1 .cv {
-  margin-top: 0.8px;
-} /* 開く途中で、折り目のすき間から黒い線が見えないように */
 .tnw {
   padding: 12px 14px 0;
 }
@@ -6957,6 +6868,19 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   .tnw p {
     height: 96px;
   }
+}
+/* 手紙をひらく3D（2026-12-25、fx.js の openLetterFx と組）。.dm はまわりを暗くする幕 */
+.fx.fxopen {
+  touch-action: none;
+}
+.fxopen > .dm,
+.fxopen > canvas {
+  position: fixed;
+  inset: 0;
+}
+.fxopen > .dm {
+  background: #000;
+  opacity: 0;
 }
 /* 手紙の画面の動き（2026-12-24、letterfx.js と組） */
 .tne.in {
@@ -7218,8 +7142,11 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
 .tng .tk .duo .bk {
   border-radius: 2px;
 }
-.tng:has(> .tnw .tk, > .tnc .tk) {
+.tng:has(> .tnw .tk, > .tnc .tk, > .wtk) {
   padding-top: 6px;
+}
+.tng:has(> .wtk) {
+  transition: padding-top 0.6s;
 }
 .pfp {
   position: fixed;
