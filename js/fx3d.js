@@ -20,72 +20,101 @@ function wrapLines(ctx, text, maxW) {
   return out;
 }
 
-function paperTexture(W, H, text, dateLabel, F) {
-  // 画面の便せん（.tdcard）と同じ寸法で描く：余白20・日付14px・本文16px/行30px
-  const S = 1024 / W,
-    c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = Math.round(H * S);
+// 画面の便せん（.tdcard）を、画面と同じ細かさ（1画素ずつ）で写す。切りかえた瞬間に字や色が変わらないように（2026-12-25 ユーザー「文字が一瞬変わる」）
+function paperTexture(W, H, text, dateLabel, F, pr) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * pr);
+  c.height = Math.round(H * pr);
   const g = c.getContext('2d');
-  g.scale(S, S);
+  g.scale(pr, pr);
+  // 角は画面の便せんと同じ6pxの丸み。外は透明にして3Dでも角を丸く見せる
+  g.beginPath();
+  g.roundRect ? g.roundRect(0, 0, W, H, 6) : g.rect(0, 0, W, H);
+  g.clip();
   g.fillStyle = '#f7f0e2';
-  g.fillRect(0, 0, W, H); // 手紙の画面の便せんと同じクリーム色（2026-12-23 見本）
-  for (let i = 0; i < 1400; i++) {
-    {
-      const v = (90 + Math.random() * 40) | 0;
-      g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.03})`;
+  g.fillRect(0, 0, W, H); // 便せんと同じクリーム色（css の --lp）
+  // 紙のざらつき：画面の便せんの --lpn（灰色を3.5%まで）と同じくらいの細かさと濃さ
+  {
+    const n = document.createElement('canvas');
+    n.width = n.height = 160;
+    const ng = n.getContext('2d'),
+      id = ng.createImageData(160, 160);
+    for (let i = 0; i < id.data.length; i += 4) {
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = 89;
+      id.data[i + 3] = Math.round(255 * 0.035 * (0.1 + Math.random() * 0.3));
     }
-    g.fillRect(Math.random() * W, Math.random() * H, 0.4 + Math.random(), 0.4 + Math.random());
+    ng.putImageData(id, 0, 0);
+    g.fillStyle = g.createPattern(n, 'repeat');
+    g.fillRect(0, 0, W, H);
   }
   const pad = 20,
-    top = 50,
+    top = (F && F.rt) || 50,
+    bot = (F && F.rb) || H - 30,
     lh = (F && F.lh) || 30,
     fam = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';
-  g.strokeStyle = 'rgba(142,36,48,.22)';
-  g.lineWidth = 1;
-  for (let y = top + lh - 0.5; y < H - 30; y += lh) {
-    g.beginPath();
-    g.moveTo(pad, y);
-    g.lineTo(W - pad, y);
-    g.stroke();
-  }
+  // 罫線：画面の便せんと同じく、各行のいちばん下の1px
+  // 画面の字と線は画素の境目にそろって描かれるので、こちらも画素にそろえる
+  const px = v => Math.round(v * pr) / pr;
+  g.fillStyle = 'rgba(142,36,48,.22)';
+  for (let y = top + lh - 1; y < bot; y += lh) g.fillRect(pad, px(y), W - pad * 2, 1);
   const ls = v => {
     try {
       g.letterSpacing = v || '0px';
     } catch (_) {}
   };
-  g.fillStyle = '#100b0d';
   g.textBaseline = 'alphabetic';
-  g.font = F && F.date ? F.date.font : `800 14px ${fam}`;
-  ls(F && F.date && F.date.ls);
-  g.fillText(dateLabel, pad, 20 + 15);
-  g.font = F && F.body ? F.body.font : `400 16px ${fam}`;
-  ls(F && F.body && F.body.ls);
-  if (F && F.rows) {
-    g.textBaseline = 'alphabetic';
-    F.rows.forEach(r => {
+  if (F)
+    for (const r of F.rows) {
       g.font = r.font;
       ls(r.ls);
       g.fillStyle = r.color;
-      const m = g.measureText('あ');
-      g.fillText(r.t, r.x, r.y + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
-    });
+      g.fillText(r.t, r.x, px(r.y));
+    }
+  else {
+    g.fillStyle = '#2a2124';
+    g.font = `800 14px ${fam}`;
+    g.fillText(dateLabel, pad, px(35));
+    g.font = `400 16px ${fam}`;
+    wrapLines(g, text, W - pad * 2)
+      .slice(0, Math.floor((H - top - 30) / lh))
+      .forEach((l, k) => g.fillText(l, pad, px(top + lh * k + 20)));
   }
-  const lines = (F && F.rows ? [] : F && F.lines ? F.lines : wrapLines(g, text, W - pad * 2)).slice(
-    0,
-    Math.floor((H - top - 30) / lh)
-  );
-  g.fillStyle = '#100b0d';
-  g.strokeStyle = 'rgba(16,11,13,.55)';
-  g.lineWidth = 0.3;
-  lines.forEach((l, i) => {
-    g.fillText(l, pad, top + lh * i + 20);
-    g.strokeText(l, pad, top + lh * i + 20);
-  });
-  const t = new T.CanvasTexture(c);
-  t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+  // 裏：薄い紙なので、表の字と罫線がうっすら透けて見える（裏から見るので左右が逆になる）
+  const b = document.createElement('canvas');
+  b.width = c.width;
+  b.height = c.height;
+  const bg = b.getContext('2d');
+  bg.filter = `blur(${0.5 * pr}px)`;
+  bg.drawImage(c, 0, 0);
+  bg.filter = 'none';
+  bg.globalCompositeOperation = 'source-atop';
+  bg.globalAlpha = 0.95;
+  bg.fillStyle = '#f7f0e2';
+  bg.fillRect(0, 0, b.width, b.height);
+  const tex = cv => {
+    const t = new T.CanvasTexture(cv);
+    t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  };
+  return { front: tex(c), back: tex(b) };
+}
+
+// 薄い紙：光の当たらない側にも、紙を透けた光が少し届く
+function paperMaterial(map, side, k) {
+  const m = new T.MeshLambertMaterial({ map, side, alphaTest: 0.5, alphaToCoverage: true });
+  m.color.setRGB(k[0], k[1], k[2]);
+  m.toneMapped = false;
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <lights_lambert_pars_fragment>',
+      T.ShaderChunk.lights_lambert_pars_fragment.replace(
+        'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
+        'float dNL = dot( geometryNormal, directLight.direction );\n\tfloat dotNL = max( dNL, 0.0 ) + 0.32 * max( -dNL, 0.0 );'
+      )
+    );
+  };
+  return m;
 }
 
 function envTexture(w, h, kind) {
@@ -146,13 +175,14 @@ function envTexture(w, h, kind) {
 // stage: 描く要素、w,h: そのCSSサイズ、LW: 便せんの幅(px)
 export function makeLetterScene(
   stage,
-  { w, h, LW, LH: LH0, text, dateLabel, cx = 0, cy = 0, inplace = false, fonts = null }
+  { w, h, LW, LH: LH0, text, dateLabel, cx = 0, cy = 0, inplace = false, ink = null }
 ) {
   const LH = LH0 || Math.round(LW * 1.32),
     third = LH / 3;
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   // 画面の細かさ（2026-12-24）：3倍の画面では3倍で描き、はじめの十数コマが重ければ2倍に下げる
-  r.setPixelRatio(Math.min(3, devicePixelRatio || 1));
+  const pr = Math.min(3, devicePixelRatio || 1);
+  r.setPixelRatio(pr);
   let fq = [],
     fl = 0,
     fn = 0;
@@ -186,19 +216,20 @@ export function makeLetterScene(
   };
   const TILT = 0.5;
   camAt(inplace ? 0 : TILT);
-  sc.add(new T.HemisphereLight(0xfff6ea, 0x8a7a72, 1.5));
+  const hemi = new T.HemisphereLight(0xfff6ea, 0x8a7a72, 1.5);
+  sc.add(hemi);
   const key = new T.DirectionalLight(0xffffff, 1.9);
   key.position.set(-dist * 0.25, dist * 0.35, dist);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(1024, 2048); // 画面のまわりだけを細かく写す（折ったときの影のふちがギザギザにならないように）
   key.shadow.radius = 6;
   key.shadow.bias = -0.0015;
   key.shadow.normalBias = 1.5;
   const sCam = key.shadow.camera;
-  sCam.left = -w;
-  sCam.right = w;
-  sCam.top = h;
-  sCam.bottom = -h;
+  sCam.left = -w * 0.65;
+  sCam.right = w * 0.65;
+  sCam.top = h * 0.6;
+  sCam.bottom = -h * 0.6;
   sCam.near = 10;
   sCam.far = dist * 3;
   sc.add(key);
@@ -208,64 +239,82 @@ export function makeLetterScene(
   sc.add(ground);
 
   // ---- 便せん ----
+  // 平らで正面を向いた紙が、画面の便せんとちょうど同じ色になるように、光の強さで割っておく
+  const K = (() => {
+    const nl = key.position.clone().normalize().z,
+      sky = hemi.color,
+      gr = hemi.groundColor,
+      c = ['r', 'g', 'b'].map(
+        ch => (key.intensity * nl * key.color[ch] + hemi.intensity * (sky[ch] + gr[ch]) * 0.5) / Math.PI
+      );
+    return c.map(v => 1 / v);
+  })();
   const NX = 12,
-    NY = 520;
+    NY = 360;
   const geo = new T.PlaneGeometry(LW, LH, NX, NY);
   const base = geo.attributes.position.array.slice();
-  const front = new T.Mesh(
-    geo,
-    new T.MeshStandardMaterial({
-      map: paperTexture(LW, LH, text, dateLabel, fonts),
-      roughness: 0.92,
-      side: T.FrontSide
-    })
-  );
-  front.material.toneMapped = false;
-  front.material.color.setRGB(1.16, 1.19, 1.24); // 画面の便せんと同じ明るさに
-  const back = new T.Mesh(
-    geo,
-    new T.MeshStandardMaterial({ color: 0xfbf7ef, emissive: 0x4a463e, roughness: 0.92, side: T.BackSide })
-  );
+  const tx = paperTexture(LW, LH, text, dateLabel, ink, pr);
+  const front = new T.Mesh(geo, paperMaterial(tx.front, T.FrontSide, K));
+  const back = new T.Mesh(geo, paperMaterial(tx.back, T.BackSide, K));
   front.castShadow = back.castShadow = true;
   front.receiveShadow = back.receiveShadow = true;
   const letter = new T.Group();
   letter.add(front, back);
-  letter.position.set(cx, -cy, 1);
+  const Z0 = 1,
+    S0 = (dist - Z0) / dist; // 少し手前に置く分、見た目の大きさを画面の便せんに合わせる
+  letter.position.set(cx, -cy, Z0);
   sc.add(letter);
   const y1 = -third / 2,
     y2 = third / 2,
     rA = 3,
-    rB = 6.5;
-  const curl = (s, a, rr) => {
-    // 折り目からの距離 s を、角度 a・半径 rr で曲げたときの (前に進む量, 高さ)
-    const L = rr * a;
-    if (s <= L) {
-      const p = s / rr;
-      return [rr * Math.sin(p), rr * (1 - Math.cos(p))];
+    rB = 6.5,
+    COL = NX + 1,
+    dy = LH / NY;
+  // 折る：折り目のところは丸く曲がり、その先は薄い紙らしく、動いている間は先が遅れてしなる
+  // a: 折る角度、rr: 折り目の丸み、lag: 先の遅れ（ラジアン）。紙の両はしほど遅れる
+  const bend = (p, ix, iy0, dir, a, rr, lag) => {
+    const x = base[(iy0 * COL + ix) * 3],
+      wx = 1 + 0.7 * Math.pow((2 * x) / LW, 2),
+      Lc = rr * a,
+      yc = dir < 0 ? y1 : y2;
+    let d = 0,
+      z = 0,
+      ps = 0;
+    for (let iy = iy0; iy >= 0 && iy <= NY; iy -= dir) {
+      const i = (iy * COL + ix) * 3,
+        y = base[i + 1],
+        s = dir < 0 ? yc - y : y - yc;
+      if (s < 0) break;
+      const ds = s - ps,
+        sm = (s + ps) / 2,
+        u = Math.max(0, sm - Lc) / third;
+      const th = Math.min(sm / rr, a) - lag * wx * u * u;
+      d += Math.cos(th) * ds;
+      z += Math.sin(th) * ds;
+      ps = s;
+      p[i + 1] = dir < 0 ? yc - d : yc + d;
+      p[i + 2] += z;
     }
-    return [rr * Math.sin(a) + (s - L) * Math.cos(a), rr * (1 - Math.cos(a)) + (s - L) * Math.sin(a)];
   };
-  const fold = (a1, a2, lift) => {
+  // 折り目にいちばん近い行（折る側）
+  const iyB = Math.ceil((LH / 2 - y1) / dy - 1e-6),
+    iyT = Math.floor((LH / 2 - y2) / dy + 1e-6);
+  let was = '';
+  const fold = (...a) => {
+    // 形が変わらないコマでは作り直さない
+    if (was === (was = a.join())) return;
+    const [a1, a2, lift, l1 = 0, l2 = 0, sag = 0] = a;
     const p = geo.attributes.position.array;
     for (let i = 0; i < p.length; i += 3) {
-      const x = base[i],
-        y = base[i + 1];
-      let ny = y,
-        nz = 0;
-      if (y < y1) {
-        const [d, z] = curl(y1 - y, a1, rA);
-        ny = y1 - d;
-        nz = z;
-      } else if (y > y2) {
-        const [d, z] = curl(y - y2, a2, rB);
-        ny = y2 + d;
-        nz = z;
-      }
-      // 折る途中は紙が少したわむ
-      nz += lift * Math.sin(Math.PI * (x / LW + 0.5)) * 0.6;
+      const x = base[i];
       p[i] = x;
-      p[i + 1] = ny;
-      p[i + 2] = nz;
+      p[i + 1] = base[i + 1];
+      // 折る途中は紙が少したわむ。持ち上げている間は、両はしがわずかに垂れる
+      p[i + 2] = lift * Math.sin(Math.PI * (x / LW + 0.5)) * 0.6 - sag * Math.pow((2 * x) / LW, 2);
+    }
+    for (let ix = 0; ix < COL; ix++) {
+      bend(p, ix, iyB, -1, a1, rA, l1);
+      bend(p, ix, iyT, 1, a2, rB, l2);
     }
     geo.attributes.position.needsUpdate = true;
     geo.computeVertexNormals();
@@ -275,8 +324,7 @@ export function makeLetterScene(
   // ---- 封筒 ----
   const EW = LW * 1.1,
     EH = third * 1.2,
-    FL = EH * 0.66,
-    D = EH / 2 + third / 2 + 4;
+    FL = EH * 0.66;
   const env = new T.Group();
   env.position.x = cx;
   sc.add(env);
@@ -310,58 +358,132 @@ export function makeLetterScene(
   const gBack = new T.ShapeGeometry(rr(EW, EH, 5));
   uvFit(gBack, EW, EH);
   env.add(mk(gBack, new T.MeshStandardMaterial({ map: envTexture(EW, EH, 'back'), roughness: 0.8 }), 0));
-  const gFront = new T.ShapeGeometry(rr(EW, EH - 3, 5));
-  uvFit(gFront, EW, EH - 3);
-  const fr = mk(gFront, new T.MeshStandardMaterial({ map: envTexture(EW, EH, 'front'), roughness: 0.75 }), 17);
+  // 前の面：左右と下のふちが後ろの面にくっつき、手紙の入る真ん中だけがふくらむ（すき間から中の手紙が見えないように）
+  const EF = EH - 3,
+    PUFF = 17,
+    gFront = new T.PlaneGeometry(EW, EF, 60, 40);
+  uvFit(gFront, EW, EF);
+  {
+    const ps = gFront.attributes.position,
+      up = d => {
+        const u = Math.min(1, Math.max(0, d) / 16);
+        return Math.sqrt(1 - (1 - u) * (1 - u));
+      };
+    // ふちの近くほど網の目を細かくする
+    const near = v => Math.sign(v) * (1 - Math.pow(Math.max(0, 1 - Math.abs(v)), 1.7));
+    for (let i = 0; i < ps.count; i++) {
+      let x = near(ps.getX(i) / (EW / 2)) * (EW / 2),
+        y = near(ps.getY(i) / (EF / 2)) * (EF / 2);
+      const z = PUFF * up(EW / 2 - Math.abs(x)) * up(y + EF / 2);
+      // 下の角は後ろの面と同じ丸み
+      const qx = Math.abs(x) - (EW / 2 - 5),
+        qy = -y - (EF / 2 - 5),
+        q = Math.hypot(qx, qy);
+      if (qx > 0 && qy > 0 && q > 5) {
+        x = Math.sign(x) * (EW / 2 - 5 + (qx * 5) / q);
+        y = -(EF / 2 - 5 + (qy * 5) / q);
+      }
+      ps.setXYZ(i, x, y, z);
+      gFront.attributes.uv.setXY(i, x / EW + 0.5, y / EF + 0.5);
+    }
+    gFront.computeVertexNormals();
+  }
+  const fr = mk(gFront, new T.MeshStandardMaterial({ map: envTexture(EW, EH, 'front'), roughness: 0.75 }), 0.2);
   fr.position.y = -1.5;
   env.add(fr);
-  // ふた：上の辺を軸に回る三角形（角は少し丸い）
-  const fs = new T.Shape();
-  fs.moveTo(-EW / 2, 0);
-  fs.lineTo(EW / 2, 0);
-  fs.lineTo(10, FL - 5);
-  fs.quadraticCurveTo(0, FL + 2, -10, FL - 5);
-  fs.lineTo(-EW / 2, 0);
-  const gFlap = new T.ShapeGeometry(fs, 8);
+  // ふた：後ろの面の上のふちからつながった1枚の紙。折り目で丸く曲がって前にかぶさる（根もとは離れない）
+  const rF = 10,
+    ROLL = Math.PI * rF,
+    FT = FL + ROLL, // ひらいた時の高さ。閉じると FL の高さまで前に下りる
+    FX = 24,
+    FY = 90,
+    gFlap = new T.PlaneGeometry(EW, FT, FX, FY),
+    flapS = [];
   {
-    const uv = gFlap.attributes.uv,
-      ps = gFlap.attributes.position;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i) / EW + 0.5, ps.getY(i) / FL);
+    const ps = gFlap.attributes.position,
+      uv = gFlap.attributes.uv;
+    for (let i = 0; i < ps.count; i++) {
+      const s0 = ps.getY(i) + FT / 2,
+        v = Math.max(0, FT - s0),
+        m = (EW / 2 - 1) / FL,
+        // 先は14pxの所から、辺になめらかにつながる丸み
+        hw = v < 14 ? m * Math.sqrt(28 * Math.max(0, v - 7)) : m * Math.min(FL, v),
+        x = (ps.getX(i) / (EW / 2)) * hw;
+      flapS.push(s0);
+      ps.setX(i, x);
+      uv.setXY(i, x / EW + 0.5, s0 / FT);
+    }
   }
   const flapM = new T.MeshStandardMaterial({ map: envTexture(EW, FL, 'flap'), roughness: 0.75, side: T.DoubleSide });
-  const hinge = new T.Group();
-  hinge.position.set(0, EH / 2, 10);
-  env.add(hinge);
-  const flap = mk(gFlap, flapM, -10);
-  hinge.add(flap);
-  env.position.y = -h;
+  const flap = mk(gFlap, flapM, 0);
+  flap.position.y = EH / 2 - 1;
+  env.add(flap);
+  // a: 折る角度、lag: 動いている間の先の遅れ
+  const flapTo = (a, lag) => {
+    const ps = gFlap.attributes.position,
+      row = FX + 1;
+    let d = 0,
+      z = 0,
+      was = 0;
+    // 網の目は上（先）から並んでいるので、根もとから順にたどる
+    for (let iy = FY; iy >= 0; iy--) {
+      const s0 = flapS[iy * row],
+        sm = (s0 + was) / 2,
+        u = Math.max(0, sm - ROLL) / FL,
+        th = Math.min(sm / rF, a) - lag * u * u;
+      d += Math.cos(th) * (s0 - was);
+      z += Math.sin(th) * (s0 - was);
+      was = s0;
+      for (let ix = 0; ix < row; ix++) {
+        ps.setY(iy * row + ix, d);
+        ps.setZ(iy * row + ix, z);
+      }
+    }
+    ps.needsUpdate = true;
+    gFlap.computeVertexNormals();
+  };
+  flapTo(0, 0);
   env.visible = false;
 
+  // 封筒は、折った手紙のあった所に置かれる。手紙はいったん持ち上げられ、上から封筒に差しこまれる（2026-12-25 ユーザー「封筒側に手紙を入れにいくでしょ」）
+  const EY = -cy, // 封筒の置かれる高さ
+    UP = EH / 2 + third / 2 + 8, // 持ち上げた手紙の、封筒の真ん中からの高さ（手紙の下が封筒の口より少し上）
+    IN = -(EH - third) / 2 + 13; // 差しこみ終えた手紙の、封筒の真ん中からの高さ（底のふくらみの始まる所で止まる）
+  let flapC = 0;
   const stateAt = t0 => {
     // t: ミリ秒（その場から始めるときは最初の待ちを省く）
     const t = inplace ? t0 + 200 : t0;
     const ap = inplace ? 1 : easeOut(seg(t, 0, 380));
-    letter.scale.setScalar(0.94 + 0.06 * ap);
+    letter.scale.setScalar(S0 * (0.94 + 0.06 * ap));
     r.domElement.style.opacity = ap;
-    const f1 = ease(seg(t, 380, 1120)),
-      f2 = ease(seg(t, 1040, 1800));
-    const lift = Math.sin(Math.PI * seg(t, 380, 1120)) + Math.sin(Math.PI * seg(t, 1040, 1800));
-    fold(Math.PI * f1, Math.PI * f2, lift);
-    letter.position.z = 1 + 6 * Math.sin(Math.PI * seg(t, 380, 1800));
-    const e1 = easeOut(seg(t, 1760, 2320)),
-      e2 = ease(seg(t, 2380, 3000));
-    env.visible = t > 1760;
-    env.position.y = -cy - h * 0.9 + (h * 0.9 - D) * e1 + D * e2;
-    const c = ease(seg(t, 3000, 3560));
-    hinge.rotation.x = Math.PI * c;
-    // 封筒が上がるとき、手紙がわずかに押されて沈む
-    letter.position.y = -cy - 4 * Math.sin(Math.PI * seg(t, 2380, 3000));
+    const u1 = seg(t, 380, 1120),
+      u2 = seg(t, 1040, 1800),
+      f1 = ease(u1),
+      f2 = ease(u2);
+    const lift = Math.sin(Math.PI * u1) + Math.sin(Math.PI * u2);
+    // 持ち上げる（1800〜2350）→ 封筒が置かれる（1780〜2600）→ 差しこむ（2600〜3250）→ ふたを閉じる（3250〜3800）
+    const up = ease(seg(t, 1800, 2350)),
+      dn = ease(seg(t, 2600, 3250)),
+      carry = Math.sin(Math.PI * seg(t, 1800, 3250));
+    fold(Math.PI * f1, Math.PI * f2, lift, 0.55 * Math.sin(Math.PI * u1), 0.55 * Math.sin(Math.PI * u2), 2.2 * carry);
+    const base0 = -cy;
+    letter.position.y = t < 2600 ? base0 + (EY + UP - base0) * up : EY + UP + (IN - UP) * dn;
+    // 持ち上げている間だけ少し手前へ。封筒の口に入る前に、封筒の中の高さにもどす
+    letter.position.z = Z0 + 6 * Math.sin(Math.PI * seg(t, 380, 1800)) + 7 * (up - ease(seg(t, 2600, 2760)) * up);
+    letter.rotation.x = -0.06 * Math.sin(Math.PI * seg(t, 1800, 3250));
+    letter.rotation.z = 0.025 * Math.sin(Math.PI * seg(t, 1800, 2900));
+    const e1 = easeOut(seg(t, 1780, 2600));
+    env.visible = t > 1780;
+    env.position.y = EY - (h * 0.9 + EH) * (1 - e1);
+    const c = ease(seg(t, 3250, 3800));
+    if (c !== flapC) flapTo(Math.PI * c, 0.5 * Math.sin(Math.PI * seg(t, 3250, 3800)));
+    flapC = c;
     camAt(
-      TILT * (inplace ? Math.min(ease(seg(t, 300, 1200)), 1 - ease(seg(t, 2900, 3600))) : 1 - ease(seg(t, 2900, 3600)))
+      TILT * (inplace ? Math.min(ease(seg(t, 300, 1200)), 1 - ease(seg(t, 3150, 3850))) : 1 - ease(seg(t, 3150, 3850)))
     );
     r.render(sc, cam);
   };
-  const END = inplace ? 3400 : 3600;
+  const END = inplace ? 3700 : 3900;
   const run = () =>
     new Promise(res => {
       const t0 = performance.now();
