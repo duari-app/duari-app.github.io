@@ -763,7 +763,7 @@ const tzTime = (t, tz, withDate) => {
     }
     const parts = new Intl.DateTimeFormat('en-US', o).formatToParts(new Date(t));
     const g = k => parts.find(x => x.type === k)?.value || '';
-    const hm = `${g('hour') === '24' ? '00' : g('hour')}:${g('minute')}`;
+    const hm = `${+g('hour') % 24}:${g('minute')}`; // 「5:02」の形（base.js の hm と同じ）
     return withDate ? `${g('month')}/${g('day')} ${hm}` : hm;
   } catch (e) {
     return '';
