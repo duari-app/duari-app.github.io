@@ -130,6 +130,9 @@ function openMe() {
           e.insertAdjacentHTML('afterend', `<i class="frd" role="img" aria-label="リクエスト${n}件"></i>`);
       })
       .catch(() => {});
+    rpc('my_letter_to')
+      .then(x => $('.shero .snm')?.insertAdjacentHTML('beforeend', keyB(x && !x.open)))
+      .catch(() => {});
     loadMems();
     (Object.keys(info).length ? Promise.resolve() : refreshInfo())
       .then(() => {
@@ -249,7 +252,7 @@ async function openFollows() {
       ? `<img class="av" src="${esc(src(x.photo))}" alt="">`
       : `<span class="av" style="--c:${COLORS[hue(x.id) % COLORS.length]}">${esc(ch1(x.name))}</span>`;
   const row = (x, sub, act = '') =>
-    `<div class="nr" data-row="${esc(x.id)}"><button class="fwho" data-fu="${esc(x.id)}" data-fn="${esc(x.name)}">${face(x)}<span class="nm"><b>${esc(x.name)}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</span></button>${act}</div>`;
+    `<div class="nr" data-row="${esc(x.id)}"><button class="fwho" data-fu="${esc(x.id)}" data-fn="${esc(x.name)}">${face(x)}<span class="nm"><b>${esc(x.name)}${keyB(x.shut)}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</span></button>${act}</div>`;
   const askB = (x, t = 'リクエスト') =>
     `<button class="btn sml sub" data-ask="${esc(x.id)}" aria-label="${esc(x.name)}さんにフレンドリクエストを送る">${t}</button>`;
   const okB = x => `<button class="btn sml" data-ok="${esc(x.id)}">友だちになる</button>`;
@@ -338,9 +341,10 @@ async function openFollows() {
       $('#idQ').blur();
       const x = ((await rpc('find_handle', { p_handle: v })) || [])[0],
         o = $('#idR');
-      if (!o) return;
+      if (x) await markShut([x]);
+      if (!o?.isConnected) return;
       if (!x) {
-        o.innerHTML = '<p class="empty">見つかりませんでした。<br>IDをもう一度確かめてください。</p>';
+        o.innerHTML = '<p class="empty">見つかりませんでした。<br>IDが合っているときは、さそうリンクを送ってください。</p>';
         return;
       }
       const fr = x.i_follow && x.follows_me;
@@ -360,6 +364,7 @@ async function openFollows() {
     ]);
     L = L || [];
     S = S || [];
+    await markShut([...L, ...S]);
   } catch (e) {
     bad = true;
   }
@@ -791,11 +796,20 @@ async function openPerson(uid, o = {}) {
   };
   const books = async () => {
     const b = el.querySelector('#pfL');
+    // 公開の人は、公開にしてからの手紙の本が並ぶ（2026-12-25 ユーザー決定）
+    const O = (!adm && f?.open && (await rpc('open_book', { p_user: uid }).catch(() => []))) || [];
+    if (el._bye) return;
+    const old = document.createElement('div');
+    if (O.length) {
+      old.innerHTML = '<div class="sec">思い出</div><div></div>';
+      drawBooks(old.lastElementChild, O);
+    }
     if (adm || !f || !f.friend) {
-      b.innerHTML = '';
+      b.replaceChildren(...old.children);
+      arrive(b.children);
       return;
     }
-    // 友だちの手紙の記録は、その人のもの。ここには出さず、2人のノートだけを並べる（2026-12-24 ユーザー決定）
+    // 非公開の友だちの手紙の記録は、その人のもの。ここには出さず、2人のノートだけを並べる（2026-12-24 ユーザー決定）
     if (!Object.keys(info).length) await refreshInfo().catch(() => {});
     if (el._bye) return;
     const L = Object.values(info)
@@ -803,11 +817,12 @@ async function openPerson(uid, o = {}) {
       .filter(x => x.d.mode === 'pair' && x.d.members.includes(uid))
       .sort((x, y) => (x.k < y.k ? 1 : x.k > y.k ? -1 : y.d.created - x.d.created));
     if (!L.length) {
-      b.innerHTML = '';
+      b.replaceChildren(...old.children);
+      arrive(b.children);
       return;
     }
     b.innerHTML = `<div class="sec">2人のノート</div><div class="books">${L.map(x => bookHtml(x.k, `data-d="${esc(x.d.code)}"`)).join('')}</div>`;
-    b.querySelectorAll('.book').forEach(
+    b.querySelectorAll('[data-d]').forEach(
       x =>
         (x.onclick = () => {
           const h = '#d-' + x.dataset.d;
@@ -837,6 +852,11 @@ async function openPerson(uid, o = {}) {
       p.hidden = false;
       phrase(p);
       arrive([p]);
+    }
+    const n = el.querySelector('.snm');
+    if (f?.shut && !n.querySelector('.keyb')) {
+      n.insertAdjacentHTML('beforeend', keyB(true));
+      arrive([n.lastElementChild]);
     }
     act();
     await books();
