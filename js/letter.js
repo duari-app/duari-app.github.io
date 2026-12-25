@@ -1893,7 +1893,8 @@ async function openToday() {
       if (t) t.value = '';
       pick();
       draw();
-    } else if (eve() !== !!$('#tdS') && !busy && (!t || document.activeElement !== t)) draw();
+    } else if ((eve() !== !!$('#tdS') || (late() && $('#tdK, #tdE'))) && !busy && (!t || document.activeElement !== t))
+      draw();
     else if (!cur && t) $('.bt.now time').textContent = hm(n);
     const p = $('.tdnote'),
       m = noteOf();
