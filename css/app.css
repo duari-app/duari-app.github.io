@@ -2245,14 +2245,15 @@ h1.big {
   opacity: 1;
   margin-bottom: 6px;
 }
+/* 数字の大きさは、letterfx.js の clock が幅に合わせて決める */
 .cdn .t {
-  font-size: min(21vw, 104px);
+  position: relative;
+  margin: 12px 0 14px;
   font-weight: 800;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  margin: 4px 0 8px -0.04em;
-  white-space: nowrap;
+}
+.cdn .t canvas {
+  position: absolute;
+  pointer-events: none;
 }
 .cdn .d {
   font-size: 13px;
@@ -6808,9 +6809,6 @@ main:has(#list .dmk2) .plusb {
   position: fixed;
   z-index: 3;
   pointer-events: none;
-}
-.cnt {
-  display: inline-block;
 }
 .rkm,
 .rkf {
