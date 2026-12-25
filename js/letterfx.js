@@ -1,7 +1,7 @@
 /* ---------- 手紙の画面の動き（2026-12-24 見本をユーザーが見て「いれよ」）----------
-   1. 開封の時刻ちょうど：残り10秒で封筒が下へさがり、数字が紙のようにめくれ、0で封筒が1通ずつすべりこむ（封のまま）
+   1. 開封の時刻ちょうど：数字は近づくほど大きくなり、残り10秒で封筒が下へさがる。0で数字がしりぞいて、あいた所に封筒が1通ずつすべりこむ（封のまま）
    2. 画面を開いているあいだに友だちの手紙が届く　3. リアクションが便せんに押される
-   決まり：動かすのは位置・大きさ・傾き・透けかただけ。数字だけは小さい canvas に描く（めくれているあいだだけ動く）。いつ動かすかは app.js が決める */
+   決まり：動かすのは位置・大きさ・傾き・透けかただけ。数字だけは小さい canvas に描く（めくれているあいだだけ動く）。いつ動かすかは letter.js が決める */
 window.LFX = (() => {
   const cl = u => Math.min(1, Math.max(0, u)),
     seg = (t, a, b) => cl((t - a) / (b - a)),
@@ -10,107 +10,187 @@ window.LFX = (() => {
   const keys = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n)),
     done = a => a.finished.catch(() => {});
 
-  // 紙のようにめくれる数字。上半分の紙が、上のふちから遅れてしなりながら手前に倒れ、裏に刷ってある次の数字が出る。
+  // 開封までの数字（2026-12-25）。横幅いっぱいに置き、近づいて桁がへるたびに大きくなる（20:50:00 → 9:59 → 48 → 9）。
+  // 数字は紙に刷ってあり、変わるときは紙がめくれる。上半分の紙が、上のふちから遅れてしなりながら手前に倒れ、裏に刷ってある次の数字が出る。
   // 紙の面を画面の点にそろえた細い横の帯に分けて描くので、つなぎ目の線が出ない
-  function flip(el) {
-    const n = el.firstChild,
-      txt = el.textContent,
-      b = el.getBoundingClientRect(),
-      cs = getComputedStyle(el),
-      H = b.height,
-      hg = H / 2,
-      P = H * 9,
-      PD = Math.ceil(H * 0.35),
-      K = Math.min(3, Math.max(2, Math.round(devicePixelRatio || 1))),
-      GP = 6,
-      lag = 0.16,
-      ls = parseFloat(cs.letterSpacing) || 0;
-    const xs = [...txt].map((_, i) => {
-        const r = document.createRange();
-        r.setStart(n, i);
-        r.setEnd(n, i + 1);
-        const q = r.getBoundingClientRect();
-        return [q.left - b.left, q.width];
-      }),
-      W = xs.at(-1)[0] + xs.at(-1)[1];
-    if (cs.position === 'static') el.style.position = 'relative';
-    const cv = document.createElement('canvas');
-    cv.width = (W + PD * 2) * K;
-    cv.height = (H + PD * 2) * K;
+  const ZOOM = 860; // 大きさが変わる動きの長さ。下の並びも同じ長さで動かす
+  function clock() {
+    const el = document.createElement('div'),
+      cv = document.createElement('canvas'),
+      g = cv.getContext('2d'),
+      probe = document.createElement('canvas').getContext('2d'),
+      LAG = 0.16;
+    el.className = 't';
+    el.id = 'cdT';
+    el.setAttribute('role', 'timer');
     cv.setAttribute('aria-hidden', 'true');
-    cv.style.cssText = `position:absolute;left:${-PD}px;top:${-PD}px;width:${W + PD * 2}px;height:${H + PD * 2}px;max-width:none;pointer-events:none;display:none`;
     el.append(cv);
-    const g = cv.getContext('2d'),
-      font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`,
-      col = cs.color,
-      cache = {};
-    const glyph = (c, w) =>
-      cache[c + w] ||
-      (cache[c + w] = (() => {
-        const o = document.createElement('canvas');
-        o.width = Math.ceil((w + GP * 2) * K);
-        o.height = Math.ceil(H * K);
-        const q = o.getContext('2d');
-        q.scale(K, K);
-        q.font = font;
-        q.fillStyle = col;
-        q.textAlign = 'center';
-        const m = q.measureText('0'),
-          zi = [...txt].findIndex(d => /\d/.test(d)),
-          z = Math.min(1.15, Math.max(0.85, xs[zi][1] / (m.width + ls)));
-        q.translate(GP + (w - ls) / 2, hg + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
-        q.scale(z, 1);
-        q.fillText(c, 0, 0);
-        return o;
-      })());
-    let cur = txt,
+    let sec = null,
+      now = null, // いま出ている並び
+      M = null, // 字の寸法（1の大きさのとき）
+      W = 0,
+      W0 = 0,
+      VH = 0,
+      L0 = 0,
+      K = 2,
+      top = 0,
+      base = 0,
+      cache = {},
       raf = 0,
       over = null;
-    const paint = (from, list) => {
+    const text = s => {
+        if (s == null) return '';
+        const h = (s / 3600) | 0,
+          m = ((s % 3600) / 60) | 0,
+          p = v => String(v).padStart(2, '0');
+        return h ? `${h}:${p(m)}:${p(s % 60)}` : m ? `${m}:${p(s % 60)}` : String(s);
+      },
+      say = s => {
+        const m = Math.ceil(s / 60),
+          h = (m / 60) | 0;
+        return s < 60 ? `あと${s}秒` : `あと${h ? h + '時間' : ''}${m % 60 ? (m % 60) + '分' : ''}`;
+      };
+    const font = s => `800 ${s}px ${getComputedStyle(el).fontFamily}`;
+    const measure = () => {
+      probe.font = font(200);
+      const q = c => {
+          const m = probe.measureText(c);
+          return {
+            w: m.width / 200,
+            l: -m.actualBoundingBoxLeft / 200,
+            r: m.actualBoundingBoxRight / 200,
+            a: m.actualBoundingBoxAscent / 200,
+            d: m.actualBoundingBoxDescent / 200
+          };
+        },
+        D = [...'0123456789'].map(q),
+        o = D[0],
+        c = q(':');
+      M = {
+        D,
+        c,
+        dw: Math.max(...D.map(d => d.w)) - 0.035,
+        cw: c.r - c.l + 0.1,
+        ink: o.a + o.d,
+        up: (o.a - o.d) / 2, // 数字のまん中から、字の下の線まで
+        cup: (c.a - c.d) / 2,
+        gap: 0
+      };
+      M.gap = (M.dw - o.r + o.l) / 2;
+    };
+    const glyph = (c, S) =>
+      cache[c + S] ||
+      (cache[c + S] = (() => {
+        const o = document.createElement('canvas'),
+          col = c === ':',
+          w = (col ? M.cw : M.dw) * S,
+          H = M.ink * S * 1.16,
+          gp = S * 0.06;
+        o.gp = gp;
+        o.width = Math.ceil((w + gp * 2) * K);
+        o.height = Math.ceil(H * K);
+        if (c === ' ') return o;
+        const q = o.getContext('2d'),
+          m = col ? M.c : M.D[c];
+        q.scale(K, K);
+        q.font = font(S);
+        q.fillStyle = getComputedStyle(el).color;
+        q.fillText(c, gp + (w - (m.l + m.r) * S) / 2, H / 2 + (col ? M.cup : M.up) * S);
+        return o;
+      })());
+    // 左の端が細い「1」のとき、せまくなるぶん
+    const thin = () => M.D[0].r - M.D[0].l - M.D[1].r + M.D[1].l - 0.03;
+    // 並び：右の端から数えた番号で持つ。桁がへっても、同じ番号の字は同じ物として動く
+    const lay = s => {
+      const t = text(s),
+        // 桁の数ごとに大きさは1つ。1けたになっても、2けたのときの大きさのまま
+        ref = t.length < 3 ? '00' : t,
+        n = [...ref].filter(c => c !== ':').length,
+        k = n * M.dw + (ref.length - n) * M.cw - M.gap * 2 - (ref[0] === '1' ? thin() : 0),
+        S = Math.min(W / k, (VH * 0.27) / M.ink),
+        it = [];
+      let x = 0;
+      [...t].forEach((c, i) => {
+        const w = (c === ':' ? M.cw : M.dw) * S,
+          // 左の端の細い「1」は、紙もそのぶん細くする（となりの字にかぶらないように）
+          cut = i || c !== '1' ? 0 : (w - (M.D[1].r - M.D[1].l) * S) / 2 - M.gap * S;
+        if (!i) x = -(w - (M.D[c].r - M.D[c].l) * S) / 2; // 左の端を、上の一言とそろえる
+        it.push({ c, x, w, cut });
+        x += i ? w : w + x + (M.gap + (c === '1' ? 0.03 : 0)) * S; // 左の端の細い「1」のあとが、あきすぎないように
+      });
+      return { t, S, it: it.reverse(), h: M.ink * S };
+    };
+    // 絵を描く板。いちばん大きいときの高さ h に合わせる。めくれる紙が上下左右に少しはみ出すので、そのぶん広い
+    const size = h => {
+      top = Math.ceil(h * 0.1);
+      base = h;
+      const w = Math.ceil((W + L0 * 2) * K),
+        q = Math.ceil((h * 1.16 + top * 2) * K);
+      if (cv.width !== w || cv.height !== q) {
+        cv.width = w;
+        cv.height = q;
+      }
+      cv.style.cssText = `left:${-L0}px;top:${-(h * 0.08 + top)}px;width:${w / K}px;height:${q / K}px`;
+    };
+    const th = (p, k) => Math.PI * mj(Math.pow(cl((p - LAG * k) / (1 - LAG)), 1.12));
+    // list の1つ＝{a 前の字, b 次の字, p めくれ具合, x, w, S いまの場所と大きさ, R 絵の大きさ}
+    const paint = (list, h) => {
+      const H = h * 1.16,
+        hg = Math.round((H / 2) * K) / K, // 折り目を画面の点にそろえる（ずれると細い線が出る）
+        P = H * 9,
+        cx = L0 + W / 2;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, cv.width, cv.height);
-      g.setTransform(K, 0, 0, K, PD * K, PD * K);
-      const half = (c, x, w, up) =>
-          g.drawImage(glyph(c, w), 0, up ? 0 : hg * K, (w + GP * 2) * K, hg * K, x - GP, up ? 0 : hg, w + GP * 2, hg),
-        mv = [];
-      [...from].forEach((c, i) => {
-        const [x, w] = xs[i],
-          o = list.find(o => o.i === i);
-        if (!o || o.p <= 0 || o.p >= 1) {
-          g.drawImage(glyph(o && o.p >= 1 ? o.to : c, w), x - GP, 0, w + GP * 2, H);
-          return;
+      g.setTransform(K, 0, 0, K, 0, Math.round((top + (base - h) * 0.08) * K));
+      const img = (o, c, sy, sh, x, y, w, hh) => {
+        const G = glyph(c, o.R),
+          f = G.height / H;
+        g.drawImage(G, 0, sy * f, G.width, sh * f, x, y, w, hh);
+      };
+      const mv = [],
+        dots = [];
+      for (const o of list) {
+        const G = (o.S / o.R) * glyph(o.b, o.R).gp;
+        o.gx = L0 + o.x - G;
+        o.gw = o.w + G * 2;
+        if (o.a === o.b || o.p <= 0 || o.p >= 1) {
+          if (o.b === ':') dots.push(o);
+          else img(o, o.p >= 1 ? o.b : o.a, 0, H, o.gx, 0, o.gw, H);
+          continue;
         }
-        half(o.to, x, w, 1);
-        half(c, x, w, 0);
-        mv.push([c, o, x, w, x - ls / 2]);
-      });
-      const th = (p, k) => Math.PI * mj(Math.pow(cl((p - lag * k) / (1 - lag)), 1.12));
-      for (const [, o, , w, e] of mv) {
+        img(o, o.b, 0, hg, o.gx, 0, o.gw, hg);
+        img(o, o.a, hg, H - hg, o.gx, hg, o.gw, H - hg);
+        mv.push(o);
+      }
+      for (const o of mv) {
         const A = th(o.p, 0.5),
-          d = (180 * A) / Math.PI;
+          d = (180 * A) / Math.PI,
+          e = L0 + o.x + o.cut,
+          pw = o.w - o.cut * 2;
         let q = g.createLinearGradient(0, 0, 0, hg);
         q.addColorStop(0, 'rgba(10,9,9,.15)');
         q.addColorStop(1, 'rgba(10,9,9,1)');
         g.globalAlpha = 0.75 * (1 - seg(d, 0, 115));
         g.fillStyle = q;
-        g.fillRect(e, 0, w, hg);
+        g.fillRect(e, 0, pw, hg);
         q = g.createLinearGradient(0, hg, 0, H);
         q.addColorStop(0, 'rgba(10,9,9,1)');
         q.addColorStop(1, 'rgba(10,9,9,.2)');
         g.globalAlpha = 0.65 * Math.pow(Math.sin(A), 1.2) * seg(d, 15, 110);
         g.fillStyle = q;
-        g.fillRect(e, hg, w, hg);
+        g.fillRect(e, hg, pw, hg);
         g.globalAlpha = 1;
       }
-      for (const [c, o, x, w, e] of mv) {
-        const M = Math.max(8, Math.round(hg * 1.5)),
-          ds = hg / M,
+      for (const o of mv) {
+        const N = Math.max(8, Math.round(Math.min(hg * 1.5, 90))),
+          ds = hg / N,
           R = [],
-          cx = W / 2;
+          e = L0 + o.x + o.cut,
+          pw = o.w - o.cut * 2;
         let y = 0,
           z = 0;
-        for (let j = 0; j < M; j++) {
-          const a = th(o.p, (j + 0.5) / M),
+        for (let j = 0; j < N; j++) {
+          const a = th(o.p, (j + 0.5) / N),
             y1 = y - Math.cos(a) * ds,
             z1 = z + Math.sin(a) * ds,
             k0 = P / (P - z),
@@ -130,97 +210,157 @@ window.LFX = (() => {
         for (const r of R) {
           const up = r.Y1 < r.Y0,
             t = Math.min(r.Y0, r.Y1),
-            h = Math.abs(r.Y1 - r.Y0);
-          if (!h) continue;
+            hh = Math.abs(r.Y1 - r.Y0);
+          if (!hh) continue;
           const sn = Math.sin(r.a),
             l = Math.round(10 + 30 * sn),
             X = v => cx + (v - cx) * r.k;
           g.fillStyle = `rgb(${l},${l - 1},${l - 1})`;
-          g.fillRect(X(e), t, w * r.k, h);
-          g.drawImage(
-            glyph(up ? c : o.to, w),
-            0,
-            (up ? hg - (r.j + 1) * ds : hg + r.j * ds) * K,
-            (w + GP * 2) * K,
-            ds * K,
-            X(x - GP),
-            t,
-            (w + GP * 2) * r.k,
-            h
-          );
+          g.fillRect(X(e), t, pw * r.k, hh);
+          img(o, up ? o.a : o.b, up ? hg - (r.j + 1) * ds : hg + r.j * ds, ds, X(o.gx), t, o.gw * r.k, hh);
           g.fillStyle = '#000';
           g.globalAlpha = (up ? 0.38 : 0.5) * sn;
-          g.fillRect(X(e), t, w * r.k, h);
+          g.fillRect(X(e), t, pw * r.k, hh);
           g.globalAlpha = 1;
         }
       }
+      // 「:」はいちばん上に描く。出入りするときは、点の大きさが0から変わる
+      for (const o of dots) {
+        const k = o.k ?? 1;
+        if (k > 0) img(o, ':', 0, H, o.gx + (o.gw * (1 - k)) / 2, (H * (1 - k)) / 2, o.gw * k, H * k);
+      }
     };
-    // めくっているあいだは本物の字を透明にして、上に描く。読み上げと文字の選択は本物の字のまま
-    const on = () => {
-        cv.style.display = '';
-        el.style.webkitTextFillColor = 'transparent';
-      },
-      fin = () => {
-        cancelAnimationFrame(raf);
-        raf = 0;
-        if (over) {
-          const f = over;
-          over = null;
-          f();
-        }
-      };
+    const still = A => {
+      size(A.h);
+      paint(
+        A.it.map(i => ({ ...i, a: i.c, b: i.c, p: 1, S: A.S, R: A.S })),
+        A.h
+      );
+    };
+    const fin = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      if (over) {
+        const f = over;
+        over = null;
+        f();
+      }
+    };
+    // 画面に置いたあとに呼ぶ。幅が前と同じなら、動いている途中でもそのまま続ける
+    const fit = () => {
+      if (!el.isConnected || (now && el.offsetWidth === W0 && now.t === text(sec))) return;
+      const w = Math.min(el.offsetWidth, 480);
+      if (!w) return;
+      W0 = el.offsetWidth;
+      VH = innerHeight;
+      fin();
+      cache = {};
+      W = w;
+      L0 = 0;
+      for (let e = el; e; e = e.offsetParent) L0 += e.offsetLeft;
+      L0 = Math.min(L0, 48);
+      K = Math.min(3, Math.max(2, Math.round(devicePixelRatio || 1)));
+      measure();
+      now = lay(sec);
+      el.style.height = now.h + 'px';
+      still(now);
+    };
     return {
-      get text() {
-        return cur;
-      },
       el,
-      to(s, { D = 520, stag = 0 } = {}) {
+      fit,
+      get sec() {
+        return sec;
+      },
+      get busy() {
+        return !!raf;
+      },
+      // 数字を変える。move なら紙がめくれ、桁の数が変わるときは大きさも変わる。もどり値の dy は、高さがどれだけ変わったか
+      set(s, { move = false, D = 480, stag = 48 } = {}) {
         fin();
-        if (s === cur) return Promise.resolve();
-        if (s.length !== cur.length) {
-          cur = s;
-          n.data = s;
-          return Promise.resolve();
+        const A = now;
+        sec = s;
+        if (s != null) {
+          const t = say(s);
+          if (el.getAttribute('aria-label') !== t) el.setAttribute('aria-label', t);
         }
-        const from = cur,
-          ch = [...from].map((_, i) => i).filter(i => from[i] !== s[i]),
-          T = D + stag * (ch.length - 1);
-        cur = s;
-        n.data = s;
-        on();
-        return new Promise(ok => {
-          over = () => {
-            paint(s, []);
-            ok();
-          };
-          let t0 = 0;
-          const step = t => {
-            t0 = t0 || t;
-            const q = t - t0;
-            if (q >= T || !el.isConnected) {
-              fin();
-              return;
-            }
-            paint(
-              from,
-              ch.map((i, k) => ({ i, to: s[i], p: cl((q - (ch.length - 1 - k) * stag) / D) }))
-            );
+        if (!M || !el.isConnected) return { dy: 0, done: Promise.resolve() };
+        const B = (now = s == null ? { ...A, it: [], t: '' } : lay(s)),
+          dy = B.h - A.h,
+          zoom = s != null && (A.t.length !== B.t.length || Math.abs(A.S - B.S) > 0.1);
+        if (A.t === B.t) return { dy: 0, done: Promise.resolve() };
+        if (Math.abs(dy) > 0.1) el.style.height = B.h + 'px';
+        if (!move) {
+          still(B);
+          return { dy, done: Promise.resolve() };
+        }
+        const big = Math.max(A.h, B.h),
+          R = Math.max(A.S, B.S),
+          n = Math.max(A.it.length, B.it.length),
+          // 向こうにない字は、いちばん左の字のさらに左に、同じならびで続いているものとして動かす
+          ext = (Q, O, i) => {
+            const l = Q.it.at(-1),
+              m = O.it[Q.it.length - 1],
+              f = Q.S / O.S;
+            return l ? { x: l.x + (O.it[i].x - m.x) * f, w: O.it[i].w * f, cut: O.it[i].cut * f } : O.it[i];
+          },
+          its = [];
+        let f = 0; // 右の数字から順に、少しずつ遅れてめくれる
+        for (let i = 0; i < n; i++) {
+          const a = A.it[i],
+            b = B.it[i],
+            c = (a || b).c === ':';
+          its.push({
+            a: a ? a.c : c ? ':' : ' ',
+            b: b ? b.c : c ? ':' : ' ',
+            u: a || ext(A, B, i),
+            v: b || ext(B, A, i),
+            f: (a?.c ?? ' ') !== (b?.c ?? ' ') && !c ? f++ : -1,
+            io: c && !a ? 1 : c && !b ? -1 : 0
+          });
+        }
+        const Z = zoom ? ZOOM : 0,
+          T = Math.max(Z, D + stag * Math.max(0, f - 1));
+        size(big);
+        const frame = q => {
+          const e = mj(cl(q / (Z || D))),
+            S = mix(A.S, B.S, e);
+          paint(
+            its.map(o => ({
+              a: o.a,
+              b: o.b,
+              x: mix(o.u.x, o.v.x, e),
+              w: mix(o.u.w, o.v.w, e),
+              cut: mix(o.u.cut, o.v.cut, e),
+              S,
+              R,
+              p: o.f < 0 ? 1 : cl((q - o.f * stag) / D),
+              k: o.io ? mj(cl(o.io > 0 ? (q / Z - 0.35) / 0.65 : 1 - q / Z / 0.65)) : 1
+            })),
+            mix(A.h, B.h, e)
+          );
+        };
+        frame(0);
+        return {
+          dy,
+          done: new Promise(ok => {
+            over = () => {
+              if (now === B) still(B);
+              ok();
+            };
+            let t0 = 0;
+            const step = t => {
+              t0 = t0 || t;
+              const q = t - t0;
+              if (q >= T || !el.isConnected) return fin();
+              frame(q);
+              raf = requestAnimationFrame(step);
+            };
             raf = requestAnimationFrame(step);
-          };
-          raf = requestAnimationFrame(step);
-          setTimeout(() => {
-            if (raf && cur === s) fin();
-          }, T + 1200);
-        });
-      },
-      hold() {
-        on();
-        paint(cur, []);
-      },
-      end() {
-        fin();
-        cv.remove();
-        el.style.webkitTextFillColor = '';
+            setTimeout(() => {
+              if (raf && now === B) fin();
+            }, T + 1200);
+          })
+        };
       }
     };
   }
@@ -504,5 +644,5 @@ window.LFX = (() => {
       () => e.remove()
     );
   }
-  return { flip, away, slideIn, shift, swap, lit, stamp, mark, lift };
+  return { clock, ZOOM, away, slideIn, shift, swap, lit, stamp, mark, lift };
 })();
