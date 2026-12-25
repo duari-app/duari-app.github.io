@@ -340,7 +340,7 @@ async function openFollows() {
         o = $('#idR');
       if (!o) return;
       if (!x) {
-        o.innerHTML = '<p class="empty">見つかりませんでした。<br>IDをもう一度確かめてください。</p>';
+        o.innerHTML = '<p class="empty">見つかりませんでした。<br>IDが合っているときは、さそうリンクを送ってください。</p>';
         return;
       }
       const fr = x.i_follow && x.follows_me;
