@@ -322,6 +322,15 @@ main {
   width: 20px;
   height: 20px;
 }
+/* 地図を寄せた場所の行。もう一度おすとひらくので、> を出す */
+[data-pl] > svg:last-child {
+  flex: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+[data-pl].pk > svg:last-child {
+  opacity: 1;
+}
 .pmap img.leaflet-tile {
   width: 256.6px !important;
   height: 256.6px !important;

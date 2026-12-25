@@ -227,13 +227,31 @@ function pinIcon(kind, n) {
   });
 }
 let hiM = null,
-  hidUnder = [];
+  hidUnder = [],
+  picked = '', // 地図を寄せた場所。もう一度おすと日記がひらく（2026-12-24 ユーザー決定）。地図を手で動かすと忘れる
+  flying = false;
+const placeId = c => c.lmid || c.key;
+const markPick = () =>
+  document.querySelectorAll('[data-pl]').forEach(b => b.classList.toggle('pk', b.dataset.pl === picked));
+const unpick = () => {
+  if (!picked || flying) return;
+  picked = '';
+  markPick();
+};
+const enterPlace = c =>
+  guard(async () => {
+    location.hash =
+      'lm-' + (c.lmid || (await rpc('open_landmark', { p_key: c.key, p_name: c.name, p_lat: c.lat, p_lng: c.lng })));
+  });
 function flyToLm(c) {
   if (!lmap) {
     if (c.lmid) location.hash = 'lm-' + c.lmid;
     else openPoi(c.key, c.name, c.lat, c.lng);
     return;
   }
+  if (picked && picked === placeId(c)) return enterPlace(c);
+  picked = placeId(c);
+  markPick();
   if (hiM) lmap.removeLayer(hiM);
   hidUnder.forEach(m => m.setOpacity(1));
   hidUnder = [];
@@ -266,16 +284,9 @@ function flyToLm(c) {
     })
   })
     .addTo(lmap)
-    .on('click', () =>
-      guard(async () => {
-        if (c.lmid) {
-          location.hash = 'lm-' + c.lmid;
-          return;
-        }
-        const id = await rpc('open_landmark', { p_key: c.key, p_name: c.name, p_lat: c.lat, p_lng: c.lng });
-        location.hash = 'lm-' + id;
-      })
-    );
+    .on('click', () => enterPlace(c));
+  flying = true;
+  lmap.once('moveend', () => (flying = false));
   lmap.flyTo([c.lat, c.lng], 16, { duration: 0.8 });
   mapHint('');
   $('#pmap').scrollIntoView({ block: 'nearest' });
@@ -313,14 +324,14 @@ function drawPois() {
 }
 function drawNear() {
   const box = $('#pnear');
-  if (!box || !lmap) return;
+  if (!box || !lmap || (picked && box.innerHTML)) return; // 寄せたあとに並びが変わると、2回目に別の場所をおしてしまう
   const inView = here && lmap.getBounds().contains([here.lat, here.lng]);
   const base = inView ? here : { lat: lmap.getCenter().lat, lng: lmap.getCenter().lng };
   const near = [...lms.map(l => ({ ...l, lm: 1 })), ...poiList]
     .sort((a, b) => distM(base, a) - distM(base, b))
     .slice(0, 3);
   box.innerHTML = near.length
-    ? `<div class="grp">${near.map((x, i) => `<button class="nr" data-poi="${i}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm ? '#00734a' : 'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm ? `<span class="md">日記 ${x.n}件</span>` : ''}</div><p>${here ? (distM(here, x) <= 200 ? 'いまここでひらけます' : '約' + distTxt(distM(here, x))) : ''}</p></div></button>`).join('')}</div>`
+    ? `<div class="grp">${near.map((x, i) => `<button class="nr" data-poi="${i}" data-pl="${esc(x.lm ? x.id : x.key)}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm ? '#00734a' : 'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm ? `<span class="md">日記 ${x.n}件</span>` : ''}</div><p>${here ? (distM(here, x) <= 200 ? 'いまここでひらけます' : '約' + distTxt(distM(here, x))) : ''}</p></div>${IC.chev}</button>`).join('')}</div>`
     : '';
   box.querySelectorAll('[data-poi]').forEach(
     b =>
@@ -402,6 +413,10 @@ function drawMap() {
       else if (pts.length > 1) lmap.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
       else if (pts.length) lmap.setView(pts[0], 14);
       else lmap.setView([36.2, 138.2], 4);
+      picked = '';
+      flying = false;
+      markPick();
+      lmap.on('dragstart zoomstart', unpick);
       lmap.on('moveend', schedulePois);
       drawPois();
       schedulePois();
@@ -466,7 +481,7 @@ async function openPlaces() {
           .sort((a, b) => (here ? distM(here, a) - distM(here, b) : 0))
           .map(
             l =>
-              `<a class="nr" href="#lm-${esc(l.id)}" data-fav="${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here ? (distM(here, l) <= 200 ? 'いまここでひらけます' : '約' + distTxt(distM(here, l))) : ''}</p></div></a>`
+              `<a class="nr" href="#lm-${esc(l.id)}" data-fav="${esc(l.id)}" data-pl="${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here ? (distM(here, l) <= 200 ? 'いまここでひらけます' : '約' + distTxt(distM(here, l))) : ''}</p></div>${IC.chev}</a>`
           )
           .join('')}</div>`
       : '';

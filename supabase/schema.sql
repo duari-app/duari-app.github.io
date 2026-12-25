@@ -1703,7 +1703,6 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- 友だちには、同じノートがなくても、写真とひとこと紹介が見える。
--- 友だちの手紙は、いままでどおり「ひらいて読める」ものだけを、あとからも読める（friend_letters）。
 -- 表やデータの変更はない（関数だけ）。
 -- おたがいに友だちで、ブロックもしていないか。友だちの決まりが変わったら、ここだけ直す
 create or replace function public._is_friend(p_a uuid, p_b uuid) returns boolean
@@ -1900,7 +1899,8 @@ begin
      or exists(select 1 from restricts where owner = x.author and target = p_viewer)
      or exists(select 1 from blocks b where (b.blocker = p_viewer and b.blocked = x.author) or (b.blocker = x.author and b.blocked = p_viewer)) then return false; end if;
   if not exists(select 1 from daily_posts y where y.author = p_viewer and y.day = x.day) then return false; end if;
-  return _opened(p_viewer, x.day);
+  -- 読めるのは、ひらいてから次の日の20時まで（時差でおそく届いた手紙は、届いてから24時間）。そのあとは書いた人だけのもの（2026-12-24 ユーザー決定）
+  return _opened(p_viewer, x.day) and (not _opened(p_viewer, x.day + 1) or _now() < x.at + interval '24 hours');
 end $$;
 
 -- 1) ホームの手紙：今日書いた全員を1人ずつ調べるのをやめ、自分がフォローしている人の手紙だけを調べる
@@ -1931,25 +1931,27 @@ end $$;
 create or replace function public.last_night(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, cm int)
 language plpgsql stable security definer set search_path = public as $$
 #variable_conflict use_column
-declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d1 date; w boolean; o boolean;
+declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d1 date; e boolean;
   tst boolean := exists(select 1 from admin_test t where t.user_id = auth.uid());
 begin
   if me is null then return; end if;
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
-  if lt::time >= time '20:00' then return; end if;
   d1 := lt::date - 1;
-  w := exists(select 1 from daily_posts x where x.author = me and x.day = d1); o := w and _opened(me, d1);
+  e := lt::time < time '20:00';
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
-    case when o or x.author = me then x.body end, case when o or x.author = me then x.photo end, o, w, x.author = me,
+    case when o.o or x.author = me then x.body end, case when o.o or x.author = me then x.photo end, o.o, w.w, x.author = me,
     x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
   from (select me as u union select f.followee from follows f where f.follower = me) c
     join daily_posts x on x.author = c.u
     left join profiles pr on pr.id = x.author
-  where x.day = d1 and not x.hidden and can_see_today(x.author)
+    cross join lateral (select exists(select 1 from daily_posts y where y.author = me and y.day = x.day) w) w
+    cross join lateral (select w.w and _opened(me, x.day) o) o
+  -- 20時までは昨日の分。時差でおそく届いた手紙は、20時をすぎても、届いてから24時間は残す
+  where ((e and x.day = d1) or (x.day between d1 - 1 and d1 and x.author <> me and o.o and _now() < x.at + interval '24 hours')) and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
-  order by (x.author = me) desc, x.at desc;
+  order by (x.author = me) desc, x.day desc, x.at desc;
 end $$;
 
 -- 日付が先の国の友だちが、もう書いた明日の手紙。中身は返さない（封のまま見せるだけ。2026-12-24 ユーザー決定）
@@ -1960,15 +1962,6 @@ language sql stable security definer set search_path = public as $$
   where f.follower = auth.uid() and x.day = _local_day(p_tz) + 1 and not x.hidden and can_see_today(x.author)
     and (not x.is_test or exists(select 1 from admin_test t where t.user_id = auth.uid()))
   order by x.at desc
-$$;
-
--- 友だちの手紙のうち、自分がひらけるもの（_can_view_post：自分も書いた日・ひらいた後・制限されていない）。新しい順に90通まで
-create or replace function public.friend_letters(p_user uuid) returns table(id uuid, day date, body text, photo text)
-language sql stable security definer set search_path = public as $$
-  select x.id, x.day, x.body, x.photo from daily_posts x
-  where x.author = p_user and p_user <> auth.uid() and public._is_friend(auth.uid(), p_user)
-    and public._can_view_post(auth.uid(), x.id)
-  order by x.day desc
 $$;
 
 -- 思い出：自分のデイリーレター（プロフィール）
@@ -2774,7 +2767,7 @@ begin
       join profiles v on v.id = f.follower left join profiles p on p.id = u.author
     where not u.hidden and not u.is_test and _opened(v.id, u.day)
       and u.at >= (u.day + time '20:00') at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo')
-      and now() < (u.day + 1 + time '20:00') at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo')
+      and now() < greatest((u.day + 1 + time '20:00') at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo'), u.at + interval '24 hours')
       and exists(select 1 from daily_posts y where y.author = v.id and y.day = u.day and y.at < u.at)
       and not exists(select 1 from restricts rs where rs.owner = u.author and rs.target = v.id)
       and not exists(select 1 from blocks bl where (bl.blocker = v.id and bl.blocked = u.author) or (bl.blocker = u.author and bl.blocked = v.id))
@@ -3653,7 +3646,7 @@ grant execute on function
   public.invite_to_diary(uuid, uuid), public.my_diary_invites(), public.answer_diary_invite(uuid, boolean),
   public.cancel_diary_invite(uuid, uuid), public.ask_exchange(uuid), public.my_asks(), public.answer_ask(uuid, boolean, text, text),
   public.post_today(text, text, text), public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
-  public.last_night(text), public.friend_letters(uuid), public.my_posts(), public.daily_thread(uuid),
+  public.last_night(text), public.my_posts(), public.daily_thread(uuid),
   public.daily_rx(uuid[]), public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
   public.delete_my_letter(date), public.is_friend(uuid), public.is_friend_txt(text), public.friend_state(uuid),
   public.friend_request(uuid), public.friend_remove(uuid), public.my_friends(), public.friend_asks(), public.friend_suggestions(),
