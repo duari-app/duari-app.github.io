@@ -1171,6 +1171,7 @@ async function openLetter(x, onClose, card) {
   };
   layer(el, close);
   document.body.appendChild(el);
+  letterPull(el, x.id, close);
   const draw = () => {
     const mine = th.reactions.find(r => r.user_id === me);
     const old = el.querySelector('.ltw'),
@@ -1903,8 +1904,10 @@ async function letterMorph(el, card, open) {
   k.className = 'lfk';
   el.prepend(k);
   el.style.background = 'none';
-  go(k, fd(0, 0.6, 0, 1));
-  el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)').forEach(e => go(e, fd(0.55, 1, 0, 1)));
+  // 引いて閉じるときは、引いて薄くなったところから続ける
+  const [bg, ui] = el._pull || [1, 1];
+  go(k, fd(0, 0.6, 0, bg));
+  el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)').forEach(e => go(e, fd(0.55, 1, 0, ui)));
   card.style.visibility = p.style.visibility = 'hidden';
   await Promise.race([Promise.all(L.map(x => x.finished)).catch(() => {}), wait(D + 400)]);
   L.forEach(x => {
@@ -1933,6 +1936,106 @@ async function letterMorph(el, card, open) {
     w.remove();
     k.remove();
   }
+}
+// 手紙を下に引くと、紙が指についてきて、離すと元のカードに戻る（2026-12-26 ユーザー「スワイプがうまくできない」）
+function letterPull(el, id, close) {
+  let t0 = null,
+    on = false,
+    dy = 0,
+    last = [],
+    card = null;
+  const rest = () => el.querySelectorAll('.ltw>.nav,.ltf,.ltb>:not(.ltl)'),
+    set = (y, tr) => {
+      const a = 1 - 0.55 * Math.min(1, y / 320),
+        b = Math.max(0, 1 - y / 140),
+        w = el.querySelector('.ltw');
+      el._pull = y ? [a, b] : null;
+      el.style.transition = tr ? `background-color .3s ${EASE}` : 'none';
+      el.style.backgroundColor = `rgb(10 9 9 / ${a})`;
+      w.style.transition = tr ? `transform .3s ${EASE}` : 'none';
+      w.style.transform = y ? `translateY(${y}px)` : 'none';
+      rest().forEach(e => {
+        e.style.transition = tr ? 'opacity .3s' : 'none';
+        e.style.opacity = b;
+      });
+    },
+    clear = () => {
+      const w = el.querySelector('.ltw');
+      el.style.transition = el.style.backgroundColor = w.style.transition = w.style.transform = '';
+      rest().forEach(e => (e.style.transition = e.style.opacity = ''));
+      if (card) card.style.visibility = '';
+      card = null;
+    },
+    end = go => {
+      t0 = null;
+      if (!on) return;
+      on = false;
+      const [t1, y1] = last[0],
+        v = (dy - y1) / Math.max(1, performance.now() - t1);
+      if (go && dy > 24 && v > -0.2 && (dy > 80 || v > 0.4)) {
+        if (RM && card) card.style.visibility = '';
+        return close();
+      }
+      set(0, true);
+      el._pt = setTimeout(clear, 320);
+    };
+  el.addEventListener(
+    'touchstart',
+    e => {
+      if (e.touches.length > 1) return end(false);
+      const t = e.touches[0],
+        b = e.target.closest('.ltb'),
+        // 入力中なら、まずキーボードをしまう。書きかけの字があるときは、閉じない
+        inp = [...el.querySelectorAll('input,textarea')],
+        busy = inp.some(i => i.value.trim() || i === document.activeElement);
+      t0 = {
+        x: t.clientX,
+        y: t.clientY,
+        inp: !e.target.closest('input,textarea') && inp.find(i => i === document.activeElement),
+        can: el._open && !el._bye && !busy && !el.matches('.pl') && t.clientX > 24 && !(b && b.scrollTop > 0),
+        // 紙が画面に収まっているときは動かす物がないので、うしろのホームが動かないように止める
+        stop: !e.target.closest('input,textarea') && !(b && b.scrollHeight > b.clientHeight + 1)
+      };
+    },
+    { passive: true }
+  );
+  el.addEventListener(
+    'touchmove',
+    e => {
+      if (!t0) return;
+      const y = e.touches[0].clientY - t0.y,
+        x = e.touches[0].clientX - t0.x;
+      if (!on) {
+        if (t0.can && y > 0 && y >= Math.abs(x)) {
+          if (e.cancelable) e.preventDefault();
+          if (y < 6) return;
+          on = true;
+          t0.y += 6;
+          clearTimeout(el._pt);
+          clear();
+          last = [[performance.now(), 0]];
+          card = [...document.querySelectorAll('#hm [data-lt]')].find(c => c.dataset.lt === id);
+          if (card) card.style.visibility = 'hidden';
+        } else {
+          if (Math.hypot(x, y) > 8) t0.can = false;
+          if (t0.inp && y > 24 && y > Math.abs(x)) {
+            t0.inp.blur();
+            t0.inp = null;
+          }
+          if (t0.stop && e.cancelable) e.preventDefault();
+          return;
+        }
+      }
+      if (e.cancelable) e.preventDefault();
+      dy = Math.max(0, e.touches[0].clientY - t0.y);
+      last.push([performance.now(), dy]);
+      while (last.length > 2 && last.at(-1)[0] - last[0][0] > 90) last.shift();
+      set(dy);
+    },
+    { passive: false }
+  );
+  el.addEventListener('touchend', () => end(true));
+  el.addEventListener('touchcancel', () => end(false));
 }
 // リアクションを大きく見る。自分の分はここで取り消せる（2026-12-22）
 function ltView(r, del) {
