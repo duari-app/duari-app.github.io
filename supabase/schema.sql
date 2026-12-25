@@ -276,7 +276,7 @@ create table public.daily_posts(
   constraint daily_posts_author_day_key unique (author, day)
 );
 
--- 手紙にためる「1日の断片」。時刻つきの一言と写真。1時間に1つ、1日5つ、写真は3枚まで（2026-12-25 ユーザー決定）
+-- 手紙にためる「1日の断片」。時刻つきの一言と写真。1日5つ、写真は3枚まで（2026-12-25 ユーザー決定）
 -- 21時（書いた人の国の時刻）に、その日の分が1通の手紙（daily_posts）になる。手紙になったあとも、並びと写真はここから読む
 create table public.daily_bits(
   id uuid default gen_random_uuid() primary key,
@@ -641,7 +641,7 @@ create index daily_comments_post on public.daily_comments (post_id, at);
 create index daily_comments_unpushed_idx on public.daily_comments (post_id) where (pushed = false);
 create index daily_posts_unpushed_idx on public.daily_posts (at) where (pushed = false);
 create index daily_posts_photo_idx on public.daily_posts (photo) where (photo is not null);
-create unique index daily_bits_hour on public.daily_bits (author, day, extract(hour from tm)) where (not more);
+create index daily_bits_author_idx on public.daily_bits (author, day);
 create index daily_bits_more_idx on public.daily_bits (at) where more;
 create index daily_bits_day_idx on public.daily_bits (day);
 create index daily_bits_photo_idx on public.daily_bits (photo) where (photo is not null);
@@ -1242,6 +1242,7 @@ language plpgsql security definer set search_path = public as $$
         when 'write_page' then r := to_jsonb(write_page((a->>'p_diary')::uuid, a->>'p_body', a->>'p_weather', a->>'p_topic', a->>'p_photo', a->>'p_tz', a->>'p_cc', (a->>'p_as')::uuid, coalesce((a->>'p_offset')::int, 0)));
         when 'post_today' then perform post_today(a->>'p_body', a->>'p_photo', a->>'p_tz');
         when 'put_bit' then perform put_bit(a->>'p_body', a->>'p_photo', a->>'p_tz');
+        when 'keep_bit' then perform keep_bit((a->>'p_id')::uuid, a->>'p_body', a->>'p_photo', a->>'p_tz');
         when 'add_more' then perform add_more((a->>'p_post')::uuid, a->>'p_body', a->>'p_tz');
         when 'daily_comment' then perform daily_comment((a->>'p_post')::uuid, a->>'p_body');
         when 'write_landmark_note' then perform write_landmark_note((a->>'p_id')::uuid, a->>'p_body');
@@ -1901,29 +1902,44 @@ begin
   insert into daily_posts(author, day, body, photo, is_test) values (me, d0, b, p_photo, tst);
 end $$;
 
--- 今の時刻の断片を書く。同じ1時間のうちは書き直せて、空にすると消える
-create or replace function public.put_bit(p_body text, p_photo text default NULL, p_tz text default NULL) returns void
+-- 断片を書く。p_id は画面が決める。同じ p_id なら書き直しになるので、通信が切れて送り直しても2つにならない。空にすると消える
+-- 1日5つ・合わせて200字・写真3枚まで。時刻の決まりはない（2026-12-25 ユーザー決定）
+create or replace function public.keep_bit(p_id uuid, p_body text, p_photo text default NULL, p_tz text default NULL) returns void
 language plpgsql security definer set search_path = public as $$
-declare me uuid := _me(); b text := trim(coalesce(p_body, '')); d0 date := _local_day(p_tz); t0 time := (_now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo'))::time;
+declare me uuid := _me(); b text := trim(coalesce(p_body, '')); d0 date := _local_day(p_tz);
   x daily_bits; n int; c int; ph int; j text;
 begin
   perform _need_profile();
   if not is_approved() then raise exception 'ノートに参加してから書けます'; end if;
+  if p_id is null then raise exception 'もう一度試してください'; end if;
   if p_photo is not null and p_photo not like 'daily/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
   perform pg_advisory_xact_lock(hashtext('bits' || me));
   perform _seal_due(array[me]);
   if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
-  select * into x from daily_bits where author = me and day = d0 and extract(hour from tm) = extract(hour from t0);
+  select * into x from daily_bits where id = p_id;
+  if x.id is not null and (x.author <> me or x.day <> d0 or x.more) then raise exception 'この一言は、もう書き直せません'; end if;
   if b = '' and p_photo is null then delete from daily_bits where id = x.id; return; end if;
-  select count(*), coalesce(sum(char_length(body) + 1), 0), count(photo) into n, c, ph from daily_bits where author = me and day = d0 and id is distinct from x.id;
+  select count(*), coalesce(sum(char_length(body) + 1), 0), count(photo) into n, c, ph from daily_bits where author = me and day = d0 and id <> p_id;
   if n >= 5 then raise exception '1日に書けるのは、5つまでです'; end if;
   if c + char_length(b) > 200 then raise exception '1日の手紙は、合わせて200字までです'; end if;
   if ph >= 3 and p_photo is not null then raise exception '写真は、1日3枚までです'; end if;
-  if x.id is null then insert into daily_bits(author, day, tm, body, photo, is_test) values (me, d0, t0, b, p_photo, exists(select 1 from admin_test where user_id = me));
+  if x.id is null then
+    insert into daily_bits(id, author, day, tm, body, photo, is_test)
+      values (p_id, me, d0, (_now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo'))::time, b, p_photo, exists(select 1 from admin_test where user_id = me));
   else update daily_bits set body = b, photo = p_photo where id = x.id; end if;
   -- 続けて読むと使えない言葉になるものも、ここで止める（21時に手紙にできなくならないように）
   select string_agg(body, E'\n' order by tm) into j from daily_bits where author = me and day = d0;
   if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
+end $$;
+
+-- 前の画面が開いたままの人のために残す。同じ1時間に書いた、いちばん新しい断片を書き直す
+create or replace function public.put_bit(p_body text, p_photo text default NULL, p_tz text default NULL) returns void
+language plpgsql security definer set search_path = public as $$
+declare i uuid;
+begin
+  select id into i from daily_bits where author = _me() and day = _local_day(p_tz) and not more
+    and extract(hour from tm) = extract(hour from _now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo')) order by tm desc limit 1;
+  perform keep_bit(coalesce(i, gen_random_uuid()), p_body, p_photo, p_tz);
 end $$;
 
 -- 自分の断片。p_tz を渡すと今日の分、渡さなければ全部（思い出の本）
@@ -3938,7 +3954,7 @@ grant execute on function
   public.react_page(bigint, text), public.mark_read(text[]), public.my_reads(), public.invitable_friends(uuid),
   public.invite_to_diary(uuid, uuid), public.my_diary_invites(), public.answer_diary_invite(uuid, boolean),
   public.cancel_diary_invite(uuid, uuid), public.ask_exchange(uuid), public.my_asks(), public.answer_ask(uuid, boolean, text, text),
-  public.post_today(text, text, text), public.put_bit(text, text, text), public.my_bits(text), public.drop_bit(uuid), public.letter_bits(uuid[]),
+  public.post_today(text, text, text), public.put_bit(text, text, text), public.keep_bit(uuid, text, text, text), public.my_bits(text), public.drop_bit(uuid), public.letter_bits(uuid[]),
   public.add_more(uuid, text, text), public.drop_more(uuid),
   public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
   public.last_night(text), public.my_posts(), public.daily_thread(uuid),
