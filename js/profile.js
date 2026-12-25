@@ -16,7 +16,7 @@ let memC = null;
 async function myLetters() {
   const [L, B] = await Promise.all([rpcAll('my_posts'), rpcAll('my_bits')]),
     by = {};
-  B.forEach(b => (by[b.day] = by[b.day] || []).push({ at: b.tm, t: b.body, p: b.photo }));
+  B.forEach(b => (by[b.day] = by[b.day] || []).push({ at: b.tm, t: b.body, p: b.photo, s: b.more }));
   L.forEach(x => (x.bits = by[x.day]));
   return L;
 }
