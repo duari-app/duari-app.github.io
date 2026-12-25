@@ -23,7 +23,7 @@ function rowOf(code) {
     : others.length
       ? nameOf(others[0], d)
       : d.mode === 'random'
-        ? '相手をさがしています'
+        ? '相手を探しています'
         : '相手を待っています';
   const icon = grp ? gIcon(d) : others.length ? av(others[0], d) : `<span class="av" style="--c:#c7c7cc">？</span>`;
   const due = st.k === 'mine' && turnLeft(d, l); // 番が回ってしまう最後の日だけ、残り時間を添える
@@ -39,7 +39,7 @@ function rowOf(code) {
             ? ''
             : st.mine
               ? `配達中・あと${left(l.deliverAt - Date.now())}で届きます`
-              : `届くまで あと${left(l.deliverAt - Date.now())}`,
+              : `あと${left(l.deliverAt - Date.now())}で届きます`,
           wait: d.mode === 'random' ? 'つながるのを待っています' : `合言葉 ${code}`,
           full: '書き終えました',
           closed: '終わった日記'
@@ -78,7 +78,7 @@ function drawShelf() {
   const grp = (h, list) =>
     list.length ? `<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>` : '';
   $('#list').innerHTML = !all
-    ? `<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>`
+    ? `<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから参加できます。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>`
     : (grp(
         'ふたり',
         codes.filter(c => info[c].d.mode !== 'group')
@@ -93,13 +93,13 @@ function drawShelf() {
   $('#bWait') &&
     ($('#bWait').onclick = () =>
       sheet([
-        { hint: 'まだ相手が参加していないノートです。合言葉を相手に送ると参加できます' },
+        { hint: '相手がまだ参加していないノートです。合言葉を送ると、参加してもらえます' },
         ...waitC.map(c => {
           const d = info[c].d;
           return {
             label:
               d.mode === 'random'
-                ? '知らない人：相手をさがしています'
+                ? '知らない人・相手を探しています'
                 : `${d.mode === 'group' ? 'グループ「' + gName(d) + '」' : 'ふたり'}・合言葉 ${d.code || c}`,
             go: () => (location.hash = 'd-' + c)
           };
@@ -112,7 +112,7 @@ let asksN = 0,
   frN = 0; // frN＝届いているフレンドリクエストの数（2026-12-23）
 let invs = [];
 const asksWord = () =>
-  invs.length && asksN === invs.length ? 'ノートへの招待' : invs.length ? '申しこみと招待' : '交換日記の申しこみ';
+  invs.length && asksN === invs.length ? 'ノートへの招待' : invs.length ? '申し込みと招待' : '交換日記の申し込み';
 let asksBad = false;
 async function loadAsks() {
   if (!approved || !me) return [];
@@ -135,11 +135,11 @@ async function loadAsks() {
   return a || [];
 }
 let asksN0 = 0;
-const askDecline = () => ask('<b>ことわりますか？</b>相手には伝わりません。', 'ことわる');
+const askDecline = () => ask('<b>断りますか？</b>相手には伝わりません。', '断る');
 async function openAsks() {
   view = 'asks';
   stopSubs();
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">申しこみ</span><span class="nbtn"></span></div><div id="al"><p class="empty ld">読みこんでいます…</p></div>`;
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">申し込み</span><span class="nbtn"></span></div><div id="al"><p class="empty ld">読み込んでいます…</p></div>`;
   tabs('home');
   const [a, ab] = await Promise.all([loadAsks(), rpc('ask_bios').catch(() => [])]);
   const box = $('#al');
@@ -148,18 +148,18 @@ async function openAsks() {
   (ab || []).forEach(x => {
     if (x && x.bio) bm[x.id] = x.bio;
   });
-  if (invs.length) app.querySelector('.nav .t').textContent = a.length ? '申しこみと招待' : 'ノートへの招待';
+  if (invs.length) app.querySelector('.nav .t').textContent = a.length ? '申し込みと招待' : 'ノートへの招待';
   const iv = invs.length
-    ? `${a.length ? '<div class="sec">ノートへの招待</div>' : ''}<div class="grp">${invs.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode === 'group' ? `グループ「${esc(x.gname || 'グループ')}」` : 'ふたりの交換日記'}・${esc((x.members || []).join('、'))}</span><div class="row"><button class="btn sml" data-iy="${esc(x.id)}">参加する</button><button class="btn sml sub" data-in="${esc(x.id)}">ことわる</button></div></div>`).join('')}</div>`
+    ? `${a.length ? '<div class="sec">ノートへの招待</div>' : ''}<div class="grp">${invs.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode === 'group' ? `グループ「${esc(x.gname || 'グループ')}」` : 'ふたりの交換日記'}・${esc((x.members || []).join('、'))}</span><div class="row"><button class="btn sml" data-iy="${esc(x.id)}">参加する</button><button class="btn sml sub" data-in="${esc(x.id)}">断る</button></div></div>`).join('')}</div>`
     : '';
   box.innerHTML =
     iv +
-    (a.length && invs.length ? '<div class="sec">交換日記の申しこみ</div>' : '') +
+    (a.length && invs.length ? '<div class="sec">交換日記の申し込み</div>' : '') +
     (a.length
-      ? `<div class="grp">${a.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${bm[x.id] ? `<p class="abio">${esc(bm[x.id])}</p>` : ''}${x.my_note ? `<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length >= 40 ? '…' : ''}」を読んで</span>` : ''}<div class="row"><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button><button class="btn sml sub" data-an="${esc(x.id)}">ことわる</button></div></div>`).join('')}</div>`
+      ? `<div class="grp">${a.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${bm[x.id] ? `<p class="abio">${esc(bm[x.id])}</p>` : ''}${x.my_note ? `<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length >= 40 ? '…' : ''}」を読んで</span>` : ''}<div class="row"><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button><button class="btn sml sub" data-an="${esc(x.id)}">断る</button></div></div>`).join('')}</div>`
       : invs.length || asksBad
         ? ''
-        : '<p class="empty">いまは申しこみはありません</p>') +
+        : '<p class="empty">申し込みはありません</p>') +
     (asksBad ? RETRY : '');
   box.querySelectorAll('[data-re]').forEach(b => (b.onclick = openAsks));
   box.querySelectorAll('[data-iy]').forEach(
@@ -205,10 +205,10 @@ async function openShelf() {
   view = 'shelf';
   stopSubs();
   app.innerHTML = `${topNav()}
-   <div class="hd2"><h1 class="big">ノート</h1><a class="plusb" href="#start" aria-label="ノートをつくる">${IC.add}</a></div>
-   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読みこんでいます…'}</div>` : ''}
-   ${Object.keys(info).length > 5 ? '<input type="text" class="search" id="q" placeholder="名前でさがす" aria-label="名前でさがす">' : ''}
-   <div id="list">${ready ? '<p class="empty ld">ノートを集めています…</p>' : ''}</div>`;
+   <div class="hd2"><h1 class="big">ノート</h1><a class="plusb" href="#start" aria-label="ノートを作る">${IC.add}</a></div>
+   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読み込んでいます…'}</div>` : ''}
+   ${Object.keys(info).length > 5 ? '<input type="text" class="search" id="q" placeholder="名前で探す" aria-label="名前で探す">' : ''}
+   <div id="list">${ready ? '<p class="empty ld">読み込んでいます…</p>' : ''}</div>`;
   const qi = $('#q');
   if (qi) {
     qi.value = query;
@@ -289,12 +289,12 @@ async function showNews() {
 async function openNews() {
   view = 'news';
   stopSubs();
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div><p class="empty ld">読みこんでいます…</p>`;
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div><p class="empty ld">読み込んでいます…</p>`;
   tabs('');
   await Promise.all([loadNews(), loadAsks()]);
   if (view !== 'news') return;
   const seen = newsSeen();
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div>
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div>
    ${frN ? `<div class="grp" style="margin-bottom:12px"><a class="nr go" href="#follows"><div class="nm"><div><b>フレンドリクエスト</b></div><div class="sub">${frN}件</div></div></a></div>` : ''}
    ${asksN ? `<div class="grp" style="margin-bottom:12px"><a class="nr go" href="#asks"><div class="nm"><div><b>${asksWord()}</b></div><div class="sub">${asksN}件</div></div></a></div>` : ''}
    ${news.length ? `<div class="grp">${news.map(n => `<div class="ai"><div class="h"><b>${esc(n.title)}</b>${Date.parse(n.at) > seen ? '<span class="pill open">新着</span>' : ''}</div><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><span style="white-space:pre-wrap">${esc(n.body)}</span>${isOwner ? `<div class="row"><button data-nd="${esc(n.id)}" style="color:var(--act)">消す</button></div>` : ''}</div>`).join('')}</div>` : newsBad || asksBad ? '' : '<p class="empty">まだお知らせはありません</p>'}${newsBad || asksBad ? RETRY : ''}`;
@@ -304,7 +304,7 @@ async function openNews() {
     b =>
       (b.onclick = async () => {
         if (
-          !(await ask('<b>このお知らせを消しますか？</b>全員の画面から消えて、もとにはもどせません。', '消す', {
+          !(await ask('<b>このお知らせを消しますか？</b>全員の画面から消えて、元には戻せません。', '消す', {
             red: true
           }))
         )
@@ -335,7 +335,7 @@ function openStart() {
     pair: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/></svg>',
     str: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'
   };
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf" aria-label="もどる">${IC.back}</a><span class="t">はじめる</span><span class="nbtn"></span></div>
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf" aria-label="戻る">${IC.back}</a><span class="t">はじめる</span><span class="nbtn"></span></div>
    <div class="stiles"${STRANGERS ? '' : ' hidden'}>
     <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜6人で</span></button>
     <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
@@ -358,7 +358,7 @@ function openStart() {
         }
         t.classList.add('on');
         cfg.hidden = false;
-        cfg.innerHTML = `<div class="seg" role="radiogroup" aria-label="人数">${[2, 3, 4, 5, 6].map(n => `<label><input type="radio" name="gm" value="${n}" ${n === 2 ? 'checked' : ''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">8時間後に届く</label></div><button class="btn" id="bMk">ノートをつくる</button>`;
+        cfg.innerHTML = `<div class="seg" role="radiogroup" aria-label="人数">${[2, 3, 4, 5, 6].map(n => `<label><input type="radio" name="gm" value="${n}" ${n === 2 ? 'checked' : ''}>${n}人</label>`).join('')}</div><input type="text" id="gn" maxlength="16" placeholder="グループの名前" aria-label="グループの名前" hidden><div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">8時間後に届く</label></div><button class="btn" id="bMk">ノートを作る</button>`;
         grow(cfg);
         cfg.querySelectorAll('input[name=gm]').forEach(
           r =>
@@ -425,9 +425,9 @@ function openStart() {
 function openStranger() {
   view = 'stranger';
   stopSubs();
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#start" aria-label="もどる">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
-   <div class="card"><p>日記は、8時間後に届きます。18歳から使えます。</p></div>
-   <div class="card"><h3>ひとこと紹介</h3><p>ペンネーム・国旗と時刻も、相手に見えます。</p>${bioField('bioS', bios[me] || '', false)}</div>
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#start" aria-label="戻る">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
+   <div class="card"><p>書いた日記は、8時間後に相手へ届きます。18歳から使えます。</p></div>
+   <div class="card"><h3>ひとこと紹介</h3><p>ペンネーム・国旗・時刻も、相手に見えます。</p>${bioField('bioS', bios[me] || '', false)}</div>
    <div class="warn">本名・連絡先・住所は書かないでください。</div>
    <button class="btn" id="bRand">誰かとつながる</button>`;
   tabs('shelf');
@@ -453,7 +453,7 @@ function openStranger() {
 async function openWrite() {
   view = 'write';
   stopSubs();
-  app.innerHTML = '<p class="empty ld">読みこんでいます…</p>';
+  app.innerHTML = '<p class="empty ld">読み込んでいます…</p>';
   tabs('');
   try {
     await refreshInfo();

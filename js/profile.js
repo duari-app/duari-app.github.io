@@ -34,9 +34,9 @@ async function loadMems() {
     if (memC && memC.me === me) return;
     const b = $('#mems');
     if (b && view === 'me') {
-      b.innerHTML = '<button class="tnn tnr">もう一度読みこむ</button>';
+      b.innerHTML = '<button class="tnn tnr">もう一度読み込む</button>';
       b.firstChild.onclick = () => {
-        b.innerHTML = '<p class="empty ld">読みこんでいます…</p>';
+        b.innerHTML = '<p class="empty ld">読み込んでいます…</p>';
         loadMems();
       };
     }
@@ -50,7 +50,7 @@ function drawMems(L) {
   const box = $('#mems');
   if (!box || view !== 'me') return;
   if (!L.length) {
-    box.innerHTML = '<p class="empty">デイリーレターを書くと、月ごとに1冊の日記帳になっていきます。</p>';
+    box.innerHTML = '<p class="empty">デイリーレターを書くと、月ごとに1冊の日記帳になります。</p>';
     return;
   }
   drawBooks(box, L);
@@ -91,7 +91,7 @@ function openMe() {
   view = 'me';
   stopSubs();
   const draw = () => {
-    app.innerHTML = `${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty ld">読みこんでいます…</p></div>`;
+    app.innerHTML = `${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty ld">読み込んでいます…</p></div>`;
     const fill = v => {
       const e = $('#myBio'),
         h = $('#bBioH');
@@ -150,7 +150,7 @@ async function pickAvatar() {
   if (!approved) throw '写真は、ノートに参加してから選べます';
   const f = await pickFile();
   if (!f) return null;
-  tell('写真を読みこんでいます', { wait: 1 });
+  tell('写真を読み込んでいます', { wait: 1 });
   const b = await cropPhoto(f, 720, () => $('#pick .av'));
   if (!b) return null;
   tell('写真を送っています', { wait: 1 });
@@ -181,7 +181,7 @@ async function followSheet(uid, name, extra = []) {
       if (view === 'follows') openFollows();
     };
   const off = (t, q, y) => async () => {
-    if (!(await ask(q, y, { red: true, no: 'もどる' }))) return;
+    if (!(await ask(q, y, { red: true, no: '戻る' }))) return;
     guardLite(async () => {
       await rpc('friend_remove', { p_user: uid });
       if (view === 'follows') {
@@ -192,7 +192,7 @@ async function followSheet(uid, name, extra = []) {
   };
   if (f.friend) {
     items.push({
-      label: f.restricted ? '制限をやめる' : '制限する（デイリーレターを見せない）',
+      label: f.restricted ? '制限をやめる' : '制限する（あなたの手紙を見せない）',
       go: () =>
         guardLite(async () => {
           await rpc('restrict_user', { p_user: uid, p_on: !f.restricted });
@@ -240,8 +240,8 @@ async function followSheet(uid, name, extra = []) {
 async function openFollows() {
   view = 'follows';
   stopSubs();
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#me" aria-label="もどる">${IC.back}</a><span class="t">友だち</span><span class="nbtn"></span></div>
-   <form class="uidq" id="idF">${idField('idQ', '')}<button class="btn sub" type="submit">さがす</button></form><div id="idR"></div><button class="btn" id="fInv">友だちをさそう</button><div id="fl"><p class="empty ld">読みこんでいます…</p></div>`;
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#me" aria-label="戻る">${IC.back}</a><span class="t">友だち</span><span class="nbtn"></span></div>
+   <form class="uidq" id="idF">${idField('idQ', '')}<button class="btn sub" type="submit">探す</button></form><div id="idR"></div><button class="btn" id="fInv">友だちを誘う</button><div id="fl"><p class="empty ld">読み込んでいます…</p></div>`;
   tabs('me');
   const pics = {};
   const face = x =>
@@ -307,7 +307,7 @@ async function openFollows() {
     o.querySelectorAll('[data-cx]').forEach(
       b =>
         (b.onclick = async () => {
-          if (!(await ask('<b>リクエストを取り消しますか？</b>相手には伝わりません。', '取り消す', { no: 'もどる' })))
+          if (!(await ask('<b>リクエストを取り消しますか？</b>相手には伝わりません。', '取り消す', { no: '戻る' })))
             return;
           guardLite(async () => {
             await rpc('friend_remove', { p_user: b.dataset.cx });
@@ -340,11 +340,11 @@ async function openFollows() {
         o = $('#idR');
       if (!o) return;
       if (!x) {
-        o.innerHTML = '<p class="empty">見つかりませんでした。<br>1文字でもちがうと出ません。</p>';
+        o.innerHTML = '<p class="empty">見つかりませんでした。<br>IDをもう一度確かめてください。</p>';
         return;
       }
       const fr = x.i_follow && x.follows_me;
-      o.innerHTML = `<div class="grp">${row(x, `@${esc(x.handle)}${x.is_me ? '・あなたです' : fr ? '・友だち' : x.i_follow ? '・リクエスト中' : ''}`, x.is_me || x.i_follow ? '' : x.follows_me ? okB(x) : askB(x))}</div>`;
+      o.innerHTML = `<div class="grp">${row(x, `@${esc(x.handle)}${x.is_me ? '・あなた' : fr ? '・友だち' : x.i_follow ? '・リクエスト中' : ''}`, x.is_me || x.i_follow ? '' : x.follows_me ? okB(x) : askB(x))}</div>`;
       bind(o);
       if (x.is_me) o.querySelector('.fwho').disabled = true;
     }, b);
@@ -391,13 +391,15 @@ async function openFollows() {
   ].map(v => ({ id: v, name: nameOf(v), photo: prof[v]?.photo || null }));
   const via = x =>
     x.via && x.via.length
-      ? esc(x.via.join('、')) + (x.mutual > x.via.length ? ` ほか${x.mutual - x.via.length}人` : '') + 'さんの友だち'
+      ? x.via.map(v => esc(v) + 'さん').join('、') +
+        (x.mutual > x.via.length ? `、ほか${x.mutual - x.via.length}人` : '') +
+        'の友だち'
       : '';
   box.innerHTML =
     sec(
       'フレンドリクエスト',
       L.filter(x => x.received)
-        .map(x => row(x, at(x), okB(x) + noB(x, 'no', 'ことわる')))
+        .map(x => row(x, at(x), okB(x) + noB(x, 'no', '断る')))
         .join('')
     ) +
       sec(
@@ -416,7 +418,7 @@ async function openFollows() {
         L.filter(x => x.sent)
           .map(x => row(x, at(x), noB(x, 'cx', 'リクエストを取り消す')))
           .join('')
-      ) || '<p class="empty">まだ誰もいません。友だちのIDを聞いて、上からさがしてみてください。</p>';
+      ) || '<p class="empty">まだ友だちがいません。IDを聞いて探すか、リンクを送ってください。</p>';
   // 色のついたボタンは1つだけ。リクエストが届いていれば、そちらを先に
   if (L.some(x => x.received)) $('#fInv')?.classList.add('sub');
   bind(box);
@@ -453,7 +455,7 @@ function bindInvite(b, done) {
 async function openGuest(code) {
   view = 'guest';
   stopSubs();
-  app.innerHTML = '<div class="nav"></div><p class="empty ld">読みこんでいます…</p>';
+  app.innerHTML = '<div class="nav"></div><p class="empty ld">読み込んでいます…</p>';
   tabs('');
   const next = () => {
     ls.set('after', '');
@@ -482,8 +484,8 @@ async function openGuest(code) {
   const ok = x && !x.me && !x.friend;
   app.innerHTML = `<div class="nav"></div><div class="gst">${x ? `<span class="av xl" style="--c:${COLORS[hue(code) % COLORS.length]}">${esc(ch1(x.name))}</span>` : ''}
    <h1 class="big">${!x ? 'このリンクは、もう使えません' : x.me ? 'あなたのリンクです' : x.friend ? `${esc(x.name)}さんとは、もう友だちです` : `${esc(x.name)}さんと<br>友だちになりますか？`}</h1>
-   ${ok ? '<p class="lead">おたがいの手紙が、毎晩21時に読めるようになります。</p>' : !x ? '<p class="lead">友だちに、新しいリンクをもらってください。</p>' : ''}
-   <button class="btn" id="gY">${ok ? '友だちになる' : 'つぎへ'}</button>${ok ? '<button class="linkbtn" id="gN">今はしない</button>' : ''}</div>`;
+   ${ok ? '<p class="lead">毎晩21時に、お互いの手紙を読めるようになります。</p>' : !x ? '<p class="lead">友だちに、新しいリンクをもらってください。</p>' : ''}
+   <button class="btn" id="gY">${ok ? '友だちになる' : '次へ'}</button>${ok ? '<button class="linkbtn" id="gN">あとで</button>' : ''}</div>`;
   $('#gN') && ($('#gN').onclick = next);
   $('#gY').onclick = e => {
     if (!ok) {
@@ -579,7 +581,7 @@ async function editBio(after) {
   const v0 = await getBio(me);
   let v = v0;
   const p = ask(
-    `<b>ひとこと紹介</b>友だちと、ノートの相手${STRANGERS ? '（知らない人とのノートも）' : ''}に見えます。`,
+    `<b>ひとこと紹介</b>友だちとノートの相手に見えます。${STRANGERS ? '知らない人とのノートでも見えます。' : ''}`,
     '保存する',
     {
       opts: bioField('bioE', v0),
@@ -609,7 +611,7 @@ function badId(v) {
   if (!v) return 'ユーザーIDを決めてください';
   if (/[^a-z0-9_.]/.test(v)) return 'IDに使えるのは、半角の英字・数字・_ と . です';
   if (v.length < 4 || v.length > 20) return 'IDは4〜20文字にしてください';
-  if (/^\.|\.$|\.\./.test(v)) return 'IDの . は、はじめと終わりや、2つ続けては使えません';
+  if (/^\.|\.$|\.\./.test(v)) return '「.」は、最初と最後には使えません。2つ続けても使えません';
   return '';
 }
 async function getIds(list, fresh) {
@@ -633,7 +635,7 @@ function idField(id, v) {
 }
 async function editId(after) {
   let v = '';
-  const p = ask('<b>ユーザーIDを決める</b>友だちが、このIDであなたをさがせます。', '決める', {
+  const p = ask('<b>ユーザーIDを決める</b>友だちは、このIDであなたを探せます。', '決める', {
     opts: idField('uidE', ids[me]),
     check: () => {
       v = normId($('#uidE').value);
@@ -648,7 +650,7 @@ async function editId(after) {
   if (!(await p)) return;
   guardLite(async () => {
     const r = await saveId(v);
-    hush('@' + r + ' に決めました');
+    hush('@' + r + 'に決めました');
     after && after(r);
   });
 }
@@ -663,7 +665,7 @@ async function mySheet(d) {
       html: `<div class="psh">${av(me, d, 'l')}<b>${esc(nameOf(me, d))}${admB(me)}</b><p class="${b ? '' : 'nob'}">${b ? esc(b) : 'ひとこと紹介はまだありません'}</p></div>`
     },
     {
-      label: b ? 'ひとこと紹介を書きかえる' : 'ひとこと紹介を書く',
+      label: b ? 'ひとこと紹介を書き直す' : 'ひとこと紹介を書く',
       go: () =>
         setTimeout(
           () =>
@@ -680,7 +682,7 @@ async function mySheet(d) {
 // 友だちのリクエストを受ける前の一言（2026-12-24 点検42）：IDだけで知らない人とつながり、2人のノートに招待できてしまうので
 const friendOk = name =>
   ask(
-    `<b>${esc(name || 'この人')}さんと友だちになりますか？</b>友だちになると、おたがいの手紙が読めて、ノートにも招待できるようになります。会ったことのない人なら、ことわって大丈夫です（相手には伝わりません）。知らない人とのノートは18歳からです。`,
+    `<b>${esc(name || 'この人')}さんと友だちになりますか？</b>友だちになると、お互いの手紙を読めて、ノートにも招待できます。会ったことのない人なら、断っても大丈夫です。相手には伝わりません。知らない人とのノートは、18歳から使えます。`,
     '友だちになる'
   );
 const friendApi = {
@@ -705,7 +707,7 @@ async function openPerson(uid, o = {}) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', name + 'のプロフィール');
-  el.innerHTML = `<i class="pfb"></i><div class="pfc"><div class="nav"><button class="nbtn l" id="pfX" aria-label="もどる">${IC.back}</button><span class="t"></span>${adm ? '<span class="nbtn"></span>' : `<button class="nbtn r" id="pfM" aria-label="そのほかの操作">${IC.more}</button>`}</div>
+  el.innerHTML = `<i class="pfb"></i><div class="pfc"><div class="nav"><button class="nbtn l" id="pfX" aria-label="戻る">${IC.back}</button><span class="t"></span>${adm ? '<span class="nbtn"></span>' : `<button class="nbtn r" id="pfM" aria-label="その他の操作">${IC.more}</button>`}</div>
    <div class="shero"><div class="mav">${u ? `<img src="${esc(u)}" alt="">` : `<span style="--c:${COLORS[hue(uid) % COLORS.length]}">${esc(ch1(name) || '?')}</span>`}</div>
     <b class="snm">${esc(name)}${admB(uid)}</b><span class="suid" id="pfI" hidden></span>
     ${pr.cc && pr.tz && pr.tz !== myTz ? `<small class="pft">${esc(flag(pr.cc))} ${esc(tzTime(Date.now(), pr.tz))}</small>` : ''}
@@ -849,7 +851,7 @@ async function openPerson(uid, o = {}) {
       .filter(x => x && !x.closed && (x.mode === 'pair' || x.mode === 'random') && (x.members || []).includes(uid));
     if (
       !(await ask(
-        `<b>${esc(name)}さんをブロックしますか？</b>おたがいの手紙が見えなくなります。${two.length ? 'ふたりのノートも終わります。' : ''}設定の「プライバシー」から解除できます。`,
+        `<b>${esc(name)}さんをブロックしますか？</b>お互いの手紙が見えなくなります。${two.length ? 'ふたりのノートも終わります。' : ''}解除は、設定の「プライバシー」からできます。`,
         'ブロック',
         { red: true }
       ))
@@ -903,9 +905,9 @@ async function openPerson(uid, o = {}) {
                   if (
                     f.friend &&
                     !(await ask(
-                      `<b>${esc(name)}さんと友だちをやめますか？</b>おたがいの手紙が見えなくなります。相手には伝わりません。`,
+                      `<b>${esc(name)}さんと友だちをやめますか？</b>お互いの手紙が見えなくなります。相手には伝わりません。`,
                       '友だちをやめる',
-                      { red: true, no: 'とじる' }
+                      { red: true, no: '閉じる' }
                     ))
                   )
                     return;

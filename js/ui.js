@@ -315,10 +315,10 @@ function ask(html, yes = 'はい', o = {}) {
     $('#dlgNo').onclick = () => done(false);
   });
 }
-const explain = html => ask(html, 'わかった', { single: true });
+const explain = html => ask(html, 'OK', { single: true });
 function sheet(items) {
   $('#sheetBox').innerHTML =
-    `<div class="grp">${items.map((x, i) => (x.html ? `<div class="shd">${x.html}</div>` : x.hint ? `<div class="hint">${esc(x.hint)}</div>` : `<button data-i="${i}" class="${x.red ? 'red' : ''}">${esc(x.label)}</button>`)).join('')}</div><button id="shNo">とじる</button>`;
+    `<div class="grp">${items.map((x, i) => (x.html ? `<div class="shd">${x.html}</div>` : x.hint ? `<div class="hint">${esc(x.hint)}</div>` : `<button data-i="${i}" class="${x.red ? 'red' : ''}">${esc(x.label)}</button>`)).join('')}</div><button id="shNo">閉じる</button>`;
   $('#sheet').classList.add('on');
   const close = () => $('#sheet').classList.remove('on');
   layer($('#sheet'), close, () => $('#sheet').classList.contains('on'));
@@ -546,7 +546,7 @@ const admB = id =>
     ? '<svg class="admb" viewBox="0 0 24 24" role="img" aria-label="管理人"><title>管理人</title><path d="m12 2 8.5 3.4v6.3c0 5.1-3.6 9.2-8.5 10.6-4.9-1.4-8.5-5.5-8.5-10.6V5.4z" fill="var(--wine)"/><path d="m8.2 12.2 2.6 2.6 5-5.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     : '';
 function nameOf(id, d) {
-  return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : 'だれか');
+  return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : '誰か');
 }
 // グループの名前。付けていなければ、メンバーの名前を並べる
 const gName = d =>
@@ -772,7 +772,7 @@ const tzTime = (t, tz, withDate) => {
 
 /* ---------- ボタンの仕事をする ---------- */
 function notReady() {
-  explain(failMsg ? esc(failMsg) : 'まだ準備中です。少し待ってからもう一度押してください。');
+  explain(failMsg ? esc(failMsg) : '準備中です。少し待ってから、もう一度押してください。');
 }
 // 押したボタンの仕事をする。終わるまでボタンを止め、だめなら理由を出す
 async function run(fn, btn) {
@@ -789,15 +789,15 @@ async function run(fn, btn) {
   if (btn) btn.disabled = false;
 }
 const errText = (e, other = NETERR) => (typeof e === 'string' ? e : other);
+const banMsg = () =>
+  `管理人が、このアカウントの利用を止めています（${banUntil ? dt(banUntil) + 'まで' : '期限なし'}）。今は書けません。`;
 async function guard(fn, btn) {
   if (!ready || !me) {
     notReady();
     return;
   }
   if (amBanned && !isOwner) {
-    explain(
-      `管理人によって利用が止められています（${banUntil ? dt(banUntil) + ' まで' : '期限なし'}）。いまは日記を書けません。`
-    );
+    explain(banMsg());
     return;
   }
   if (!myProf().name) {
@@ -808,9 +808,7 @@ async function guard(fn, btn) {
 }
 const stopped = () => {
   if (!amBanned || isOwner) return false;
-  explain(
-    `管理人によって利用が止められています（${banUntil ? dt(banUntil) + ' まで' : '期限なし'}）。いまは書けません。`
-  );
+  explain(banMsg());
   return true;
 };
 async function guardLite(fn, btn) {
@@ -971,8 +969,8 @@ function tzPicker() {
     `<button class="tzr${x.tz === now ? ' on' : ''}" data-tz="${esc(x.tz)}" data-cc="${esc(x.cc || '')}"><span class="fl">${esc(flag(x.cc)) || '🌐'}</span><span class="nm"><b>${esc(x.name)}</b>${x.who ? `<small>${esc(x.who)}</small>` : ''}</span><span class="tm">${esc(tzTime(Date.now(), x.tz))}<small>${esc(tzOff(x.tz))}</small></span>${x.tz === now ? '<span class="ck">✓</span>' : ''}</button>`;
   const o = document.createElement('div');
   o.id = 'tzp';
-  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="とじる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
-   <input type="search" id="tzq" placeholder="国や都市の名前でさがす" aria-label="国や都市の名前でさがす" autocomplete="off">
+  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
+   <input type="search" id="tzq" placeholder="国や都市の名前で探す" aria-label="国や都市の名前で探す" autocomplete="off">
    <div class="tzl" id="tzl"></div>`;
   const close = () => bye(o, 340);
   layer(o, close);
@@ -1000,7 +998,7 @@ function tzPicker() {
             guard(async () => {
               await rpc('set_diary_tz', { p_diary: d.id, p_tz: tz, p_cc: cc });
               close();
-              tell(`日付の基準を ${flag(cc)} ${tzName(tz)} にしました`);
+              tell(`日付の基準を${flag(cc)}${tzName(tz)}に変えました`);
               cur.reload();
             });
           })
