@@ -580,7 +580,7 @@ function showInvite() {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', '友だちを誘う');
-  el.innerHTML = `<div class="ivm"><div class="tne go" aria-hidden="true"><div class="evp"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="fi" src="img/env-flapin.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""></span></div></div><h1>最初の手紙を、<br>誰とひらく？</h1></div><button class="btn" id="ivY">友だちを誘う</button><button type="button" class="linkbtn" id="ivN">あとで</button>`;
+  el.innerHTML = `<div class="ivm"><div class="tne go" aria-hidden="true"><div class="evp"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""></span></div></div><h1>最初の手紙を、<br>誰とひらく？</h1></div><button class="btn" id="ivY">友だちを誘う</button><button type="button" class="linkbtn" id="ivN">あとで</button>`;
   document.body.appendChild(el);
   let off = false;
   const bye = () => {

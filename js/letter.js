@@ -399,7 +399,7 @@ async function openHome() {
   const sealed = x => x.opened && !x.mine && !!x.id && !ltRead(x.id);
   // まだ読んでいない手紙は、封をして送り出すときと同じ封筒で見せる（2026-12-22 ユーザー決定）。go=いま押してひらける
   const envCard = (x, go) =>
-    `<div class="tne${go ? ' go' : ''}" data-id="${esc(x.id || '')}"${go ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''} aria-label="${esc(x.name)}の手紙、${go ? '未開封。押すとひらきます' : 'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="fi" src="img/env-flapin.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""><img class="wx r" src="img/wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author, x.name, x.photo_av)}<div><b>${esc(x.name)}</b></div></div></div>`;
+    `<div class="tne${go ? ' go' : ''}" data-id="${esc(x.id || '')}"${go ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''} aria-label="${esc(x.name)}の手紙、${go ? '未開封。押すとひらきます' : 'まだひらけません'}"><div class="evp" aria-hidden="true"><img class="eb" src="img/env-back.webp" alt=""><img class="ef" src="img/env-front.webp" alt=""><img class="fs" src="img/env-flap.webp" alt=""><span class="fp"><img class="fo" src="img/env-flap.webp" alt=""><img class="wx" src="img/wax-a.webp" alt=""></span></div><div class="cap">${ltAv(x.author, x.name, x.photo_av)}<div><b>${esc(x.name)}</b></div></div></div>`;
   // ひらいた手紙と自分の手紙は、封筒から出した便せんそのもの。並び（だれ・写真・文）は、押して大きくしたときの紙と同じ（2026-12-23 見本）
   const tcard = x => {
     if (!x.mine && (!x.opened || sealed(x))) return envCard(x, x.opened);
@@ -505,24 +505,42 @@ async function openHome() {
         el._op = 1;
         ltRead(x.id, true);
         const html = tcard(x);
-        await letterOut(el, html);
-        if (!el.isConnected) return;
+        el.classList.add('op'); // ひらいている間は、一覧を描き直さない
+        const tk = /class="tk\b/.test(html);
+        el.classList.toggle('wtk', tk); // うしろの写真が出る分のすきまを、先にゆっくりあける
+        const off = RM ? null : await openLetterFx(el, html);
+        if (!el.isConnected) return off?.();
         const w = document.createElement('div');
         w.innerHTML = html;
         const n = w.firstElementChild;
         await Promise.race([
           Promise.all([...n.querySelectorAll('img')].map(i => i.decode().catch(() => {}))),
           wait(800)
-        ]); // 1px未満のずれも見えないよう、重ねてから入れかえる
-        if (el.classList.contains('op')) {
+        ]);
+        // 3Dの紙の下に本物のカードを置いてから、紙を消す。3Dが使えないときは、封筒にカードを重ねてゆっくり入れかえる
+        if (!off) {
           n.classList.add('ov');
           el.appendChild(n);
-          await n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: 'both' }).finished.catch(() => {});
+          await n
+            .animate([{ opacity: 0 }, { opacity: 1 }], { duration: RM ? 160 : 360, fill: 'both' })
+            .finished.catch(() => {});
           if (!el.isConnected) return;
           n.getAnimations().forEach(a => a.cancel());
           n.classList.remove('ov');
         }
         el.replaceWith(n);
+        phrase(n); // 行の切れ目を先に決めておく（あとから行が変わって見えないように）
+        off?.();
+        // うしろの写真は、紙の陰からすべり出す
+        if (tk && !RM)
+          n.querySelectorAll('.tk .duo').forEach((e, i) =>
+            e.animate([{ translate: '0 14px' }, { translate: '0 0' }], {
+              duration: 420,
+              delay: 60 * i,
+              fill: 'backwards',
+              easing: 'cubic-bezier(.2,.8,.3,1)'
+            })
+          );
         bind(n);
         if (!document.querySelector('.tne.op')) {
           if (late0) {
@@ -1042,6 +1060,14 @@ async function openHome() {
     unsub.push(() => removeEventListener('resize', clk.fit));
     const pk = setInterval(peek, 3e4);
     unsub.push(() => clearInterval(pk));
+    // ひらける手紙があれば、手がすいたときに3Dの封筒を用意しておく
+    const warm = setTimeout(() => {
+      if (!RM && here() && [...tn, ...ln].some(sealed)) readyOpen().catch(() => {});
+    }, 900);
+    unsub.push(() => {
+      clearTimeout(warm);
+      dropOpen();
+    });
   }
   unsub.push(
     live([['diary_members', 'user_id=eq.' + me], ['pages'], ['diaries']], async () => {
@@ -1061,91 +1087,6 @@ function ltRead(id, set) {
     markRead([id]);
   }
   return L.includes(id);
-}
-// 封をひらく動き（2026-12-22 ユーザー方針「現実に起こりうる動き・滑らかさ。急に切りかえない」）
-// 封ろうがふたに付いたまま持ち上がる→三つ折りの手紙を引き出す→手前に持ってきて広げる→広げた紙の内側が、そのまま開封済みのカード。
-// 紙の内側は本物のカード（html）を3つに切って貼ったものなので、最後に入れかえても見た目は変わらない。封筒は fx3d.js と同じ3Dを部品ごとに撮った絵
-async function letterOut(c, html) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const ev = c.querySelector('.evp'),
-    fp = c.querySelector('.fp');
-  if (!ev || !fp.animate) return;
-  const cr = c.getBoundingClientRect(),
-    er = ev.getBoundingClientRect(),
-    S = cr.width,
-    H = cr.height,
-    h = H / 3,
-    eh = er.height,
-    top = er.top - cr.top;
-  const sh = document.createElement('div');
-  sh.className = 'sheet';
-  Object.assign(sh.style, { top: -top + 'px', width: S + 'px', height: H + 'px' });
-  sh.innerHTML =
-    [1, 2, 0]
-      .map(
-        i =>
-          `<div class="pn p${i}" style="top:${i * h}px;height:${h}px"><div class="in"><div class="cv" style="top:${-i * h}px;width:${S}px;height:${H}px">${html}</div><i class="dk"></i></div>${i === 1 ? '' : '<i class="ou"></i>'}</div>`
-      )
-      .join('') + `<div class="fl">${html}</div>`;
-  sh.querySelectorAll('[data-lt]').forEach(e => {
-    e.removeAttribute('data-lt');
-    e.removeAttribute('tabindex');
-    e.removeAttribute('role');
-  });
-  await Promise.race([Promise.all([...sh.querySelectorAll('img')].map(i => i.decode().catch(() => {}))), wait(1500)]);
-  if (!c.isConnected) return;
-  c.classList.add('op');
-  ev.appendChild(sh);
-  // なめらかに動き出して、なめらかに止まる（手の動きに近い最小躍度の曲線）。動きどうしを重ねて、途中で止まらないようにする
-  const D = 2850,
-    mj = (t, a, b) => {
-      const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
-      return u * u * u * (10 - 15 * u + 6 * u * u);
-    },
-    hump = (t, a, m, b) => mj(t, a, m) * (1 - mj(t, m, b));
-  const run = (e, f) => {
-    const n = 95,
-      k = [];
-    for (let i = 0; i <= n; i++) k.push(f((D * i) / n));
-    return e.animate(k, { duration: D, fill: 'both', easing: 'linear' }).finished;
-  };
-  const flap = t => 0.04 * mj(t, 0, 260) + 0.96 * mj(t, 160, 900);
-  const y0 = top + eh * 0.53 - H / 2,
-    up = eh * 0.5 + h * 0.45 + 12,
-    down = Math.max(0, eh * 0.63 - top + 8);
-  const a0 = t => 0.94 * mj(t, 1650, 2330) + 0.06 * mj(t, 2000, D),
-    a2 = t => 0.94 * mj(t, 1850, 2520) + 0.06 * mj(t, 2150, D);
-  const q = k => sh.querySelector(k),
-    dk = a => ({ opacity: 0.5 * Math.sin(Math.PI * a) ** 0.8 * (1 - a) + 0.28 * (1 - a) });
-  await Promise.all(
-    [
-      run(fp, t => ({
-        transform: `translateY(${down * mj(t, 1150, 2050)}px) translateZ(${-5 - 8 * flap(t)}px) rotateX(${180 * flap(t)}deg)`
-      })),
-      ...['.eb', '.ef'].map((k, i) =>
-        run(ev.querySelector(k), t => ({
-          transform: `translateY(${down * mj(t, 1150, 2050)}px) translateZ(${i ? -6 : -14}px)`
-        }))
-      ),
-      run(ev.querySelector('.fs'), t => ({
-        opacity: 0.5 * (1 - mj(t, 160, 620)),
-        transform: `translateY(${2 + 14 * mj(t, 160, 620)}px) translateZ(-5.6px)`
-      })),
-      run(sh, t => {
-        const u = mj(t, 700, 1480),
-          v = mj(t, 1240, 2080);
-        return {
-          transform: `translateY(${(y0 - up * u) * (1 - v)}px) translateZ(${-11 * (1 - mj(t, 1300, 1500)) + 58 * hump(t, 1300, 1800, 2700)}px) rotateZ(${-2.4 * hump(t, 760, 1450, 2200)}deg) rotateX(${-9 * hump(t, 1250, 1750, 2500)}deg) scale(${0.9 + 0.1 * mj(t, 1300, 2200)})`
-        };
-      }),
-      run(q('.p0'), t => ({ transform: `translateZ(${1.2 * (1 - a0(t))}px) rotateX(${-180 * (1 - a0(t))}deg)` })),
-      run(q('.p2'), t => ({ transform: `translateZ(${0.6 * (1 - a2(t))}px) rotateX(${180 * (1 - a2(t))}deg)` })),
-      run(q('.fl'), t => ({ opacity: mj(t, 2520, 2800) })), // 折り目が消えて、1枚のカードになる
-      run(q('.p0 .dk'), t => dk(a0(t))),
-      run(q('.p2 .dk'), t => dk(a2(t))),
-      run(q('.p1 .dk'), t => ({ opacity: 0.3 * (1 - 0.5 * a0(t) - 0.5 * a2(t)) }))
-    ].map(p => p.catch(() => {}))
-  );
 }
 // デイリーレターをひらいた画面：リアクション（絵文字）とコメント（2026-12-20）。自撮りは2026-12-24にやめた（送るボタンだけ外し、前に送られた写真は見える）
 const ltAv = (id, name, ph, c = '') =>
