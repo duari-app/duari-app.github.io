@@ -1754,6 +1754,7 @@ function ltView(r, del) {
 }
 const CAM =
   '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>';
+const SEAL_H = 18; // この時から封ができる
 let bitKeep = null, // いま書いている一言をためる。書く画面をはなれるときに呼ぶ
   bitGo = null; // ためている途中の仕事
 document.addEventListener('visibilitychange', () => {
@@ -1794,12 +1795,20 @@ async function openToday() {
       return `${n.getMonth() + 1}月${n.getDate()}日`;
     },
     late = () => new Date().getHours() >= OPEN_H,
-    noteOf = () =>
-      late() ? '封をすると、すぐに友だちにひらきます。' : '20:00に、このまま手紙になって友だちにひらきます。',
+    // 封ができるのは18時から。それまでは「のこす」だけを出す（2026-12-25 ユーザー決定）
+    eve = () => late() || new Date().getHours() >= SEAL_H,
+    noteOf = () => {
+      if (late()) return '封をすると、すぐに友だちにひらきます。';
+      const n = 5 - bitsOf().length,
+        h = new Date().getHours() + 1;
+      if (!edit && n > 0 && h < OPEN_H) return `今日あと${n}つ。次は${h}:00から書けます。`;
+      return `${edit && n > 0 ? `今日あと${n}つ。` : ''}${OPEN_H}:00に、1通の手紙になります。`;
+    },
     hr = b => +b.at.split(':')[0];
   let dl = dlOf(),
     dk = 'tdraft-' + ymd(),
     cur = null, // いまの1時間の断片（もうためた分）
+    edit = true, // 書く行をひらいているか。のこしたあとは閉じて、「書き直す」でまたひらく
     blob = null, // とったばかりで、まだ送っていない写真
     path = null, // いまの断片の写真
     busy = null,
@@ -1807,9 +1816,11 @@ async function openToday() {
   const pick = () => {
       cur = bitsOf().find(b => hr(b) === new Date().getHours()) || null;
       path = cur?.p || null;
+      if (!cur) edit = true;
     },
     text = () => ($('#tdB') ? $('#tdB').value.trim() : cur?.t || ''),
     past = () => bitsOf().filter(b => b !== cur),
+    rows = () => (edit ? past() : bitsOf()), // 紙にのこっている行
     room = () => 200 - past().reduce((n, b) => n + [...b.t].length + 1, 0),
     put = (t, p) => say('put_bit', { p_body: t, p_photo: p, p_tz: myTz || null });
   // いまの行をためる。1時間をまたいでいたら、前の分を消して今の時刻で入れなおす
@@ -1874,11 +1885,12 @@ async function openToday() {
     if (late() && !was) wrote();
     was = late();
     // 次の1時間になったら、ためた一言は上の行になり、新しい行がひらく
-    if (cur && hr(cur) !== n.getHours() && !busy && !blob && t && document.activeElement !== t && text() === cur.t) {
-      t.value = '';
+    if (cur && hr(cur) !== n.getHours() && !busy && !blob && (!t || document.activeElement !== t) && text() === cur.t) {
+      if (t) t.value = '';
       pick();
       draw();
-    } else if (!cur && t) $('.bt.now time').textContent = hm(n);
+    } else if (eve() !== !!$('#tdS') && !busy && (!t || document.activeElement !== t)) draw();
+    else if (!cur && t) $('.bt.now time').textContent = hm(n);
     const p = $('.tdnote'),
       m = noteOf();
     if (p.dataset.t !== m) {
@@ -1894,8 +1906,9 @@ async function openToday() {
     fit = () => $('#tdCard') && fitBits($('#tdCard'), $('#tdCard .lpt').clientHeight);
   const draw = () => {
     const v = $('#tdB')?.value || ls.get(dk, '') || cur?.t || '',
-      L = past(),
-      open = L.length < 5,
+      L = rows(),
+      open = edit && L.length < 5,
+      seal = eve(),
       ph = L.filter(b => b.p),
       now = snap(),
       slot =
@@ -1908,7 +1921,7 @@ async function openToday() {
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
    <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
-   <div class="tdf"><div class="tdbs"><button class="btn" id="tdS">封をする</button></div>
+   <div class="tdf"><div class="tdbs">${late() ? '' : open ? '<button class="btn" id="tdK">のこす</button>' : cur && !edit ? '<button class="btn sub" id="tdE">書き直す</button>' : ''}${seal ? `<button class="btn${open && !late() ? ' sub' : ''}" id="tdS">封をする</button>` : ''}</div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');
     if (t) {
@@ -1930,7 +1943,11 @@ async function openToday() {
     app.querySelectorAll('.bts .bt').forEach((r, i) => {
       r.setAttribute('role', 'button');
       r.tabIndex = 0;
-      r.onclick = () => sheet([{ label: `${L[i].at}の分を消す`, red: true, go: () => drop(L[i]) }]);
+      r.onclick = () =>
+        sheet([
+          ...(L[i] === cur ? [{ label: '書き直す', go: again }] : []),
+          { label: `${L[i].at}の分を消す`, red: true, go: () => drop(L[i]) }
+        ]);
       r.onkeydown = e => {
         if (e.key === 'Enter') r.onclick();
       };
@@ -1948,10 +1965,21 @@ async function openToday() {
               const f = await shoot('environment');
               if (f) shot(await shrink(f, 640));
             });
+    if ($('#tdE')) $('#tdE').onclick = again;
+    if ($('#tdK')) $('#tdK').onclick = e => guardLite(leaveBit, e.currentTarget);
+    if (!seal) return;
     $('#tdS').onclick = e =>
       guardLite(async () => {
         today();
         if (!text() && !path && !blob && !past().length) throw 'なにか書いてから封をしましょう';
+        if (
+          !late() &&
+          !(await ask(
+            `<b>今日の手紙に封をしますか？</b>今日はもう書き足せません。友だちにひらくのは、${OPEN_H}:00です。`,
+            '封をする'
+          ))
+        )
+          return;
         await keep({ force: true });
         const L = bitsOf(),
           b = L.map(x => x.t)
@@ -2004,6 +2032,58 @@ async function openToday() {
         rollStreak();
       }, e.currentTarget);
   };
+  // 「のこす」：書いた行が紙に書きこまれて、写真がうしろにおさまる。封をする動きとは分けて、短く終える（2026-12-25 ユーザー決定）
+  const leaveBit = async () => {
+    today();
+    if (!text() && !path && !blob) throw '一言か写真を、のこしましょう';
+    $('#tdB')?.blur();
+    await keep();
+    if (view !== 'today' || !cur || late()) return;
+    edit = false;
+    draw();
+    const c = $('#tdCard'),
+      i = bitsOf().indexOf(cur),
+      r = c.querySelectorAll('.bts .bt')[i];
+    if (RM || !r) return;
+    const go = (e, k, duration, o) => e && e.animate(k, { duration, easing: EASE, fill: 'backwards', ...o }),
+      line = document.createElement('i');
+    line.className = 'btl';
+    r.append(line);
+    go(r.querySelector('p'), [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], 420, {
+      easing: 'cubic-bezier(.4,.1,.4,1)'
+    });
+    go(
+      line,
+      [
+        { transform: 'scaleX(0)', opacity: 1 },
+        { transform: 'none', opacity: 1, offset: 0.6 },
+        { transform: 'none', opacity: 0 }
+      ],
+      700
+    ).finished.then(() => line.remove());
+    go(r.querySelector('time'), [{ color: '#8e2430', transform: 'scale(1.08)' }, {}], 420, { delay: 240 });
+    go(c, [{ transform: 'none' }, { transform: 'translateY(3px)', offset: 0.35 }, { transform: 'none' }], 380, {
+      delay: cur.p ? 330 : 60
+    });
+    const f = cur.p && [...app.querySelectorAll('.tdq > .tk .duo')].pop();
+    if (f) {
+      const t = getComputedStyle(f).transform;
+      go(
+        f,
+        [
+          { transform: `translateY(-44px) rotate(6deg) ${t}` },
+          { transform: `translateY(6px) ${t}`, offset: 0.75 },
+          { transform: t }
+        ],
+        620
+      );
+    }
+  };
+  const again = () => {
+    edit = true;
+    draw();
+    $('#tdB')?.focus();
+  };
   // 写真をとった・外した：うしろの紙が、とった写真に入れかわる
   const shot = b => {
     if (view !== 'today') return;
@@ -2022,7 +2102,7 @@ async function openToday() {
     guardLite(async () => {
       await rpc('drop_bit', { p_id: b.id });
       if (b.p) dropPhoto(b.p);
-      const r = [...app.querySelectorAll('.bts .bt')][past().indexOf(b)];
+      const r = [...app.querySelectorAll('.bts .bt')][rows().indexOf(b)];
       if (r) await new Promise(k => shrinkOut(r, k));
       await loadBits();
       pick();
@@ -2030,6 +2110,7 @@ async function openToday() {
     });
   if (!go) await loadBits().catch(() => {});
   pick();
+  edit = !cur || !!ls.get(dk, '').trim(); // 書きかけがあるときは、続きから
   if (go) {
     // 便せんを押して来た：同じ紙が大きくなる動きだけにして、画面全体の動きは重ねない
     draw();
