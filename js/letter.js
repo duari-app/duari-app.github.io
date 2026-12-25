@@ -2042,65 +2042,56 @@ async function openToday() {
     late = isOpen,
     noteOf = () => {
       if (late()) return '封をすると、すぐに友だちへ届きます。';
-      const n = 5 - bitsOf().length,
-        h = new Date().getHours() + 1;
-      if (!edit && n > 0 && h < openH()) return `今日はあと${n}つ。次は${h}:00から書けます。`;
-      return `${edit && n > 0 ? `今日はあと${n}つ。` : ''}${openH()}:00に、1通の手紙になります。`;
-    },
-    hr = b => +b.at.split(':')[0];
+      const n = 5 - past().length;
+      return `${n > 0 ? `今日はあと${n}つ。` : ''}${openH()}:00に、1通の手紙になります。`;
+    };
   let dl = dlOf(),
     dk = 'tdraft-' + ymd(),
-    cur = null, // いまの1時間の断片（もうためた分）
-    edit = true, // 書く行をひらいているか。のこしたあとは閉じて、「書き直す」でまたひらく
+    id = crypto.randomUUID(), // いま書いている行の断片。「のこす」を押すと紙の行になり、次の行がひらく
     blob = null, // とったばかりで、まだ送っていない写真
-    path = null, // いまの断片の写真
+    path = null, // いまの行の写真
     busy = null,
     idle = 0;
-  const pick = () => {
-      cur = bitsOf().find(b => hr(b) === new Date().getHours()) || null;
-      path = cur?.p || null;
-      if (!cur) edit = true;
+  const cur = () => bitsOf().find(b => b.id === id), // いまの行の、もうためた分
+    past = () => bitsOf().filter(b => b.id !== id), // 紙にのこっている行
+    fresh = () => {
+      id = crypto.randomUUID();
+      blob = path = null;
     },
-    text = () => ($('#tdB') ? $('#tdB').value.trim() : cur?.t || ''),
-    past = () => bitsOf().filter(b => b !== cur),
-    rows = () => (edit ? past() : bitsOf()), // 紙にのこっている行
-    room = () => 200 - past().reduce((n, b) => n + [...b.t].length + 1, 0),
-    put = (t, p) => say('put_bit', { p_body: t, p_photo: p, p_tz: myTz || null });
-  // いまの行をためる。1時間をまたいでいたら、前の分を消して今の時刻で入れなおす
-  const save = async (t, d) => {
+    text = () => ($('#tdB') ? $('#tdB').value.trim() : ''),
+    room = i => 200 - bitsOf().reduce((n, b) => n + (b.id === i ? 0 : [...b.t].length + 1), 0), // その行に書ける字数
+    put = (i, t, p) => say('keep_bit', { p_id: i, p_body: t, p_photo: p, p_tz: myTz || null });
+  // いまの行をためる
+  const save = async (t, d, i) => {
+    if (i !== id) return; // 待っているあいだに「のこす」で次の行に移っていたら、もうためてある
     if (blob && !path) {
       const b = blob,
         u = await upload('daily/' + me, b);
       if (blob === b) path = u;
       else dropPhoto(u);
     }
-    if (cur && cur.t === t && (cur.p || null) === path) return;
-    if (!cur && !t && !path) return;
-    if (cur && hr(cur) !== new Date().getHours()) {
-      await rpc('drop_bit', { p_id: cur.id });
-      cur = null;
-    }
-    const old = cur?.p;
-    await put(t, path);
-    if (old && old !== path) dropPhoto(old);
+    const c = cur();
+    if (c ? c.t === t && (c.p || null) === path : !t && !path) return;
+    await put(i, t, path);
+    if (c?.p && c.p !== path) dropPhoto(c.p);
     if (ls.get(d, '').trim() === t) ls.set(d, '');
     blob = null;
     await loadBits();
-    pick();
   };
   // force=開封の時刻をすぎていてもためる（封をするとき）。leave=手紙の画面へもどるとき。送り終わるのを待たずに、小さい便せんにも出しておく
   const keep = async ({ force, leave } = {}) => {
     clearTimeout(idle);
     if (late() && !force) return;
     const t = text(),
-      d = dk;
+      d = dk,
+      i = id;
     if (leave && (t || path || blob)) {
       if (blob) urls.now = snap();
-      const b = { id: cur?.id, at: cur?.at || hm(new Date()), t, p: blob ? 'now' : path };
+      const b = { id, at: cur()?.at || hm(new Date()), t, p: blob ? 'now' : path };
       myBits = { d: ymd(), L: [...past(), b] };
-    } else if (leave && cur) myBits = { d: ymd(), L: past() };
+    } else if (leave && cur()) myBits = { d: ymd(), L: past() };
     while (busy) await busy.catch(() => {});
-    busy = bitGo = save(t, d);
+    busy = bitGo = save(t, d, i);
     try {
       await busy;
     } finally {
@@ -2120,7 +2111,7 @@ async function openToday() {
       ls.set(dk, '');
       dk = k;
       dl = dlOf();
-      pick();
+      fresh();
       draw();
     }
     // 開封の少し前に、書きかけもためておく。時刻になったら、手紙になっているか確かめる
@@ -2130,12 +2121,7 @@ async function openToday() {
       wrote();
     }
     was = late();
-    // 次の1時間になったら、ためた一言は上の行になり、新しい行がひらく
-    if (cur && hr(cur) !== n.getHours() && !busy && !blob && (!t || document.activeElement !== t) && text() === cur.t) {
-      if (t) t.value = '';
-      pick();
-      draw();
-    } else if (!cur && t) $('.bt.now time').textContent = hm(n);
+    if (!cur() && t) $('.bt.now time').textContent = hm(n);
     const p = $('.tdnote'),
       m = noteOf();
     if (p.dataset.t !== m) {
@@ -2146,7 +2132,7 @@ async function openToday() {
   };
   // ひらく時刻をすぎたら、できるのは封だけ。入力中でもボタンだけ入れかえる
   const onlySeal = () => {
-    app.querySelectorAll('#tdK,#tdE').forEach(e => e.remove());
+    $('#tdK')?.remove();
     $('#tdS')?.classList.remove('sub');
   };
   clearInterval(window._tdI);
@@ -2155,9 +2141,9 @@ async function openToday() {
   const snap = () => (blob ? blob.u || (blob.u = URL.createObjectURL(blob)) : path && src(path)),
     fit = () => $('#tdCard') && fitBits($('#tdCard'), $('#tdCard .lpt').clientHeight);
   const draw = () => {
-    const v = $('#tdB')?.value || ls.get(dk, '') || cur?.t || '',
-      L = rows(),
-      open = edit && L.length < 5,
+    const v = $('#tdB')?.value || ls.get(dk, '') || cur()?.t || '',
+      L = past(),
+      open = L.length < 5,
       ph = L.filter(b => b.p),
       now = snap(),
       slot =
@@ -2169,15 +2155,15 @@ async function openToday() {
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
-   <div class="tdf"><div class="tdbs">${late() ? '' : open ? '<button class="btn" id="tdK">のこす</button>' : cur && !edit ? '<button class="btn sub" id="tdE">書き直す</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
+   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
+   <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">のこす</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');
     if (t) {
       t.value = v;
       t.oninput = () => {
         const cp = [...t.value],
-          n = Math.max(0, room());
+          n = Math.max(0, room(id));
         if (cp.length > n) t.value = cp.slice(0, n).join('');
         ls.set(dk, t.value);
         fit();
@@ -2188,13 +2174,13 @@ async function openToday() {
       $('.tdf').prepend(care(t));
     }
     fit();
-    // ためた行を押すと、消せる
+    // のこした行を押すと、書き直したり消したりできる
     app.querySelectorAll('.bts .bt').forEach((r, i) => {
       r.setAttribute('role', 'button');
       r.tabIndex = 0;
       r.onclick = () =>
         sheet([
-          ...(L[i] === cur ? [{ label: '書き直す', go: again }] : []),
+          { label: '書き直す', go: () => again(L[i]) },
           { label: `${L[i].at}の分を消す`, red: true, go: () => drop(L[i]) }
         ]);
       r.onkeydown = e => {
@@ -2214,7 +2200,6 @@ async function openToday() {
               const f = await shoot('environment');
               if (f) shot(await shrink(f, 640));
             });
-    if ($('#tdE')) $('#tdE').onclick = again;
     if ($('#tdK')) $('#tdK').onclick = e => guardLite(leaveBit, e.currentTarget);
     $('#tdS').onclick = e =>
       guardLite(async () => {
@@ -2283,12 +2268,14 @@ async function openToday() {
     if (!text() && !path && !blob) throw 'ひとことか写真をのこしてください';
     $('#tdB')?.blur();
     await keep();
-    if (view !== 'today' || !cur || late()) return;
-    edit = false;
+    const b = cur();
+    if (view !== 'today' || !b || late()) return;
+    ls.set(dk, '');
+    $('#tdB').value = '';
+    fresh();
     draw();
     const c = $('#tdCard'),
-      i = bitsOf().indexOf(cur),
-      r = c.querySelectorAll('.bts .bt')[i];
+      r = c.querySelectorAll('.bts .bt')[bitsOf().indexOf(b)];
     if (RM || !r) return;
     const go = (e, k, duration, o) => e && e.animate(k, { duration, easing: EASE, fill: 'backwards', ...o }),
       line = document.createElement('i');
@@ -2308,9 +2295,9 @@ async function openToday() {
     ).finished.then(() => line.remove());
     go(r.querySelector('time'), [{ color: '#8e2430', transform: 'scale(1.08)' }, {}], 420, { delay: 240 });
     go(c, [{ transform: 'none' }, { transform: 'translateY(3px)', offset: 0.35 }, { transform: 'none' }], 380, {
-      delay: cur.p ? 330 : 60
+      delay: b.p ? 330 : 60
     });
-    const f = cur.p && [...app.querySelectorAll('.tdq > .tk .duo')].pop();
+    const f = b.p && [...app.querySelectorAll('.tdq > .tk .duo:not(#tdP)')].pop();
     if (f) {
       const t = getComputedStyle(f).transform;
       go(
@@ -2324,11 +2311,29 @@ async function openToday() {
       );
     }
   };
-  const again = () => {
-    edit = true;
-    draw();
-    $('#tdB')?.focus();
-  };
+  const again = b =>
+    guardLite(async () => {
+      let t = b.t;
+      const ok = ask(`<b>${b.at}の分を書き直す</b>`, '書き直す', {
+        opts: `<textarea id="bitE" class="ta" style="min-height:90px;background:var(--fill);border-radius:10px;padding:8px" aria-label="書き直す文">${esc(t)}</textarea>`,
+        check: () => {
+          t = $('#bitE').value.trim();
+          if (t || b.p) return true;
+          tell('何か書いてください');
+          return false;
+        }
+      });
+      const e = $('#bitE');
+      e.oninput = () => {
+        const cp = [...e.value],
+          n = room(b.id);
+        if (cp.length > n) e.value = cp.slice(0, n).join('');
+      };
+      if (!(await ok) || t === b.t) return;
+      await put(b.id, t, b.p || null);
+      await loadBits();
+      if (view === 'today') draw();
+    });
   // 写真をとった・外した：うしろの紙が、とった写真に入れかわる
   const shot = b => {
     if (view !== 'today') return;
@@ -2347,15 +2352,12 @@ async function openToday() {
     guardLite(async () => {
       await rpc('drop_bit', { p_id: b.id });
       if (b.p) dropPhoto(b.p);
-      const r = [...app.querySelectorAll('.bts .bt')][rows().indexOf(b)];
+      const r = [...app.querySelectorAll('.bts .bt')][past().indexOf(b)];
       if (r) await new Promise(k => shrinkOut(r, k));
       await loadBits();
-      pick();
       if (view === 'today') draw();
     });
   if (!go) await loadBits().catch(() => {});
-  pick();
-  edit = !cur || !!ls.get(dk, '').trim(); // 書きかけがあるときは、続きから
   if (go) {
     // 便せんを押して来た：同じ紙が大きくなる動きだけにして、画面全体の動きは重ねない
     draw();
