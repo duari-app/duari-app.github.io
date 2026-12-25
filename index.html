@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Duari：1日1ページ。相手が書くまで、次は開けない交換日記。">
+<meta name="description" content="友だちや恋人と、順番に書く交換日記アプリ。">
 <meta name="theme-color" content="#0a0909">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Duari">
@@ -12,9 +12,9 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Duari">
 <meta property="og:title" content="Duari">
-<meta property="og:description" content="書くまで、ひらかない。">
+<meta property="og:description" content="友だちや恋人と、順番に書く交換日記アプリ。">
 <meta property="og:url" content="https://app.duari.workers.dev/">
-<meta property="og:image" content="https://app.duari.workers.dev/og.png">
+<meta property="og:image" content="https://app.duari.workers.dev/og.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -22,11 +22,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
 <link rel="icon" href="mark.png">
-<link rel="stylesheet" href="css/app.css?v=1798185747">
+<link rel="stylesheet" href="css/app.css?v=1798188154">
 </head>
 <body>
 <div id="edge" aria-hidden="true"></div>
-<div id="splash" aria-hidden="true"><div class="bg"></div><div class="rg"><img src="mark.png" alt=""></div><b><i style="--i:0">D</i><i style="--i:1">u</i><i style="--i:2">a</i><i style="--i:3">r</i><i style="--i:4">i</i></b><span class="tg">書くまで、ひらかない。</span></div>
+<div id="splash" aria-hidden="true"><div class="bg"></div><div class="rg"><img src="mark.png" alt=""></div><b><i style="--i:0">D</i><i style="--i:1">u</i><i style="--i:2">a</i><i style="--i:3">r</i><i style="--i:4">i</i></b></div>
 <script>
 // 起動画面の輪：紅白の棒が巻いて、端どうしがつながり、ロゴの輪になる（2026-12-23）
 // 重い読みこみの間もなめらかに動くよう、できる端末では別の働き手（Worker）で描く。形と光はアイコンの輪と同じ数値。
@@ -137,10 +137,10 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
     const pick=q=>[...document.querySelectorAll(q)].find(x=>{const r=x.getBoundingClientRect();return r.width&&r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth});
     const im=document.querySelector('#inv,#wel')?null:pick('#gate .gm')||pick('.logo .lgm'),h1=pick('#gate h1'),tx=im&&(im.matches('.gm')?(h1&&h1.textContent==='Duari'?h1:null):im.parentNode.querySelector('.lgt'));
     const fin=()=>{html.classList.remove('spfly');el.remove();if(ctl)ctl.end()};
-    const bg=el.querySelector('.bg'),tg=el.querySelector('.tg');
+    const bg=el.querySelector('.bg');
     if(!im||!tx||calm||!el.animate){
       // 行き先のロゴがない画面：先に輪と文字を消してから、幕を上げる（文字どうしが重ならないように）
-      for(const e of [rg,word,tg]){if(e.animate)e.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease',fill:'forwards'});else e.style.opacity=0}
+      for(const e of [rg,word]){if(e.animate)e.animate([{opacity:1},{opacity:0}],{duration:260,easing:'ease',fill:'forwards'});else e.style.opacity=0}
       bg.style.transition='opacity .36s .2s ease';bg.style.opacity=0;setTimeout(fin,580);return}
     const o={duration:680,easing:'cubic-bezier(.6,0,.16,1)',fill:'forwards'};
     // c＝いまの見た目の四角、r＝行き先の四角。幅の比で縮めて、左上どうしを合わせる
@@ -148,7 +148,6 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
     const txt=e=>{const g=document.createRange();g.selectNodeContents(e);return g.getBoundingClientRect()};
     const kf=to(word,txt(word),txt(tx)),kr=to(rg,rg.getBoundingClientRect(),im.getBoundingClientRect());
     html.classList.add('spfly');if(ctl)ctl.go();
-    tg.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'});
     bg.animate([{opacity:1},{opacity:0}],{duration:340,delay:340,easing:'ease-in-out',fill:'both'});
     word.animate(kf,o);const a=rg.animate(kr,o);a.onfinish=fin;setTimeout(()=>{if(el.isConnected)fin()},1500);
   };
@@ -165,25 +164,25 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box"><div class="msg" id="dlgMsg"></div><div class="opts" id="dlgOpts"></div><p class="dlgsay" id="dlgSay" hidden></p><div class="bt"><button id="dlgNo">やめる</button><button id="dlgYes">はい</button></div></div></div>
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
-<script src="config.js?v=1798185747"></script>
+<script src="config.js?v=1798188154"></script>
 <!-- 上から順に読みこむ。中身を変えたら node tools/release.mjs で ?v= を上げる -->
-<script src="js/base.js?v=1798185747"></script>
-<script src="js/server.js?v=1798185747"></script>
-<script src="js/motion.js?v=1798185747"></script>
-<script src="js/ui.js?v=1798185747"></script>
-<script src="js/signup.js?v=1798185747"></script>
-<script src="js/photo.js?v=1798185747"></script>
-<script src="js/letterfx.js?v=1798185747"></script>
-<script src="js/letter.js?v=1798185747"></script>
-<script src="js/shelf.js?v=1798185747"></script>
-<script src="js/map.js?v=1798185747"></script>
-<script src="js/profile.js?v=1798185747"></script>
-<script src="js/settings.js?v=1798185747"></script>
-<script src="js/note.js?v=1798185747"></script>
-<script src="js/fx.js?v=1798185747"></script>
-<script src="js/admin.js?v=1798185747"></script>
-<script src="js/app.js?v=1798185747"></script>
-<script src="js/tiny.js?v=1798185747"></script>
+<script src="js/base.js?v=1798188154"></script>
+<script src="js/server.js?v=1798188154"></script>
+<script src="js/motion.js?v=1798188154"></script>
+<script src="js/ui.js?v=1798188154"></script>
+<script src="js/signup.js?v=1798188154"></script>
+<script src="js/photo.js?v=1798188154"></script>
+<script src="js/letterfx.js?v=1798188154"></script>
+<script src="js/letter.js?v=1798188154"></script>
+<script src="js/shelf.js?v=1798188154"></script>
+<script src="js/map.js?v=1798188154"></script>
+<script src="js/profile.js?v=1798188154"></script>
+<script src="js/settings.js?v=1798188154"></script>
+<script src="js/note.js?v=1798188154"></script>
+<script src="js/fx.js?v=1798188154"></script>
+<script src="js/admin.js?v=1798188154"></script>
+<script src="js/app.js?v=1798188154"></script>
+<script src="js/tiny.js?v=1798188154"></script>
 <script src="vendor/budoux.js?v=3" defer></script>
 </body>
 </html>
