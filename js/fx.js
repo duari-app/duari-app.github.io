@@ -637,8 +637,8 @@ const corsImg = src =>
     i.src = src;
     setTimeout(() => res(null), 1200);
   });
-// 画面のノートの紙を、見えているとおりに絵にする
-async function paintCard(M, card) {
+// 紙の上の写真と小さな絵（svg）を、canvas に描ける形で用意する
+async function cardPics(card) {
   const alt = new Map(),
     pics = [...card.querySelectorAll('img')];
   pics.forEach(i => (i.loading = 'eager'));
@@ -669,6 +669,11 @@ async function paintCard(M, card) {
       if (i.naturalWidth) alt.set(v, i);
     })
   );
+  return alt;
+}
+// 画面のノートの紙を、見えているとおりに絵にする
+async function paintCard(M, card) {
+  const alt = await cardPics(card);
   // 長いページは3倍だとiPhoneの絵の大きさの上限に近づくので、1200万画素までに収める
   const r = card.getBoundingClientRect(),
     S = Math.max(1, Math.min(TXS, Math.sqrt(12e6 / Math.max(1, r.width * r.height)))),
@@ -820,6 +825,238 @@ async function paintCard(M, card) {
     x.restore();
   }
   return c;
+}
+// ===== 手紙をひらく（2026-12-25）：一覧の封筒が、そのまま手元に来てひらき、もとの場所でカードになる。3Dは fx3d.js の makeOpenScene =====
+// 「開封済み」のカードを、画面に出るとおりに絵にする。html を画面の外に置いて、場所を読みとって描く
+let paperNoise = null;
+async function paintLetter(html, size) {
+  const box = document.createElement('div');
+  box.setAttribute('aria-hidden', 'true');
+  box.style.cssText = `position:fixed;left:-9999px;top:0;width:${size}px;height:${size}px;pointer-events:none`;
+  box.innerHTML = html;
+  const card = box.firstElementChild;
+  card.removeAttribute('data-lt');
+  card.removeAttribute('tabindex');
+  document.body.append(box);
+  try {
+    phrase(card);
+    const alt = await cardPics(card),
+      S = Math.min(5, Math.max(3, 1.6 * (devicePixelRatio || 1))), // 手元で大きくなる分まで細かく
+      r = card.getBoundingClientRect(),
+      c = document.createElement('canvas'),
+      x = c.getContext('2d'),
+      at = e => {
+        const q = e.getBoundingClientRect();
+        return { x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height };
+      };
+    if (!paperNoise) {
+      const u = /url\("(.+)"\)/.exec(getComputedStyle(card).backgroundImage),
+        i = new Image();
+      if (u) {
+        i.src = u[1].replace(/\\"/g, '"');
+        await i.decode().catch(() => {});
+      }
+      paperNoise = i;
+    }
+    c.width = c.height = Math.round(size * S);
+    x.scale(S, S);
+    x.beginPath();
+    x.roundRect(0, 0, size, size, parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0);
+    x.clip();
+    x.fillStyle = getComputedStyle(card).backgroundColor;
+    x.fillRect(0, 0, size, size);
+    if (paperNoise.naturalWidth)
+      for (let i = 0; i < size; i += 160) for (let j = 0; j < size; j += 160) x.drawImage(paperNoise, i, j, 160, 160);
+    // 三つ折りの折り目（css の .lpc と同じ）
+    for (const f of [size / 3, (size * 2) / 3]) {
+      const g = x.createLinearGradient(0, f - 9, 0, f),
+        l = x.createLinearGradient(0, f, 0, f + 8);
+      g.addColorStop(0, 'rgba(96,70,40,0)');
+      g.addColorStop(1, 'rgba(96,70,40,.07)');
+      l.addColorStop(0, 'rgba(255,255,255,.4)');
+      l.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g;
+      x.fillRect(0, f - 9, size, 9);
+      x.fillStyle = l;
+      x.fillRect(0, f, size, 8);
+    }
+    // 罫線
+    const lr = card.querySelector('.lpr'),
+      rw = parseFloat(getComputedStyle(lr).getPropertyValue('--rw')) || 24,
+      q0 = at(lr);
+    x.fillStyle = 'rgba(142,36,48,.22)';
+    for (let y = rw; y <= q0.h + 0.5; y += rw) x.fillRect(q0.x, q0.y + y - 1, q0.w, 1);
+    // アイコン・写真・小さな絵
+    for (const e of card.querySelectorAll('.ltca,img,svg')) {
+      const q = at(e),
+        st = getComputedStyle(e);
+      if (!q.w || st.visibility === 'hidden') continue;
+      const im = alt.get(e) || (e.tagName === 'IMG' && e.naturalWidth && imgSafe(e) ? e : null),
+        round = e.closest('.ltca') ? q.w / 2 : parseFloat(st.borderTopLeftRadius) || 0;
+      x.save();
+      x.beginPath();
+      x.roundRect(q.x, q.y, q.w, q.h, round);
+      x.clip();
+      if (e.tagName !== 'svg') {
+        x.fillStyle = e.tagName === 'IMG' && !im ? '#ddd2c0' : st.backgroundColor;
+        x.fillRect(q.x, q.y, q.w, q.h);
+      }
+      if (im) {
+        const iw = im.naturalWidth || im.width,
+          ih = im.naturalHeight || im.height,
+          k = Math.max(q.w / iw, q.h / ih);
+        x.drawImage(im, (iw - q.w / k) / 2, (ih - q.h / k) / 2, q.w / k, q.h / k, q.x, q.y, q.w, q.h);
+      }
+      x.restore();
+    }
+    // 字
+    const tw = document.createTreeWalker(card, NodeFilter.SHOW_TEXT),
+      rg = document.createRange();
+    x.textBaseline = 'alphabetic';
+    for (let n; (n = tw.nextNode());) {
+      const pe = n.parentElement,
+        st = getComputedStyle(pe);
+      if (pe.closest('svg') || st.visibility === 'hidden' || st.display === 'none' || !n.data.trim()) continue;
+      const ink = inkOf(pe),
+        bx = pe.closest('.lpt p,.lph b'), // はみ出した分は「…」になる
+        cut = bx && (bx.scrollHeight > bx.clientHeight + 2 || bx.scrollWidth > bx.clientWidth + 1),
+        lim = bx && bx.getBoundingClientRect(),
+        mk = document.createElement('i');
+      let op = 1,
+        bot = 1e9; // これより下は、はみ出して見えない
+      for (let e = pe; e !== card; e = e.parentElement) {
+        const c = getComputedStyle(e);
+        op *= +c.opacity;
+        if (c.overflowY !== 'visible') bot = Math.min(bot, e.getBoundingClientRect().bottom);
+      }
+      if (!op) continue;
+      // 字の足もとの高さ。高さ0の印を行のはじめに置いて読む。まん中にそろえる箱（flex・grid）の中では、書体の寸法から出す
+      let foot = null;
+      if (!/flex|grid/.test(st.display)) {
+        mk.style.cssText = 'display:inline-block;width:0;height:0';
+        pe.insertBefore(mk, n);
+        foot = mk.getBoundingClientRect().bottom;
+        mk.remove();
+      }
+      x.font = ink.font;
+      try {
+        x.letterSpacing = ink.ls;
+      } catch (_) {}
+      x.fillStyle = ink.color;
+      x.globalAlpha = op;
+      let i = 0,
+        top = null,
+        out = [];
+      for (const t of letterParts(n.data)) {
+        let cur = null;
+        for (const ch of t) {
+          rg.setStart(n, i);
+          rg.setEnd(n, (i += ch.length));
+          const q = rg.getClientRects()[0];
+          if (!q || !q.width) {
+            if (cur) cur.t += ch;
+            continue;
+          }
+          top ??= q.top;
+          if (foot === null) {
+            const m = x.measureText('あ');
+            foot = q.top + (q.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+          }
+          if (q.top + q.height / 2 > bot) continue;
+          if (cur && Math.abs(q.top - cur.top) < 4) {
+            cur.t += ch;
+            cur.r = Math.max(cur.r, q.right);
+          } else out.push((cur = { t: ch, l: q.left, r: q.right, top: q.top }));
+        }
+      }
+      if (cut && out.length) {
+        const w = x.measureText('…').width,
+          y = Math.max(...out.map(o => o.top));
+        while (out.length > 1 && out.at(-1).r + w > lim.right + 1) out.pop();
+        out.push({ t: '…', l: out.at(-1).r, top: y });
+      }
+      for (const o of out) if (o.t.trim()) x.fillText(o.t, o.l - r.left, foot - r.top + o.top - top);
+      x.globalAlpha = 1;
+    }
+    return c;
+  } finally {
+    box.remove();
+  }
+}
+let openScene = null;
+// 押した瞬間に引っかからないよう、ひらける手紙があるときは先に作っておく
+async function readyOpen() {
+  const w = innerWidth,
+    h = innerHeight;
+  if (openScene && !openScene.lost && openScene.w === w && openScene.h === h) return openScene;
+  const M = await loadFx3d(),
+    wax = new Image();
+  wax.src = 'img/wax-a.webp';
+  await wax.decode();
+  dropOpen();
+  return (openScene = M.makeOpenScene({ w, h, wax }));
+}
+function dropOpen() {
+  if (openScene && !openScene.busy) {
+    openScene.dispose();
+    openScene = null;
+  }
+}
+// el: 一覧の封筒（.tne）、html: ひらいたあとのカード。終わったら、3Dの紙を消す関数を返す。3Dが使えなければ null
+async function openLetterFx(el, html) {
+  let S, d;
+  const evp = el.querySelector('.evp');
+  try {
+    S = await Promise.race([
+      Promise.all([readyOpen(), paintLetter(html, el.getBoundingClientRect().width)]).then(([a, c]) => {
+        if (!a.busy) a.setPaper(c);
+        return a;
+      }),
+      wait(2500).then(() => {
+        throw 'slow';
+      })
+    ]);
+    if (!el.isConnected || S.busy) {
+      S = null;
+      return null;
+    }
+    S.busy = true;
+    d = fxLayer('<i class="dm"></i>', 'fxopen');
+    d.append(S.canvas);
+    const dm = d.firstElementChild,
+      slot = () => {
+        const q = el.getBoundingClientRect(),
+          e = evp.getBoundingClientRect();
+        return { x: q.left, y: q.top, s: q.width, ey: e.top + e.height / 2 };
+      };
+    S.stateAt(0, slot());
+    // 一覧の封筒の上に3Dの封筒を重ねて、止まっている間に入れかえる
+    await S.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, fill: 'both' }).finished.catch(() => {});
+    evp.style.visibility = 'hidden';
+    await new Promise(done => {
+      const t0 = performance.now(),
+        tick = () => {
+          const t = (performance.now() - t0) / 1000;
+          if (S.lost || !el.isConnected) return done();
+          S.slow();
+          dm.style.opacity = S.stateAt(Math.min(t, S.END), slot());
+          t < S.END ? requestAnimationFrame(tick) : done();
+        };
+      requestAnimationFrame(tick);
+    });
+  } catch (e) {
+    console.warn('open', e);
+    d?.remove();
+    if (S) S.busy = false;
+    evp.style.visibility = '';
+    return null;
+  }
+  return async () => {
+    if (el.isConnected || !S.lost)
+      await d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'both' }).finished.catch(() => {});
+    d.remove();
+    S.busy = false;
+  };
 }
 async function openNoteFx(n, from, d, covered) {
   const card = $('#vw .paper');

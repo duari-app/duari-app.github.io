@@ -53,7 +53,7 @@
 | `shelf.js`・`note.js` | ノートの一覧／ノートを読む・書く |
 | `map.js` | みんなの日記と地図 |
 | `profile.js`・`settings.js` | プロフィールと友だち／設定 |
-| `fx.js`・`fx3d.js`・`fxnote.js` | ノートを届けるときの 3D |
+| `fx.js`・`fx3d.js`・`fxnote.js` | 手紙に封をする・ひらく、ノートを届けるときの 3D |
 | `admin.js` | 管理人の画面 |
 | `app.js` | はじまり。どの画面を出すかを決める。**いちばん最後** |
 | `tiny.js` | 小さな動きの仕上げ |
