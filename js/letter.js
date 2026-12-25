@@ -29,9 +29,11 @@ async function withBits(L) {
     x.bits?.forEach((b, i) => (b.k = i));
   });
 }
-// 手紙のつづき：ひらいた自分の手紙に、その日の終わりまで何回でも書き足せる。行の s がその印。名前は付けず、時刻の色だけで見分ける（2026-12-25 ユーザー決定）
+// 手紙のつづき：ひらいた自分の手紙に、その日の終わりまで5回書き足せる（消すと、その分また書ける）。行の s がその印。名前は付けず、時刻の色だけで見分ける（2026-12-25 ユーザー決定）
+const PS_MAX = 5;
 const psN = x => (x.bits || []).filter(b => b.s).length,
-  psOpen = x => !!(x.mine && x.opened && x.bits?.[0] && 's' in x.bits[0] && x.day === ymd() && isOpen()),
+  psOpen = x =>
+    !!(x.mine && x.opened && x.bits?.[0] && 's' in x.bits[0] && x.day === ymd() && isOpen() && psN(x) < PS_MAX),
   psSeen = x => (ls.get('psSeen', {})[x.id] || 0) >= psN(x),
   psSee = x => {
     if (!psN(x)) return;
@@ -1377,7 +1379,15 @@ async function openLetter(x, onClose, card) {
         if (e.key === 'Enter') r.onclick();
       };
     });
-    if (!t) return;
+    if (!t) {
+      // 5回書いたら、書く行はなくなり、下のらんはコメントに戻る
+      pl.onclick = null;
+      if (el.classList.contains('psw')) {
+        el.classList.remove('psw');
+        if (!RM) [...f.children].filter(e => e.id !== 'psS').forEach(e => fade(e, 0, 1, { duration: 180 }));
+      }
+      return;
+    }
     let b = f.querySelector('#psS');
     if (!b) {
       b = document.createElement('button');
