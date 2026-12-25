@@ -166,6 +166,14 @@ const left = ms => {
   return h ? `${h}時間${n % 60 ? `${n % 60}分` : ''}` : `${n}分`;
 };
 const roughly = ms => (ms < 36e5 ? `${Math.ceil(ms / 6e4)}分` : `${Math.floor(ms / 36e5)}時間`);
+// 1日より先の期限は、見ている人の国の日と時刻で言う（「あと31時間」は計算がいるため。時差のある2人でも、それぞれの時刻で正しい。2026-12-25）
+const byWhen = ms => {
+  const t = new Date(Math.floor(Date.now() / 6e4) * 6e4 + ms),
+    mid = !t.getHours() && !t.getMinutes(); // 0:00は、前の日の24:00と言う
+  if (mid) t.setDate(t.getDate() - 1);
+  const n = dnum(ymd(t)) - dnum(ymd());
+  return `${['今日', '明日', 'あさって'][n] || md(t)}の${mid ? '24:00' : hm(t)}`;
+};
 // 今年でない日づけには、年を付ける
 const md = d =>
   `${d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/'}${d.getMonth() + 1}/${d.getDate()}`;
