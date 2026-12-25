@@ -710,7 +710,8 @@ async function openHome() {
     await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]);
     return L;
   };
-  const opens = async () => ((await rpc('open_letters', { p_tz: myTz || null })) || []).map(x => ({ ...x, open: true }));
+  const opens = async () =>
+    ((await rpc('open_letters', { p_tz: myTz || null })) || []).map(x => ({ ...x, open: true }));
   const ahead = async () => {
     const L = (await rpc('ahead_letters', { p_tz: myTz || null })) || [];
     await sign(L.map(x => x.photo_av));
@@ -2026,9 +2027,9 @@ async function openToday() {
     return;
   }
   loadFx3d().catch(() => {});
-  let canOpen = false; // 公開できるのは18歳から
-  rpc('my_age_ok')
-    .then(v => (canOpen = !!v))
+  let isOpenTo = false; // 設定の「手紙を読める人」が公開か
+  rpc('my_letter_to')
+    .then(v => (isOpenTo = !!v?.open))
     .catch(() => {});
   const go = paperGo;
   paperGo = null;
@@ -2219,28 +2220,14 @@ async function openToday() {
       guardLite(async () => {
         today();
         if (!text() && !path && !blob && !past().length) throw '何か書いてから封をしてください';
-        let open = false;
-        if (!late() || canOpen) {
-          const q = ask(
-            `<b>今日の手紙に封をしますか？</b>${late() ? '' : `${openH()}:00にひらくまで、書き足せません。`}`,
-            '封をする',
-            canOpen
-              ? {
-                  opts: `<div class="seg" role="radiogroup" aria-label="読める人"><label><input type="radio" name="to" value="" checked>友だち</label><label><input type="radio" name="to" value="1">公開</label></div><p class="opm" id="opM"></p>`,
-                  check: () => ((open = !!$('#dlgOpts [value="1"]').checked), true)
-                }
-              : {}
-          );
-          const say = () =>
-            ($('#opM').textContent = $('#dlgOpts [value="1"]').checked
-              ? '今日書いた人なら、知らない人も読めます。写真は友だちだけに見えます。'
-              : '友だちだけが読めます。');
-          if (canOpen) {
-            say();
-            $('#dlgOpts').onchange = say;
-          }
-          if (!(await q)) return;
-        }
+        if (
+          (!late() || isOpenTo) &&
+          !(await ask(
+            `<b>今日の手紙に封をしますか？</b>${late() ? '' : `${openH()}:00にひらくまで、書き足せません。`}${isOpenTo ? '公開なので、知らない人も読めます。' : ''}`,
+            '封をする'
+          ))
+        )
+          return;
         await keep({ force: true });
         const L = bitsOf(),
           b = L.map(x => x.t)
@@ -2248,7 +2235,7 @@ async function openToday() {
             .join('\n');
         await sure(
           'td:' + dk,
-          () => say('post_today', { p_body: '', p_photo: null, p_tz: myTz || null, p_open: open }),
+          () => say('post_today', { p_body: '', p_photo: null, p_tz: myTz || null }),
           async () => ((await rpc('tonight', { p_tz: myTz || null })) || []).some(x => x.mine)
         );
         ls.set(dk, '');
