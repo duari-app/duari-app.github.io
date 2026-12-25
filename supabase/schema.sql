@@ -1399,6 +1399,13 @@ begin
     return json_build_object('id', d.id, 'code', d.code);
   end if;
   if d.closed then raise exception 'このノートは終わっています'; end if;
+  -- ブロックした人・された人がいるノートと、自分で抜けたノートには、合言葉では入れない
+  if exists(select 1 from diary_members m join blocks b on (b.blocker = m.user_id and b.blocked = me) or (b.blocker = me and b.blocked = m.user_id) where m.diary_id = d.id) then
+    raise exception 'このノートには入れません'; end if;
+  if exists(with recursive v as (select id, prev_id, left_members from diaries where id = d.id
+      union all select x.id, x.prev_id, x.left_members from diaries x join v on x.id = v.prev_id)
+    select 1 from v, jsonb_array_elements(coalesce(v.left_members, '[]'::jsonb)) l where l->>'id' = me::text) then
+    raise exception '前に抜けたノートです。入り直すときは、メンバーに招待してもらってください'; end if;
   select count(*) into cnt from diary_members where diary_id = d.id;
   if cnt >= d.max_members then raise exception 'このノートはもう全員そろっています'; end if;
   insert into diary_members(diary_id, user_id, nick, pos)
@@ -1647,6 +1654,8 @@ begin
     delete from diaries where id = p_diary;
     return 'deleted';
   end if;
+  -- グループは、1人が全員の分を終わらせることはできない（抜けるだけ）
+  if cnt > 2 and exists(select 1 from diaries where id = p_diary and mode = 'group') then raise exception 'グループは、終わりにできません。抜けることはできます'; end if;
   update diaries set closed = true, closed_by = me, closed_by_admin = false, closed_reason = null, closed_at = now()
   where id = p_diary;
   return 'closed';
@@ -1830,6 +1839,8 @@ begin
   if exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
     update diary_invites set status = 'ok', answered_at = now() where id = i.id; return json_build_object('id', d.id, 'code', d.code); end if;
   select count(*) into cnt from diary_members where diary_id = d.id;
+  if exists(select 1 from diary_members m join blocks b on (b.blocker = m.user_id and b.blocked = me) or (b.blocker = me and b.blocked = m.user_id) where m.diary_id = d.id) then
+    raise exception 'このノートには入れません'; end if;
   if cnt >= d.max_members then update diary_invites set status = 'gone' where id = i.id; raise exception 'このノートはもう全員そろっています'; end if;
   insert into diary_members(diary_id, user_id, nick, pos) values (d.id, me, nick, (select coalesce(max(pos), -1) + 1 from diary_members where diary_id = d.id));
   insert into app_members(user_id, via) values (me, 'invite-diary:' || d.code) on conflict do nothing;
@@ -2389,6 +2400,10 @@ begin
   if o = me then raise exception '自分のリンクです'; end if;
   perform pg_advisory_xact_lock(hashtextextended(least(me, o)::text || greatest(me, o)::text, 0));
   if _is_friend(me, o) then return json_build_object('name', n); end if;
+  -- 友だちをやめた人・断られた人は、前にもらったリンクではもどれない
+  if exists(select 1 from friend_events where kind = 'ok' and ((from_user = me and to_user = o) or (from_user = o and to_user = me)))
+     or exists(select 1 from friend_declines where owner = o and target = me) then
+    raise exception 'このリンクは使えません。IDで探して、リクエストを送ってください'; end if;
   -- リンクが広まったときの歯止め
   if (select count(*) from friend_events where to_user = o and kind = 'ok' and at > now() - interval '1 day') >= 30 then
     raise exception '今日はたくさんの人が友だちになりました。また明日どうぞ'; end if;
@@ -2403,13 +2418,14 @@ end $$;
 -- 仕組み：ブロックと通報
 -- =============================================================
 
--- ブロック（このノートは終わり、二度とつながらない）
+-- ブロック（2人のノートは終わり、二度とつながらない。3人以上のノートは、ほかの人のために続く）
 create or replace function public.block_user(p_diary uuid, p_user uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
 begin
   if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
   insert into blocks(blocker, blocked) values (me, p_user) on conflict do nothing;
+  if (select count(*) from diary_members where diary_id = p_diary) > 2 then return; end if;
   update diaries set closed = true, closed_by = me, closed_reason = 'block', closed_at = now() where id = p_diary;
 end $$;
 
