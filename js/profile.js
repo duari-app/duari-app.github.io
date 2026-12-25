@@ -130,6 +130,9 @@ function openMe() {
           e.insertAdjacentHTML('afterend', `<i class="frd" role="img" aria-label="リクエスト${n}件"></i>`);
       })
       .catch(() => {});
+    rpc('my_letter_to')
+      .then(x => $('.shero .snm')?.insertAdjacentHTML('beforeend', keyB(x && !x.open)))
+      .catch(() => {});
     loadMems();
     (Object.keys(info).length ? Promise.resolve() : refreshInfo())
       .then(() => {
@@ -249,7 +252,7 @@ async function openFollows() {
       ? `<img class="av" src="${esc(src(x.photo))}" alt="">`
       : `<span class="av" style="--c:${COLORS[hue(x.id) % COLORS.length]}">${esc(ch1(x.name))}</span>`;
   const row = (x, sub, act = '') =>
-    `<div class="nr" data-row="${esc(x.id)}"><button class="fwho" data-fu="${esc(x.id)}" data-fn="${esc(x.name)}">${face(x)}<span class="nm"><b>${esc(x.name)}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</span></button>${act}</div>`;
+    `<div class="nr" data-row="${esc(x.id)}"><button class="fwho" data-fu="${esc(x.id)}" data-fn="${esc(x.name)}">${face(x)}<span class="nm"><b>${esc(x.name)}${keyB(x.shut)}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</span></button>${act}</div>`;
   const askB = (x, t = 'リクエスト') =>
     `<button class="btn sml sub" data-ask="${esc(x.id)}" aria-label="${esc(x.name)}さんにフレンドリクエストを送る">${t}</button>`;
   const okB = x => `<button class="btn sml" data-ok="${esc(x.id)}">友だちになる</button>`;
@@ -791,6 +794,15 @@ async function openPerson(uid, o = {}) {
   };
   const books = async () => {
     const b = el.querySelector('#pfL');
+    // 公開の人は、友だちでなくても手紙の本が並ぶ
+    if (!adm && f?.open && !f.friend) {
+      const L = await rpc('open_book', { p_user: uid }).catch(() => []);
+      if (el._bye) return;
+      b.innerHTML = '<div class="sec">思い出</div><div></div>';
+      drawBooks(b.lastElementChild, L || []);
+      arrive(b.children);
+      return;
+    }
     if (adm || !f || !f.friend) {
       b.innerHTML = '';
       return;
@@ -837,6 +849,11 @@ async function openPerson(uid, o = {}) {
       p.hidden = false;
       phrase(p);
       arrive([p]);
+    }
+    const n = el.querySelector('.snm');
+    if (f?.shut && !n.querySelector('.keyb')) {
+      n.insertAdjacentHTML('beforeend', keyB(true));
+      arrive([n.lastElementChild]);
     }
     act();
     await books();

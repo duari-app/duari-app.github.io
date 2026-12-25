@@ -184,17 +184,17 @@ async function openSetPrivacy() {
   app.innerHTML = `${sNav('プライバシー', '#settings')}<div id="pv"><p class="empty ld">読み込んでいます…</p></div>`;
   tabs('me');
   let L = null,
-    to = null; // 手紙を読める人。can は公開を選べるか（18歳から）
+    to = null; // アカウントが公開か。can は公開を選べるか（18歳から）
   try {
     [L, to] = await Promise.all([rpc('my_privacy'), rpc('my_letter_to').catch(() => null)]);
     L = L || [];
   } catch (e) {}
   const opt = (v, n) =>
-    `<button class="srw" role="radio" aria-checked="${to.open === v}" data-to="${v ? 1 : ''}"><b>${n}</b>${SI('<path d="m5 12.500 4.500 4.500L19 7.500"/>', 22)}</button>`;
+    `<button class="srw" role="radio" aria-checked="${to.open === v}" data-to="${v ? 1 : ''}"><b>${n}${keyB(!v)}</b>${SI('<path d="m5 12.500 4.500 4.500L19 7.500"/>', 22)}</button>`;
   const toNote = () =>
     to.open
-      ? 'その日に手紙を書いた人なら、知らない人も読めます。写真は友だちだけに見えます。'
-      : '友だちだけが読めます。';
+      ? '誰でもプロフィールを見られます。手紙は、その日に書いた人なら誰でも読めます。'
+      : 'プロフィールと手紙は、友だちだけが見られます。';
   const draw = () => {
     const o = $('#pv');
     if (!o || view !== 'set-privacy') return;
@@ -209,7 +209,7 @@ async function openSetPrivacy() {
     };
     o.innerHTML =
       (to?.can
-        ? `<div class="sec">手紙を読める人</div><div class="grp pvo" role="radiogroup" aria-label="手紙を読める人">${opt(false, '友だち')}${opt(true, '公開')}</div><p class="snote" id="pvN">${toNote()}</p>`
+        ? `<div class="sec">アカウント</div><div class="grp pvo" role="radiogroup" aria-label="アカウント">${opt(false, '非公開')}${opt(true, '公開')}</div><p class="snote" id="pvN">${toNote()}</p>`
         : '') +
       sec('手紙を見せない人', 'restrict', '制限をやめる', 'いません') +
       sec('ブロックした人', 'block', '解除する', 'いません') +
@@ -222,7 +222,7 @@ async function openSetPrivacy() {
           if (
             v &&
             !(await ask(
-              '<b>手紙を公開にしますか？</b>次に書く手紙から、知らない人も読めるようになります。',
+              '<b>アカウントを公開にしますか？</b>プロフィールと、次に書く手紙から、知らない人も見られるようになります。',
               '公開にする'
             ))
           )
