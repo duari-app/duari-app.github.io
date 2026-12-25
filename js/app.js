@@ -381,7 +381,7 @@ if (location.hash === '#storydone') {
         const o = document.createElement('div');
         o.id = 'maint';
         o.innerHTML =
-          '<b>つながりませんでした</b><button class="btn" style="width:auto;padding:0 24px;margin-top:8px">もう一度読みこむ</button>';
+          '<b>つながりませんでした</b><button class="btn" style="width:auto;padding:0 24px;margin-top:8px">もう一度読み込む</button>';
         document.body.append(o);
         const go = () => {
           removeEventListener('online', go);
@@ -417,7 +417,7 @@ if (location.hash === '#storydone') {
       if (v && v.on) {
         document.body.insertAdjacentHTML(
           'beforeend',
-          `<div id="maint"><b>ただいまメンテナンス中です</b><p>${esc(v.msg || 'しばらくしてからひらいてください。')}</p></div>`
+          `<div id="maint"><b>ただいまメンテナンス中です</b><p>${esc(v.msg || 'しばらくしてから、もう一度ひらいてください。')}</p></div>`
         );
       }
     } catch (e) {}
@@ -458,7 +458,7 @@ if (location.hash === '#storydone') {
                     invite: 'ノートへの招待',
                     info: 'ノートのお知らせ',
                     warn: '管理人からの注意',
-                    result: 'お知らせへの対応',
+                    result: '通報への対応',
                     ban: '利用の停止',
                     unban: '利用の再開'
                   }[x.kind] || '管理人から'
