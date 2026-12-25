@@ -38,6 +38,7 @@ const jd = s => {
   return `${m}月${d}日（${WD[new Date(y, m - 1, d).getDay()]}）`;
 };
 const LIMIT = 400;
+let OPEN_H = 20; // 手紙がひらく時刻。ストアの審査のアカウントだけ、待たずに読める（0時）
 let TEST = false,
   TOFF = 0,
   banned = new Set(),
