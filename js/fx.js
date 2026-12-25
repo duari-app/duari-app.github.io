@@ -425,7 +425,14 @@ async function noteFx3d(M, card, o) {
     H = innerHeight,
     r = card.getBoundingClientRect(),
     d = o.d;
-  await wait(220); // 使わない天気が紙から消えるのを待つ
+  const cover = card.closest('.nb');
+  // はさんだ写真を先に中へしまい、使わない天気が紙から消えるのも待つ
+  cover.querySelector('.tk')?.animate([{ transform: 'none' }, { transform: 'translateY(64px)' }], {
+    duration: 220,
+    easing: 'ease-in',
+    fill: 'forwards'
+  });
+  await wait(230);
   const right = await paintCard(M, card);
   // 左のページ：前に書いた人の日記（読めるものだけ）。画面の外に同じ紙を作って写す
   const op = ls.get('opened-' + (cur && cur.code), {});
@@ -466,7 +473,6 @@ async function noteFx3d(M, card, o) {
   await Promise.race([S.ready, wait(500)]);
   S.stateAt(0);
   card.style.visibility = 'hidden';
-  const cover = card.closest('.nb');
   cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }); // 画面の革の背は、3Dの左のページがひらくのに合わせて消える
   f.classList.add('on');
   const rad = parseFloat(getComputedStyle(card).borderTopRightRadius) || 0;
@@ -521,6 +527,7 @@ async function noteFx3d(M, card, o) {
   if (o.under) await Promise.all([wait(850), Promise.race([o.under(), wait(4000)])]);
   else await wait(850);
   f.classList.add('out');
+  tuck($('.nb'), null, 260);
   await wait(380);
   S.dispose();
   f.remove();
@@ -631,9 +638,9 @@ async function paintCard(M, card, gut = true) {
     }
     x.restore();
   });
-  card.querySelectorAll('.duo,.duo img,.pn,.av,.rxi,.rxi img,.rxa,svg').forEach(e => {
-    let q = at(e);
-    const st = getComputedStyle(e),
+  card.querySelectorAll('.pn,.av,.rxi,.rxi img,.rxa,svg').forEach(e => {
+    const q = at(e),
+      st = getComputedStyle(e),
       o = alpha(e);
     if (!q.w || !o || st.visibility === 'hidden') return;
     const rad = Math.min(
@@ -642,22 +649,6 @@ async function paintCard(M, card, gut = true) {
     );
     x.save();
     x.globalAlpha = o;
-    // 貼った写真は、画面と同じ傾きと影で描く
-    const d = e.closest('.duo');
-    if (d) {
-      const m = new DOMMatrix(getComputedStyle(d).transform);
-      x.translate(q.x + q.w / 2, q.y + q.h / 2);
-      x.rotate(Math.atan2(m.b, m.a));
-      q = { x: -e.offsetWidth / 2, y: -e.offsetHeight / 2, w: e.offsetWidth, h: e.offsetHeight };
-      if (d === e) {
-        x.shadowColor = 'rgba(42,28,22,.4)';
-        x.shadowBlur = 12 * S;
-        x.shadowOffsetY = 5 * S;
-        x.fillStyle = st.backgroundColor;
-        x.fillRect(q.x + 2, q.y + 2, q.w - 4, q.h - 4);
-        x.shadowColor = 'transparent';
-      }
-    }
     x.beginPath();
     x.roundRect(q.x, q.y, q.w, q.h, rad);
     x.clip();
@@ -796,7 +787,8 @@ async function openNoteFx(n, from, d, covered) {
     f.remove();
     return;
   }
-  const cover = card.closest('.nb');
+  const cover = card.closest('.nb'),
+    tk = cover && cover.querySelector('.tk'); // はさんだ写真は、ノートが置かれてから出てくる
   f.style.background = 'radial-gradient(120% 70% at 50% 40%,#34261e,#0a0909 62%)';
   S.canvas.style.opacity = '0';
   fade(f, 0, 1, { duration: 320 })
@@ -804,6 +796,7 @@ async function openNoteFx(n, from, d, covered) {
     .then(() => {
       card.style.visibility = 'hidden';
       if (cover) cover.style.opacity = '0';
+      if (tk) tk.style.visibility = 'hidden';
       covered && covered();
     });
   S.stateAt(S.END);
@@ -857,6 +850,8 @@ async function openNoteFx(n, from, d, covered) {
   });
   card.style.visibility = '';
   if (cover) cover.style.opacity = '';
+  if (tk) tk.style.visibility = '';
+  tuck(cover, null, 120);
   f.style.transition = 'opacity .35s';
   f.style.opacity = '0';
   await wait(360);

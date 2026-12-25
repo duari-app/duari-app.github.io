@@ -272,6 +272,26 @@ const mdw = s => {
   return `${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
 };
 const nameTag = (id, d) => `<span class="pn">${av(id, d)}<b>${esc(nameOf(id, d))}</b>${admB(id)}</span>`;
+// 写真は、ページのうしろにはさむ。上のはしがノートからのぞき、押すと引き出されて大きくなる（2026-12-25 ユーザー決定「はさむ」）
+const tucked = L =>
+  `<div class="tk${L.length > 2 ? ' tk3' : ''}" style="--n:${L.length}">${L.map((h, i) => h.replace('class="duo"', `class="duo" style="--i:${L.length - 1 - i}"`)).join('')}</div>`;
+// 前の写真（old）をノートの中にしまい、今の写真を下から出す
+function tuck(nb, old, delay = 0) {
+  if (RM || !nb) return;
+  const t = nb.querySelector('.tk'),
+    down = { transform: 'translateY(64px)' },
+    up = { transform: 'none' },
+    had = old && old.childElementCount;
+  if (had) {
+    const c = old.cloneNode(true),
+      rm = () => c.remove();
+    c.className += ' go';
+    nb.append(c);
+    c.animate([up, down], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(rm, rm);
+  }
+  if (t && t.childElementCount)
+    t.animate([down, up], { duration: 380, delay: delay + (had ? 200 : 0), easing: EASE, fill: 'backwards' });
+}
 function entryHtml(p, d) {
   const mine = p.author === me,
     hid = p.hidden && !cur.admin,
@@ -289,7 +309,6 @@ function entryHtml(p, d) {
    <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
    ${hid ? '<div class="ptx sys">この日記は管理人によって非表示になりました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
    ${note ? `<p class="pnote">${note}</p>` : ''}
-   ${p.photo && !hid ? duo(p.photo, src, !mine) : ''}
    ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}</div>`;
 }
 // 字の大きさ：短い文ほど大きく。[文字の大きさ, 行の高さ, 太さ]
@@ -337,16 +356,13 @@ function fitPaper(pp, H) {
   pp.classList.toggle('two', m === 2);
   pp.classList.toggle('many', m > 2);
   L.forEach(x => {
-    const down = (m > 2 ? 3 : m > 1 ? 2 : 0) + (x.parentElement.querySelector('.duo') ? 1 : 0);
+    const down = m > 2 ? 3 : m > 1 ? 2 : 0;
     setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth, down));
   });
   const last = TXT.length - 1,
     lh = TXT[last][1],
     over = () => pp.offsetHeight - H > 1,
     rows = x => Math.round(x.offsetHeight / lh);
-  // あふれるときは、字より先に写真を小さくする
-  pp.classList.remove('sm');
-  pp.classList.toggle('sm', over());
   while (over()) {
     const x = L.filter(e => e._k < last).sort((a, b) => a._k - b._k || b.offsetHeight - a.offsetHeight)[0];
     if (!x) break;
@@ -376,7 +392,6 @@ function openFull(e, d) {
     bye(o, 340);
     cur.reload();
   });
-  o.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
   o.querySelectorAll('.ph[data-pu]').forEach(
     x =>
       (x.onclick = ev => {
@@ -408,7 +423,8 @@ function turnPage(n, drag) {
     return c;
   };
   const old = copy(vw, r.height),
-    was = [...app.childNodes];
+    was = [...app.childNodes],
+    tk = $('.nb > .tk');
   cur.pi = n;
   drawDiary();
   phrase(app);
@@ -479,6 +495,7 @@ function turnPage(n, drag) {
       if (app.firstChild === was[0]) app.replaceChildren(...next);
       else drawDiary();
     }
+    tuck($('.nb'), tk, drag ? 0 : 160);
     if (await run(1, ms, ease)) L.remove();
   };
   set(0);
@@ -757,7 +774,7 @@ function drawDiary() {
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
      page
-       ? `<div class="nb"><div id="vw">${page}</div></div>
+       ? `<div class="nb">${tucked(cs.es.filter(e => e.photo && !unread(e) && (!e.hidden || cur.admin)).map(e => duo(e.photo, src, e.author !== me)))}<div id="vw">${page}</div></div>
     <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>${dock ? `<div class="dock">${dock}</div>` : ''}`
        : `${st.k === 'wait' && d.mode !== 'random' ? '' : '<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock ? `<div class="dock">${dock}</div>` : ''}`
    }
@@ -836,7 +853,7 @@ function drawDiary() {
       else if (a === 'next') guard(nextVolume, e.currentTarget);
     });
   bindRx(app, () => cur.reload());
-  app.querySelectorAll('#vw .duo').forEach(f => (f.onclick = () => viewPhoto(f)));
+  app.querySelectorAll('.tk .duo').forEach(f => (f.onclick = () => viewPhoto(f)));
   app.querySelectorAll('#vw .ph[data-pu],.nav .t[data-pu]').forEach(
     x =>
       (x.onclick = e => {
@@ -1062,9 +1079,9 @@ function drawWriting() {
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
-   <div class="nb"><div class="page paper wpaper"><div class="ent me">
+   <div class="nb"><div class="tk"></div><div class="page paper wpaper"><div class="ent me">
     <div class="ph">${nameTag(me, d)}<span class="pt"><span class="pd">${mdw(bymd(d))}</span> <span id="cnt"></span></span></div>
-    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea><div id="phx"></div>
+    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
     <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
       .map(
         ([k, v]) =>
@@ -1075,30 +1092,34 @@ function drawWriting() {
   const ta = $('#ta');
   ta.value = ls.get(key, '');
   cur.ph = cur.ph && cur.ph.code === code ? cur.ph : { code, back: null };
-  // 写真のボタンは紙の外に置く（紙の上は字と写真だけ）。つけた写真だけ紙の上に見せる
-  let noPh = false;
+  // 写真のボタンは紙の外に置く（紙の上は字と写真だけ）。つけた写真だけ紙のうしろにはさむ
+  let noPh = false,
+    first = true;
   // 書いている字も、届いたときと同じ大きさにする
   const fitTa = () => {
     // 入力らんは iPhone で左右に3pxずつ勝手な余白がつくので、そのぶん狭く見る
-    let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, $('#phx img') ? 1 : 0, true);
+    let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, 0, true);
     if (!ta.value) k = Math.max(k, 4);
     setText(ta, k, wide);
     while (k < TXT.length - 1 && ta.scrollHeight > ta.clientHeight + 2) setText(ta, ++k);
   };
   const drawPh = () => {
-    const x = $('#phx'),
+    const x = $('.nb > .tk'),
       y = $('#phb');
     if (!x || !y) return;
-    const ph = cur.ph;
+    const ph = cur.ph,
+      old = x.cloneNode(true);
     if (d.mode === 'random' || noPh) {
       cur.ph.back = null;
       x.innerHTML = '';
-      fitTa();
+      if (!first) tuck(x.parentElement, old);
       y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真はつけられません。</p>`;
       return;
     }
     x.innerHTML = ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '';
-    fitTa();
+    x.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
+    if (!first) tuck(x.parentElement, old);
+    first = false;
     y.innerHTML = ph.back
       ? '<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>'
       : `<button type="button" class="btn sub" id="ph1">${IC.cam}写真をつける</button>`;

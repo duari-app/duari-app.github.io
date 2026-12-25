@@ -4580,6 +4580,10 @@ html.spfly #gate h1 {
     url(../img/leather.webp) 0 0/220px;
   box-shadow: 0 22px 40px #000;
 }
+/* ノートの上に、はさんだ写真がのぞく場所をいつも空けておく（写真のある日とない日で、ノートの場所を変えない） */
+main > .nav:has(+ .nb) {
+  margin-bottom: 44px;
+}
 .nb > * {
   flex: 1;
   min-width: 0;
@@ -4588,7 +4592,8 @@ html.spfly #gate h1 {
   box-shadow:
     1px 1px 0 #cbbda6,
     2.5px 2.5px 0 #f1e8d8,
-    3.5px 3.5px 0 #a99b84;
+    3.5px 3.5px 0 #a99b84,
+    0 -3px 9px #0009;
 }
 /* ノートの影を、下のボタンや点にかけない */
 .nb ~ * {
@@ -4778,40 +4783,45 @@ html.spfly #gate h1 {
   overflow: hidden;
   cursor: pointer;
 }
-/* 写真は、文のあとに小さく貼る。日記の主役は文（2026-12-25 ユーザー「写真をでっかく置くと日記じゃなくなるかも」）。押すと大きく見られる */
-.paper .duo {
+/* 写真は、ページのうしろにはさむ。紙の上は文だけにして、写真は上のはしだけのぞかせる（2026-12-25 ユーザー「写真をでっかく置くと日記じゃなくなるかも」→「はさむ」に決定） */
+.nb > .tk {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 0;
   flex: none;
-  align-self: flex-end;
-  width: var(--dw, 156px);
-  margin: 14px 2px 6px;
+  border-radius: 0;
+  box-shadow: none;
+  will-change: transform;
+}
+.tk .duo {
+  --w: 124px;
+  position: absolute;
+  top: -42px;
+  right: calc(30px + 140px * var(--i, 0));
+  width: var(--w);
+  margin: 0;
   border-radius: 3px;
   background: #ddd2c0;
   overflow: visible;
-  transform: rotate(2.2deg);
-  box-shadow:
-    0 1px 1px #2a1c1640,
-    0 6px 14px -3px #2a1c1666;
+  transform: rotate(3deg);
+  box-shadow: 0 0 0 0.5px #0006;
 }
-.paper .duo .bk {
+.tk .duo:nth-child(even) {
+  transform: rotate(-2.5deg);
+}
+/* 3枚からは、小さくして少しずつ重ねる */
+.tk3 .duo {
+  --w: 88px;
+  right: calc(24px + 208px / (var(--n) - 1) * var(--i, 0));
+}
+.tk .duo .bk {
   border-radius: 3px;
 }
-/* 写真を手に取っているあいだは、紙の上に影を残さない */
-.paper .duo:has(.bk[style*='hidden']) {
+/* 写真を手に取っているあいだは、はさんだ跡を残さない */
+.tk .duo:has(.bk[style*='hidden']) {
   background: none;
   box-shadow: none;
-}
-.paper.sm,
-.wpaper {
-  --dw: 114px;
-}
-/* 写真の左に、リアクションと天気を並べる */
-.paper .ent:has(.duo) .rx,
-.wpaper .ent:has(.duo) .wx {
-  position: absolute;
-  left: 22px;
-  bottom: 14px;
-  max-width: calc(100% - var(--dw, 156px) - 52px);
-  margin: 0;
 }
 .paper .rx {
   margin: 12px 0 0;
@@ -4831,20 +4841,8 @@ html.spfly #gate h1 {
 .paper.two .ph {
   margin-bottom: 8px;
 }
-.paper.two {
-  --dw: 96px;
-}
-.paper.two .duo {
-  margin: 8px 2px 4px;
-}
 .paper.many .ent {
   padding: 10px 16px 8px 20px;
-}
-.paper.many {
-  --dw: 54px;
-}
-.paper.many .duo {
-  margin: 4px 2px 2px;
 }
 .paper.many .ph {
   height: 28px;
@@ -4891,9 +4889,6 @@ html.spfly #gate h1 {
   min-height: 0;
   flex: 1 1 0;
 }
-.wpaper #phx {
-  display: contents;
-}
 .wpaper .ta,
 .wpaper .ta:focus {
   flex: 1 1 0;
@@ -4917,13 +4912,6 @@ html.spfly #gate h1 {
   display: flex;
   gap: 2px;
   margin: 8px 0 0 -8px;
-}
-.wpaper .ent:has(.duo) .wx {
-  left: 14px;
-  gap: 0;
-}
-.wpaper .ent:has(.duo) .wx button {
-  width: 36px;
 }
 .wpaper .wx button {
   width: 40px;
