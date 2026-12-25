@@ -272,27 +272,41 @@ const mdw = s => {
   return `${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
 };
 const nameTag = (id, d) => `<span class="pn">${av(id, d)}<b>${esc(nameOf(id, d))}</b>${admB(id)}</span>`;
-// 写真は、ページのうしろにはさむ。上のはしがノートからのぞき、押すと引き出されて大きくなる（2026-12-25 ユーザー決定「はさむ」）
+// 写真は、ページのうしろにはさむ。上のはしがのぞき、押すと引き出されて大きくなる（2026-12-25 ユーザー決定「はさむ」）
 const tucked = L =>
   `<div class="tk${L.length > 2 ? ' tk3' : ''}" style="--n:${L.length}">${L.map((h, i) => h.replace('class="duo"', `class="duo" style="--i:${L.length - 1 - i}"`)).join('')}</div>`;
-// 前の写真（old）をノートの中にしまい、今の写真を下から出す
-function tuck(nb, old, delay = 0) {
+// 紙のうしろからのぞく、大きな日付。手紙の画面の「開封まで」と同じ太い数字（2026-12-25 ユーザー決定「大きな日付だけ」）
+const bigDay = s => {
+  const [y, m, d] = s.split('-').map(Number);
+  return `<div class="dn" data-d="${s}">${d}<small>${m}月<i>${WD[new Date(y, m - 1, d).getDay()]}曜日</i></small></div>`;
+};
+// 紙のうしろの物（日付・写真）の入れかえ：前の物（was）を紙のうしろに沈め、今の物（now）を下から出す
+function slip(nb, was, now, delay = 0) {
   if (RM || !nb) return;
-  const t = nb.querySelector('.tk'),
-    down = { transform: 'translateY(64px)' },
+  const down = { transform: 'translateY(92px)' },
     up = { transform: 'none' },
-    had = old && old.childElementCount;
+    had = was && was.childNodes.length;
   if (had) {
-    const c = old.cloneNode(true),
+    const c = was.cloneNode(true),
       rm = () => c.remove();
-    c.className += ' go';
+    c.classList.add('go');
     nb.append(c);
     c.animate([up, down], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(rm, rm);
   }
-  if (t && t.childElementCount)
-    t.animate([down, up], { duration: 380, delay: delay + (had ? 200 : 0), easing: EASE, fill: 'backwards' });
+  if (now && now.childNodes.length)
+    now.animate([down, up], { duration: 380, delay: delay + (had ? 200 : 0), easing: EASE, fill: 'backwards' });
 }
-function entryHtml(p, d) {
+// ページが変わったとき。old＝前の .nb。同じ日なら、日付は動かさない
+function tuck(nb, old, delay = 0) {
+  if (!nb) return;
+  const of = (e, c) => e && e.querySelector(`:scope > ${c}:not(.go)`),
+    a = of(old, '.dn'),
+    b = of(nb, '.dn');
+  slip(nb, of(old, '.tk'), of(nb, '.tk'), delay);
+  if (!a || !b || a.dataset.d !== b.dataset.d) slip(nb, a, b, delay);
+}
+// day＝紙のうしろに大きく出ている日。その日に書いた日記は、時刻だけにする
+function entryHtml(p, d, day) {
   const mine = p.author === me,
     hid = p.hidden && !cur.admin,
     note = p.hidden && cur.admin ? '非表示中・管理人にだけ見えています' : p.ai ? 'AIと書いた日記' : '';
@@ -303,7 +317,7 @@ function entryHtml(p, d) {
       ad = p.tz ? ymdIn(p.tz, p.at) : bd;
     // 書いた人の国の日付が違うときだけ、旗をつけて添える
     const lo = ad !== bd ? `<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5, 7)}/${+ad.slice(8, 10)}</span>` : '';
-    when = `${lo}<span class="pt">${mdw(bd)} ${esc(tzTime(p.at, bt))}</span>`;
+    when = `${lo}<span class="pt">${bd === day ? '' : mdw(bd) + ' '}${esc(tzTime(p.at, bt))}</span>`;
   }
   return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
    <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
@@ -424,7 +438,7 @@ function turnPage(n, drag) {
   };
   const old = copy(vw, r.height),
     was = [...app.childNodes],
-    tk = $('.nb > .tk');
+    nb = vw.parentElement;
   cur.pi = n;
   drawDiary();
   phrase(app);
@@ -495,7 +509,7 @@ function turnPage(n, drag) {
       if (app.firstChild === was[0]) app.replaceChildren(...next);
       else drawDiary();
     }
-    tuck($('.nb'), tk, drag ? 0 : 160);
+    tuck($('.nb'), nb, drag ? 0 : 160);
     if (await run(1, ms, ease)) L.remove();
   };
   set(0);
@@ -745,13 +759,10 @@ function drawDiary() {
     return `<i class="${whoW.size >= Math.min(P, (d.members || []).length) ? 'me' : ''}${sh.es.some(unread) ? ' new' : ''}${si === pi ? ' on' : ''}" data-go="${si}"></i>`;
   }).join('');
 
-  // だれも書かなかった日は、日付だけの白い紙
-  const blank =
-    cs && !cs.es.length
-      ? `<div class="ent"><div class="ph"><span class="pt">${mdw(dateOfDay(cs.g))}</span></div></div>`
-      : '';
+  // だれも書かなかった日は、白い紙
+  const blank = cs && !cs.es.length ? '<div class="ent"></div>' : '';
   const page = cs
-    ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d))).join('')}</article>`
+    ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))} さんから届いています</b></div>` : entryHtml(e, d, dateOfDay(cs.g)))).join('')}</article>`
     : '';
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="もどる">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
     [
@@ -774,7 +785,7 @@ function drawDiary() {
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
      page
-       ? `<div class="nb">${tucked(cs.es.filter(e => e.photo && !unread(e) && (!e.hidden || cur.admin)).map(e => duo(e.photo, src, e.author !== me)))}<div id="vw">${page}</div></div>
+       ? `<div class="nb">${bigDay(dateOfDay(cs.g))}${tucked(cs.es.filter(e => e.photo && !unread(e) && (!e.hidden || cur.admin)).map(e => duo(e.photo, src, e.author !== me)))}<div id="vw">${page}</div></div>
     <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>${dock ? `<div class="dock">${dock}</div>` : ''}`
        : `${st.k === 'wait' && d.mode !== 'random' ? '' : '<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock ? `<div class="dock">${dock}</div>` : ''}`
    }
@@ -1079,8 +1090,8 @@ function drawWriting() {
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="とじる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
-   <div class="nb"><div class="tk"></div><div class="page paper wpaper"><div class="ent me">
-    <div class="ph">${nameTag(me, d)}<span class="pt"><span class="pd">${mdw(bymd(d))}</span> <span id="cnt"></span></span></div>
+   <div class="nb">${bigDay(bymd(d))}<div class="tk"></div><div class="page paper wpaper"><div class="ent me">
+    <div class="ph">${nameTag(me, d)}<span class="pt" id="cnt"></span></div>
     ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
     <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
       .map(
@@ -1112,13 +1123,13 @@ function drawWriting() {
     if (d.mode === 'random' || noPh) {
       cur.ph.back = null;
       x.innerHTML = '';
-      if (!first) tuck(x.parentElement, old);
+      if (!first) slip(x.parentElement, old, x);
       y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真はつけられません。</p>`;
       return;
     }
     x.innerHTML = ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '';
     x.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
-    if (!first) tuck(x.parentElement, old);
+    if (!first) slip(x.parentElement, old, x);
     first = false;
     y.innerHTML = ph.back
       ? '<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>'
@@ -1209,7 +1220,10 @@ function drawWriting() {
     if (n === day || !$('.wpaper')) return;
     day = n;
     today = dayOf(d, pages, n);
-    $('.wpaper .pd').textContent = mdw(n);
+    const old = $('.nb > .dn');
+    old.insertAdjacentHTML('afterend', bigDay(n));
+    old.remove();
+    slip($('.nb'), old, $('.nb > .dn'));
     app.querySelector('.nav .t').textContent = today + 'ページ目';
   };
   clearInterval(window._wrI);
