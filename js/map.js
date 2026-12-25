@@ -207,7 +207,7 @@ async function loadPois() {
     const h = $('#pmh');
     if (h) {
       h.innerHTML =
-        '駅や名所の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--acc)">もう一度読みこむ</a>';
+        '駅や名所の印を読みこめませんでした。 <a href="#" id="pmRetry" style="color:var(--act)">もう一度読みこむ</a>';
       $('#pmRetry').onclick = ev => {
         ev.preventDefault();
         loadPois();

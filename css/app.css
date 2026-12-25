@@ -7,6 +7,8 @@
   --line: #2a2627;
   --fill: #211e1f;
   --acc: #c4283f;
+  /* 文字に使う赤。--acc は、カードの上では暗くて読みづらい */
+  --act: #e5606f;
   --red: #ff3b30;
   --wine: #8e2430;
 }
@@ -2285,7 +2287,7 @@ h1.big {
   color: var(--sub);
 }
 .dlg .bt button.red {
-  color: var(--acc);
+  color: var(--act);
 }
 
 /* 2026-12-17 新アイコン（ねじれた二色の輪）にそろえる */
@@ -2633,7 +2635,10 @@ h1.big {
     0 0 0 3.5px var(--acc);
 }
 
-/* 2026-12-17 右上は「連続○日目」 */
+/* 2026-12-17 右上は「連続○日目」。とぎれているあいだは出さない */
+.nav .stk[hidden] {
+  display: none;
+}
 .nav .stk {
   flex-direction: row;
   align-items: baseline;
@@ -4516,7 +4521,7 @@ html.spfly #gate h1 {
 }
 .rctx summary {
   padding: 10px 0;
-  color: var(--acc);
+  color: var(--act);
   font-weight: 600;
 }
 .rctx p {
@@ -4542,7 +4547,7 @@ html.spfly #gate h1 {
 .tels a {
   display: block;
   padding: 11px 0;
-  color: var(--acc);
+  color: var(--act);
   font-weight: 600;
   text-decoration: none;
 }
@@ -4688,6 +4693,11 @@ main > :is(.nav, .warn):has(+ .nb) {
   padding: 18px 20px 14px 22px;
   background: var(--pp) var(--lpn);
   color: var(--pi);
+}
+.paper .ent.bl::before {
+  content: '';
+  flex: 1;
+  background: repeating-linear-gradient(transparent 0 44px, rgba(142, 36, 48, 0.28) 44px 45px);
 }
 .paper .ent.me {
   --plate: var(--wine);
@@ -5169,12 +5179,12 @@ main.fit > .nb {
   flex: none;
 }
 #tzp .tzr .ck {
-  color: var(--acc);
+  color: var(--act);
   font-weight: 800;
   flex: none;
 }
 #tzp .tzr.on .nm b {
-  color: var(--acc);
+  color: var(--act);
 }
 
 /* 2026-12-20 グループの写真アイコン */
@@ -6679,7 +6689,31 @@ main:has(#list .dmk2) .plusb {
   line-height: 24px;
   background: linear-gradient(transparent 23px, rgba(142, 36, 48, 0.22) 0) 0 0/100% 24px;
 }
+/* 横向き：紙をつぶさず、画面を下へ動かして読む */
+@media (orientation: landscape) and (max-height: 500px) {
+  main.fit:has(> .nb #vw) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  main.fit > .nb:has(#vw) {
+    flex: none;
+    height: 300px;
+    aspect-ratio: auto;
+  }
+}
 @media (max-width: 374px) {
+  /* 日付と、うしろの写真が重ならないように */
+  .nb > .dn {
+    font-size: 100px;
+  }
+  .tk .duo {
+    --w: 92px;
+  }
+  .tk .duo:not(:only-child) {
+    --w: 64px;
+    right: calc(14px + 36px / max(var(--n) - 1, 1) * var(--i, 0));
+  }
   .tnc.ltpaper {
     --n: 4;
     --pn: 2;
