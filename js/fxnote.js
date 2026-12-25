@@ -1,4 +1,4 @@
-// Duari：ノートを書き終えたときの演出（その場で閉じて、次の人へ）を three.js で描く。表紙は紙で、その日の日付を大きく刷る。
+// Duari：ノートを書き終えたときの演出（その場で閉じて、次の人へ）を three.js で描く。表紙は黒い革に輪の印（2026-12-25 ユーザー決定。日付は入れない）。
 // 書く画面の紙（.paper.wpaper）と同じ見た目の紙から始まり、その場でノートが閉じていく。
 import * as T from '../vendor/three-170.min.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
@@ -41,7 +41,14 @@ export function drawPaper(x, l, t, w, h, color) {
   }
 }
 
-export function makeNoteScene(stage, { w, h, rect, right, left, day, target, shine: useShine = true }) {
+export function makeNoteScene(
+  stage,
+  { w, h, rect, right, left, ringUrl = 'ring.png', target, shine: useShine = true }
+) {
+  let ringReady;
+  const ready = new Promise(r => {
+    ringReady = r;
+  });
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   // 画面の細かさ（2026-12-24）：3倍の画面では3倍で描き、はじめの十数コマが重ければ2倍に下げる
   r.setPixelRatio(Math.min(3, devicePixelRatio || 1));
@@ -108,31 +115,80 @@ export function makeNoteScene(stage, { w, h, rect, right, left, day, target, shi
   }
   const eT = tex(ec),
     edgeM = new T.MeshStandardMaterial({ map: eT, roughness: 0.95 });
-  // 表紙：手紙の便せんと同じ色の厚い紙に、その日の日付を大きく刷る
-  const COVER = '#f1e8d7';
+  // 革
   const [gc, gx] = cv(512, 512);
-  drawPaper(gx, 0, 0, 512, 512, '#808080');
+  {
+    const id = gx.createImageData(512, 512);
+    for (let i = 0; i < id.data.length; i += 4) {
+      const v = 128 + (rnd() - 0.5) * 70;
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = v;
+      id.data[i + 3] = 255;
+    }
+    gx.putImageData(id, 0, 0);
+    gx.filter = 'blur(1.2px)';
+    gx.drawImage(gc, 0, 0);
+    gx.filter = 'none';
+  }
   const grainT = tex(gc, false);
   grainT.wrapS = grainT.wrapT = T.RepeatWrapping;
   grainT.repeat.set(2, 2);
-  const card = o => new T.MeshPhysicalMaterial({ roughness: 0.92, bumpMap: grainT, bumpScale: 0.6, ...o });
+  const leather = new T.MeshPhysicalMaterial({
+    color: 0x141415,
+    roughness: 0.64,
+    bumpMap: grainT,
+    bumpScale: 3,
+    sheen: 0.18,
+    sheenColor: new T.Color(0x2c2c2e),
+    sheenRoughness: 0.55,
+    specularIntensity: 0.8
+  });
+  // 表紙：プロフィールの思い出の本と同じ（黒い革に輪の空押し＝凹みだけで色はつけない、左下に D U A R I）
   const FW = 1024,
     FH = Math.round((1024 * (BH + 0.09)) / (BW + 0.07));
-  const [fc, fx] = cv(FW, FH);
-  drawPaper(fx, 0, 0, FW, FH, COVER);
+  const [fc, fx] = cv(FW, FH),
+    [bc, bx] = cv(FW, FH);
   {
-    const put = (t, px, x, y, wt, c, sp) => {
-      fx.font = `${wt} ${px}px ${day.font}`;
-      fx.fillStyle = c;
-      try {
-        fx.letterSpacing = sp + 'px';
-      } catch (_) {}
-      fx.fillText(t, x, y);
+    fx.fillStyle = '#fff';
+    fx.fillRect(0, 0, FW, FH);
+    bx.fillStyle = '#808080';
+    bx.fillRect(0, 0, FW, FH);
+    bx.globalAlpha = 0.55;
+    for (let yy = 0; yy < FH; yy += 256) for (let xx = 0; xx < FW; xx += 256) bx.drawImage(gc, xx, yy, 256, 256);
+    bx.globalAlpha = 1;
+    const [ec, ex] = cv(FW, FH);
+    ex.fillStyle = '#000';
+    ex.fillRect(0, 0, FW, FH);
+    ex.fillStyle = '#7d7a78';
+    ex.font = '600 26px "Helvetica Neue",Arial,sans-serif';
+    try {
+      ex.letterSpacing = '6px';
+    } catch (_) {}
+    ex.fillText('DUARI', 96, FH - 118);
+    var emT = tex(ec);
+    const im = new Image();
+    im.onerror = () => ringReady();
+    im.onload = () => {
+      const rw = FW * 0.5,
+        rh = (rw * im.height) / im.width,
+        x0 = (FW - rw) / 2 + 10,
+        y0 = FH * 0.47 - rh / 2;
+      bx.save();
+      bx.globalCompositeOperation = 'multiply';
+      bx.filter = 'grayscale(1) brightness(.5) blur(2.5px)';
+      bx.drawImage(im, x0, y0, rw, rh);
+      bx.restore();
+      fx.save();
+      fx.globalAlpha = 0.35;
+      fx.filter = 'grayscale(1) brightness(.35) blur(1px)';
+      fx.drawImage(im, x0, y0, rw, rh);
+      fx.restore();
+      fT.needsUpdate = true;
+      bT.needsUpdate = true;
+      ringReady();
     };
-    put(String(day.d), 660, 56, FH - 96, 800, '#2a2124', -40);
-    put(day.m, 58, 84, 140, 700, '#2a2124', 0);
-    put(day.w, 58, 84, 218, 500, '#7a6a5e', 0);
+    im.src = ringUrl;
   }
+  const bT = tex(bc, false);
   const fT = tex(fc);
 
   const pivot = new T.Group();
@@ -157,7 +213,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, day, target, shi
   function makeHalf(side, map) {
     const g = new T.Group(),
       zo = -HP;
-    const cov = mk(covG, card({ color: COVER }));
+    const cov = mk(covG, leather);
     cov.position.set(side * (BW / 2 + 0.03), 0, CT / 2 + zo);
     g.add(cov);
     const NX = 44,
@@ -238,7 +294,22 @@ export function makeNoteScene(stage, { w, h, rect, right, left, day, target, shi
   book.add(LH.g, RH.g);
   const decal = new T.Mesh(
     new T.PlaneGeometry(BW + 0.05, BH + 0.07),
-    card({ map: fT, polygonOffset: true, polygonOffsetFactor: -2 })
+    new T.MeshPhysicalMaterial({
+      map: fT,
+      color: 0x161617,
+      roughness: 0.62,
+      bumpMap: bT,
+      bumpScale: 2.6,
+      sheen: 0.18,
+      sheenColor: new T.Color(0x2c2c2e),
+      sheenRoughness: 0.55,
+      specularIntensity: 0.8,
+      emissive: 0xffffff,
+      emissiveMap: emT,
+      emissiveIntensity: 0.55,
+      polygonOffset: true,
+      polygonOffsetFactor: -2
+    })
   );
   decal.position.set(-(BW / 2 + 0.03), 0, -HP - 0.0015);
   decal.rotation.y = Math.PI;
@@ -285,10 +356,20 @@ export function makeNoteScene(stage, { w, h, rect, right, left, day, target, shi
     spP = spG.attributes.position,
     spY = [];
   for (let i = 0; i < spP.count; i++) spY.push([spP.getX(i) + 0.5, spP.getY(i)]);
-  const spine = mk(spG, card({ color: COVER, side: T.DoubleSide }));
+  const spine = mk(
+    spG,
+    new T.MeshPhysicalMaterial({
+      color: 0x141415,
+      roughness: 0.6,
+      bumpMap: grainT,
+      bumpScale: 2,
+      sheen: 0.25,
+      side: T.DoubleSide
+    })
+  );
   book.add(spine);
   // ひらいているあいだ、左右の表紙をつなぐ所（閉じはじめたら、丸い背にかわる）
-  const seam = mk(new T.PlaneGeometry(0.05, BH + 0.082), card({ color: COVER }), false);
+  const seam = mk(new T.PlaneGeometry(0.05, BH + 0.082), leather, false);
   seam.position.z = CT - 0.012;
   book.add(seam);
   const spineShape = cz => {
@@ -418,5 +499,5 @@ export function makeNoteScene(stage, { w, h, rect, right, left, day, target, shi
   }
   D1 = dist * Math.max(1.05, (2 * BW + 0.4) / (w * U * 0.94));
   stateAt(0);
-  return { run, stateAt, END, dispose, bookBox, pageBox, canvas: r.domElement };
+  return { ready, run, stateAt, END, dispose, bookBox, pageBox, canvas: r.domElement };
 }
