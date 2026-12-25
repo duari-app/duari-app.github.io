@@ -393,7 +393,16 @@ function viewPhoto(f) {
       const s = Math.max(A.width / B.width, A.height / B.height),
         ix = (B.width - A.width / s) / 2,
         iy = (B.height - A.height / s) / 2,
-        o = { duration: open ? 400 : 340, easing: EASE, fill: 'both', direction: open ? 'normal' : 'reverse' };
+        // ノートにはさんだ写真は、まずノートの上へ引き出してから大きくする
+        nb = f.closest('.tk')?.parentElement,
+        up = nb ? 300 : 0,
+        o = {
+          duration: open ? 400 : 340,
+          delay: open ? up : 0,
+          easing: EASE,
+          fill: 'both',
+          direction: open ? 'normal' : 'reverse'
+        };
       im.style.visibility = 'hidden';
       fade(v.querySelector('#pvx'), 0, 1, o);
       fade(v.querySelector('.pvb'), 0, 1, o);
@@ -417,7 +426,31 @@ function viewPhoto(f) {
       }
       pw.animate(kw, o);
       b.animate(kb, o);
-      return po.animate(ko, o).finished;
+      if (!nb) return po.animate(ko, o).finished;
+      // 引き出すあいだは、ノートのふちより下を見せない
+      const top = nb.getBoundingClientRect().top,
+        lift = q.bottom - top + 4,
+        all = up + o.duration,
+        cut = up / all,
+        at = (y, e) =>
+          `translate(${dx * (1 - e)}px,${dy * (1 - e) - y}px) rotate(${rot * (1 - e)}deg) scale(${s + (1 - s) * e})`,
+        edge = `inset(0 0 ${innerHeight - top}px 0)`;
+      v.animate(
+        [
+          { clipPath: edge, offset: 0, easing: 'steps(1,end)' },
+          { clipPath: 'inset(0)', offset: cut },
+          { clipPath: 'inset(0)', offset: 1 }
+        ],
+        { ...o, delay: 0, duration: all, easing: 'linear' }
+      );
+      return po.animate(
+        [
+          { transform: at(0, 0), offset: 0, easing: 'cubic-bezier(.5,0,.3,1)' },
+          { transform: at(lift, 0), offset: cut, easing: EASE },
+          { transform: at(0, 1), offset: 1 }
+        ],
+        { ...o, delay: 0, duration: all, easing: 'linear' }
+      ).finished;
     };
   const close = () => {
     if (v._bye) return;

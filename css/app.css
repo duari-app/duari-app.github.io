@@ -716,7 +716,6 @@ textarea {
   position: relative;
   margin: 8px 0 2px;
   width: 88px;
-  transition: width 0.2s;
   aspect-ratio: 3/4;
   background: var(--fill);
   border-radius: 12px;
@@ -4566,30 +4565,91 @@ html.spfly #gate h1 {
   opacity: 0.7;
 }
 
-/* ノートの紙（2026-12-24）：紙はどれも白。だれの日記かは、名前の枠の色で分かる（相手＝黒、自分＝ワイン）。罫線はなく、短い文ほど字が大きい（js/note.js の fitPaper）。
-   アイコンと名前は、紙の下の太い枠（.ph）にまとめる。写真のまわりに線は付けない。読む・書く・続きを読む・3Dの動きで同じ紙を使う */
+/* ノート（2026-12-25 ユーザー決定「背の革・名前は上」）：左に黒い革の背、紙と罫線は手紙の便せんと同じ。まずスタイリッシュに、でも手紙と世界観を離さない。
+   だれの日記かは、名前の小さい枠の色で分かる（相手＝黒、自分＝ワイン）。短い文ほど字が大きく（js/note.js の fitPaper）、罫線の間隔も字に合わせる。
+   写真のまわりに線は付けない。読む・書く・続きを読む・3Dの動きで同じ紙を使う */
+.nb {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  padding: 0 4px 4px 24px;
+  border-radius: 7px 18px 18px 7px;
+  background:
+    linear-gradient(90deg, #0008, #ffffff1c 5px, #ffffff08 10px, #0000 17px, #000c) 0 0/24px no-repeat,
+    linear-gradient(90deg, #0000 24px, #0a0909 0),
+    url(../img/leather.webp) 0 0/220px;
+  box-shadow: 0 22px 40px #000;
+}
+/* ノートの上に、はさんだ写真がのぞく場所をいつも空けておく（写真のある日とない日で、ノートの場所を変えない） */
+main > .nav:has(+ .nb) {
+  margin-bottom: 44px;
+}
+.nb > * {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0 18px 18px 0;
+  /* 下に重なったページ */
+  box-shadow:
+    1px 1px 0 #cbbda6,
+    2.5px 2.5px 0 #f1e8d8,
+    3.5px 3.5px 0 #a99b84,
+    0 -3px 9px #0009;
+}
+/* ノートの影を、下のボタンや点にかけない */
+.nb ~ * {
+  position: relative;
+}
+/* しおり */
+.nb::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 40px;
+  top: calc(100% - 1px);
+  width: 9px;
+  height: 18px;
+  flex: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(90deg, #b0822c, #e0b65a 40%, #b98a30);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%);
+}
 .paper {
-  --pp: #efedea;
-  --pi: #121011;
-  --ps: #6b6667;
-  --pl: #1210111f;
+  --pp: var(--lp);
+  --pi: var(--lpi);
+  --ps: var(--lps);
+  --pl: #2a212424;
   --plate: #121011;
-  --plate-i: #fff;
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  border-radius: 18px;
+  border-radius: 0 18px 18px 0;
   overflow: hidden;
   background: var(--pp);
   color: var(--pi);
+}
+/* とじ目の影 */
+.paper::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #2a1c1640, #2a1c1610 45%, transparent);
 }
 .paper .ent {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  padding: 20px 20px 14px;
-  background-color: var(--pp);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 18px 20px 14px 22px;
+  background: var(--pp) var(--lpn);
   color: var(--pi);
 }
 .paper .ent.me {
@@ -4606,6 +4666,31 @@ html.spfly #gate h1 {
   font-size: 17px;
   line-height: 28px;
   font-weight: 600;
+}
+/* 罫線は文のうしろに引き、文の下の3行で消えていく */
+.paper .ptx {
+  position: relative;
+}
+.paper .ptx:not(.sys)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100% + 3 * var(--lh, 28px));
+  background: var(--rule);
+  -webkit-mask: linear-gradient(#000 calc(100% - 3 * var(--lh, 28px)), transparent);
+  mask: linear-gradient(#000 calc(100% - 3 * var(--lh, 28px)), transparent);
+}
+.paper .ptx.clamp::before {
+  height: 100%;
+  -webkit-mask: none;
+  mask: none;
+}
+.paper .ptx,
+.paper .ta {
+  --rule: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% var(--lh, 28px);
 }
 .ptx.sys {
   font-size: 15px;
@@ -4632,70 +4717,62 @@ html.spfly #gate h1 {
   font-weight: 800;
   background: linear-gradient(90deg, transparent, var(--pp) 36px);
 }
-.pday {
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
-  color: var(--ps);
-}
 .pnote {
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--ps);
 }
-/* アイコンと名前の枠 */
+/* 名前の行：アイコンと名前だけを小さい枠に入れる */
 .paper .ph {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 58px;
-  margin: 14px -6px 0;
-  padding: 0 20px 0 7px;
-  border-radius: 99px;
-  background: var(--plate);
-  color: var(--plate-i);
+  height: 32px;
+  margin: 0 0 12px;
+  color: var(--ps);
   white-space: nowrap;
 }
-.paper .ph .av {
-  width: 44px;
-  height: 44px;
-  margin-right: 4px;
-  font-size: 18px;
+.paper .pn {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 14px 0 4px;
+  border-radius: 99px;
+  background: var(--plate);
+  color: #fff;
 }
-.paper .ph b {
-  font-size: 17px;
-  font-weight: 800;
+.paper .pn .av {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  font-size: 12px;
+}
+.paper .pn b {
+  font-size: 14px;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.paper .ph .admb {
+.paper .pn .admb {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
-.paper .ph .pt {
-  flex: none;
-  margin-left: auto;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 17px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
-}
+.paper .ph .pt,
 .paper .ph .lo {
   flex: none;
   margin-left: auto;
   font-size: 12px;
-  font-weight: 600;
-  opacity: 0.75;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 .paper .ph .lo + .pt {
-  margin-left: 4px;
+  margin-left: 0;
 }
-/* 写真は紙の上いっぱい。文が短いほど大きくなる */
 .duo {
   position: relative;
   width: 88px;
@@ -4706,19 +4783,45 @@ html.spfly #gate h1 {
   overflow: hidden;
   cursor: pointer;
 }
-.paper .duo {
-  flex: 1 0 200px;
-  width: auto;
-  aspect-ratio: auto;
-  margin: -20px -20px 16px;
-  border-radius: 0;
-}
-.paper .duo .bk {
+/* 写真は、ページのうしろにはさむ。紙の上は文だけにして、写真は上のはしだけのぞかせる（2026-12-25 ユーザー「写真をでっかく置くと日記じゃなくなるかも」→「はさむ」に決定） */
+.nb > .tk {
   position: absolute;
-  inset: 0;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 0;
+  flex: none;
+  border-radius: 0;
+  box-shadow: none;
+  will-change: transform;
 }
-.paper .duo ~ .ptx {
-  margin-bottom: 0;
+.tk .duo {
+  --w: 124px;
+  position: absolute;
+  top: -42px;
+  right: calc(30px + 140px * var(--i, 0));
+  width: var(--w);
+  margin: 0;
+  border-radius: 3px;
+  background: #ddd2c0;
+  overflow: visible;
+  transform: rotate(3deg);
+  box-shadow: 0 0 0 0.5px #0006;
+}
+.tk .duo:nth-child(even) {
+  transform: rotate(-2.5deg);
+}
+/* 3枚からは、小さくして少しずつ重ねる */
+.tk3 .duo {
+  --w: 88px;
+  right: calc(24px + 208px / (var(--n) - 1) * var(--i, 0));
+}
+.tk .duo .bk {
+  border-radius: 3px;
+}
+/* 写真を手に取っているあいだは、はさんだ跡を残さない */
+.tk .duo:has(.bk[style*='hidden']) {
+  background: none;
+  box-shadow: none;
 }
 .paper .rx {
   margin: 12px 0 0;
@@ -4727,52 +4830,34 @@ html.spfly #gate h1 {
   background: var(--pl);
 }
 .paper .rxa {
+  background: var(--pp);
   border-color: var(--ps);
   color: var(--ps);
 }
 /* 同じ日に2つ・3つ以上 */
 .paper.two .ent {
-  padding: 16px 20px 12px;
+  padding: 12px 20px 12px 22px;
 }
-.paper.two .ph,
-.paper.many .ph {
-  height: 46px;
-  margin-top: 10px;
-  padding-left: 5px;
-}
-.paper.two .ph .av,
-.paper.many .ph .av {
-  width: 36px;
-  height: 36px;
-  font-size: 15px;
-}
-.paper.two .ph b,
-.paper.many .ph b {
-  font-size: 15px;
-}
-.paper.two .ph .pt,
-.paper.many .ph .pt {
-  font-size: 11.5px;
-  line-height: 15px;
-}
-.paper.two .duo {
-  flex-basis: 110px;
-  margin: -16px -20px 12px;
+.paper.two .ph {
+  margin-bottom: 8px;
 }
 .paper.many .ent {
-  padding: 12px 16px 10px;
-}
-.paper.many .duo {
-  flex-basis: 90px;
-  margin: -12px -16px 10px;
+  padding: 10px 16px 8px 20px;
 }
 .paper.many .ph {
-  height: 40px;
-  margin-top: 6px;
+  height: 28px;
+  margin-bottom: 4px;
 }
-.paper.many .ph .av {
-  width: 32px;
-  height: 32px;
+.paper.many .pn {
+  padding-left: 3px;
+}
+.paper.many .pn .av {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+.paper.many .pn b {
+  font-size: 13px;
 }
 .paper.two .rx,
 .paper.many .rx {
@@ -4804,19 +4889,14 @@ html.spfly #gate h1 {
   min-height: 0;
   flex: 1 1 0;
 }
-.wpaper #phx {
-  display: contents;
-}
-.wpaper .duo {
-  flex: 1 1 120px;
-}
 .wpaper .ta,
 .wpaper .ta:focus {
   flex: 1 1 0;
   min-height: 60px;
   margin: 0;
   padding: 0;
-  background: none;
+  background: var(--rule);
+  background-attachment: local;
   color: var(--pi);
   caret-color: var(--pi);
   resize: none;
@@ -4848,9 +4928,6 @@ html.spfly #gate h1 {
   opacity: 1;
   background: var(--pl);
 }
-.wpaper .wx + .ph {
-  margin-top: 8px;
-}
 main.sent .wx {
   opacity: 0;
   transition: opacity 0.2s;
@@ -4876,26 +4953,24 @@ main.sent .wx {
   min-height: 0;
   padding: 0;
   overflow-y: auto;
-  border-radius: 18px;
+  border-radius: 7px 18px 18px 7px;
 }
-#full .fbody.paper .duo {
-  flex-basis: 46vh;
-}
-/* 読む画面：紙は思い出の本のページと同じ形（2026-12-21 ユーザー決定）。紙と点を真ん中に、ボタンは下に置く */
-main.fit > #vw {
+/* 読む画面：紙は思い出の本のページと同じ形（2026-12-21 ユーザー決定）。ノートと点を真ん中に、ボタンは下に置く */
+main.fit > .nb {
   flex: 0 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   width: 100%;
   aspect-ratio: 1/1.5;
   margin-top: auto;
-  border-radius: 18px;
+}
+#vw {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .flip {
   display: flex;
   justify-content: center;
-  margin: 14px 0 auto;
+  margin: 30px 0 auto;
 }
 .dots {
   display: flex;
@@ -4936,14 +5011,14 @@ main.fit > #vw {
 .pgv {
   height: 100%;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 0 18px 18px 0;
   isolation: isolate;
 }
 .pgt > .ov > .bk,
 .pgt > * i {
   position: absolute;
   inset: 0;
-  border-radius: 18px;
+  border-radius: 0 18px 18px 0;
   will-change: opacity;
 }
 .pgt > .ov > .bk {
@@ -4951,7 +5026,7 @@ main.fit > #vw {
   backface-visibility: hidden;
   transform-origin: 0 50%;
   transform: rotateY(180deg) translateX(-100%);
-  background: linear-gradient(270deg, #0003, #0000 40%) #e4e1dd;
+  background: linear-gradient(270deg, #0003, #0000 40%) #e9dfcc;
 }
 .pgt > * i {
   pointer-events: none;
@@ -5481,7 +5556,7 @@ body:has(#full) .dlg {
 .phb {
   display: flex;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 20px;
 }
 .phb .btn {
   flex: 1;
