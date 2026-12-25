@@ -55,7 +55,7 @@ function drawMems(L) {
   }
   drawBooks(box, L);
 }
-// 月ごとの本の表紙。自分の思い出と、友だちのプロフィールに並ぶ「ふたりのノート」で同じものを使う
+// 月ごとの本の表紙。自分の思い出と、友だちのプロフィールに並ぶ「2人のノート」で同じものを使う
 const bookHtml = (k, attr, n) => {
   const [y, m] = k.split('-');
   return `<button class="book" ${attr}><img src="img/bookb-${+m}.webp" alt="${+m}月"><span class="bkc">${y}年${+m}月${n ? `・${n}ページ` : ''}</span></button>`;
@@ -512,13 +512,10 @@ async function inviteSheet(d) {
     tell(e);
     return;
   }
-  if (!L.length) {
-    sheet([{ hint: '招待できる友だちがいません' }]);
-    return;
-  }
   const left = (d.max || 2) - (d.members || []).length;
   sheet([
-    { hint: `友だちを招待できます（あと${left}人）` },
+    { hint: `あと${left}人、招待できます` },
+    { label: 'リンクを送る', go: () => sendLink(d.code) },
     ...L.map(x =>
       x.invited
         ? {
@@ -798,7 +795,7 @@ async function openPerson(uid, o = {}) {
       b.innerHTML = '';
       return;
     }
-    // 友だちの手紙の記録は、その人のもの。ここには出さず、ふたりのノートだけを並べる（2026-12-24 ユーザー決定）
+    // 友だちの手紙の記録は、その人のもの。ここには出さず、2人のノートだけを並べる（2026-12-24 ユーザー決定）
     if (!Object.keys(info).length) await refreshInfo().catch(() => {});
     if (el._bye) return;
     const L = Object.values(info)
@@ -809,7 +806,7 @@ async function openPerson(uid, o = {}) {
       b.innerHTML = '';
       return;
     }
-    b.innerHTML = `<div class="sec">ふたりのノート</div><div class="books">${L.map(x => bookHtml(x.k, `data-d="${esc(x.d.code)}"`)).join('')}</div>`;
+    b.innerHTML = `<div class="sec">2人のノート</div><div class="books">${L.map(x => bookHtml(x.k, `data-d="${esc(x.d.code)}"`)).join('')}</div>`;
     b.querySelectorAll('.book').forEach(
       x =>
         (x.onclick = () => {
@@ -851,7 +848,7 @@ async function openPerson(uid, o = {}) {
       .filter(x => x && !x.closed && (x.mode === 'pair' || x.mode === 'random') && (x.members || []).includes(uid));
     if (
       !(await ask(
-        `<b>${esc(name)}さんをブロックしますか？</b>お互いの手紙が見えなくなります。${two.length ? 'ふたりのノートも終わります。' : ''}解除は、設定の「プライバシー」からできます。`,
+        `<b>${esc(name)}さんをブロックしますか？</b>お互いの手紙が見えなくなります。${two.length ? '2人のノートも終わります。' : ''}解除は、設定の「プライバシー」からできます。`,
         'ブロック',
         { red: true }
       ))

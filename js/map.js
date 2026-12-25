@@ -753,7 +753,7 @@ async function openLandmark(id) {
                 if (!(await ageGate()) || !(await yamiNote())) return;
                 if (
                   !(await ask(
-                    `<b>${esc(nm)}さんに交換日記を申し込みますか？</b>相手が受けると、ふたりのノートが始まります。今いる場所は伝わりません。`,
+                    `<b>${esc(nm)}さんに交換日記を申し込みますか？</b>相手が受けると、2人のノートが始まります。今いる場所は伝わりません。`,
                     '申し込む'
                   ))
                 )
