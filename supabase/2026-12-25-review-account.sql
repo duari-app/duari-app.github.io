@@ -1,12 +1,13 @@
 -- ===== ストアの審査で使うアカウント（2026-12-25）=====
--- 審査の人は、20時や200m以内を待てない。このアカウントだけ、手紙は書けばすぐ読めて、みんなの日記はどこからでもひらける。
+-- 審査の人は、21時や200m以内を待てない。このアカウントだけ、手紙は書けばすぐ読めて、みんなの日記はどこからでもひらける。
 -- ほかの人とは、おたがいに見えない・つながれない。見えるのは、見本の友だちと見本の日記だけ。
+-- 2026-12-25-open-21.sql を先に流しておく。
 -- 入れただけでは、だれにも何も起きない。アカウントを決めるのは、最後に書いた review_setup を動かしたとき。
 do $go$
 begin
-  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public._opened(uuid,date)'::regprocedure) <> '12657c7264a84391a3a0a616dea0689d' then raise exception '合わない所があります'; end if;
-  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.tonight(text)'::regprocedure) <> 'f94142f55f9013bdd47ecf70ee953ce0' then raise exception '合わない所があります'; end if;
-  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.last_night(text)'::regprocedure) <> '3676db1534f895b3c89ac7fb299dfdbb' then raise exception '合わない所があります'; end if;
+  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public._opened(uuid,date)'::regprocedure) <> '04f6bca31781f0c3e4829fdc0eff1442' then raise exception '合わない所があります'; end if;
+  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.tonight(text)'::regprocedure) <> 'a876f2e8724a97696a51f3e633ab8c38' then raise exception '合わない所があります'; end if;
+  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.last_night(text)'::regprocedure) <> 'b3dfd911275ff2ae003f2596eb5a010d' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.enter_landmark(uuid,double precision,double precision)'::regprocedure) <> 'e7014f5221363cfbd4178d284a14db33' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.my_status()'::regprocedure) <> '79331111011af45ba209e439cfee4b1d' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'duari_in.lm_blocked(uuid)'::regprocedure) <> '49b7bf787716aacb988b0044231b7f3a' then raise exception '合わない所があります'; end if;
@@ -30,10 +31,10 @@ language sql stable security definer set search_path = public as $f$
   select exists(select 1 from review_users where user_id = p and owner is null)
 $f$;
 
--- 手紙がひらく時刻。審査の人は20時を待たない
-create or replace function public._open_time(p uuid) returns time
+-- 手紙がひらく時刻。審査の人は21時を待たない
+create or replace function public._open_time(p uuid, p_day date) returns time
 language sql stable security definer set search_path = public as $f$
-  select case when _is_reviewer(p) then time '00:00' else time '20:00' end
+  select case when _is_reviewer(p) then time '00:00' else _open_at(p_day) end
 $f$;
 
 -- 見本の友だちの、その日の手紙。審査の日が分からないので、画面をひらいた日に作る
@@ -124,7 +125,7 @@ end $f$;
 
 create or replace function public._opened(p_user uuid, p_day date) returns boolean
 language sql stable security definer set search_path = public as $f$
-  select coalesce(bool_and(_now() >= (p_day + _open_time(p_user)) at time zone z), false) from (
+  select coalesce(bool_and(_now() >= (p_day + _open_time(p_user, p_day)) at time zone z), false) from (
     select coalesce(nullif(tz, ''), 'Asia/Tokyo') z from profiles where id = p_user
     union all select tz_hold from profiles where id = p_user and tz_hold_until > now()) s
 $f$;
@@ -139,9 +140,9 @@ begin
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d0 := lt::date;
   if _is_reviewer(me) then perform _review_letters(me, d0); end if;
-  perform _seal_due(array(select me union select f.followee from follows f where f.follower = me)); -- 20時をすぎた断片を、先に手紙にする
+  perform _seal_due(array(select me union select f.followee from follows f where f.follower = me)); -- 21時をすぎた断片を、先に手紙にする
   w := exists(select 1 from daily_posts x where x.author = me and x.day = d0);
-  op := w and lt::time >= _open_time(me) and _opened(me, d0);
+  op := w and lt::time >= _open_time(me, d0) and _opened(me, d0);
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me,
@@ -164,7 +165,7 @@ begin
   if me is null then return; end if;
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d1 := lt::date - 1;
-  e := lt::time < _open_time(me);
+  e := lt::time < _open_time(me, lt::date);
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when o.o or x.author = me then x.body end, case when o.o or x.author = me then x.photo end, o.o, w.w, x.author = me,
@@ -174,7 +175,7 @@ begin
     left join profiles pr on pr.id = x.author
     cross join lateral (select exists(select 1 from daily_posts y where y.author = me and y.day = x.day) w) w
     cross join lateral (select w.w and _opened(me, x.day) o) o
-  -- 20時までは昨日の分。時差でおそく届いた手紙は、20時をすぎても、届いてから24時間は残す
+  -- 21時までは昨日の分。時差でおそく届いた手紙は、21時をすぎても、届いてから24時間は残す
   where ((e and x.day = d1) or (x.day between d1 - 1 and d1 and x.author <> me and o.o and _now() < x.at + interval '24 hours')) and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
@@ -216,7 +217,7 @@ create trigger wall before insert on public.follows for each row execute functio
 create trigger wall before insert on public.exchange_asks for each row execute function public._review_wall('from_user', 'to_user');
 create trigger wall before insert on public.diary_members for each row execute function public._review_wall();
 
-revoke execute on function public._is_review(uuid), public._is_reviewer(uuid), public._open_time(uuid), public._review_letters(uuid, date),
+revoke execute on function public._is_review(uuid), public._is_reviewer(uuid), public._open_time(uuid, date), public._review_letters(uuid, date),
   public._review_wall(), public.review_setup(text) from public, anon, authenticated;
 end $go$;
 
