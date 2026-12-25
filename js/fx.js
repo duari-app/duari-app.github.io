@@ -44,39 +44,72 @@ const inkOf = e => {
     color: c.color
   };
 };
-// 断片の並ぶ手紙：時刻と一言を1行ずつ、紙の上の場所（行の真ん中）といっしょに取り出す
+// 見た目の1字ずつに分ける（組み合わせの絵文字を途中で切らない）
+const chars = v => (Intl.Segmenter ? [...new Intl.Segmenter('ja').segment(v)].map(s => s.segment) : [...v]);
+// 紙に写すときに1つずつ置く、ひとかたまり。かな・漢字・ハングルは1字ずつ、数字や英字は続きのまま
+// （「14:38」は、数字にはさまれた「:」の高さを書体が直すので、1字ずつに切ると形が変わる。絵文字も途中で切らない）
+const CJK = /^[\u3000-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef]/;
+const letterParts = t => {
+  const one = c => CJK.test(c) || /\p{Extended_Pictographic}/u.test(c),
+    out = [];
+  let run = false;
+  for (const c of chars(t)) {
+    const solo = one(c) || /\s/.test(c);
+    if (run && !solo) out[out.length - 1] += c;
+    else out.push(c);
+    run = !solo;
+  }
+  return out;
+};
+// 日付・時刻・一言を、紙の上の場所といっしょに取り出す。y は字の足もと（ベースライン）の高さ
 function letterRows(card) {
   const r0 = card.getBoundingClientRect(),
     rows = [],
-    rg = document.createRange(),
-    tw = document.createTreeWalker(card.querySelector('.bts'), NodeFilter.SHOW_TEXT);
-  let n;
-  while ((n = tw.nextNode())) {
-    let i = 0,
-      el = null,
-      L = null;
-    for (const ch of n.data) {
-      rg.setStart(n, i);
-      rg.setEnd(n, (i += ch.length));
-      const q = rg.getClientRects()[0];
-      if (!q || !q.width) continue;
-      if (el !== n || q.top > L.top + 4) {
-        L = { ...inkOf(n.parentElement), t: '', x: q.left - r0.left, y: q.top + q.height / 2 - r0.top, top: q.top };
-        el = n;
-        rows.push(L);
+    rg = document.createRange();
+  for (const el of card.querySelectorAll('.tdd, .bts time, .bts p')) {
+    const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT),
+      ink = inkOf(el),
+      mk = document.createElement('i');
+    // 高さ0の印を行のはじめに置いて、画面が字を並べた足もとの高さを読む
+    mk.style.cssText = 'display:inline-block;width:0;height:0';
+    el.prepend(mk);
+    const foot = mk.getBoundingClientRect().bottom - r0.top;
+    mk.remove();
+    let n,
+      top = null;
+    while ((n = tw.nextNode())) {
+      let i = 0;
+      for (const t of letterParts(n.data)) {
+        // 長い英字は途中で折り返すことがあるので、行ごとに分ける
+        let cur = null;
+        for (const ch of t) {
+          rg.setStart(n, i);
+          rg.setEnd(n, (i += ch.length));
+          const q = rg.getClientRects()[0];
+          if (!q || !q.width) {
+            if (cur) cur.t += ch;
+            continue;
+          }
+          top ??= q.top;
+          if (cur && Math.abs(q.top - cur.top) < 4) {
+            cur.t += ch;
+            cur.x = Math.min(cur.x, q.left - r0.left);
+          } else rows.push((cur = { ...ink, t: ch, x: q.left - r0.left, y: foot + q.top - top, top: q.top }));
+        }
       }
-      L.t += ch;
     }
   }
-  const lh = parseFloat(getComputedStyle(card.querySelector('.lpt')).getPropertyValue('--rw')) || 30;
-  return { rows, lh };
+  const lh = parseFloat(getComputedStyle(card.querySelector('.lpt')).getPropertyValue('--rw')) || 30,
+    lr = card.querySelector('.lpr').getBoundingClientRect();
+  // 罫線のある範囲も、画面の便せんと同じにする
+  return { rows, lh, rt: lr.top - r0.top, rb: lr.bottom - r0.top };
 }
-// 画面の便せんの書体と改行位置を、そのまま3Dの紙に写す
+// ノートを届けるとき：書いた紙の書体と改行位置を、そのまま3Dの紙に写す
 function letterFonts(card) {
   if (!card) return null;
   const ta = card.querySelector('textarea'),
     dt = card.querySelector('.tdd');
-  if (!ta) return card.querySelector('.bts') ? { date: dt ? inkOf(dt) : null, ...letterRows(card) } : null;
+  if (!ta) return null;
   const c = getComputedStyle(ta),
     m = document.createElement('div');
   Object.assign(m.style, {
@@ -127,8 +160,15 @@ async function sealFx3d(M, text, o = {}) {
   // 2026-12-21 ユーザー決定: 封筒は赤をやめクリーム色の紙。閉じ口に先にロウを垂らしておき、長押しでスタンプを押して封をして送る
   const W = innerWidth,
     H = innerHeight,
-    n = new Date(),
-    rc = o.card && o.card.getBoundingClientRect();
+    n = new Date();
+  let rc = o.card && o.card.getBoundingClientRect();
+  if (rc) {
+    // 便せんを画素の境目にそろえておく（はんぱな位置のままだと、3Dの紙と字が1画素ずれる）
+    const p = devicePixelRatio || 1,
+      to = v => Math.round(v * p) / p - v; // iPhone（WebKit）が箱を描く位置と同じ丸め方
+    o.card.style.translate = `${to(rc.left)}px ${to(rc.top)}px`;
+    rc = o.card.getBoundingClientRect();
+  }
   const LW = rc ? rc.width : Math.min(W * 0.68, 280);
   const d = fxLayer(
     `<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="img/wax-a.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div>
@@ -148,7 +188,7 @@ async function sealFx3d(M, text, o = {}) {
       cx: rc ? rc.left + rc.width / 2 - W / 2 : 0,
       cy: rc ? rc.top + rc.height / 2 - H / 2 : 0,
       inplace: !!rc,
-      fonts: rc ? letterFonts(o.card) : null,
+      ink: rc ? letterRows(o.card) : null,
       text: text.slice(0, 200),
       dateLabel: o.date || `${n.getMonth() + 1}月${n.getDate()}日`
     });
@@ -182,10 +222,12 @@ async function sealFx3d(M, text, o = {}) {
       requestAnimationFrame(st);
     });
   d.classList.add('on');
-  if (rc)
-    requestAnimationFrame(() => {
+  // 画面の便せんの上に3Dの紙を重ねて、止まっている間に入れかえる。1コマで切りかえると、わずかな違いでも「変わった」と見える
+  if (rc) {
+    stg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'linear' }).finished.then(() => {
       o.card.style.visibility = 'hidden';
     });
+  }
   await S.run();
   d.classList.add('drip');
   await wait(380);
@@ -719,8 +761,7 @@ async function paintCard(M, card) {
     return (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
   };
   const tw = document.createTreeWalker(card, NodeFilter.SHOW_TEXT),
-    rg = document.createRange(),
-    chars = v => (Intl.Segmenter ? [...new Intl.Segmenter('ja').segment(v)].map(s => s.segment) : [...v]);
+    rg = document.createRange();
   let nd;
   while ((nd = tw.nextNode())) {
     const pe = nd.parentElement;
