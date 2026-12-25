@@ -29,9 +29,9 @@ async function withBits(L) {
 // 朝から順に現れる動きを、もう見たか。1行だけの手紙には付けない
 const ltNew = x =>
   !!x.bits && !x.mine && !RM && x.bits.length + x.bits.some(b => b.p) > 1 && !ls.get('ltPlay', []).includes(x.id);
-// 断片の並び。時刻・一言・写真で1行。小さいカードも大きい紙も同じ並び。only=時刻だけ（まだ読んでいない手紙）
-const bitRows = (L, only) =>
-  `<div class="bts${only ? ' only' : ''}">${L.map(b => `<div class="bt${b.p ? ' hp' : ''}"><time>${b.at}</time><p>${esc(b.t || '')}</p></div>`).join('')}</div>`;
+// 断片の並び。時刻・一言・写真で1行。小さいカードも大きい紙も同じ並び。only=時刻だけ（まだ読んでいない手紙）。i0=はじめの行が何番目か
+const bitRows = (L, only, i0 = 0) =>
+  `<div class="bts${only ? ' only' : ''}">${L.map((b, i) => `<div class="bt${b.p ? ' hp' : ''}" data-i="${i0 + i}"><time>${b.at}</time><p>${esc(b.t || '')}</p></div>`).join('')}</div>`;
 // 写真は便せんのうしろにはさむ。古い順に左から。slot=次の1枚をとる所
 const bitTk = (L, slot = '', hide) => {
   const A = L.filter(b => b.p && src(b.p)),
@@ -40,31 +40,163 @@ const bitTk = (L, slot = '', hide) => {
     ? `<div class="tk" style="--n:${n}">${A.map((b, i) => `<figure class="duo" style="--i:${n - 1 - i}${hide ? ';visibility:hidden' : ''}"><img class="bk" src="${esc(src(b.p))}" alt="写真"></figure>`).join('')}${slot}</div>`
     : '';
 };
-// 文が増えたら、字を少しずつ小さくして1枚におさめる
-const fitBits = (root, H) => {
+// 文が増えたら、字を少しずつ小さくして1枚におさめる。それでも入らなければ便せんを足して、めくって読む（2026-12-25 ユーザー決定）
+// last=書く画面。いま書いている行のある、いちばんうしろの1枚を出す
+const fitBits = (root, H, last) => {
   const t = root.querySelector('.lpt'),
     b = t && t.querySelector('.bts');
   if (!b) return;
   phrase(b);
-  for (const [f, l] of [
-    [16, 30],
-    [15, 27],
-    [14, 24],
-    [13, 21]
-  ]) {
-    t.style.setProperty('--fs', f + 'px');
-    t.style.setProperty('--rw', l + 'px');
-    const a = t.querySelector('textarea');
-    if (a) {
-      a.style.height = l + 'px';
-      a.style.height = Math.max(l, Math.round(a.scrollHeight / l) * l) + 'px';
-    }
-    if (b.offsetHeight + (a ? a.offsetHeight : 0) <= H) break;
+  const now = t.querySelector('.bt.now'),
+    a = now && now.querySelector('textarea'),
+    R = [...b.children, ...(now ? [now] : [])],
+    size = ([f, l]) => {
+      t.style.setProperty('--fs', f + 'px');
+      t.style.setProperty('--rw', l + 'px');
+      if (a) {
+        a.style.height = l + 'px';
+        a.style.height = Math.max(l, Math.round(a.scrollHeight / l) * l) + 'px';
+      }
+      return R.map(r => r.offsetHeight);
+    },
+    Z = [
+      [16, 30],
+      [15, 27],
+      [14, 24],
+      [13, 21]
+    ],
+    sum = L => L.reduce((n, h) => n + h, 0);
+  R.forEach(r => (r.hidden = false));
+  if (Z.some(z => sum(size(z)) <= H)) {
+    root._s = null;
+    sheetUi(root);
+    return;
   }
+  const h1 = H - 24; // 下の「めくる」の分
+  let hs,
+    l = 30;
+  for (const z of Z) {
+    hs = size(z);
+    l = z[1];
+    if (Math.max(...hs) <= h1) break;
+  }
+  const S = [[]];
+  let n = 0;
+  R.forEach((r, i) => {
+    if (n && n + hs[i] > h1) {
+      S.push([]);
+      n = 0;
+    }
+    S.at(-1).push(r);
+    n += hs[i];
+  });
+  root._s = { S, at: 0, h: Math.floor(h1 / l) * l };
+  sheetUi(root);
+  showSheet(root, last ? S.length - 1 : 0);
 };
+// 便せんが何枚かあるときの「めくる」と、うしろに重なる紙
+const sheetUi = root => {
+  const s = root._s,
+    host = root.matches('.tdcard') ? root.parentElement : root,
+    t = root.querySelector('.lpt');
+  root.classList.toggle('mul', !!s);
+  t.style.height = s ? s.h + 'px' : '';
+  host.querySelector(':scope > .shs')?.remove();
+  root.querySelector(':scope > .shn')?.remove();
+  if (!s) return;
+  const e = document.createElement('div');
+  e.className = 'shs';
+  e.setAttribute('aria-hidden', 'true');
+  e.innerHTML = '<i></i>'.repeat(Math.min(4, s.S.length - 1));
+  if (host === root) root.append(e);
+  else root.before(e);
+  root.insertAdjacentHTML(
+    'beforeend',
+    '<div class="shn"><button type="button" data-d="-1">前へ</button><span></span><button type="button" data-d="1">めくる</button></div>'
+  );
+  root.querySelectorAll('.shn button').forEach(
+    b =>
+      (b.onclick = e => {
+        e.stopPropagation();
+        turnSheet(root, +b.dataset.d);
+      })
+  );
+  if (root._sw) return;
+  root._sw = 1;
+  let x = null,
+    y = 0;
+  root.addEventListener('pointerdown', e => {
+    x = root._s && !e.target.closest('button,textarea') ? e.clientX : null;
+    y = e.clientY;
+  });
+  root.addEventListener('pointerup', e => {
+    if (x == null) return;
+    const d = e.clientX - x;
+    x = null;
+    if (Math.abs(d) > 36 && Math.abs(d) > Math.abs(e.clientY - y) * 1.4) {
+      root._sk = Date.now(); // なぞったあとの「押した」は、行を押したことにしない
+      turnSheet(root, d < 0 ? 1 : -1);
+    }
+  });
+};
+const showSheet = (root, k) => {
+  const s = root._s;
+  if (!s) return;
+  s.at = k;
+  s.S.forEach((L, i) => L.forEach(r => (r.hidden = i !== k)));
+  const n = root.querySelector(':scope > .shn');
+  n.querySelector('span').textContent = `${k + 1} / ${s.S.length}枚`;
+  n.firstChild.style.visibility = k ? '' : 'hidden';
+  n.lastChild.style.visibility = k < s.S.length - 1 ? '' : 'hidden';
+};
+// 読んだ1枚が左へぬけて、束のうしろに回る。もどるときは、うしろから出てきて上にのる
+async function turnSheet(root, d) {
+  const s = root._s,
+    to = s ? s.at + d : -1;
+  if (!s || s.on || to < 0 || to >= s.S.length) return;
+  if (RM) return showSheet(root, to);
+  s.on = 1;
+  const k = s.at;
+  if (d < 0) showSheet(root, to);
+  const c = root.cloneNode(true),
+    a = root.querySelector('textarea'),
+    out = { transform: 'translate(-108%,6px) rotate(-7deg)' },
+    back = { transform: 'translate(2.5px,4px) rotate(.7deg)' },
+    go = (f, t, duration, easing) => c.animate([f, t], { duration, easing, fill: 'forwards' }).finished.catch(() => {});
+  if (d < 0) showSheet(root, k);
+  if (a) c.querySelector('textarea').value = a.value;
+  c.querySelectorAll('.tk,.shs').forEach(e => e.remove());
+  c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  c.removeAttribute('id');
+  c.inert = true;
+  c.setAttribute('aria-hidden', 'true');
+  Object.assign(c.style, {
+    position: 'absolute',
+    left: root.offsetLeft + 'px',
+    top: root.offsetTop + 'px',
+    width: root.offsetWidth + 'px',
+    height: root.offsetHeight + 'px',
+    margin: 0,
+    zIndex: d > 0 ? 5 : -1
+  });
+  root.before(c);
+  if (d > 0) showSheet(root, to);
+  try {
+    await go(d > 0 ? { transform: 'none' } : back, out, 300, 'cubic-bezier(.4,0,.8,.6)');
+    c.style.zIndex = d > 0 ? -1 : 5;
+    await go(out, d > 0 ? back : { transform: 'none' }, 330, EASE);
+  } finally {
+    if (d < 0 && root._s === s) showSheet(root, to);
+    c.remove();
+    s.on = 0;
+  }
+}
+// 小さい便せんに出す、うしろの5行
+const MINI = 5,
+  mini0 = L => Math.max(0, L.length - MINI);
 const paperMini = v =>
   bitsOf().length
-    ? `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><div class="mb"><i class="lpr"></i>${bitRows(bitsOf())}</div>${IC.pen}${bitTk(bitsOf())}`
+    ? `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><div class="mb"><i class="lpr"></i>${bitRows(bitsOf().slice(-MINI), 0, mini0(bitsOf()))}</div>${IC.pen}${bitTk(bitsOf())}`
     : `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><p class="${v ? '' : 'nt'}">${v ? esc(v) : '今日あったことを、ひとこと。'}</p>${IC.pen}`;
 // いまの画面をそのまま上に重ねておく（下で次の画面に描きかえて、重ねた分をうすくして消す）
 function paperKeep() {
@@ -109,6 +241,9 @@ function paperFly(l, S, L, grow, to, text) {
   F.inert = true;
   F.setAttribute('aria-hidden', 'true');
   document.body.appendChild(F);
+  // うしろに重なる紙は、行き来のあいだは隠す
+  const sh = document.querySelectorAll('.tdq > .shs');
+  sh.forEach(e => (e.style.visibility = 'hidden'));
   to.style.visibility = 'hidden';
   const src0 = l.querySelector(grow ? '#tnW' : '#tdCard');
   if (src0) src0.style.visibility = 'hidden';
@@ -203,8 +338,9 @@ function paperFly(l, S, L, grow, to, text) {
       m.style.visibility = 'hidden';
     }
     const R0 = [...small.querySelectorAll('.bt')];
-    [...big.querySelectorAll('.bt')].forEach((r, i) => {
-      const m = R0[i],
+    [...big.querySelectorAll('.bt')].forEach(r => {
+      if (r.hidden) return;
+      const m = R0.find(e => e.dataset.i === r.dataset.i),
         p = r.querySelector('p,textarea');
       if (!m) {
         [...r.children].forEach(late);
@@ -217,7 +353,9 @@ function paperFly(l, S, L, grow, to, text) {
         r.querySelector('time').animate({ color: grow ? c : c.reverse() }, o);
       }
       text(m.querySelector('p'), p, true);
+      m._on = 1;
     });
+    R0.forEach(m => m._on || go(m, (q, u) => ({ opacity: 1 - sg(u, 0.05, 0.35) })));
     // うしろの写真は、紙の下の層で、同じ1枚が大きくなる
     {
       const T0 = grow ? l.querySelector('#tnW .tk') : to.querySelector('.tk'),
@@ -274,6 +412,7 @@ function paperFly(l, S, L, grow, to, text) {
   l.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D * 0.7, fill: 'both', easing: 'ease-out' });
   const p = (paperOn = Promise.race([F.animate(ks, o).finished.catch(() => {}), wait(D + 400)]).then(() => {
     to.style.visibility = '';
+    sh.forEach(e => (e.style.visibility = ''));
     F._w && F._w();
     F.remove();
     l.remove();
@@ -1113,6 +1252,7 @@ async function openLetter(x, onClose, card) {
     if (!RM && !swiped && c && el._open) {
       el._bye = 1;
       el.classList.add('bye');
+      showSheet(el.querySelector('.ltl'), 0);
       letterMorph(el, c, false).then(() => el.remove());
     } else bye(el);
   };
@@ -1359,8 +1499,9 @@ async function playBits(el, x) {
     G = [],
     LHp = parseFloat(getComputedStyle(B.querySelector('p')).lineHeight);
   [...B.children].forEach((r, i) => {
+    const g = x.bits[i].p ? GS[gi++] : null;
+    if (r.hidden) return; // 2枚目からは、めくって読む
     const p = r.querySelector('p'),
-      g = x.bits[i].p ? GS[gi++] : null,
       chars = [],
       w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT),
       N = [];
@@ -1583,6 +1724,7 @@ async function letterMorph(el, card, open) {
     const o = R0[i],
       T1 = r.querySelector('time'),
       P1 = r.querySelector('p');
+    if (r.hidden) return;
     const vis =
       o &&
       o.getBoundingClientRect().bottom <=
@@ -1799,31 +1941,23 @@ async function openToday() {
     eve = () => late() || new Date().getHours() >= SEAL_H,
     noteOf = () => {
       if (late()) return '封をすると、すぐに友だちにひらきます。';
-      const n = 5 - bitsOf().length,
-        h = new Date().getHours() + 1;
-      if (!edit && n > 0 && h < OPEN_H) return `今日あと${n}つ。次は${h}:00から書けます。`;
-      return `${edit && n > 0 ? `今日あと${n}つ。` : ''}${OPEN_H}:00に、1通の手紙になります。`;
-    },
-    hr = b => +b.at.split(':')[0];
+      const n = 3 - bitsOf().filter(b => b.p).length;
+      return `${n > 0 ? `写真は、今日あと${n}枚。` : ''}${OPEN_H}:00に、1通の手紙になります。`;
+    };
   let dl = dlOf(),
     dk = 'tdraft-' + ymd(),
-    cur = null, // いまの1時間の断片（もうためた分）
-    edit = true, // 書く行をひらいているか。のこしたあとは閉じて、「書き直す」でまたひらく
+    cur = null, // いま書いている行の断片（自動でためた分）。「のこす」を押すと、紙の行になる
     blob = null, // とったばかりで、まだ送っていない写真
     path = null, // いまの断片の写真
     busy = null,
     idle = 0;
-  const pick = () => {
-      cur = bitsOf().find(b => hr(b) === new Date().getHours()) || null;
-      path = cur?.p || null;
-      if (!cur) edit = true;
-    },
-    text = () => ($('#tdB') ? $('#tdB').value.trim() : cur?.t || ''),
-    past = () => bitsOf().filter(b => b !== cur),
-    rows = () => (edit ? past() : bitsOf()), // 紙にのこっている行
-    room = () => 200 - past().reduce((n, b) => n + [...b.t].length + 1, 0),
-    put = (t, p) => say('put_bit', { p_body: t, p_photo: p, p_tz: myTz || null });
-  // いまの行をためる。1時間をまたいでいたら、前の分を消して今の時刻で入れなおす
+  const text = () => ($('#tdB') ? $('#tdB').value.trim() : ''),
+    past = () => bitsOf().filter(b => b !== cur), // 紙にのこっている行
+    put = (i, t, p) => say('keep_bit', { p_id: i || null, p_body: t, p_photo: p, p_tz: myTz || null }),
+    fresh = () => {
+      cur = blob = path = null;
+    };
+  // いまの行をためる
   const save = async (t, d) => {
     if (blob && !path) {
       const b = blob,
@@ -1833,17 +1967,14 @@ async function openToday() {
     }
     if (cur && cur.t === t && (cur.p || null) === path) return;
     if (!cur && !t && !path) return;
-    if (cur && hr(cur) !== new Date().getHours()) {
-      await rpc('drop_bit', { p_id: cur.id });
-      cur = null;
-    }
-    const old = cur?.p;
-    await put(t, path);
+    const old = cur?.p,
+      i = await put(cur?.id, t, path);
     if (old && old !== path) dropPhoto(old);
     if (ls.get(d, '').trim() === t) ls.set(d, '');
     blob = null;
     await loadBits();
-    pick();
+    cur = bitsOf().find(b => b.id === i) || null;
+    path = cur?.p || null;
   };
   // force=20時をすぎていてもためる（封をするとき）。leave=手紙の画面へもどるとき。送り終わるのを待たずに、小さい便せんにも出しておく
   const keep = async ({ force, leave } = {}) => {
@@ -1877,19 +2008,14 @@ async function openToday() {
       ls.set(dk, '');
       dk = k;
       dl = dlOf();
-      pick();
+      fresh();
       draw();
     }
     // 20時の少し前に、書きかけもためておく。20時になったら、手紙になっているか確かめる
     if (n.getHours() === 19 && n.getMinutes() === 59 && n.getSeconds() >= 40) keep().catch(() => {});
     if (late() && !was) wrote();
     was = late();
-    // 次の1時間になったら、ためた一言は上の行になり、新しい行がひらく
-    if (cur && hr(cur) !== n.getHours() && !busy && !blob && (!t || document.activeElement !== t) && text() === cur.t) {
-      if (t) t.value = '';
-      pick();
-      draw();
-    } else if (eve() !== !!$('#tdS') && !busy && (!t || document.activeElement !== t)) draw();
+    if (eve() !== !!$('#tdS') && !busy && document.activeElement !== t) draw();
     else if (!cur && t) $('.bt.now time').textContent = hm(n);
     const p = $('.tdnote'),
       m = noteOf();
@@ -1902,17 +2028,17 @@ async function openToday() {
   clearInterval(window._tdI);
   window._tdI = setInterval(() => (view === 'today' ? today() : clearInterval(window._tdI)), 2000);
   bitKeep = keep;
+  let LHt = 0; // 紙の、書けるところの高さ
   const snap = () => (blob ? blob.u || (blob.u = URL.createObjectURL(blob)) : path && src(path)),
-    fit = () => $('#tdCard') && fitBits($('#tdCard'), $('#tdCard .lpt').clientHeight);
+    fit = () => $('#tdCard') && fitBits($('#tdCard'), LHt, true);
   const draw = () => {
     const v = $('#tdB')?.value || ls.get(dk, '') || cur?.t || '',
-      L = rows(),
-      open = edit && L.length < 5,
+      L = past(),
       seal = eve(),
       ph = L.filter(b => b.p),
       now = snap(),
       slot =
-        !open || (!now && ph.length > 2)
+        !now && ph.length > 2
           ? ''
           : now
             ? `<figure class="duo" id="tdP" style="--i:0"><img class="bk" src="${esc(now)}" alt="いまの写真"></figure>`
@@ -1920,16 +2046,16 @@ async function openToday() {
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
-   <div class="tdf"><div class="tdbs">${late() ? '' : open ? '<button class="btn" id="tdK">のこす</button>' : cur && !edit ? '<button class="btn sub" id="tdE">書き直す</button>' : ''}${seal ? `<button class="btn${open && !late() ? ' sub' : ''}" id="tdS">封をする</button>` : ''}</div>
+   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}<div class="bt now" data-i="${L.length}"><time>${cur?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div></div></div></div></div>
+   <div class="tdf"><div class="tdbs">${late() ? '' : '<button class="btn" id="tdK">のこす</button>'}${seal ? `<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button>` : ''}</div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
+    LHt = LH - 72; // 上の余白20・日づけ30・下の余白22
     const t = $('#tdB');
     if (t) {
       t.value = v;
       t.oninput = () => {
-        const cp = [...t.value],
-          n = Math.max(0, room());
-        if (cp.length > n) t.value = cp.slice(0, n).join('');
+        const cp = [...t.value];
+        if (cp.length > 200) t.value = cp.slice(0, 200).join('');
         ls.set(dk, t.value);
         fit();
         clearTimeout(idle);
@@ -1939,13 +2065,14 @@ async function openToday() {
       $('.tdf').prepend(care(t));
     }
     fit();
-    // ためた行を押すと、消せる
+    // のこした行を押すと、書き直したり消したりできる
     app.querySelectorAll('.bts .bt').forEach((r, i) => {
       r.setAttribute('role', 'button');
       r.tabIndex = 0;
       r.onclick = () =>
+        Date.now() - ($('#tdCard')._sk || 0) > 400 &&
         sheet([
-          ...(L[i] === cur ? [{ label: '書き直す', go: again }] : []),
+          { label: '書き直す', go: () => again(L[i]) },
           { label: `${L[i].at}の分を消す`, red: true, go: () => drop(L[i]) }
         ]);
       r.onkeydown = e => {
@@ -1965,7 +2092,6 @@ async function openToday() {
               const f = await shoot('environment');
               if (f) shot(await shrink(f, 640));
             });
-    if ($('#tdE')) $('#tdE').onclick = again;
     if ($('#tdK')) $('#tdK').onclick = e => guardLite(leaveBit, e.currentTarget);
     if (!seal) return;
     $('#tdS').onclick = e =>
@@ -2009,6 +2135,7 @@ async function openToday() {
         card.querySelector('.bt.now')?.remove();
         rows.outerHTML = bitRows(L);
         fit();
+        showSheet(card, 0);
         const tk = $('.tdq > .tk');
         if (tk)
           tk.animate([{ transform: 'none' }, { transform: 'translateY(96px)' }], {
@@ -2039,12 +2166,22 @@ async function openToday() {
     $('#tdB')?.blur();
     await keep();
     if (view !== 'today' || !cur || late()) return;
-    edit = false;
+    const b = cur;
+    ls.set(dk, '');
+    $('#tdB').value = '';
+    fresh();
     draw();
     const c = $('#tdCard'),
-      i = bitsOf().indexOf(cur),
-      r = c.querySelectorAll('.bts .bt')[i];
+      r = c.querySelectorAll('.bts .bt')[bitsOf().indexOf(b)];
     if (RM || !r) return;
+    // 1枚がいっぱいになったら、書きこまれるのを見せてから、新しい便せんにめくる
+    if (r.hidden) {
+      showSheet(
+        c,
+        c._s.S.findIndex(L => L.includes(r))
+      );
+      setTimeout(() => c.isConnected && c._s && turnSheet(c, 1), 900);
+    }
     const go = (e, k, duration, o) => e && e.animate(k, { duration, easing: EASE, fill: 'backwards', ...o }),
       line = document.createElement('i');
     line.className = 'btl';
@@ -2063,9 +2200,9 @@ async function openToday() {
     ).finished.then(() => line.remove());
     go(r.querySelector('time'), [{ color: '#8e2430', transform: 'scale(1.08)' }, {}], 420, { delay: 240 });
     go(c, [{ transform: 'none' }, { transform: 'translateY(3px)', offset: 0.35 }, { transform: 'none' }], 380, {
-      delay: cur.p ? 330 : 60
+      delay: b.p ? 330 : 60
     });
-    const f = cur.p && [...app.querySelectorAll('.tdq > .tk .duo')].pop();
+    const f = b.p && [...app.querySelectorAll('.tdq > .tk .duo:not(#tdP)')].pop();
     if (f) {
       const t = getComputedStyle(f).transform;
       go(
@@ -2079,11 +2216,28 @@ async function openToday() {
       );
     }
   };
-  const again = () => {
-    edit = true;
-    draw();
-    $('#tdB')?.focus();
-  };
+  const again = b =>
+    guardLite(async () => {
+      let t = '';
+      if (
+        !(await ask(`<b>${b.at}の分を書き直す</b>`, '保存する', {
+          opts: `<textarea id="bitE" maxlength="400" rows="4" aria-label="書き直す文">${esc(b.t || '')}</textarea>`,
+          check: () => {
+            t = $('#bitE').value.trim();
+            if ([...t].length > 200) tell('1つに書けるのは、200字までです');
+            else if (!t && !b.p) tell('なにか書いてください');
+            else return true;
+            return false;
+          }
+        }))
+      )
+        return;
+      await put(b.id, t, b.p || null);
+      const i = cur?.id;
+      await loadBits();
+      cur = bitsOf().find(x => x.id === i) || null;
+      if (view === 'today') draw();
+    });
   // 写真をとった・外した：うしろの紙が、とった写真に入れかわる
   const shot = b => {
     if (view !== 'today') return;
@@ -2102,15 +2256,14 @@ async function openToday() {
     guardLite(async () => {
       await rpc('drop_bit', { p_id: b.id });
       if (b.p) dropPhoto(b.p);
-      const r = [...app.querySelectorAll('.bts .bt')][rows().indexOf(b)];
-      if (r) await new Promise(k => shrinkOut(r, k));
+      const r = [...app.querySelectorAll('.bts .bt')][past().indexOf(b)];
+      if (r && !r.hidden) await new Promise(k => shrinkOut(r, k));
+      const i = cur?.id;
       await loadBits();
-      pick();
+      cur = bitsOf().find(x => x.id === i) || null;
       if (view === 'today') draw();
     });
   if (!go) await loadBits().catch(() => {});
-  pick();
-  edit = !cur || !!ls.get(dk, '').trim(); // 書きかけがあるときは、続きから
   if (go) {
     // 便せんを押して来た：同じ紙が大きくなる動きだけにして、画面全体の動きは重ねない
     draw();
