@@ -1,6 +1,10 @@
 -- ===== 手紙の断片を、好きなだけ書けるようにする =====
 -- 写真だけ1日3枚まで。画面（js/letter.js）より先に、これを本番に入れる。前の画面のままでも動く
+-- 先に 2026-12-25-more.sql（手紙のつづき）を流しておく
 begin;
+do $do$ begin
+  if to_regprocedure('public.add_more(uuid,text,text)') is null then raise exception '先に、手紙のつづきのSQL（2026-12-25-more.sql）を流してください'; end if;
+end $do$;
 drop index if exists public.daily_bits_hour;
 create index if not exists daily_bits_author_idx on public.daily_bits (author, day, tm);
 alter table public.daily_posts drop constraint if exists daily_posts_body_check;
