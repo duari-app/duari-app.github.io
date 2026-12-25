@@ -517,8 +517,7 @@ window.LFX = (() => {
   }
 
   // リアクションのハンコ。押した絵文字が持ち上がり、便せんの右下に押されて残る。紙は押したところから沈んで、ゆっくり戻る
-  const Z = 54,
-    ROT = -11;
+  const ROT = -11;
   function mark(k, ch) {
     const e = document.createElement('span');
     e.className = 'rkm';
@@ -527,17 +526,20 @@ window.LFX = (() => {
     e.textContent = ch;
     return e;
   }
-  function stamp(ltl, b, k, ch) {
+  // ltl＝ハンコを置く所（大きさと場所は css の .rkm）、paper＝沈む紙
+  function stamp(ltl, b, k, ch, paper = ltl) {
     const old = ltl.querySelector('.rkm'),
       mk = mark(k, ch),
       tx = [...b.childNodes].find(n => n.nodeType === 3) || b,
       rg = document.createRange();
     rg.selectNodeContents(tx);
-    const P = ltl.getBoundingClientRect(),
+    ltl.append(mk);
+    const Z = parseFloat(getComputedStyle(mk).fontSize),
+      P = ltl.getBoundingClientRect(),
       B = rg.getBoundingClientRect(),
       k0 = parseFloat(getComputedStyle(b).fontSize) / Z,
-      cx = P.width - 54,
-      cy = P.height - 50,
+      cx = mk.offsetLeft + mk.offsetWidth / 2,
+      cy = mk.offsetTop + mk.offsetHeight / 2,
       sx = B.left + B.width / 2 - P.left,
       sy = B.top + B.height / 2 - P.top;
     const box = c => {
@@ -551,9 +553,9 @@ window.LFX = (() => {
       sh = box('sh'),
       em = box('em');
     em.textContent = ch;
-    ltl.append(mk);
+    em.style.fontSize = Z + 'px';
     ltl.insertBefore(mk, sh);
-    ltl.classList.add('rk');
+    paper.classList.add('rk');
     {
       const o = document.createElement('canvas'),
         S = 360;
@@ -612,7 +614,7 @@ window.LFX = (() => {
     const d = t => (1 - Math.pow(1 - seg(t, 0, 87), 2)) * (1 - mj(seg(t, 142, 632)));
     L.push(
       run(
-        ltl,
+        paper,
         640,
         48,
         t => {
@@ -628,7 +630,7 @@ window.LFX = (() => {
     const clean = () => {
       L.forEach(a => a.cancel());
       [em, sh, dim].forEach(e => e.remove());
-      ltl.classList.remove('rk');
+      paper.classList.remove('rk');
     };
     let off = false,
       down = false;
@@ -636,9 +638,9 @@ window.LFX = (() => {
       down = true;
       if (old && !off) old.remove();
     });
-    setTimeout(clean, end + 60);
     return {
       hit,
+      end: new Promise(r => setTimeout(r, end + 60)).then(clean),
       undo() {
         off = true;
         if (down) {

@@ -185,27 +185,22 @@
   function rxCheck() {
     document.querySelectorAll('.rx').forEach(r => {
       if (!live(r)) return;
-      const items = [...r.querySelectorAll('[data-rxinfo]')];
-      if (!items.length && !r.querySelector('[data-rxadd]')) return;
-      const key = (items[0] || r.querySelector('[data-rxadd]')).dataset[items[0] ? 'rxinfo' : 'rxadd']
-        .split('|')
-        .slice(0, 2)
-        .join('|');
+      const items = [...r.querySelectorAll('[data-w]')],
+        id = x => x.dataset.w + (x.dataset.rk || ''),
+        key = r.dataset.rx;
       const was = rxSeen.get(key),
-        now = new Set(items.map(x => x.dataset.rxinfo));
+        now = new Set(items.map(id));
       if (was)
         items.forEach(x => {
-          if (!was.has(x.dataset.rxinfo)) {
-            const i = x.querySelector('.rxi');
-            i &&
-              i.animate(
-                [
-                  { transform: 'scale(.3)', opacity: 0 },
-                  { transform: 'scale(1.15)', opacity: 1, offset: 0.6 },
-                  { transform: 'scale(1)', opacity: 1 }
-                ],
-                { duration: 460, easing: 'ease-out', fill: 'backwards' }
-              );
+          if (!was.has(id(x))) {
+            x.animate(
+              [
+                { transform: 'scale(.3)', opacity: 0 },
+                { transform: 'scale(1.15)', opacity: 1, offset: 0.6 },
+                { transform: 'scale(1)', opacity: 1 }
+              ],
+              { duration: 460, easing: 'ease-out', fill: 'backwards' }
+            );
           }
         });
       rxSeen.set(key, now);

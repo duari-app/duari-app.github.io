@@ -93,6 +93,10 @@ function openDiary(code) {
         ls.set(o, '');
       }
     }
+    if (cur.hold) {
+      cur.late = true;
+      return;
+    }
     const fresh = !cur.d;
     cur.d = r.d;
     cur.pages = r.pages;
@@ -162,109 +166,158 @@ async function askFollow(d) {
     }))
   ]);
 }
+// リアクションの種類。並びに出す5つは名前で、「＋」から選んだ物は絵文字そのもので残す（2026-12-25 ユーザー「全種類選びたい」）
 const RX = { heart: '❤️', good: '👍', laugh: '😂', wow: '😮', sad: '😢' };
-function rxHtml(t, id, list, canAdd, nameFn) {
-  const mine = (list || []).find(r => r.user_id === me);
-  const items = (list || [])
-    .map(r => {
-      const nm = isMeName(r.user_id, nameFn);
-      const isMe = r.user_id === me;
-      const inner =
-        r.photo && src(r.photo)
-          ? `<img class="${isMe ? '' : 'ns'}" src="${esc(src(r.photo))}" alt="" draggable="false">`
-          : r.kind
-            ? RX[r.kind] || ''
-            : '';
-      if (!inner) return '';
-      return `<button class="rxw" data-rxinfo="${t}|${esc(id)}|${esc(r.user_id)}|${esc(nm)}|${esc(r.at || '')}|${r.kind && !r.photo ? esc(r.kind) : ''}" data-rxsrc="${r.photo ? esc(src(r.photo)) : ''}"><span class="rxi ${r.photo ? '' : 'e'}">${inner}</span><span class="rxn">${esc([...nm].slice(0, 5).join(''))}</span></button>`;
+const rxE = k => RX[k] || (/^[\w]*$/.test(k || '') ? '' : k);
+// 絵文字の並び。手紙とノートとみんなの日記で同じ物を使う（2026-12-25 ユーザー「手紙と同じ感じに」）。more＝6つめに「＋」か、自分が「＋」から選んだ絵文字を出す
+const rxRow = (list, more, inner = '') => {
+  const mine = list.find(r => r.user_id === me)?.kind;
+  const own = more && mine && !RX[mine];
+  return `<div class="ltr" role="group" aria-label="リアクション">${[...Object.keys(RX), ...(own ? [mine] : [])]
+    .map(k => {
+      const c = list.filter(r => r.kind === k).length,
+        on = mine === k;
+      return `<button data-rk="${esc(k)}" aria-pressed="${on}" class="${on ? 'on' : ''}"${on ? inner : ''}>${esc(rxE(k))}${c ? `<i>${c}</i>` : ''}</button>`;
     })
-    .join('');
-  const add =
-    canAdd && !mine
-      ? `<button class="rxw" data-rxadd="${t}|${esc(id)}" aria-label="リアクション"><span class="rxa">${IC.rxface}</span><span class="rxn">リアクション</span></button>`
-      : '';
-  return items || add ? `<div class="rx">${items}${add}</div>` : '';
+    .join('')}${more && !own ? `<button data-rp aria-label="ほかの絵文字">${IC.plus}</button>` : ''}</div>`;
+};
+// 「＋」：えらんだ絵文字を「＋」の場所に置いてから、いつもと同じように押す。row＝いま出ている並び（選んでいるあいだに描き直されることがある）
+const rxPick = (row, tap) =>
+  pickEmoji(e => {
+    const k = Object.keys(RX).find(x => RX[x] === e) || e,
+      r = row();
+    if (!r) return;
+    let b = [...r.querySelectorAll('[data-rk]')].find(x => x.dataset.rk === k);
+    if (b?.getAttribute('aria-pressed') === 'true') return;
+    if (!b) {
+      b = r.lastElementChild;
+      b.dataset.rk = k;
+      b.setAttribute('aria-pressed', 'false');
+      b.className = '';
+      b.textContent = e;
+    }
+    tap(b);
+  });
+// 自分のリアクションは、紙にハンコとして残る。いまのハンコを kind に合わせる
+function rkSync(pl, kind) {
+  const mk = [...pl.querySelectorAll('.rkm')].pop();
+  if (kind === mk?.dataset.k) return;
+  if (mk) RM ? mk.remove() : LFX.lift(mk);
+  if (!kind) return;
+  const m = LFX.mark(kind, rxE(kind));
+  pl.append(m);
+  if (!RM) fade(m, 0, 0.93);
 }
-const isMeName = (uid, nameFn) => (uid === me ? 'あなた' : nameFn(uid));
-async function rxAdd(t, id, reload) {
-  sheet(
-    Object.entries(RX).map(([k, e]) => ({
-      label: e,
-      go: () =>
-        guard(async () => {
-          await rpc(
-            t === 'p' ? 'react_page' : 'react_lm',
-            t === 'p' ? { p_page: +id, p_kind: k } : { p_note: id, p_kind: k }
-          );
-          await reload();
-        })
-    }))
+// t＝p（ノートの日記）か l（みんなの日記）。みんなの日記は、だれが付けたかを出さない
+function rxIn(t, list, canAdd, d) {
+  if (t === 'l') {
+    if (canAdd) return rxRow(list, false, ' data-w="me"');
+    const c = Object.entries(RX)
+      .map(([k, v]) => [v, list.filter(r => r.kind === k).length])
+      .filter(x => x[1]);
+    return c.length ? `<div class="rxs">${c.map(([v, n]) => `<span>${v} ${n}</span>`).join('')}</div>` : '';
+  }
+  const who = list.filter(r => (r.kind || r.photo) && (r.user_id !== me || !canAdd || r.photo));
+  return (
+    (canAdd ? rxRow(list, true) : '') +
+    (who.length
+      ? `<div class="rxs">${who
+          .map(r => {
+            const ph = r.photo && src(r.photo),
+              nm = r.user_id === me ? 'あなた' : nameOf(r.user_id, d);
+            return `<button class="rxv" data-w="${esc(r.user_id)}|${esc(r.kind || '')}" aria-label="${esc(nm)}さんのリアクション ${esc(rxE(r.kind) || '自撮り')}">${ph ? `<img class="av" src="${esc(ph)}" alt="">` : av(r.user_id, d)}<i>${esc(rxE(r.kind))}</i></button>`;
+          })
+          .join('')}</div>`
+      : '')
   );
 }
-function rxSheet(b, reload) {
-  const all = [...b.closest('.rx').querySelectorAll('[data-rxinfo]')];
-  let k = all.indexOf(b);
-  $('#rxs')?.remove();
-  const o = document.createElement('div');
-  o.id = 'rxs';
-  const show = () => {
-    const x = all[k];
-    const [t, id, uid, nm, at, kd] = x.dataset.rxinfo.split('|');
-    const u = x.dataset.rxsrc;
-    const isMe = uid === me;
-    const big = u
-      ? `<img class="${isMe ? '' : 'ns'}" src="${esc(u)}" alt="" draggable="false">`
-      : `<span class="em">${kd ? RX[kd] || '' : ''}</span>`;
-    o.innerHTML = `<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i>
-    <div class="bigc">${big}${u && kd && RX[kd] ? `<span class="bdge">${RX[kd]}</span>` : ''}</div>
-    ${isMe || t !== 'p' ? `<b class="nm">${isMe ? 'あなた' : esc(nm)}</b>` : `<button class="nm who">${esc(nm)}</button>`}<span class="tm">${at ? esc(dt(Date.parse(at))) : ''}</span>
-    ${isMe ? '<button class="linkb" id="rxDel" style="color:var(--red)">取り消す</button>' : ''}
-    ${all.length > 1 ? `<div class="row2">${all.map((y, i) => `<button data-i="${i}" class="${i === k ? 'on' : ''}" aria-label="${esc(y.dataset.rxinfo.split('|')[3])}">${y.querySelector('.rxi').outerHTML}</button>`).join('')}</div>` : ''}</div>`;
-    o.querySelectorAll('[data-i]').forEach(
-      y =>
-        (y.onclick = ev => {
-          ev.stopPropagation();
-          if (k === +y.dataset.i) return;
-          k = +y.dataset.i;
-          o.classList.add('still');
-          show();
-          arrive(o.querySelectorAll('.bigc,.nm,.tm'));
-        })
-    );
-    o.querySelector('.sh').onclick = ev => ev.stopPropagation();
-    const w = o.querySelector('.who');
-    if (w)
-      w.onclick = () => {
-        close();
-        openPerson(uid, { d: cur.d });
-      };
-    $('#rxDel') &&
-      ($('#rxDel').onclick = () =>
-        guard(async () => {
-          bye(o);
-          await rpc(
-            t === 'p' ? 'react_page' : 'react_lm',
-            t === 'p' ? { p_page: +id, p_kind: null } : { p_note: id, p_kind: null }
-          );
-          await reload();
-        }));
-  };
-  const close = () => bye(o);
-  show();
-  layer(o, close);
-  document.body.appendChild(o);
-  o.onclick = close;
-  pull(o, '.sh', close);
+function rxHtml(t, id, list = [], canAdd, d) {
+  const h = rxIn(t, list, canAdd, d),
+    mine = t === 'p' && canAdd && list.find(r => r.user_id === me)?.kind;
+  return h
+    ? `${t === 'p' ? `<div class="rkh">${mine ? LFX.mark(mine, rxE(mine)).outerHTML : ''}</div>` : ''}<div class="rx" data-rx="${t}|${esc(id)}">${h}</div>`
+    : '';
+}
+let rxOn = false;
+function rxTap(b, reload) {
+  const rx = b.closest('.rx'),
+    [t, id] = rx.dataset.rx.split('|'),
+    note = t === 'p',
+    c = cur,
+    k = b.getAttribute('aria-pressed') === 'true' ? null : b.dataset.rk;
+  guard(async () => {
+    if (rxOn) return;
+    rxOn = true;
+    if (!note) {
+      try {
+        await rpc('react_lm', { p_note: id, p_kind: k });
+        await reload();
+      } finally {
+        rxOn = false;
+      }
+      return;
+    }
+    // ハンコが動いているあいだは、画面を描き直さない（load が待つ）
+    c.hold = (c.hold || 0) + 1;
+    let s = null;
+    try {
+      if (k && !RM) s = LFX.stamp(rx.previousElementSibling, b, k, rxE(k), b.closest('.nb,.fbody'));
+      await Promise.all([rpc('react_page', { p_page: +id, p_kind: k }), s?.hit]);
+      const p = c.pages.find(x => String(x.id) === id);
+      p.reacts = (p.reacts || []).filter(r => r.user_id !== me);
+      if (k) p.reacts.push({ page_id: p.id, user_id: me, kind: k, photo: null, at: new Date().toISOString() });
+      rxDraw(p, c.d, reload);
+    } catch (e) {
+      s?.undo();
+      const p = c.pages.find(x => String(x.id) === id);
+      if (p) rxDraw(p, c.d, reload);
+      throw e;
+    } finally {
+      rxOn = false;
+      Promise.resolve(s?.end).then(() => {
+        if (--c.hold || !c.late) return;
+        c.late = false;
+        if (cur === c && view === 'diary') c.reload();
+      });
+    }
+  });
+}
+// 出ている同じ日記（紙と「続きを読む」）の、リアクションだけを描き直す
+function rxDraw(p, d, reload) {
+  const L = p.reacts || [];
+  document.querySelectorAll(`.rx[data-rx="p|${p.id}"]`).forEach(x => {
+    x.innerHTML = rxIn('p', L, true, d);
+    rkSync(x.previousElementSibling, L.find(r => r.user_id === me)?.kind);
+    bindRx(x, reload);
+  });
 }
 function bindRx(root, reload) {
-  root.querySelectorAll('[data-rxadd]').forEach(
+  root.querySelectorAll('.rx [data-rk]').forEach(b => (b.onclick = () => rxTap(b, reload)));
+  root.querySelectorAll('.rx [data-rp]').forEach(b => {
+    const key = b.closest('.rx').dataset.rx;
+    b.onclick = () =>
+      rxPick(
+        () => [...document.querySelectorAll(`.rx[data-rx="${key}"] .ltr`)].pop(),
+        x => rxTap(x, reload)
+      );
+  });
+  root.querySelectorAll('.rxv').forEach(
     b =>
       (b.onclick = () => {
-        const [t, id] = b.dataset.rxadd.split('|');
-        rxAdd(t, id, reload);
+        const id = b.closest('.rx').dataset.rx.split('|')[1],
+          uid = b.dataset.w.split('|')[0],
+          r = cur.pages.find(x => String(x.id) === id)?.reacts.find(x => x.user_id === uid);
+        if (!r) return;
+        if (uid !== me && !(r.photo && src(r.photo))) {
+          openPerson(uid, { d: cur.d, from: b.querySelector('.av') });
+          return;
+        }
+        ltView({ ...r, name: nameOf(uid, cur.d), photo_av: prof[uid]?.photo }, async () => {
+          await rpc('react_page', { p_page: +id, p_kind: null });
+          await reload();
+        });
       })
   );
-  root.querySelectorAll('[data-rxinfo]').forEach(b => (b.onclick = () => rxSheet(b, reload)));
 }
 // 1つの日記（2026-12-24）：手紙と同じで、名前は左上、日付と時刻は右上。アイコンと名前だけを小さい枠に入れ、枠の色で書いた人が分かる（相手＝黒、自分＝ワイン）
 const mdw = s => {
@@ -328,7 +381,7 @@ function entryHtml(p, d, day) {
    <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
    ${hid ? '<div class="ptx sys">管理人が、この日記を非表示にしました。</div>' : `<div class="ptx">${esc(p.text)}</div>`}
    ${note ? `<p class="pnote">${note}</p>` : ''}
-   ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, id => nameOf(id, d)) : ''}</div>`;
+   ${p.id && !hid ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, d) : ''}</div>`;
 }
 // 字の大きさ：短い文ほど大きく。[文字の大きさ, 行の高さ, 太さ]
 const TXT = [
@@ -407,10 +460,7 @@ function openFull(e, d) {
   layer(o, close);
   document.body.appendChild(o);
   $('#fx').onclick = close;
-  bindRx(o, () => {
-    bye(o, 340);
-    cur.reload();
-  });
+  bindRx(o, () => cur.reload());
   o.querySelectorAll('.ph[data-pu]').forEach(
     x =>
       (x.onclick = ev => {
@@ -443,6 +493,7 @@ function turnPage(n, drag) {
     c.removeAttribute('id');
     c.className = 'pgv';
     c.style.cssText = `height:${h}px`;
+    c.querySelectorAll('.rkf').forEach(e => e.remove());
     c.querySelectorAll('img').forEach(i => (i.loading = 'eager'));
     return c;
   };

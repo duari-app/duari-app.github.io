@@ -18,6 +18,15 @@ end $$;
 create extension if not exists pgcrypto with schema extensions;
 create schema if not exists duari_in;
 
+-- リアクションに使える絵文字か。並びの5つの名前か、絵文字ちょうど1つ
+create or replace function duari_in.emoji_ok(t text) returns boolean
+language sql immutable set search_path = pg_catalog as $$
+  -- 絵文字1つだけ（国旗・数字の絵文字・つなげて1つになる絵文字も）。文字は通さない
+  select t in ('heart','good','laugh','wow','sad') or (char_length(t) <= 12 and t ~ ('^(?:[\U0001F1E6-\U0001F1FF]{2}|[0-9#*]\uFE0F?\u20E3|\U0001F3F4[\U000E0061-\U000E007A]{2,6}\U000E007F|'
+    || e || '(?:\u200D' || e || ')*)$'))
+  from (select '[\u00A9\u00AE\u203C\u2049\u2122\u2139\u2194-\u21AA\u231A-\u23FF\u24C2\u25AA-\u25FE\u2600-\u27BF\u2934\u2935\u2B05-\u2B55\u3030\u303D\u3297\u3299\U0001F004-\U0001F1E5\U0001F200-\U0001F3FA\U0001F400-\U0001FAFF]\uFE0F?[\U0001F3FB-\U0001F3FF]?\uFE0F?' e) x
+$$;
+
 
 -- =============================================================
 -- 表：人とアカウント
@@ -201,11 +210,11 @@ create table public.hidden_pages(
   at timestamptz not null default now()
 );
 
--- ノートの日記へのリアクション（絵文字か自撮り）
+-- ノートの日記へのリアクション（絵文字1つ。前は自撮りも）
 create table public.page_reactions(
   page_id bigint not null references public.pages(id) on delete cascade,
   user_id uuid not null,
-  kind text check (kind in ('heart', 'good', 'laugh', 'wow', 'sad')),
+  kind text check (duari_in.emoji_ok(kind)),
   photo text,
   at timestamptz not null default now(),
   primary key (page_id, user_id)
@@ -1730,7 +1739,7 @@ begin
   if pg.author = me then raise exception '自分の日記にはリアクションできません'; end if;
   if pg.deliver_at > now() or pg.hidden then raise exception 'この日記にはリアクションできません'; end if;
   if p_kind is null then delete from page_reactions where page_id = p_page and user_id = me; return; end if;
-  if p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'リアクションが正しくありません'; end if;
+  if not duari_in.emoji_ok(p_kind) then raise exception 'リアクションが正しくありません'; end if;
   insert into page_reactions(page_id, user_id, kind) values (p_page, me, p_kind)
   on conflict (page_id, user_id) do update set kind = excluded.kind, photo = null, at = now();
 end $$;
@@ -2208,7 +2217,7 @@ begin
   if p_kind is not null then perform _need_profile(); end if;
   if not _can_view_post(me, p_post) then raise exception 'この手紙はまだひらいていません'; end if;
   if p_kind is null then delete from daily_reactions where post_id = p_post and user_id = me; return; end if;
-  if p_kind not in ('heart','good','laugh','wow','sad') then raise exception 'このリアクションは使えません'; end if;
+  if not duari_in.emoji_ok(p_kind) then raise exception 'このリアクションは使えません'; end if;
   insert into daily_reactions(post_id, user_id, kind) values (p_post, me, p_kind)
   on conflict (post_id, user_id) do update set kind = excluded.kind, photo = null, at = now();
 end $$;
