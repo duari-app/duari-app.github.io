@@ -2225,8 +2225,16 @@ async function openToday() {
         $('.tdw').classList.add('sealing');
         $('#tdB')?.blur();
         // 入力らんを、ためた行と同じ形にしてから封をする。うしろの写真は、紙のかげへ下がる
-        const rows = card.querySelector('.bts');
-        card.querySelector('.bt.now')?.remove();
+        const rows = card.querySelector('.bts'),
+          nw = card.querySelector('.bt.now');
+        // 空の「いま、ひとこと。」は紙に書いた字ではないので、パッと消さずに薄れて消える（2026-12-25 ユーザー「文字が一瞬変わる」）
+        if (nw && L.length === past().length && !RM)
+          nw.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 240,
+            easing: 'ease-out',
+            fill: 'forwards'
+          }).finished.then(() => nw.remove());
+        else nw?.remove();
         rows.outerHTML = bitRows(L);
         fit();
         const tk = $('.tdq > .tk');
