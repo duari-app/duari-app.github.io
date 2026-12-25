@@ -2096,7 +2096,6 @@ function ltView(r, del) {
 }
 const CAM =
   '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>';
-const SEAL_H = 18; // この時から封ができる
 let bitKeep = null, // いま書いている一言をためる。書く画面をはなれるときに呼ぶ
   bitGo = null; // ためている途中の仕事
 document.addEventListener('visibilitychange', () => {
@@ -2137,8 +2136,6 @@ async function openToday() {
       return `${n.getMonth() + 1}月${n.getDate()}日`;
     },
     late = isOpen,
-    // 封ができるのは18時から。それまでは「のこす」だけを出す（2026-12-25 ユーザー決定）
-    eve = () => late() || new Date().getHours() >= SEAL_H,
     noteOf = () => {
       if (late()) return '封をすると、すぐに友だちにひらきます。';
       const n = 3 - bitsOf().filter(b => b.p).length;
@@ -2213,10 +2210,12 @@ async function openToday() {
     }
     // 開封の少し前に、書きかけもためておく。時刻になったら、手紙になっているか確かめる
     if (n.getHours() === openH() - 1 && n.getMinutes() === 59 && n.getSeconds() >= 40) keep().catch(() => {});
-    if (late() && !was) wrote();
+    if (late() && !was) {
+      onlySeal();
+      wrote();
+    }
     was = late();
-    if ((eve() !== !!$('#tdS') || (late() && $('#tdK'))) && !busy && document.activeElement !== t) draw();
-    else if (!cur && t) $('.bt.now time').textContent = hm(n);
+    if (!cur && t) $('.bt.now time').textContent = hm(n);
     const p = $('.tdnote'),
       m = noteOf();
     if (p.dataset.t !== m) {
@@ -2224,6 +2223,11 @@ async function openToday() {
       p.textContent = m;
       phrase(p);
     }
+  };
+  // ひらく時刻をすぎたら、できるのは封だけ。入力中でもボタンだけ入れかえる
+  const onlySeal = () => {
+    app.querySelectorAll('#tdK').forEach(e => e.remove());
+    $('#tdS')?.classList.remove('sub');
   };
   clearInterval(window._tdI);
   window._tdI = setInterval(() => (view === 'today' ? today() : clearInterval(window._tdI)), 2000);
@@ -2234,7 +2238,6 @@ async function openToday() {
   const draw = () => {
     const v = $('#tdB')?.value || ls.get(dk, '') || cur?.t || '',
       L = past(),
-      seal = eve(),
       ph = L.filter(b => b.p),
       now = snap(),
       slot =
@@ -2247,7 +2250,7 @@ async function openToday() {
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="もどる">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
    <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}<div class="bt now" data-k="${L.length}"><time>${cur?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div></div></div></div></div>
-   <div class="tdf"><div class="tdbs">${late() ? '' : '<button class="btn" id="tdK">のこす</button>'}${seal ? `<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button>` : ''}</div>
+   <div class="tdf"><div class="tdbs">${late() ? '' : '<button class="btn" id="tdK">のこす</button>'}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     LHt = LH - 72; // 上の余白20・日づけ30・下の余白22
     const t = $('#tdB');
@@ -2293,17 +2296,13 @@ async function openToday() {
               if (f) shot(await shrink(f, 640));
             });
     if ($('#tdK')) $('#tdK').onclick = e => guardLite(leaveBit, e.currentTarget);
-    if (!seal) return;
     $('#tdS').onclick = e =>
       guardLite(async () => {
         today();
         if (!text() && !path && !blob && !past().length) throw 'なにか書いてから封をしましょう';
         if (
           !late() &&
-          !(await ask(
-            `<b>今日の手紙に封をしますか？</b>今日はもう書き足せません。友だちにひらくのは、${openH()}:00です。`,
-            '封をする'
-          ))
+          !(await ask(`<b>今日の手紙に封をしますか？</b>${openH()}:00にひらくまで、書き足せません。`, '封をする'))
         )
           return;
         await keep({ force: true });
@@ -2359,7 +2358,7 @@ async function openToday() {
         rollStreak();
       }, e.currentTarget);
   };
-  // 「のこす」：書いた行が紙に書きこまれて、写真がうしろにおさまる。封をする動きとは分けて、短く終える（2026-12-25 ユーザー決定）
+  // 「のこす」：書いた行が紙に書きこまれて、写真がうしろにおさまる。封をする動きとは分けて、短く終える
   const leaveBit = async () => {
     today();
     if (!text() && !path && !blob) throw '一言か写真を、のこしましょう';
