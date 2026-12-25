@@ -379,6 +379,8 @@ async function openHome() {
     an = hc ? hc.an : [], // 日付が先の国の友だちが、もう書いた明日の手紙。封のまま見せる（2026-12-24 ユーザー決定）
     got = !!hc,
     bad = false,
+    pn = [], // 知らない人の、公開の手紙
+    pub = false, // 「公開」を見ている
     show = false,
     late1 = false,
     zero = false,
@@ -468,13 +470,14 @@ async function openHome() {
       `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件届いています</a>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
-      <div class="sec">今日</div>
-      ${tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
-      ${tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
-      ${noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
-      ${an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
-      ${ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
-      ${gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
+      <div class="sec opw">今日${tw || pn.length ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">公開</button></span>` : ''}</div>
+      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">今日の公開の手紙は、まだありません</p>'}` : ''}
+      ${pub ? '' : tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
+      ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
+      ${!pub && noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
+      ${!pub && an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
+      ${!pub && ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
+      ${!pub && gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
     $('#cdP')?.replaceWith(clk.el);
     clk.fit();
     const k1 = $('.cdn .k');
@@ -484,7 +487,7 @@ async function openHome() {
       LFX.swap(k1, t);
     }
     const bind = el => {
-      const x = [...tn, ...ln].find(y => y.id === el.dataset.lt);
+      const x = [...tn, ...ln, ...pn].find(y => y.id === el.dataset.lt);
       if (!x) return;
       const go = async () => {
         if (!sealed(x)) {
@@ -547,7 +550,7 @@ async function openHome() {
             const k = b.dataset.more,
               w = document.createElement('div');
             more[k] = 1;
-            w.innerHTML = k === 't' ? rest(tn, ns, k) : rest(k === 'a' ? an : ln, 4, k);
+            w.innerHTML = k === 't' ? rest(tn, ns, k) : rest(k === 'a' ? an : k === 'o' ? pn : ln, 4, k);
             const m = w.firstElementChild;
             b.after(m);
             m.querySelectorAll('[data-lt]').forEach(bind);
@@ -558,6 +561,18 @@ async function openHome() {
           })
       );
     $('#hmR') && ($('#hmR').onclick = () => openHome());
+    $('#hm')
+      .querySelectorAll('[data-op]')
+      .forEach(
+        b =>
+          (b.onclick = () => {
+            if (pub === (b.dataset.op === '1')) return;
+            pub = !pub;
+            draw();
+            const g = $(pub ? '#tnOpen' : '#tnToday');
+            if (g && !RM) fade(g, 0, 1, { duration: 240 });
+          })
+      );
     const pw = $('#tnW');
     if (pw)
       pw.onkeydown = e => {
@@ -573,9 +588,9 @@ async function openHome() {
       };
     const shutTap = e =>
       (e.onclick = () => {
-        const o = [...tn, ...an, ...ln].filter(x => !x.mine),
+        const o = [...tn, ...an, ...ln, ...pn].filter(x => !x.mine),
           x = o.find(y => y.id === e.dataset.id) || {},
-          td = tn.includes(x);
+          td = tn.includes(x) || pn.includes(x);
         tell(
           an.includes(x)
             ? `明日の${at2}にひらきます`
@@ -695,6 +710,7 @@ async function openHome() {
     await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]);
     return L;
   };
+  const opens = async () => ((await rpc('open_letters', { p_tz: myTz || null })) || []).map(x => ({ ...x, open: true }));
   const ahead = async () => {
     const L = (await rpc('ahead_letters', { p_tz: myTz || null })) || [];
     await sign(L.map(x => x.photo_av));
@@ -976,6 +992,9 @@ async function openHome() {
       ahead()
         .then(L => (an = L))
         .catch(() => {}),
+      opens()
+        .then(L => (pn = L))
+        .catch(() => {}),
       Promise.resolve(bitGo)
         .catch(() => {})
         .then(loadBits)
@@ -1124,7 +1143,7 @@ const ltAv = (id, name, ph, c = '') =>
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
 const letterIn = (x, ph, card) => {
   const nw = ltNew(x);
-  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
+  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${when(Date.parse(x.at) + (x.bits ? 1000 : 0))}${x.mine && x.open ? '・公開' : ''}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
 }; // 自動で出た手紙の時刻は開封の1秒前（20:59:59）なので、1秒足して21:00と出す
 // つづきを書く行。便せんのつづきの、次の罫線
 const psNow = () =>
@@ -1162,6 +1181,7 @@ async function openLetter(x, onClose, card) {
   document.getElementById('lt')?.remove();
   const el = document.createElement('div');
   el.id = 'lt';
+  if (x.open && !x.mine) el.className = 'opn';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'デイリーレター');
@@ -2006,6 +2026,10 @@ async function openToday() {
     return;
   }
   loadFx3d().catch(() => {});
+  let canOpen = false; // 公開できるのは18歳から
+  rpc('my_age_ok')
+    .then(v => (canOpen = !!v))
+    .catch(() => {});
   const go = paperGo;
   paperGo = null;
   view = 'today';
@@ -2195,11 +2219,28 @@ async function openToday() {
       guardLite(async () => {
         today();
         if (!text() && !path && !blob && !past().length) throw '何か書いてから封をしてください';
-        if (
-          !late() &&
-          !(await ask(`<b>今日の手紙に封をしますか？</b>${openH()}:00にひらくまで、書き足せません。`, '封をする'))
-        )
-          return;
+        let open = false;
+        if (!late() || canOpen) {
+          const q = ask(
+            `<b>今日の手紙に封をしますか？</b>${late() ? '' : `${openH()}:00にひらくまで、書き足せません。`}`,
+            '封をする',
+            canOpen
+              ? {
+                  opts: `<div class="seg" role="radiogroup" aria-label="読める人"><label><input type="radio" name="to" value="" checked>友だち</label><label><input type="radio" name="to" value="1">公開</label></div><p class="opm" id="opM"></p>`,
+                  check: () => ((open = !!$('#dlgOpts [value="1"]').checked), true)
+                }
+              : {}
+          );
+          const say = () =>
+            ($('#opM').textContent = $('#dlgOpts [value="1"]').checked
+              ? '今日書いた人なら、知らない人も読めます。写真は友だちだけに見えます。'
+              : '友だちだけが読めます。');
+          if (canOpen) {
+            say();
+            $('#dlgOpts').onchange = say;
+          }
+          if (!(await q)) return;
+        }
         await keep({ force: true });
         const L = bitsOf(),
           b = L.map(x => x.t)
@@ -2207,7 +2248,7 @@ async function openToday() {
             .join('\n');
         await sure(
           'td:' + dk,
-          () => say('post_today', { p_body: '', p_photo: null, p_tz: myTz || null }),
+          () => say('post_today', { p_body: '', p_photo: null, p_tz: myTz || null, p_open: open }),
           async () => ((await rpc('tonight', { p_tz: myTz || null })) || []).some(x => x.mine)
         );
         ls.set(dk, '');
