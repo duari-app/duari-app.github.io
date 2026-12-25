@@ -156,6 +156,7 @@ async function openHome() {
   const hc = homeC && homeC.k === hk && homeC.me === me ? homeC : null;
   let tn = hc ? hc.tn : [],
     ln = hc ? hc.ln : [],
+    an = hc ? hc.an : [], // 日付が先の国の友だちが、もう書いた明日の手紙。封のまま見せる（2026-12-24 ユーザー決定）
     got = !!hc,
     bad = false,
     show = false,
@@ -220,6 +221,7 @@ async function openHome() {
       ${tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
       ${tn.length ? `${rest(tn, ns, 't')}${tn[0].opened || !tw ? `<p class="tnn" id="tnF">${tn[0].opened ? (tn.some(sealed) ? 'ひらけるのは、次の日の20:00まで' : '今日の封は、ぜんぶひらきました') : '友だちの今日は、あなたも書くと読めます'}</p>` : ''}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読みこむ</button>' : '<p class="empty ld">読みこんでいます…</p>'}
       ${noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちをさそう</a>' : ''}
+      ${an.length ? `<div class="sec" id="anS">Tomorrow<span style="float:right;font-weight:600">明日の20:00から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
       ${ln.length ? `<div class="sec">Yesterday<span style="float:right;font-weight:600">次の20:00まで</span></div><div class="tng${ln[0].opened ? ' op' : ''}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}${ln[0].opened ? '' : `<p class="tnn">${ln[0].wrote ? AHEAD : '昨日は書かなかったので、封のままです'}</p>`}` : ''}
       ${gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
     const bind = el => {
@@ -286,7 +288,7 @@ async function openHome() {
             const k = b.dataset.more,
               w = document.createElement('div');
             more[k] = 1;
-            w.innerHTML = k === 't' ? rest(tn, ns, k) : rest(ln, 4, k);
+            w.innerHTML = k === 't' ? rest(tn, ns, k) : rest(k === 'a' ? an : ln, 4, k);
             const m = w.firstElementChild;
             b.after(m);
             m.querySelectorAll('[data-lt]').forEach(bind);
@@ -314,17 +316,19 @@ async function openHome() {
       (e.onclick = () => {
         const c = e.querySelector('.cap small');
         c.classList.add('swt');
-        const o = [...tn, ...ln].filter(x => !x.mine),
+        const o = [...tn, ...an, ...ln].filter(x => !x.mine),
           x = o.find(y => y.id === e.dataset.id) || {},
           td = tn.includes(x);
         tell(
-          td && !tw
-            ? 'あなたも書くと読めます'
-            : td && !late
-              ? '20:00にひらきます'
-              : x.wrote
-                ? AHEAD
-                : '書かなかった日の分です',
+          an.includes(x)
+            ? '明日の20:00にひらきます'
+            : td && !tw
+              ? 'あなたも書くと読めます'
+              : td && !late
+                ? '20:00にひらきます'
+                : x.wrote
+                  ? AHEAD
+                  : '書かなかった日の分です',
           { el: c }
         );
         if (!RM)
@@ -422,6 +426,11 @@ async function openHome() {
     await sign(L.flatMap(x => [x.photo, x.photo_av]));
     return L;
   };
+  const ahead = async () => {
+    const L = (await rpc('ahead_letters', { p_tz: myTz || null })) || [];
+    await sign(L.map(x => x.photo_av));
+    return L;
+  };
   // 20時ちょうど（2026-12-24）：数字を0で止め、手紙を読みに行き、封筒を1通ずつすべりこませる。並んだら、次の開封までの数字へめくれる。封は今までどおり自分で押してひらく
   const open20 = async tw => {
     show = zero = true;
@@ -465,7 +474,7 @@ async function openHome() {
       ln = [];
       hk = homeKey();
       dated();
-      homeC = { k: hk, me, tn, ln };
+      homeC = { k: hk, me, tn, ln, an };
       homeAt = Date.now();
       draw(true);
       phrase(nx);
@@ -506,14 +515,43 @@ async function openHome() {
       if (here()) route();
     }
   };
+  // 明日の手紙が届いたとき：下の Yesterday がすべって場所をあけ、封筒が入ってくる
+  const aheadIn = A => {
+    const old = new Set(an.map(x => x.id)),
+      box = e => e.getBoundingClientRect(),
+      below = () => {
+        const s = [...document.querySelectorAll('#hm>.sec')].find(e => /^Yesterday/.test(e.textContent));
+        const L = [];
+        for (let e = s; e; e = e.nextElementSibling) L.push(e);
+        return L;
+      },
+      y0 = below()[0] && box(below()[0]).top;
+    an = A;
+    homeC = { k: hk, me, tn, ln, an };
+    draw();
+    if (RM || !window.LFX) return;
+    phrase($('#hm'));
+    const b = below();
+    if (b[0]) {
+      const d = y0 - box(b[0]).top;
+      if (d) b.forEach(e => LFX.shift(e, 0, d));
+    }
+    if (!old.size && $('#anS')) fade($('#anS'), 0, 1, { duration: 500 });
+    let i = 0;
+    for (const e of $('#anG')?.children || [])
+      if (!old.has(e.dataset.id)) LFX.slideIn(e, { rot: -8, x: -20, delay: 120 + 210 * i++ });
+  };
   // 開いているあいだに、友だちの手紙が届いたかを見る（2026-12-24）
   const peek = async () => {
     if (document.hidden || !here() || show || !got || busy() || homeKey() !== hk) return;
-    const L = await tonight().catch(() => null);
+    const [L, A] = await Promise.all([tonight().catch(() => null), ahead().catch(() => an)]);
     if (!L || !here() || show || busy() || homeKey() !== hk) return;
     homeAt = Date.now();
     const sig = A => JSON.stringify(A.map(x => [x.id, x.opened, x.rx, x.cm, x.name, x.photo_av]));
-    if (sig(L) === sig(tn)) return;
+    if (sig(L) === sig(tn)) {
+      if (sig(A) !== sig(an)) aheadIn(A);
+      return;
+    }
     const fresh = new Set(L.filter(x => !x.mine && !tn.some(y => y.id === x.id)).map(x => x.id)),
       g0 = $('#tnToday'),
       id = e => e.id || e.dataset.id || e.dataset.lt,
@@ -529,7 +567,7 @@ async function openHome() {
       c0 = $('#hm .sec span')?.textContent || '';
     tn = L;
     dated();
-    homeC = { k: hk, me, tn, ln };
+    homeC = { k: hk, me, tn, ln, an };
     draw();
     const g = $('#tnToday');
     if (!fresh.size || RM || !window.LFX || !g) return;
@@ -620,6 +658,9 @@ async function openHome() {
           ok0 = true;
         })
         .catch(() => {}),
+      ahead()
+        .then(L => (an = L))
+        .catch(() => {}),
       rpc('last_night', { p_tz: myTz || null })
         .then(async r => {
           ln = r || [];
@@ -644,7 +685,7 @@ async function openHome() {
   bad = !got;
   homeAt = ok0 && ok1 ? Date.now() : 0;
   dated();
-  if ((ok0 && ok1) || hc) homeC = { k: hk, me, tn, ln };
+  if ((ok0 && ok1) || hc) homeC = { k: hk, me, tn, ln, an };
   draw();
   refreshTop();
   const bl = document.querySelector('.nav .bell');

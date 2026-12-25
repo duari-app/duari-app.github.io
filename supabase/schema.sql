@@ -272,6 +272,7 @@ create table public.daily_posts(
   at timestamptz not null default now(),
   hidden boolean not null default false,
   is_test boolean not null default false,
+  pushed boolean not null default false, -- 20時のあとに届いた手紙の通知を、調べ終えたか
   constraint daily_posts_author_day_key unique (author, day)
 );
 
@@ -617,6 +618,7 @@ alter table public.watch_hits add constraint watch_hits_user_id_fkey foreign key
 
 create index daily_comments_post on public.daily_comments (post_id, at);
 create index daily_comments_unpushed_idx on public.daily_comments (post_id) where (pushed = false);
+create index daily_posts_unpushed_idx on public.daily_posts (at) where (pushed = false);
 create index daily_posts_photo_idx on public.daily_posts (photo) where (photo is not null);
 create index daily_reactions_photo_idx on public.daily_reactions (photo) where (photo is not null);
 create index diaries_next_id_idx on public.diaries (next_id);
@@ -1950,6 +1952,16 @@ begin
   order by (x.author = me) desc, x.at desc;
 end $$;
 
+-- 日付が先の国の友だちが、もう書いた明日の手紙。中身は返さない（封のまま見せるだけ。2026-12-24 ユーザー決定）
+create or replace function public.ahead_letters(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, id uuid)
+language sql stable security definer set search_path = public as $$
+  select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at, x.id
+  from follows f join daily_posts x on x.author = f.followee left join profiles pr on pr.id = x.author
+  where f.follower = auth.uid() and x.day = _local_day(p_tz) + 1 and not x.hidden and can_see_today(x.author)
+    and (not x.is_test or exists(select 1 from admin_test t where t.user_id = auth.uid()))
+  order by x.at desc
+$$;
+
 -- 友だちの手紙のうち、自分がひらけるもの（_can_view_post：自分も書いた日・ひらいた後・制限されていない）。新しい順に90通まで
 create or replace function public.friend_letters(p_user uuid) returns table(id uuid, day date, body text, photo text)
 language sql stable security definer set search_path = public as $$
@@ -2659,6 +2671,7 @@ create or replace function public._push_kind(p_tag text) returns text
 language sql immutable set search_path = public as $$
   select case
     when p_tag in ('remind', 'open', 'news') then p_tag
+    when p_tag like 'dl-%' then 'open'
     when p_tag like 'dc-%' then 'comment'
     when p_tag like 'fr-%' then 'friend'
     when p_tag like 'd-%' or p_tag in ('daily', 'n-nudge', 'n-invite') then 'note'
@@ -2743,6 +2756,18 @@ begin
       insert into _msg values (r.user_id, 'Duari', 'あなたの番のノートがあります', app || '#shelf', 'daily');
     end if;
   end loop;
+  -- 自分の20時のあとに届いた友だちの手紙（時差、または遅く書いた日）。もうひらけて、まだ画面に出ているものだけ（2026-12-24 ユーザー決定）
+  with u as (update daily_posts set pushed = true where pushed = false returning id, author, day, at, hidden, is_test)
+  insert into _msg select v.id, 'Duari', coalesce(p.name, 'だれか') || 'さんの手紙が届きました。もうひらけます', app || '#home', 'dl-' || u.id
+    from u join follows f on f.followee = u.author join follows b on b.follower = u.author and b.followee = f.follower
+      join profiles v on v.id = f.follower left join profiles p on p.id = u.author
+    where not u.hidden and not u.is_test and _opened(v.id, u.day)
+      and u.at >= (u.day + time '20:00') at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo')
+      and now() < (u.day + 1 + time '20:00') at time zone coalesce(nullif(v.tz, ''), 'Asia/Tokyo')
+      and exists(select 1 from daily_posts y where y.author = v.id and y.day = u.day and y.at < u.at)
+      and not exists(select 1 from restricts rs where rs.owner = u.author and rs.target = v.id)
+      and not exists(select 1 from blocks bl where (bl.blocker = v.id and bl.blocked = u.author) or (bl.blocker = u.author and bl.blocked = v.id))
+      and not exists(select 1 from _msg m where m.user_id = v.id and m.tag = 'open');
   return query select s.endpoint, s.p256dh, s.auth, m.title, m.body, m.url, m.tag from _msg m join push_subs s on s.user_id = m.user_id;
 end $$;
 
@@ -3616,7 +3641,7 @@ grant execute on function
   public.react_page(bigint, text), public.mark_read(text[]), public.my_reads(), public.invitable_friends(uuid),
   public.invite_to_diary(uuid, uuid), public.my_diary_invites(), public.answer_diary_invite(uuid, boolean),
   public.cancel_diary_invite(uuid, uuid), public.ask_exchange(uuid), public.my_asks(), public.answer_ask(uuid, boolean, text, text),
-  public.post_today(text, text, text), public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text),
+  public.post_today(text, text, text), public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
   public.last_night(text), public.friend_letters(uuid), public.my_posts(), public.daily_thread(uuid),
   public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
   public.delete_my_letter(date), public.is_friend(uuid), public.is_friend_txt(text), public.friend_state(uuid),
