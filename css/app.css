@@ -3798,13 +3798,6 @@ html.spfly #gate h1 {
 .tdcard textarea::placeholder {
   color: #9a8f86;
 }
-.tdcard .tdn {
-  position: absolute;
-  right: 16px;
-  bottom: 8px;
-  font-size: 12px;
-  color: #7a6e66;
-}
 .tdf {
   transition:
     opacity 0.3s,
@@ -3817,18 +3810,6 @@ html.spfly #gate h1 {
 .tdbs .btn {
   flex: 1;
   margin: 0;
-}
-.tdph {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.tdph img {
-  width: 52px;
-  height: 52px;
-  object-fit: cover;
-  border-radius: 10px;
 }
 .tdnote {
   text-align: center;
@@ -3844,9 +3825,6 @@ html.spfly #gate h1 {
 }
 .tdw .nav {
   transition: opacity 0.3s;
-}
-.tdw.sealing .tdn {
-  opacity: 0;
 }
 .fx.fx3.inpl {
   background: transparent !important;
@@ -6797,4 +6775,255 @@ main:has(#list .dmk2) .plusb {
   z-index: 3;
   transform-origin: 30% 20%;
   outline: 1px solid transparent;
+}
+
+/* 1日の断片（2026-12-25）：手紙は時刻と一言の行だけ。写真は便せんのうしろにはさむ */
+.bts,
+.bt {
+  position: relative;
+}
+.bt {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: start;
+}
+.bt time {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: var(--rw, 30px);
+  color: var(--lps);
+  font-variant-numeric: tabular-nums;
+  transform-origin: 0 0;
+  letter-spacing: 0;
+}
+.bt p {
+  margin: 0;
+  font-size: var(--fs, 16px) !important;
+  line-height: var(--rw, 30px) !important;
+  min-height: var(--rw, 30px);
+  transform-origin: 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.bts.only p {
+  visibility: hidden;
+}
+#lt .ltl:has(.tk) {
+  margin-top: 58px;
+}
+#lt .ltl .lpt {
+  --rw: 30px;
+}
+.tnc .bt,
+.tnw .bt {
+  grid-template-columns: 34px 1fr;
+  height: 24px;
+  overflow: hidden;
+}
+.tnc .bt time,
+.tnw .bt time {
+  font-size: 10.5px;
+  line-height: 24px;
+}
+.tnc .lpt .bt p,
+.tnw .bt p {
+  display: block;
+  font-size: 13px !important;
+  line-height: 24px !important;
+  height: 24px;
+  min-height: 0;
+  background: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tnc .lpt {
+  overflow: hidden;
+}
+.tnc.ft .bts {
+  height: calc(var(--rw) * (var(--n) - 1));
+  overflow: hidden;
+}
+.tnw .mb {
+  position: relative;
+  height: 120px;
+  --rw: 24px;
+}
+.lfly .cg .bt,
+.lfly .cg .bts,
+.lfly .cg .lpt {
+  overflow: visible;
+}
+.tdcard .lpt {
+  --rw: 30px;
+  flex: 1;
+  margin-bottom: 22px;
+  position: relative;
+  min-height: 0;
+}
+.tdcard .bt.now time {
+  color: var(--wine);
+}
+.tdcard .bt.now textarea {
+  background: none;
+  margin: 0;
+  padding: 0;
+  height: 30px;
+  min-height: 0;
+  line-height: var(--rw);
+  font-size: var(--fs, 16px);
+  flex: none;
+  width: 100%;
+  overflow: hidden;
+}
+/* うしろの写真 */
+.tng,
+.tdq,
+.ltb {
+  isolation: isolate;
+}
+.tdq {
+  position: relative;
+  margin-top: 44px;
+}
+.tdq > .tk,
+.ltl > .tk,
+.tnw > .tk,
+.tnc > .tk {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+}
+.tk .duo,
+.tk .duo:not(:only-child) {
+  --w: 80px;
+}
+.tk .duo {
+  right: calc(16px + 68px * var(--i, 0));
+}
+.tk .duo .bk,
+.pfp .duo .bk,
+.ltl > .duo .bk {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  border-radius: 3px;
+  margin: 0;
+  border: 0;
+  max-height: none;
+}
+.ltl > .duo {
+  background: none;
+  border-radius: 3px;
+  overflow: visible;
+  box-shadow: 0 4px 10px rgba(30, 15, 5, 0.3);
+}
+.duo.slot {
+  padding: 0;
+  border: 0;
+  height: 107px;
+  background: #cfc3ad;
+  color: #5d5046;
+  display: block;
+  font: inherit;
+}
+.duo.slot svg {
+  display: block;
+  margin: -34px auto 0;
+  width: 27px;
+  height: 27px;
+}
+.tng .tnw:has(.tk),
+.tng .tnc:has(.tk) {
+  overflow: visible;
+}
+.tng .tk .duo {
+  --w: 34px !important;
+  top: -10px;
+  right: calc(12px + 29px * var(--i, 0));
+  border-radius: 2px;
+}
+.tng .tk .duo .bk {
+  border-radius: 2px;
+}
+.tng:has(> .tnw .tk, > .tnc .tk) {
+  padding-top: 6px;
+}
+.pfp {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.pfp .duo {
+  background: #ddd2c0;
+  border-radius: 3px;
+  overflow: visible;
+  box-shadow: 0 0 0 0.5px #0006;
+}
+.pfp .duo.slot {
+  background: #cfc3ad;
+}
+.lfly .tk {
+  display: none;
+}
+#lt .ltr {
+  transition: opacity 0.4s;
+}
+#lt.pl .ltr {
+  visibility: hidden;
+  opacity: 0 !important;
+}
+#lt.pl .ltb {
+  overflow: visible;
+}
+#lt .lfly .ltl {
+  margin-top: 0 !important;
+}
+#lt.pl .nav {
+  background: none;
+}
+#pview {
+  z-index: 900;
+}
+#lt .nav .t {
+  transition: opacity 0.3s;
+}
+#lt.pl .nav .t {
+  opacity: 0;
+}
+/* 思い出の本の中の断片 */
+.fx.fxbook .pgx .bts {
+  --rw: 27px;
+  --fs: 14px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  margin-bottom: 10px;
+  background: repeating-linear-gradient(transparent 0 26px, rgba(120, 100, 70, 0.16) 26px 27px) local;
+}
+.fx.fxbook .pgx .bt p {
+  overflow: visible;
+  background: none;
+  margin: 0;
+}
+.fx.fxbook .pis {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.fx.fxbook .pis img {
+  flex: 1;
+  min-width: 0;
+  aspect-ratio: 3/4;
+  object-fit: cover;
+  border-radius: 4px;
 }
