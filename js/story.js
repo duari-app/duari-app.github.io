@@ -182,7 +182,7 @@ const WTX = (() => {
 })();
 let WPAT = null;
 const WAXI = new Image();
-WAXI.src = 'img/wax-a.webp';
+WAXI.src = 'img/wax-b.webp';
 const DIMS = {
   house: o => [o.w, o.h],
   apt: o => [o.w, o.h],

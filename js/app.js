@@ -165,7 +165,7 @@ function showRing() {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'はじめる');
-  el.innerHTML = `<h1 class="w1">ここからは、<br>あなたの番。</h1><div id="tour" class="inw"><div class="seal" role="button" tabindex="0" aria-label="長押しして、はじめる"><div class="core"><img class="rk" src="mark.png" alt=""><img class="wx" src="img/wax-a.webp" alt=""><div class="stp"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div></div><p class="wh">長押し</p><p class="w2" role="status"></p>`;
+  el.innerHTML = `<h1 class="w1">ここからは、<br>あなたの番。</h1><div id="tour" class="inw"><div class="seal" role="button" tabindex="0" aria-label="長押しして、はじめる"><div class="core"><img class="rk" src="mark.png" alt=""><img class="wx" src="img/wax-b.webp" alt=""><div class="stp"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div></div><p class="wh">長押し</p><p class="w2" role="status"></p>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
   const seal = el.querySelector('.seal'),
