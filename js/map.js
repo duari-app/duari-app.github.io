@@ -20,18 +20,12 @@ function whereAmI() {
 /* ---------- 地図 ---------- */
 let here = null,
   lmap = null,
-  lastGeo = 0,
   placesAsked = false;
+// 外の検索（OpenStreetMap）は、全員合わせて1秒に1回まで。worker/index.js が間に入って、順番と答えの控えを受けもつ
 async function searchPlace(name) {
-  const wait = 1100 - (Date.now() - lastGeo);
-  if (wait > 0) await new Promise(r => setTimeout(r, wait));
-  lastGeo = Date.now();
   let r;
   try {
-    r = await fetch(
-      'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&accept-language=ja&q=' +
-        encodeURIComponent(name)
-    );
+    r = await fetch((NATIVE ? CFG.appUrl : '/') + 'geo?q=' + encodeURIComponent(name));
   } catch (e) {
     throw '場所をさがせませんでした。少し待ってもう一度どうぞ';
   }
@@ -105,35 +99,85 @@ function localLm(name) {
     .slice(0, 8);
 }
 // lm：もう日記のある場所も候補に入れる（みんなの日記でさがすとき）
-function choosePlace(name, lm) {
-  return new Promise(async (ok, ng) => {
-    let list;
-    const loc = lm ? localLm(name) : [];
-    tell('さがしています', { wait: 1 });
-    try {
-      list = await searchPlace(name);
-    } catch (e) {
-      if (!loc.length) return ng(e);
-      list = [];
-    }
-    if (loc.length)
-      list = [
-        ...loc,
-        ...list.filter(c => !loc.some(o => normLm(o.name) === normLm(c.name) && distM(o, c) < 1500))
-      ].slice(0, 10);
-    sheet([
-      { hint: lm ? 'どの場所の日記を見ますか？' : 'どこに置きますか？' },
-      ...list.map(c => ({ label: c.label, go: () => ok(c) }))
-    ]);
-    const done = () => {
-      if (!$('#sheet').classList.contains('on')) ok(null);
-      else setTimeout(done, 300);
-    };
-    setTimeout(done, 300);
-  });
+async function choosePlace(name, lm) {
+  const pick = list =>
+    new Promise(ok => {
+      sheet([
+        { hint: lm ? 'どの場所の日記を見ますか？' : 'どこに置きますか？' },
+        ...list.map(c => ({ label: c.label, go: () => ok(c) }))
+      ]);
+      const done = () => ($('#sheet').classList.contains('on') ? setTimeout(done, 300) : ok(null));
+      setTimeout(done, 300);
+    });
+  // 自分たちの一覧（日記のある場所・駅と名所）にあれば、先にそれだけを出す。外に聞くのは、ないときか、本人が選んだときだけ
+  const loc = lm ? localLm(name) : [];
+  if (loc.length) {
+    const more = { label: 'ほかの場所もさがす' };
+    const c = await pick([...loc, more]);
+    if (c !== more) return c;
+  }
+  tell('さがしています', { wait: 1 });
+  const list = (await searchPlace(name)).filter(
+    c => !loc.some(o => normLm(o.name) === normLm(c.name) && distM(o, c) < 1500)
+  );
+  if (!list.length) throw `「${name}」は、ほかに見つかりませんでした`;
+  return pick(list);
 }
 const LEAF = 'vendor/leaflet-1.9.4/';
-let leafP = null;
+const GL = 'vendor/maplibre-gl-5.24.2/';
+const MAP_STYLE = 'https://tiles.openfreemap.org/styles/bright'; // 商用でも無料で使える地図。キーも登録もいらない
+let leafP = null,
+  baseP = null;
+// 地図の絵。文字は日本語にし、色は「色付きの普通のやつ」（2026-12-24 ユーザー決定）に寄せる
+function loadBase() {
+  return (baseP ||= (async () => {
+    const put = (tag, at) =>
+      new Promise((ok, ng) => {
+        const e = Object.assign(document.createElement(tag), at, { onload: ok, onerror: ng });
+        document.head.appendChild(e);
+      });
+    const [r] = await Promise.all([
+      fetch(MAP_STYLE),
+      put('link', { rel: 'stylesheet', href: GL + 'maplibre-gl.css' }),
+      put('script', { src: GL + 'maplibre-gl.js' })
+    ]);
+    if (!r.ok) throw r.status;
+    const st = await r.json();
+    await put('script', { src: 'vendor/maplibre-gl-leaflet-0.1.4/leaflet-maplibre-gl.js' });
+    const paint = {
+      'landcover-wood': { 'fill-color': '#add19e', 'fill-opacity': 0.75 },
+      'landcover-grass': { 'fill-color': '#cdebb0', 'fill-opacity': 0.9 },
+      'landcover-grass-park': { 'fill-color': '#c8facc', 'fill-opacity': 0.9 },
+      park: { 'fill-color': '#c8facc', 'fill-opacity': 0.5 },
+      water: { 'fill-color': '#aad3df' },
+      background: { 'background-color': ['interpolate', ['linear'], ['zoom'], 4, '#dfe8cf', 8, '#f8f4f0'] } // 引いた地図には森の色がないので、陸をうすい緑にする
+    };
+    st.layers = st.layers.filter(l => !/shield|ferry/.test(l.id));
+    for (const l of st.layers) {
+      if (paint[l.id]) Object.assign(l.paint, paint[l.id]);
+      if (/^(bridge-)?railway$/.test(l.id))
+        Object.assign(l.paint, {
+          'line-color': '#858585',
+          'line-width': ['interpolate', ['exponential', 1.4], ['zoom'], 9, 0.6, 14, 1.8, 20, 4]
+        });
+      if (/name/.test(JSON.stringify(l.layout?.['text-field'] || '')))
+        l.layout['text-field'] = ['coalesce', ['get', 'name:ja'], ['get', 'name']];
+    }
+    return st;
+  })().catch(e => {
+    baseP = null;
+    throw e;
+  }));
+}
+async function addBase(map) {
+  const st = await loadBase();
+  if (map === lmap) map.base = L.maplibreGL({ style: structuredClone(st), padding: 0.3 }).addTo(map);
+}
+// 絵は地図より先に外す（逆だと、部品の中でエラーになって地図が片づかない）
+function killMap(map) {
+  map.base?.remove();
+  map.remove();
+}
 function loadLeaflet() {
   if (window.L && L.markerClusterGroup) return Promise.resolve();
   if (leafP) return leafP;
@@ -362,15 +406,15 @@ function drawMap() {
     .then(() => {
       if (!$('#pmap')) return;
       if (lmap) {
-        lmap.remove();
+        killMap(lmap);
         lmap = null;
       }
-      lmap = L.map('pmap', { zoomControl: true, attributionControl: true });
-      lmap.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-      }).addTo(lmap);
+      lmap = L.map('pmap', { zoomControl: true, attributionControl: true, maxZoom: 19 });
+      lmap.attributionControl.setPrefix(false);
+      addBase(lmap).catch(e => {
+        console.warn(e);
+        mapHint('地図の絵を読みこめませんでした。');
+      });
       clus = !L.markerClusterGroup
         ? L.layerGroup()
         : L.markerClusterGroup({

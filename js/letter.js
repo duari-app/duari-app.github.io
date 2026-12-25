@@ -284,12 +284,12 @@ function paperFly(l, S, L, grow, to, text) {
 const cdNow = () => {
   const n = new Date(),
     t = new Date(n);
-  t.setHours(20, 0, 0, 0);
+  t.setHours(OPEN_H, 0, 0, 0);
   if (t <= n) t.setDate(t.getDate() + 1);
   const x = Math.min(86399, Math.ceil((t - n) / 1000));
   return [(x / 3600) | 0, ((x % 3600) / 60) | 0, x % 60].map(v => String(v).padStart(2, '0')).join(':');
 }; // 次の20時まで。切り上げ：0になるのが、ちょうど20時
-const homeKey = () => ymd() + (new Date().getHours() >= 20); // 日づけか20時をまたぐと変わる
+const homeKey = () => ymd() + (new Date().getHours() >= OPEN_H); // 日づけか20時をまたぐと変わる
 const AHEAD = '時差のぶん、あとでひらきます'; // 国を移った日は、前の国の20時まで待つ（2026-12-24 総点検62）
 let homeC = null,
   homeAt = 0; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
@@ -417,7 +417,7 @@ async function openHome() {
     const codes = Object.keys(info);
     const gos = codes.filter(c => info[c].go);
     const cd = () => (zero ? '00:00:00' : cdNow());
-    const late = new Date().getHours() >= 20;
+    const late = new Date().getHours() >= OPEN_H;
     const fN = tn.filter(x => !x.mine).length;
     // 20時までは数字の上の一言で、条件（書く）と、ひらく時刻と数をまとめて伝える
     const cond = fN && `${tw || bitsOf().length ? '' : '書くと、'}20:00に${fN}通ひらきます`;
@@ -493,7 +493,7 @@ async function openHome() {
           } else if (!tn.some(sealed)) {
             const d = $('#cdD'),
               f = $('#tnF');
-            if (d && tn.some(y => y.mine) && new Date().getHours() >= 20) d.textContent = '今日の封はひらきました';
+            if (d && tn.some(y => y.mine) && new Date().getHours() >= OPEN_H) d.textContent = '今日の封はひらきました';
             if (f && tn[0]?.opened) f.textContent = '今日の封は、ぜんぶひらきました';
           }
         }
@@ -1778,7 +1778,7 @@ async function openToday() {
         homeC = null;
         location.replace('#home');
         tell(
-          new Date().getHours() >= 20
+          new Date().getHours() >= OPEN_H
             ? '今日のデイリーレターは、もうひらいています'
             : '今日のデイリーレターは書きました。20:00にひらきます'
         );
@@ -1793,7 +1793,7 @@ async function openToday() {
       const n = new Date();
       return `${n.getMonth() + 1}月${n.getDate()}日`;
     },
-    late = () => new Date().getHours() >= 20,
+    late = () => new Date().getHours() >= OPEN_H,
     noteOf = () =>
       late() ? '封をすると、すぐに友だちにひらきます。' : '20:00に、このまま手紙になって友だちにひらきます。',
     hr = b => +b.at.split(':')[0];

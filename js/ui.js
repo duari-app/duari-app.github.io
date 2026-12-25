@@ -406,7 +406,7 @@ function stopSubs() {
     clus = null;
     setTimeout(() => {
       try {
-        m.remove();
+        killMap(m);
       } catch (e) {}
     }, 950);
   }

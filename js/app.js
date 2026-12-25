@@ -363,6 +363,7 @@ if (location.hash === '#storydone') {
       approved = !!stt.approved;
       needTerms = stt.terms === false || stt.words === false;
       hasBirth = !!stt.birth;
+      if (stt.review) OPEN_H = 0;
       mergeReads(rd);
       if (bn.data) {
         amBanned = !bn.data.until || Date.parse(bn.data.until) > Date.now();

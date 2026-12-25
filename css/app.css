@@ -333,11 +333,6 @@ main {
 [data-pl].pk > svg:last-child {
   opacity: 1;
 }
-.pmap img.leaflet-tile {
-  width: 256.6px !important;
-  height: 256.6px !important;
-  mix-blend-mode: normal !important;
-}
 .pmap.leaflet-container .leaflet-bar {
   border: 0;
   border-radius: 10px;
