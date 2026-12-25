@@ -240,12 +240,12 @@ async function openHome() {
       `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : `<div class="t" id="cdT">${cd()}</div>`}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件あります</a>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件あります</a>` : ''}
-      <div class="sec">Today</div>
+      <div class="sec">今日</div>
       ${tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
       ${tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読みこむ</button>' : '<p class="empty ld">読みこんでいます…</p>'}
       ${noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちをさそう</a>' : ''}
-      ${an.length ? `<div class="sec" id="anS">Tomorrow<span style="float:right;font-weight:600">明日の20:00から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
-      ${ln.length ? `<div class="sec">Yesterday<span style="float:right;font-weight:600">${ln[0].opened ? '今日の20:00まで' : ln[0].wrote ? AHEAD : '書かなかったので、ひらきません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
+      ${an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の20:00から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
+      ${ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : '今日の20:00まで') : ln[0].wrote ? AHEAD : '書かなかったので、ひらきません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
       ${gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
     const bind = el => {
       const x = [...tn, ...ln].find(y => y.id === el.dataset.lt);
@@ -547,12 +547,12 @@ async function openHome() {
       if (here()) route();
     }
   };
-  // 明日の手紙が届いたとき：下の Yesterday がすべって場所をあけ、封筒が入ってくる
+  // 明日の手紙が届いたとき：下の「昨日」がすべって場所をあけ、封筒が入ってくる
   const aheadIn = A => {
     const old = new Set(an.map(x => x.id)),
       box = e => e.getBoundingClientRect(),
       below = () => {
-        const s = [...document.querySelectorAll('#hm>.sec')].find(e => /^Yesterday/.test(e.textContent));
+        const s = [...document.querySelectorAll('#hm>.sec')].find(e => /^昨日/.test(e.textContent));
         const L = [];
         for (let e = s; e; e = e.nextElementSibling) L.push(e);
         return L;
@@ -698,7 +698,7 @@ async function openHome() {
         .catch(() => {}),
       rpc('last_night', { p_tz: myTz || null })
         .then(async r => {
-          ln = r || [];
+          ln = (r || []).sort((a, b) => b.opened - a.opened);
           ok1 = true;
           await Promise.all([kinds(ln), sign(ln.flatMap(x => [x.photo, x.photo_av]))]);
         })
@@ -847,9 +847,11 @@ async function reportLetter(post, comment) {
 }
 async function deleteLetter(x, after) {
   if (
-    !(await ask('<b>この手紙を消しますか？</b>コメントとリアクションも消えて、もとにはもどせません。', '消す', {
-      red: true
-    }))
+    !(await ask(
+      `<b>この手紙を消しますか？</b>${String(x.day) >= ymd(new Date(Date.now() - 864e5)) ? '同じ日の友だちの手紙も、読めなくなります。' : ''}コメントとリアクションも消えて、もとにはもどせません。`,
+      '消す',
+      { red: true }
+    ))
   )
     return;
   // 先に手紙を消す。消せなかったのに、写真だけがなくなることがないように（2026-12-24 総点検75）

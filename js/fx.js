@@ -871,7 +871,7 @@ async function openNoteFx(n, from, d, covered) {
   S.dispose();
 }
 window.DuariFx = { sealFx: (t, o) => sealFx(t, o), sendFx: t => sendFx(t) };
-async function openBook(btn, items, label, md, fin) {
+async function openBook(btn, items, label, md) {
   if (btn._op) return;
   btn._op = 1;
   await sign(items.map(x => x.photo).filter(Boolean));
@@ -910,7 +910,7 @@ async function openBook(btn, items, label, md, fin) {
   const T0 = `translate(${r.left - X0}px,${r.top - Y}px) scale(${r.width / W},${r.height / H})`;
   const d = fxLayer(
     `<div class="fly" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px;transform:${T0}"><img class="fa" src="${esc(img.getAttribute('src'))}" alt=""><img class="fb" src="img/bookf-${m}.webp" alt=""></div>
-    <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}${fin || 'ページ書きました。'}</p></div></div>${leaves}</div>
+    <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}ページ書きました。</p></div></div>${leaves}</div>
     <div class="rdi" style="top:${Y + H + 18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx bkm" aria-label="このページのそのほかの操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,
     'fxbook'
   );
@@ -1020,22 +1020,20 @@ async function openBook(btn, items, label, md, fin) {
     img.style.visibility = '';
     d.remove();
   };
-  // いま開いているページの手紙を、消す（自分）・管理人に知らせる（友だち）
+  // いま開いているページの手紙を消す
   d.querySelector('.bkm').onclick = () => {
     const x = L[at - 1];
     if (x)
       sheet([
-        fin
-          ? { label: '通報', go: () => reportLetter(x.id) }
-          : {
-              label: '消す',
-              red: true,
-              go: () =>
-                deleteLetter(x, async () => {
-                  await close();
-                  if (view === 'me') loadMems();
-                })
-            }
+        {
+          label: '消す',
+          red: true,
+          go: () =>
+            deleteLetter(x, async () => {
+              await close();
+              if (view === 'me') loadMems();
+            })
+        }
       ]);
   };
   d.querySelector('#bkX').onclick = close;

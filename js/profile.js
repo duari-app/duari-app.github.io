@@ -47,8 +47,13 @@ function drawMems(L) {
   }
   drawBooks(box, L);
 }
-// 手紙を月ごとの本にして並べる。自分の思い出と、友だちのプロフィールで同じものを使う
-function drawBooks(box, L, fin) {
+// 月ごとの本の表紙。自分の思い出と、友だちのプロフィールに並ぶ「ふたりのノート」で同じものを使う
+const bookHtml = (k, attr, n) => {
+  const [y, m] = k.split('-');
+  return `<button class="book" ${attr}><img src="img/bookb-${+m}.webp" alt="${+m}月"><span class="bkc">${y}年${+m}月${n ? `・${n}ページ` : ''}</span></button>`;
+};
+// 手紙を月ごとの本にして並べる
+function drawBooks(box, L) {
   const md = d => {
     const [y, m, dd] = String(d).split('-');
     return `${+m}月${+dd}日`;
@@ -62,17 +67,14 @@ function drawBooks(box, L, fin) {
   box.innerHTML = Object.keys(M)
     .sort()
     .reverse()
-    .map(k => {
-      const [y, m] = k.split('-');
-      return `<button class="book" data-k="${k}"><img src="img/bookb-${+m}.webp" alt="${+m}月"><span class="bkc">${y}年${+m}月・${M[k].length}ページ</span></button>`;
-    })
+    .map(k => bookHtml(k, `data-k="${k}"`, M[k].length))
     .join('');
   box.querySelectorAll('.book').forEach(
     b =>
       (b.onclick = () => {
         const k = b.dataset.k,
           [y, m] = k.split('-');
-        openBook(b, M[k], `${y}年${+m}月`, md, fin);
+        openBook(b, M[k], `${y}年${+m}月`, md);
       })
   );
 }
@@ -783,19 +785,29 @@ async function openPerson(uid, o = {}) {
       b.innerHTML = '';
       return;
     }
-    let L;
-    try {
-      L = await rpcAll('friend_letters', { p_user: uid });
-    } catch (e) {
+    // 友だちの手紙の記録は、その人のもの。ここには出さず、ふたりのノートだけを並べる（2026-12-24 ユーザー決定）
+    if (!Object.keys(info).length) await refreshInfo().catch(() => {});
+    if (el._bye) return;
+    const L = Object.values(info)
+      .map(i => ({ d: i.d, k: (i.d.start || ymd(new Date(i.d.created))).slice(0, 7) }))
+      .filter(x => x.d.mode === 'pair' && x.d.members.includes(uid))
+      .sort((x, y) => (x.k < y.k ? 1 : x.k > y.k ? -1 : y.d.created - x.d.created));
+    if (!L.length) {
+      b.innerHTML = '';
       return;
     }
-    if (!L || el._bye) return;
-    // 昨日と今日の分で、まだ封をひらいていない手紙は出さない（中身が先に見えてしまうため）
-    const y = ymd(new Date(Date.now() - 864e5));
-    L = L.filter(x => String(x.day) < y || ltRead(x.id));
-    if (el._bye) return;
-    b.innerHTML = `<div class="sec">思い出</div><div class="books">${L.length ? '' : '<p class="empty">ふたりとも書いた日の手紙が、月ごとの本になります。</p>'}</div>`;
-    if (L.length) drawBooks(b.lastChild, L, 'ページ、あなたも書いた日の手紙です。');
+    b.innerHTML = `<div class="sec">ふたりのノート</div><div class="books">${L.map(x => bookHtml(x.k, `data-d="${esc(x.d.code)}"`)).join('')}</div>`;
+    b.querySelectorAll('.book').forEach(
+      x =>
+        (x.onclick = () => {
+          const h = '#d-' + x.dataset.d;
+          if (location.hash === h) return close();
+          location.hash = h;
+          done();
+          bye(el, 340);
+          document.querySelector('#lt #ltX')?.click();
+        })
+    );
     arrive(b.children);
   };
   const load = async () => {
