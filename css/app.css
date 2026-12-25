@@ -4565,54 +4565,67 @@ html.spfly #gate h1 {
   opacity: 0.7;
 }
 
-/* ノート（2026-12-25 ユーザー決定「背の革・名前は上」）：左に黒い革の背、紙と罫線は手紙の便せんと同じ。まずスタイリッシュに、でも手紙と世界観を離さない。
+/* ノート（2026-12-25 ユーザー決定「大きな日付だけ」）：手紙の便せんと同じ紙のうしろから、「開封まで」と同じ太い数字で日付がのぞく。まずスタイリッシュに、でも手紙と世界観を離さない。
    だれの日記かは、名前の小さい枠の色で分かる（相手＝黒、自分＝ワイン）。短い文ほど字が大きく（js/note.js の fitPaper）、罫線の間隔も字に合わせる。
    写真のまわりに線は付けない。読む・書く・続きを読む・3Dの動きで同じ紙を使う */
 .nb {
   position: relative;
   isolation: isolate;
   display: flex;
-  padding: 0 4px 4px 24px;
-  border-radius: 7px 18px 18px 7px;
-  background:
-    linear-gradient(90deg, #0008, #ffffff1c 5px, #ffffff08 10px, #0000 17px, #000c) 0 0/24px no-repeat,
-    linear-gradient(90deg, #0000 24px, #0a0909 0),
-    url(../img/leather.webp) 0 0/220px;
+  padding: 0 0 3px;
+  border-radius: 4px;
   box-shadow: 0 22px 40px #000;
-}
-/* ノートの上に、はさんだ写真がのぞく場所をいつも空けておく（写真のある日とない日で、ノートの場所を変えない） */
-main > .nav:has(+ .nb) {
-  margin-bottom: 44px;
 }
 .nb > * {
   flex: 1;
   min-width: 0;
-  border-radius: 0 18px 18px 0;
+  border-radius: 4px;
   /* 下に重なったページ */
   box-shadow:
-    1px 1px 0 #cbbda6,
-    2.5px 2.5px 0 #f1e8d8,
-    3.5px 3.5px 0 #a99b84,
+    0 1px 0 #cbbda6,
+    0 2.5px 0 #f1e8d8,
+    0 3.5px 0 #a99b84,
     0 -3px 9px #0009;
 }
-/* ノートの影を、下のボタンや点にかけない */
+/* 紙の影を、下のボタンや点にかけない */
 .nb ~ * {
   position: relative;
 }
-/* しおり */
-.nb::after {
-  content: '';
+/* 紙の上に、日付と写真がのぞく場所をいつも空けておく */
+main > :is(.nav, .warn):has(+ .nb) {
+  margin-bottom: 82px;
+}
+.nb > .dn {
   position: absolute;
   z-index: -1;
-  left: 40px;
-  top: calc(100% - 1px);
-  width: 9px;
-  height: 18px;
+  left: -3px;
+  bottom: calc(100% - 24px);
   flex: none;
   border-radius: 0;
   box-shadow: none;
-  background: linear-gradient(90deg, #b0822c, #e0b65a 40%, #b98a30);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%);
+  font-size: 128px;
+  line-height: 0.74;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  will-change: transform;
+}
+.dn small {
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 1px;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.dn small i {
+  display: block;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--sub);
 }
 .paper {
   --pp: var(--lp);
@@ -4624,22 +4637,10 @@ main > .nav:has(+ .nb) {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  border-radius: 0 18px 18px 0;
+  border-radius: 4px;
   overflow: hidden;
   background: var(--pp);
   color: var(--pi);
-}
-/* とじ目の影 */
-.paper::before {
-  content: '';
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 18px;
-  pointer-events: none;
-  background: linear-gradient(90deg, #2a1c1640, #2a1c1610 45%, transparent);
 }
 .paper .ent {
   flex: 1 0 auto;
@@ -4795,10 +4796,10 @@ main > .nav:has(+ .nb) {
   will-change: transform;
 }
 .tk .duo {
-  --w: 124px;
+  --w: 104px;
   position: absolute;
-  top: -42px;
-  right: calc(30px + 140px * var(--i, 0));
+  top: -54px;
+  right: calc(14px + 58px * var(--i, 0));
   width: var(--w);
   margin: 0;
   border-radius: 3px;
@@ -4807,13 +4808,15 @@ main > .nav:has(+ .nb) {
   transform: rotate(3deg);
   box-shadow: 0 0 0 0.5px #0006;
 }
+/* 2枚からは、小さくして少しずつ重ねる。日付にはかからない */
+.tk .duo:not(:only-child) {
+  --w: 80px;
+}
 .tk .duo:nth-child(even) {
   transform: rotate(-2.5deg);
 }
-/* 3枚からは、小さくして少しずつ重ねる */
 .tk3 .duo {
-  --w: 88px;
-  right: calc(24px + 208px / (var(--n) - 1) * var(--i, 0));
+  right: calc(14px + 58px / (var(--n) - 1) * var(--i, 0));
 }
 .tk .duo .bk {
   border-radius: 3px;
@@ -4953,15 +4956,14 @@ main.sent .wx {
   min-height: 0;
   padding: 0;
   overflow-y: auto;
-  border-radius: 7px 18px 18px 7px;
+  border-radius: 4px;
 }
-/* 読む画面：紙は思い出の本のページと同じ形（2026-12-21 ユーザー決定）。ノートと点を真ん中に、ボタンは下に置く */
+/* 読む画面：紙は思い出の本のページと同じ形（2026-12-21 ユーザー決定）。大きな日付がいつも同じ高さに出るように上へ、ボタンは下に置く */
 main.fit > .nb {
   flex: 0 1 auto;
   min-height: 0;
   width: 100%;
   aspect-ratio: 1/1.5;
-  margin-top: auto;
 }
 #vw {
   overflow-y: auto;
@@ -5011,14 +5013,14 @@ main.fit > .nb {
 .pgv {
   height: 100%;
   overflow: hidden;
-  border-radius: 0 18px 18px 0;
+  border-radius: 4px;
   isolation: isolate;
 }
 .pgt > .ov > .bk,
 .pgt > * i {
   position: absolute;
   inset: 0;
-  border-radius: 0 18px 18px 0;
+  border-radius: 4px;
   will-change: opacity;
 }
 .pgt > .ov > .bk {

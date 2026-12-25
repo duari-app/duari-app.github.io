@@ -231,7 +231,7 @@ function swap(kind, draw) {
     const B = pb.getBoundingClientRect(),
       d = A.height - B.height,
       dy = A.top - B.top,
-      ins = v => `inset(-64px -24px ${v}px -24px)`,
+      ins = v => `inset(-100px -24px ${v}px -24px)`,
       o = { duration: 420 };
     // 読むノートと書くノートは同じ1冊。位置と高さをつなぎ、上に書いてあるものだけを入れかえる
     go(
@@ -251,9 +251,9 @@ function swap(kind, draw) {
       o
     );
     go(pa, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 150, easing: 'linear' });
-    // はさんだ写真は、しまってから、次の画面の写真を出す
-    tuck(pb, pa.querySelector('.tk'));
-    pa.querySelector('.tk')?.replaceChildren();
+    // 紙のうしろの日付と写真は、しまってから、次の画面の物を出す
+    tuck(pb, pa);
+    pa.querySelectorAll('.tk,.dn').forEach(e => e.replaceChildren());
     pa.querySelectorAll('.ent').forEach(e =>
       go(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' })
     );
