@@ -875,7 +875,7 @@ create or replace function public.my_status() returns json
 language sql stable security definer set search_path = public as $$
     select json_build_object('approved', public.is_approved(), 'admin', public.is_admin(), 'has_admin', exists(select 1 from admins),
       'terms', exists(select 1 from agreements where user_id = auth.uid() and ver >= 1),
-      'words', exists(select 1 from agreements where user_id = auth.uid() and ver >= 3),
+      'words', exists(select 1 from agreements where user_id = auth.uid() and ver >= 4),
       'birth', exists(select 1 from birthdays where user_id = auth.uid()),
       'review', _is_reviewer(auth.uid()))
   $$;
@@ -918,11 +918,11 @@ language plpgsql security definer set search_path = public as $$
     return true;
   end $$;
 
--- 同意の画面が変わったので、一度だけ聞き直す
+-- 同意の画面や規約が変わったら、数を上げて一度だけ聞き直す（3＝見守り、4＝アカウントの公開）
 create or replace function public.agree_watch() returns boolean
 language plpgsql security definer set search_path = public as $$
   begin
-    update agreements set ver = 3, at = now() where user_id = _me();
+    update agreements set ver = 4, at = now() where user_id = _me();
     if not found then raise exception '先に利用規約への同意が要ります'; end if;
     return true;
   end $$;
@@ -2275,7 +2275,7 @@ $$;
 -- 友だちの友だちとして、p_author の公開のものを見てよいか。見る人も18歳から
 create or replace function public._open_ok(p_viewer uuid, p_author uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select p_viewer <> p_author and _is_open(p_author) and _adult(p_viewer) and not is_banned(p_viewer) and _is_review(p_viewer) = _is_review(p_author)
+  select p_viewer <> p_author and _is_open(p_author) and _adult(p_viewer) and not is_banned(p_viewer)
     and not exists(select 1 from restricts where owner = p_author and target = p_viewer)
     and not exists(select 1 from blocks b where (b.blocker = p_viewer and b.blocked = p_author) or (b.blocker = p_author and b.blocked = p_viewer))
     and exists(select 1 from follows a join follows b on b.follower = a.followee and b.followee = p_author
@@ -2338,6 +2338,7 @@ begin
   if not coalesce(p_open, false) then delete from open_accounts where user_id = me; return; end if;
   perform _need_profile(); perform _need_approved();
   if not _adult(me) then raise exception '公開にできるのは、18歳からです'; end if;
+  if not exists(select 1 from agreements where user_id = me and ver >= 4) then raise exception '新しい利用規約への同意が要ります。Duariをひらき直してください'; end if;
   if is_banned(me) or duari_in.watched(me) then raise exception '今は、公開にできません'; end if;
   insert into open_accounts(user_id, at) values (me, _now()) on conflict (user_id) do nothing;
 end $$;

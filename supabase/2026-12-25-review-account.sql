@@ -1,7 +1,7 @@
 -- ===== ストアの審査で使うアカウント（2026-12-25）=====
 -- 審査の人は、21時や200m以内を待てない。このアカウントだけ、手紙は書けばすぐ読めて、みんなの日記はどこからでもひらける。
 -- ほかの人とは、おたがいに見えない・つながれない。見えるのは、見本の友だちと見本の日記だけ。
--- history/2026-12-25-open-21.sql（流しずみ）のあとの形に合わせてある。
+-- history/2026-12-25-open-21.sql（流しずみ）と 2026-12-26-open-account.sql のあとの形に合わせてある。
 -- 入れただけでは、だれにも何も起きない。アカウントを決めるのは、最後に書いた review_setup を動かしたとき。
 do $go$
 begin
@@ -9,7 +9,7 @@ begin
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.tonight(text)'::regprocedure) <> 'a876f2e8724a97696a51f3e633ab8c38' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.last_night(text)'::regprocedure) <> 'b3dfd911275ff2ae003f2596eb5a010d' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.enter_landmark(uuid,double precision,double precision)'::regprocedure) <> 'e7014f5221363cfbd4178d284a14db33' then raise exception '合わない所があります'; end if;
-  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.my_status()'::regprocedure) <> '79331111011af45ba209e439cfee4b1d' then raise exception '合わない所があります'; end if;
+  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.my_status()'::regprocedure) <> '52671561132d1ea28e66bb7eb5b315e0' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'duari_in.lm_blocked(uuid)'::regprocedure) <> '49b7bf787716aacb988b0044231b7f3a' then raise exception '合わない所があります'; end if;
 
 -- ストアの審査で使うアカウント（owner が空の人）と、その人にだけ見える見本の友だち（owner＝審査用のアカウント）
@@ -202,7 +202,7 @@ create or replace function public.my_status() returns json
 language sql stable security definer set search_path = public as $f$
     select json_build_object('approved', public.is_approved(), 'admin', public.is_admin(), 'has_admin', exists(select 1 from admins),
       'terms', exists(select 1 from agreements where user_id = auth.uid() and ver >= 1),
-      'words', exists(select 1 from agreements where user_id = auth.uid() and ver >= 3),
+      'words', exists(select 1 from agreements where user_id = auth.uid() and ver >= 4),
       'birth', exists(select 1 from birthdays where user_id = auth.uid()),
       'review', _is_reviewer(auth.uid()))
   $f$;
