@@ -1978,10 +1978,10 @@ begin
   return old;
 end $$;
 
--- その日の手紙がひらく時刻。2026-12-27の手紙から21時、その前の日の手紙は20時（2026-12-25 ユーザー決定。画面は js/base.js の openH）
+-- その日の手紙がひらく時刻。2026-12-25の手紙から21時、その前の日の手紙は20時（2026-12-25 ユーザー決定。画面は js/base.js の openH）
 create or replace function public._open_at(p_day date) returns time
 language sql immutable set search_path = public as $$
-  select case when p_day < date '2026-12-27' then time '20:00' else time '21:00' end
+  select case when p_day < date '2026-12-25' then time '20:00' else time '21:00' end
 $$;
 
 create or replace function public._opened(p_user uuid, p_day date) returns boolean
