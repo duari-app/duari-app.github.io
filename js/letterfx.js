@@ -69,8 +69,8 @@ window.LFX = (() => {
       M = {
         D,
         c,
-        dw: Math.max(...D.map(d => d.w)) - 0.035,
-        cw: c.r - c.l + 0.1,
+        dw: Math.max(...D.map(d => d.w)) - 0.045,
+        cw: c.r - c.l + 0.07,
         ink: o.a + o.d,
         up: (o.a - o.d) / 2, // 数字のまん中から、字の下の線まで
         cup: (c.a - c.d) / 2,
@@ -99,7 +99,7 @@ window.LFX = (() => {
         return o;
       })());
     // 左の端が細い「1」のとき、せまくなるぶん
-    const thin = () => M.D[0].r - M.D[0].l - M.D[1].r + M.D[1].l - 0.03;
+    const thin = () => M.D[0].r - M.D[0].l - M.D[1].r + M.D[1].l - 0.015;
     // 並び：右の端から数えた番号で持つ。桁がへっても、同じ番号の字は同じ物として動く
     const lay = s => {
       const t = text(s),
@@ -112,11 +112,12 @@ window.LFX = (() => {
       let x = 0;
       [...t].forEach((c, i) => {
         const w = (c === ':' ? M.cw : M.dw) * S,
-          // 左の端の細い「1」は、紙もそのぶん細くする（となりの字にかぶらないように）
-          cut = i || c !== '1' ? 0 : (w - (M.D[1].r - M.D[1].l) * S) / 2 - M.gap * S;
+          // 細い「1」は、まわりが間のびしないように左右をつめる（紙も同じだけ細い）。毎秒変わるいちばん右だけは、場所を動かさない
+          cut = c !== '1' || (i && i === t.length - 1) ? 0 : ((M.dw - M.D[1].r + M.D[1].l) / 2 - M.gap - 0.015) * S;
+        x -= cut;
         if (!i) x = -(w - (M.D[c].r - M.D[c].l) * S) / 2; // 左の端を、上の一言とそろえる
         it.push({ c, x, w, cut });
-        x += i ? w : w + x + (M.gap + (c === '1' ? 0.03 : 0)) * S; // 左の端の細い「1」のあとが、あきすぎないように
+        x += w - cut;
       });
       return { t, S, it: it.reverse(), h: M.ink * S };
     };
@@ -181,7 +182,8 @@ window.LFX = (() => {
         g.fillRect(e, hg, pw, hg);
         g.globalAlpha = 1;
       }
-      for (const o of mv) {
+      // 左から順に。右の紙が上になる
+      for (const o of mv.reverse()) {
         const N = Math.max(8, Math.round(Math.min(hg * 1.5, 90))),
           ds = hg / N,
           R = [],
@@ -262,7 +264,7 @@ window.LFX = (() => {
       K = Math.min(3, Math.max(2, Math.round(devicePixelRatio || 1)));
       measure();
       now = lay(sec);
-      el.style.height = now.h + 'px';
+      el.style.height = Math.round(now.h) + 'px';
       still(now);
     };
     return {
@@ -285,10 +287,10 @@ window.LFX = (() => {
         }
         if (!M || !el.isConnected) return { dy: 0, done: Promise.resolve() };
         const B = (now = s == null ? { ...A, it: [], t: '' } : lay(s)),
-          dy = B.h - A.h,
+          dy = Math.round(B.h) - Math.round(A.h),
           zoom = s != null && (A.t.length !== B.t.length || Math.abs(A.S - B.S) > 0.1);
         if (A.t === B.t) return { dy: 0, done: Promise.resolve() };
-        if (Math.abs(dy) > 0.1) el.style.height = B.h + 'px';
+        if (dy) el.style.height = Math.round(B.h) + 'px';
         if (!move) {
           still(B);
           return { dy, done: Promise.resolve() };
@@ -330,7 +332,7 @@ window.LFX = (() => {
               b: o.b,
               x: mix(o.u.x, o.v.x, e),
               w: mix(o.u.w, o.v.w, e),
-              cut: mix(o.u.cut, o.v.cut, e),
+              cut: Math.min(o.u.cut * (S / A.S), o.v.cut * (S / B.S)), // 紙は、前と次の広いほうの字に合わせる
               S,
               R,
               p: o.f < 0 ? 1 : cl((q - o.f * stag) / D),
