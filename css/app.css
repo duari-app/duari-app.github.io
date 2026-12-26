@@ -7901,7 +7901,7 @@ main.lm > .nav .fav.on {
   text-align: left;
 }
 /* 何人もつづけて書くので、文の長さの分だけ場所をとり、最後の人の下があく */
-.paper .lme:not(:last-child) {
+.paper .lme:has(+ .lme) {
   flex: none;
 }
 .paper .old + .lme {
@@ -7964,7 +7964,7 @@ main.lm > .nav .fav.on {
   color: var(--sub);
 }
 .lmf {
-  min-height: 73px; /* ボタンや時刻がないときも、紙の大きさを変えない */
+  min-height: 75px; /* ボタンや時刻がないときも、紙の大きさを変えない */
   position: relative;
   z-index: 2;
   padding: 0 16px;
@@ -8142,10 +8142,15 @@ main.lm > .nav .fav.on {
 }
 /* 日記を押したときのシートの、リアクションの列 */
 .sheet .shd .rx {
+  min-width: min(284px, 74vw);
   margin: 0;
 }
 .sheet .shd .ltr button {
+  justify-content: center;
+  gap: 0;
+  min-width: 0;
   height: 46px;
+  padding: 0;
   border-color: transparent;
   background: #ffffff12;
 }
