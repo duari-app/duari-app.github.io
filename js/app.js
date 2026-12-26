@@ -3,7 +3,7 @@
 // いま画面に出ているものと、次に出すものの深さで、動く向きを決める（2026-12-23）
 let shown = null;
 const depth = h =>
-  /^(account|stranger|admin-.+|set-.+)$/.test(h)
+  /^(account|stranger|admin-.+|set-.+|lm-.{36}-.+)$/.test(h)
     ? 2
     : /^(d-|lm-|news|asks|start|settings|follows|admin|today)/.test(h)
       ? 1
@@ -18,26 +18,30 @@ function route() {
     route0();
     return;
   }
+  const bk = /^lm-.{36}/.test(a) && a.slice(0, 39) === b.slice(0, 39) && (a.slice(40) || b.slice(40)); // 同じ場所の、並ぶ本と1冊のあいだ
   const kind =
-    a == null || a === b
+    a == null || a === b || lmLand // lmLand：いま作った本へ。書いた紙がそのままおりる
       ? null
-      : a === 'today'
-        ? $('.tdw.sealing')
-          ? 'fade'
-          : b === 'home' && !RM && !swiped
-            ? null
-            : 'down'
-        : depth(b) > depth(a)
-          ? 'push'
-          : depth(b) < depth(a)
-            ? 'pop'
-            : 'fade';
+      : bk
+        ? 'zoom'
+        : a === 'today'
+          ? $('.tdw.sealing')
+            ? 'fade'
+            : b === 'home' && !RM && !swiped
+              ? null
+              : 'down'
+          : depth(b) > depth(a)
+            ? 'push'
+            : depth(b) < depth(a)
+              ? 'pop'
+              : 'fade';
   shown = b;
-  swap(kind, () => {
-    app.classList.remove('fit', 'sent');
+  const draw = () => {
+    app.classList.remove('fit', 'sent', 'lm');
     $('#full')?.remove();
     route0(a === b);
-  });
+  };
+  swap(kind, draw, bk);
 }
 function route0(same) {
   const h = location.hash.slice(1);
@@ -51,8 +55,8 @@ function route0(same) {
   }
   if (m && ready && me) return openDiary(m[1].toUpperCase());
   if (FL.test(h) && ready && me) return openGuest(h.slice(2));
-  const lm = h.match(/^lm-([0-9a-f-]{36})$/);
-  if (lm && ready && me) return openLandmark(lm[1]);
+  const lm = h.match(/^lm-([0-9a-f-]{36})(?:-(0|[0-9a-f-]{36}))?$/); // 場所に並ぶ本。後ろに本があれば、その1冊
+  if (lm && ready && me) return openLandmark(lm[1], lm[2]);
   if (h === 'news' && ready && me) return openNews();
   if (h === 'places') return openPlaces();
   if (h === 'shelf') return openShelf();
@@ -85,7 +89,6 @@ window.addEventListener('hashchange', route);
     if (e.target && e.target.classList && e.target.classList.contains('ns')) e.preventDefault();
   })
 );
-pull($('#sheet'), '.sheet', () => $('#sheet').classList.remove('on'));
 // 電波がもどったら、読めなかった画面だけ読み直す
 addEventListener('online', () => {
   if (!ready) return;
@@ -313,6 +316,9 @@ if (location.hash === '#storydone') {
         !['stSeen', 'tourSeen', 'hadAcct'].some(k => ls.get(k, 0)) &&
         !FL.test(ls.get('after', ''))
       ) {
+        // ロゴが動いているあいだに、物語のプログラムを先に受け取っておく（物語の最初の案内が早く出る）
+        const v = document.querySelector('script[src*="js/app.js?v="]')?.src.split('?')[1] || '';
+        for (const f of ['story-sprites', 'story']) fetch(`js/${f}.js?${v}`).catch(() => {});
         if (IOS_BROWSER && !ls.get('after', '')) {
           hideSplash();
           await addGate();
@@ -325,6 +331,7 @@ if (location.hash === '#storydone') {
     }
     user = session.user;
     me = user.id;
+    openHome();
   } catch (e) {
     console.error(e);
     failMsg = NOCONN + '（ログインできませんでした）';
