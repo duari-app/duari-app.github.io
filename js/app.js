@@ -86,11 +86,6 @@ window.addEventListener('hashchange', route);
   })
 );
 pull($('#sheet'), '.sheet', () => $('#sheet').classList.remove('on'));
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
-    $('#sheet').classList.remove('on');
-  }
-});
 // 電波がもどったら、読めなかった画面だけ読み直す
 addEventListener('online', () => {
   if (!ready) return;

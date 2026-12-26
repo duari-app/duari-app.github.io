@@ -6838,17 +6838,21 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   line-height: 24px;
   background: linear-gradient(transparent 23px, rgba(142, 36, 48, 0.22) 0) 0 0/100% 24px;
 }
-/* 横向き：紙をつぶさず、画面を下へ動かして読む */
-@media (orientation: landscape) and (max-height: 500px) {
-  main.fit:has(> .nb #vw) {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-  }
-  main.fit > .nb:has(#vw) {
-    flex: none;
-    height: 300px;
-    aspect-ratio: auto;
+/* 縦向きだけで使う（2026-12-26 ユーザー決定）。Android のホーム画面版は manifest、iPhone アプリ版は app/ios-setup.sh で固定。
+   向きを固定できないブラウザでは、横にしたスマホだけに、縦へもどす案内をかぶせる。下の画面と書きかけの文はそのまま残る。
+   min-width は、縦のままキーボードが出て画面が横長になった端末をのぞくため */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 520px) and (pointer: coarse) {
+  body::after {
+    content: '縦向きにして、お使いください';
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 700;
   }
 }
 @media (max-width: 374px) {
