@@ -1043,7 +1043,7 @@ textarea {
   top: 28px;
 }
 /* 1画面におさめるノートは、帯の分だけ低くする（中では動かないので、見出しは下げない） */
-.testbar ~ main.fit {
+.testbar ~ main:is(.fit, .lm) {
   height: calc(100dvh - 29px);
 }
 .testbar ~ main.fit .nav {
@@ -8028,7 +8028,11 @@ main.lm > .nav .fav.on {
   background: linear-gradient(90deg, #000d, #0004);
   will-change: opacity;
 }
+.lmz .cvd::after {
+  display: none; /* ひらいていく表紙（.ov）が、最後に同じ所へ重なる */
+}
 .lmz > .ov {
+  inset: -9px -9px -9px -4px;
   transform-origin: 0 50%;
   transform-style: preserve-3d;
   will-change: transform;
@@ -8043,8 +8047,8 @@ main.lm > .nav .fav.on {
   aspect-ratio: auto;
 }
 .lmz > .ov > b {
-  border-radius: 3px;
-  background: linear-gradient(270deg, #0006, #0000 30%) #211f20;
+  z-index: auto;
+  inset: 0;
   transform: rotateY(180deg);
 }
 /* 1冊をひらいた画面。紙・名前の枠・めくりは、2人のノートと同じ物を使う（2026-12-26 ユーザー「ノート、2人のノートのやつとかと同じでいいよ？」） */
@@ -8053,17 +8057,51 @@ main.lm > .nav .fav.on {
   z-index: 2;
   flex: 1 1 0;
   min-height: 0;
-  margin-top: calc(var(--ch) * 0.75 - 56px);
+  margin-top: 82px;
   display: flex;
   flex-direction: column;
 }
 .lms {
-  flex: 1 1 0;
+  --w: calc(min(100vw, 600px) - 32px);
+  flex: 0 1 calc(var(--w) * 1.5 + 11px);
   min-height: 0;
-  padding: 24px 16px 20px;
+  padding: 0 16px 11px;
+}
+/* 紙は、2人のノート（main.fit > .nb）と同じ大きさ・同じ位置（2026-12-26 ユーザー「こいつとノートの大きさ同じにして」）。新しい本のときは map.js の paperH で同じ高さにする */
+main.lm:has(> .lmk) {
+  padding-bottom: calc(6px + env(safe-area-inset-bottom));
+}
+.lmk > .lmd {
+  flex: none;
+  height: 15px;
+  margin: auto 0;
+  line-height: 15px;
 }
 .lms > .nb {
   height: 100%;
+}
+/* ひらいた本。紙の下に裏表紙、左にひらいた表紙が、読むときも書くときも見えている（2026-12-26 ユーザー「開いた時に表紙が消えてるよ？」）。
+   寸法は map.js の bookZoom と同じ：とじ目の側へ4px、ほかの3つのふちへ9px */
+.cvd::before,
+.cvd::after,
+.lmz > .ov > b {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -9px -9px -9px -4px;
+  border-radius: 2px 7px 7px 2px;
+  background: linear-gradient(90deg, #0b0b0b, #0b0b0b00 6px), linear-gradient(#5a585a, #474547 30%, #3c3a3c);
+  box-shadow:
+    inset 0 0.5px 0 #ffffff47,
+    inset -0.5px -0.5px 0 #ffffff1f,
+    0 18px 34px #000;
+}
+.cvd::after {
+  left: auto;
+  right: calc(100% + 4px);
+  width: calc(100% + 13px);
+  border-radius: 7px 2px 2px 7px;
+  background: linear-gradient(270deg, #0b0b0b, #0b0b0b00 6px), linear-gradient(#5a585a, #474547 30%, #3c3a3c);
 }
 .lme {
   text-align: left;
@@ -8256,7 +8294,7 @@ main.lm > .nav .fav.on {
   background: var(--bg);
 }
 .lmw > .nb {
-  margin-top: 10px;
+  margin-top: 16px;
 }
 .lmg {
   height: 100%;
