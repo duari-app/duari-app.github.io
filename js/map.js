@@ -694,9 +694,10 @@ const cityPin = has =>
 function cityBox(l, from) {
   const w = Math.min(innerWidth, 600),
     vh = app.clientHeight || innerHeight,
-    h = Math.round(Math.min(vh * 0.36, 360)), // 日記の紙が主役（2026-12-26 ユーザー「もっと日記するスペース欲しい」）
+    h = from?.h || Math.round(Math.min(vh * 0.36, 360)), // 日記の紙が主役（2026-12-26 ユーザー「もっと日記するスペース欲しい」）
     e = document.createElement('div');
-  app.style.setProperty('--ch', h + 'px');
+  e.h = h;
+  document.documentElement.style.setProperty('--ch', h + 'px'); // 横へどく前の画面でも使う
   e.className = 'lmc ' + moodAt(sunAt(l.lat, l.lng, Date.now()));
   e.innerHTML = '<i></i><small>© OpenStreetMap</small>';
   const put = src => {
