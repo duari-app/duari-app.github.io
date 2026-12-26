@@ -4522,7 +4522,7 @@ language sql stable security definer set search_path = public as $$
   select p is null or exists(select 1 from landmark_books b where b.id = p and not b.hidden and (b.author is null or not duari_in.lm_blocked(b.author)))
 $$;
 drop policy r on public.landmark_notes;
-create policy r on public.landmark_notes for select to public
+create policy r on public.landmark_notes for select to authenticated
   using (
     is_admin()
     or (author = (select auth.uid()))
