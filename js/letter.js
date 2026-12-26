@@ -5,6 +5,7 @@ let paperGo = null,
   paperOn = null;
 // 1日の断片：時刻つきの一言と写真を今日の便せんにためて、21時に1通の手紙になる（2026-12-25 ユーザー決定）
 let myBits = { d: '', L: [] };
+const BITS = 5; // 1日にのこせる数（サーバーの keep_bit と同じ）
 const bitsOf = () => (myBits.d === ymd() ? myBits.L : []);
 async function loadBits() {
   const d = ymd(),
@@ -80,8 +81,8 @@ const fitBits = (root, H) => {
 };
 const paperMini = v =>
   bitsOf().length
-    ? `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><div class="mb"><i class="lpr"></i>${bitRows(bitsOf())}</div>${IC.pen}${bitTk(bitsOf())}`
-    : `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><p class="${v ? '' : 'nt'}">${v ? esc(v) : '今日あったことを、ひとこと。'}</p>${IC.pen}`;
+    ? `<i class="lpg"></i><b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><div class="mb"><i class="lpr"></i>${bitRows(bitsOf())}</div>${bitsOf().length < BITS ? IC.pen : ''}${bitTk(bitsOf())}`
+    : `<i class="lpg"></i><b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><p class="${v ? '' : 'nt'}">${v ? esc(v) : '今日あったことを、ひとこと。'}</p>${IC.pen}`;
 // いまの画面をそのまま上に重ねておく（下で次の画面に描きかえて、重ねた分をうすくして消す）
 function paperKeep() {
   const a = app.getBoundingClientRect(),
@@ -122,6 +123,12 @@ function paperFly(l, S, L, grow, to, text) {
       b.style.height = a.style.height;
     }
   }
+  // 紙の光は1つにまとめ、小さい紙の形から大きい紙の形へのばす。紙の目は、小さい紙の細かさから大きい紙の細かさへ
+  F.querySelectorAll('.lpg').forEach(e => e.remove());
+  F.insertAdjacentHTML(
+    'afterbegin',
+    `<i class="pfn" style="width:${S.width}px;height:${S.height}px;transform:scale(${1 / k})"></i><i class="lpg"></i>`
+  );
   F.inert = true;
   F.setAttribute('aria-hidden', 'true');
   document.body.appendChild(F);
@@ -141,6 +148,15 @@ function paperFly(l, S, L, grow, to, text) {
       clipPath: `inset(0 0 ${(L.height - H) * (1 - q)}px 0 round ${6 / z}px)`
     });
   }
+  const even = Array.from({ length: n + 1 }, (_, i) => mj(i / n));
+  F.querySelector('.pfn').animate(
+    even.map(e => ({ opacity: grow ? 1 - e : e })),
+    o
+  );
+  F.querySelector('.lpg').animate(
+    even.map(e => ({ transform: `scaleY(${(H + (L.height - H) * (grow ? e : 1 - e)) / L.height})` })),
+    o
+  );
   const big = F.querySelector('.tdcard'),
     small = F.querySelector('.tnw');
   if (bitsOf().length) {
@@ -311,6 +327,7 @@ const homeKey = () => ymd() + isOpen(); // 日づけか開封の時刻をまた�
 const AHEAD = '時差の分、遅れてひらきます'; // 国を移った日は、前の国の21時まで待つ（2026-12-24 総点検62）
 let homeC = null,
   homeAt = 0; // 前に見た手紙の画面の中身。戻ってきたときに、読みこみを待たずに出す
+let pubOK = false; // 「友だちの友だち」の手紙を使えるか（18歳から。アプリ版にはない）
 async function openHome() {
   if (view === 'today' && bitKeep) bitKeep({ leave: true }).catch(tell); // 書いた一言は、もどるだけでたまる
   const back =
@@ -408,10 +425,11 @@ async function openHome() {
       rx = x.rx || x.cm,
       pw = psOpen(x),
       pn = psN(x),
-      ft = op || rx || pw || pn;
+      sl = x.mine && !x.opened, // 封をして、ひらくのを待っている自分の手紙
+      ft = op || rx || pw || pn || sl;
     return `<div class="tnc ltpaper${ph ? ' wp' : ''}${ft ? ' ft' : ''}"${x.id ? ` data-lt="${esc(x.id)}" role="button" tabindex="0"` : ''}>${letterIn(x, ph, ft ? 4 : 5)}${
       ft
-        ? `<div class="lpf">${pw ? `<span class="opd pw">${IC.pen}つづき</span>` : op ? `<span class="opd">${IC.opened}開封済み</span>` : ''}<span class="tcm">${!x.mine && pn ? `<b class="pn${psSeen(x) ? '' : ' new'}">+${pn}</b>${rx ? '　' : ''}` : ''}${
+        ? `<div class="lpf">${sl ? `<span class="opd sl"><img src="img/wax-b.webp" alt="">封済み</span>` : pw ? `<span class="opd pw">${IC.pen}つづき</span>` : op ? `<span class="opd">${IC.opened}開封済み</span>` : ''}<span class="tcm">${!x.mine && pn ? `<b class="pn${psSeen(x) ? '' : ' new'}">+${pn}</b>${rx ? '　' : ''}` : ''}${
             x.rx
               ? x.rk
                 ? x.rk
@@ -420,7 +438,7 @@ async function openHome() {
                     .join('') + (x.rx > 1 ? ' ' + x.rx : '')
                 : `♡ ${x.rx}`
               : ''
-          }${x.rx && x.cm ? '　' : ''}${x.cm ? `💬 ${x.cm}` : ''}</span></div>`
+          }${x.rx && x.cm ? '　' : ''}${x.cm ? `💬 ${x.cm}` : ''}${sl ? `${openH()}:00に届く` : ''}</span></div>`
         : ''
     }</div>`;
   };
@@ -471,10 +489,10 @@ async function openHome() {
       `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件届いています</a>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
-      <div class="sec opw">今日${tw || pn.length || pl.length ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
+      <div class="sec opw">今日${pubOK && (tw || pn.length || pl.length) ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
       ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}${pl.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${pl[0].opened ? `今日の${at}まで` : pl[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${pl[0].opened ? ' op' : pl[0].wrote ? '' : ' mini'}">${pl.slice(0, 4).map(tcard).join('')}</div>${rest(pl, 4, 'q')}` : ''}` : ''}
       ${pub ? '' : tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
-      ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? '<p class="empty">まだ誰も書いていません</p>' : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
+      ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? `<p class="empty">${bitsOf().length ? '友だちは、まだ書いていません' : 'まだ誰も書いていません'}</p>` : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
       ${!pub && noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
       ${!pub && an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
       ${!pub && ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
@@ -1023,6 +1041,11 @@ async function openHome() {
           pl = L.filter(x => x.eve);
         })
         .catch(() => {}),
+      NATIVE
+        ? null
+        : rpc('my_letter_to')
+            .then(v => (pubOK = !!v?.can))
+            .catch(() => {}),
       Promise.resolve(bitGo)
         .catch(() => {})
         .then(loadBits)
@@ -1094,7 +1117,7 @@ const ltAv = (id, name, ph, c = '') =>
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
 const letterIn = (x, ph, card) => {
   const nw = ltNew(x);
-  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${x.via ? esc(x.via) + 'の友だち' : when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
+  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${x.via ? esc(x.via) + 'の友だち' : x.open ? '友だちの友だち' : when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
 }; // 自動で出た手紙の時刻は開封の1秒前（20:59:59）なので、1秒足して21:00と出す
 // つづきを書く行。便せんのつづきの、次の罫線
 const psNow = () =>
@@ -2109,9 +2132,11 @@ async function openToday() {
     },
     late = isOpen,
     noteOf = () => {
-      if (late()) return '封をすると、すぐに友だちへ届きます。';
-      const n = 5 - past().length;
-      return `${n > 0 ? `今日はあと${n}つ。` : ''}${openH()}:00に、1通の手紙になります。`;
+      // 封をしないまま届く日もあるので、だれが読めるかはここでも知らせる
+      const to = isOpenTo ? '友だちの友だちも読めます。' : '';
+      if (late()) return '封をすると、すぐに友だちへ届きます。' + to;
+      const n = BITS - past().length;
+      return `${n > 0 ? `今日はあと${n}つ。` : `今日の${BITS}つを書き終えました。`}${openH()}:00に、1通の手紙になります。${to}`;
     };
   let dl = dlOf(),
     dk = 'tdraft-' + ymd(),
@@ -2211,7 +2236,7 @@ async function openToday() {
   const draw = () => {
     const v = $('#tdB')?.value || ls.get(dk, '') || cur()?.t || '',
       L = past(),
-      open = L.length < 5,
+      open = L.length < BITS,
       ph = L.filter(b => b.p),
       now = snap(),
       slot =
@@ -2223,16 +2248,14 @@ async function openToday() {
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
+   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><i class="lpg"></i><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
    <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">のこす</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');
     if (t) {
       t.value = v;
       t.oninput = () => {
-        const cp = [...t.value],
-          n = Math.max(0, room(id));
-        if (cp.length > n) t.value = cp.slice(0, n).join('');
+        cap(t, Math.max(0, room(id)));
         ls.set(dk, t.value);
         fit();
         clearTimeout(idle);
@@ -2403,11 +2426,7 @@ async function openToday() {
         }
       });
       const e = $('#bitE');
-      e.oninput = () => {
-        const cp = [...e.value],
-          n = room(b.id);
-        if (cp.length > n) e.value = cp.slice(0, n).join('');
-      };
+      e.oninput = () => cap(e, room(b.id));
       if (!(await ok) || t === b.t) return;
       await put(b.id, t, b.p || null);
       await loadBits();

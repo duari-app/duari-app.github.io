@@ -270,7 +270,8 @@ async function showNews() {
     ls.set('newsSeen', Date.now());
     return;
   }
-  /* はじめての人に、前のお知らせをまとめて出さない（2026-12-24 点検46） */ const un = unseenNews();
+  /* はじめての人に、前のお知らせをまとめて出さない（2026-12-24 点検46） */
+  const un = unseenNews().filter(n => Date.parse(n.at) > ls.get('newsPop', 0));
   if (!un.length || !myProf().name) return;
   const top = un.slice(0, 3);
   await explain(
@@ -281,9 +282,12 @@ async function showNews() {
             `<div style="text-align:left;margin-top:10px"><b style="font-size:15px">${esc(n.title)}</b><span style="display:block;font-size:14px;line-height:1.55">${esc(n.body)}</span></div>`
         )
         .join('') +
-      (un.length > 3 ? `<div style="margin-top:10px;font-size:14px"></div>` : '')
+      (un.length > 3
+        ? `<div style="margin-top:10px;font-size:14px">ほか${un.length - 3}件は、右上のベルから読めます。</div>`
+        : '')
   );
-  ls.set('newsSeen', Date.parse(news[0].at));
+  // ここに出しきれなかった分は未読のまま残し、この小窓だけもう出さない
+  ls.set(un.length > 3 ? 'newsPop' : 'newsSeen', Date.parse(news[0].at));
   if (view === 'shelf') openShelf();
 }
 async function openNews() {
