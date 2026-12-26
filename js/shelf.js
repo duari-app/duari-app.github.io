@@ -78,7 +78,7 @@ function drawShelf() {
   const grp = (h, list) =>
     list.length ? `<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>` : '';
   $('#list').innerHTML = !all
-    ? `<div class="card" style="text-align:center;align-items:center;padding:28px 16px"><img class="dmk2" src="mark.png" alt="" width="64" height="64" style="margin:0 auto 12px"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから参加できます。</p><a class="btn" href="#start" style="max-width:260px">ノートをはじめる</a></div>`
+    ? `<div class="none"><img class="dmk2" src="mark.png" alt="" width="64" height="64"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから参加できます。</p><a class="btn" href="#start">ノートをはじめる</a></div>`
     : (grp(
         '2人',
         codes.filter(c => info[c].d.mode !== 'group')
@@ -150,13 +150,13 @@ async function openAsks() {
   });
   if (invs.length) app.querySelector('.nav .t').textContent = a.length ? '申し込みと招待' : 'ノートへの招待';
   const iv = invs.length
-    ? `${a.length ? '<div class="sec">ノートへの招待</div>' : ''}<div class="grp">${invs.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode === 'group' ? (x.gname && x.gname !== 'グループ' ? `グループ「${esc(x.gname)}」` : 'グループ') : '2人の交換日記'}・${esc((x.members || []).join('、'))}</span><div class="row"><button class="btn sml" data-iy="${esc(x.id)}">参加する</button><button class="btn sml sub" data-in="${esc(x.id)}">断る</button></div></div>`).join('')}</div>`
+    ? `${a.length ? '<div class="sec">ノートへの招待</div>' : ''}<div class="grp">${invs.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode === 'group' ? (x.gname && x.gname !== 'グループ' ? `グループ「${esc(x.gname)}」` : 'グループ') : '2人の交換日記'}・${esc((x.members || []).join('、'))}</span><div class="row"><button class="btn sml sub" data-in="${esc(x.id)}">断る</button><button class="btn sml" data-iy="${esc(x.id)}">参加する</button></div></div>`).join('')}</div>`
     : '';
   box.innerHTML =
     iv +
     (a.length && invs.length ? '<div class="sec">交換日記の申し込み</div>' : '') +
     (a.length
-      ? `<div class="grp">${a.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${bm[x.id] ? `<p class="abio">${esc(bm[x.id])}</p>` : ''}${x.my_note ? `<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length >= 40 ? '…' : ''}」を読んで</span>` : ''}<div class="row"><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button><button class="btn sml sub" data-an="${esc(x.id)}">断る</button></div></div>`).join('')}</div>`
+      ? `<div class="grp">${a.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${bm[x.id] ? `<p class="abio">${esc(bm[x.id])}</p>` : ''}${x.my_note ? `<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length >= 40 ? '…' : ''}」を読んで</span>` : ''}<div class="row"><button class="btn sml sub" data-an="${esc(x.id)}">断る</button><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button></div></div>`).join('')}</div>`
       : invs.length || asksBad
         ? ''
         : '<p class="empty">申し込みはありません</p>') +
@@ -373,9 +373,9 @@ function openStranger() {
   view = 'stranger';
   stopSubs();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#start" aria-label="戻る">${IC.back}</a><span class="t">知らない誰かと</span><span class="nbtn"></span></div>
-   <div class="card"><p>書いた日記は、8時間後に相手へ届きます。18歳から使えます。</p></div>
-   <div class="card"><h3>ひとこと紹介</h3><p>ペンネーム・国旗・時刻も、相手に見えます。</p>${bioField('bioS', bios[me] || '', false)}</div>
-   <div class="warn">本名・連絡先・住所は書かないでください。</div>
+   <p class="foot">書いた日記は、8時間後に相手へ届きます。18歳から使えます。</p>
+   <div class="sec">ひとこと紹介</div><div class="card bioc1">${bioField('bioS', bios[me] || '', false)}</div>
+   <p class="foot">ペンネーム・国旗・時刻も、相手に見えます。本名・連絡先・住所は書かないでください。</p>
    <button class="btn" id="bRand">誰かとつながる</button>`;
   tabs('shelf');
   let touched = false;

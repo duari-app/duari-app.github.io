@@ -167,8 +167,8 @@ function openFirst() {
     const n0 = $('#pn')?.value || '';
     app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めましょう。</p>
      <div class="prof">${approved ? `<button class="wrap" id="pick" aria-label="${photo ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">` : '<div class="wrap">'}${photo && src(photo) ? `<img class="av xl" src="${esc(src(photo))}" alt="">` : `<span class="av xl" style="--c:${COLORS[hue(me) % COLORS.length]}">${esc(ch1(n0) || '？')}</span>`}${approved ? `<span class="cam">${IC.cam}</span></button>` : '</div>'}</div>
-     <div class="card"><h3>ペンネーム</h3><input type="text" id="pn" maxlength="16" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(n0)}"><p>本名でなくても大丈夫です。</p></div>
-     <div class="card"><h3>ユーザーID</h3>${idField('uidA', idV ?? ids[me] ?? '')}<p>友だちは、このIDであなたを探せます。</p></div>
+     <div class="grp fld"><label class="srw"><b>ペンネーム</b><input type="text" id="pn" maxlength="16" placeholder="本名でなくてOK" aria-label="ペンネーム" value="${esc(n0)}"></label><div class="srw"><b>ユーザーID</b>${idField('uidA', idV ?? ids[me] ?? '')}</div></div>
+     <p class="foot">友だちは、このIDであなたを探せます。</p>
      <button class="btn" id="save">次へ</button>`;
     $('#uidA').addEventListener('input', () => {
       idV = $('#uidA').value;

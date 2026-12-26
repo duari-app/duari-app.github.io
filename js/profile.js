@@ -91,7 +91,7 @@ function openMe() {
   view = 'me';
   stopSubs();
   const draw = () => {
-    app.innerHTML = `${heroHtml()}<div class="sec">思い出</div><div id="mems" class="books"><p class="empty ld">読み込んでいます…</p></div>`;
+    app.innerHTML = `${heroHtml()}<div class="sec hd">思い出</div><div id="mems" class="books"><p class="empty ld">読み込んでいます…</p></div>`;
     const fill = v => {
       const e = $('#myBio'),
         h = $('#bBioH');
@@ -803,7 +803,7 @@ async function openPerson(uid, o = {}) {
     if (el._bye) return;
     const old = document.createElement('div');
     if (O.length) {
-      old.innerHTML = '<div class="sec">思い出</div><div></div>';
+      old.innerHTML = '<div class="sec hd">思い出</div><div></div>';
       drawBooks(old.lastElementChild, O);
     }
     if (adm || !f || !f.friend) {
@@ -826,7 +826,7 @@ async function openPerson(uid, o = {}) {
     b.replaceChildren(...old.children);
     b.insertAdjacentHTML(
       'beforeend',
-      `<div class="sec">2人のノート</div><div class="books">${L.map(x => bookHtml(x.k, `data-d="${esc(x.d.code)}"`)).join('')}</div>`
+      `<div class="sec hd">2人のノート</div><div class="books">${L.map(x => bookHtml(x.k, `data-d="${esc(x.d.code)}"`)).join('')}</div>`
     );
     b.querySelectorAll('[data-d]').forEach(
       x =>
