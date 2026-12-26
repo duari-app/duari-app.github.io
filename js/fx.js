@@ -1,4 +1,4 @@
-// 演出：手紙に封をする、ノートを閉じて届ける、本をひらく（3Dは fx3d.js と fxnote.js）
+// 演出：手紙に封をする、ノートを閉じて届ける、届いたページをめくる、本をひらく（3Dは fx3d.js・fxnote.js・fxfold.js）
 
 // 3Dの道具も、このファイルと同じ版（?v=…）を読む
 const VER = new URL(document.currentScript.src).search;
@@ -653,7 +653,6 @@ async function noteFx3d(M, card, o) {
   card.style.visibility = '';
   cover.getAnimations().forEach(a => a.cancel());
 }
-// 届いたノートをひらく（2026-12-21）：書き終えたときの逆。黒い本が届いて、横たわり、ひらいて、しおりが上がり、ページに近づく
 // よその場所の写真をそのまま描くと、canvas が「汚れて」3D のページが真っ黒になる（iPhoneで確認）。描いてよい写真か先に確かめる
 function imgSafe(im) {
   try {
@@ -847,6 +846,23 @@ async function paintCard(card) {
     x.restore();
   });
   x.globalAlpha = 1;
+  // 「続きを読む」（css の .ptx.more::after）
+  card.querySelectorAll('.ptx.more').forEach(e => {
+    const q = at(e),
+      st = getComputedStyle(e, '::after'),
+      h = parseFloat(st.height),
+      w = parseFloat(st.width),
+      l = q.x + q.w - w - parseFloat(st.paddingLeft),
+      gr = x.createLinearGradient(l, 0, l + 36, 0);
+    gr.addColorStop(0, 'rgba(247,240,226,0)');
+    gr.addColorStop(1, '#f7f0e2');
+    x.fillStyle = gr;
+    x.fillRect(l, q.y + q.h - h, q.x + q.w - l, h);
+    x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    x.fillStyle = st.color;
+    x.textAlign = 'left';
+    x.fillText('続きを読む', q.x + q.w - w, q.y + q.h - h / 2 + mid());
+  });
   // 書いている途中の紙は、入力らんの字も同じ行の分け方で描く
   const ta = card.querySelector('textarea');
   if (ta) {
@@ -1085,140 +1101,298 @@ async function openLetterFx(el, html) {
     S.busy = false;
   };
 }
-async function openNoteFx(n, from, d, covered) {
-  const card = $('#vw .paper');
-  if (RM || !card) return;
-  let M;
-  try {
-    M = await Promise.race([
-      loadFxNote(),
-      wait(2500).then(() => {
-        throw 0;
+// 届いたページ（2026-12-26 ユーザー決定「折ったページ」）：下の半分が折り返されていて、表にあて名がある。
+// ふちを指で下へ引くと1行ずつ見え、途中で放すと閉じる。押すだけでもひらく。3D（fxfold.js）が使えないときは、css の折った紙がふわっと消える
+let fxf = null;
+const loadFxFold = () =>
+  fxf ||
+  (fxf = import('./fxfold.js' + VER).catch(e => {
+    fxf = null;
+    throw e;
+  }));
+let folded = null; // いま描いてある折った紙。同じ内容で画面を描き直したときは、そのまま使う
+// vw＝ノートの紙の窓（#vw）、key＝中身が同じかを見分ける字、done＝ひらき終わったとき
+function foldPage(vw, key, done) {
+  const c = cur,
+    nb = vw.parentElement,
+    btn = vw.querySelector('.fold'),
+    card = vw.querySelector('.paper'),
+    tk = nb.querySelector(':scope > .tk'),
+    H = vw.clientHeight,
+    W = vw.clientWidth,
+    REST = 0.035; // 閉じていても、ふちは少しだけうく
+  // 名前の下で折り返す。あて名の入る高さ（170pxの半分）は残す
+  const en = card.querySelector('.ent.shut .ph').getBoundingClientRect().bottom - vw.getBoundingClientRect().top + 9,
+    edge = Math.max(0, Math.min(en, H - 170)),
+    fold = Math.round((H + edge) / 2);
+  btn.style.setProperty('--f', fold + 'px');
+  btn.style.setProperty('--h', H + 'px');
+  const to = btn.querySelector('span');
+  to.style.fontSize = Math.min(44, (H - fold) * 0.3, (W - 48) / Math.max(1, to.offsetWidth / 44)) + 'px';
+
+  let S = null,
+    p = REST,
+    v = 0,
+    goal = 0,
+    mode = 'idle',
+    g = null,
+    raf = 0,
+    tm = 0,
+    last = 0,
+    t0 = 0,
+    n = 0,
+    held = false;
+  const sm = x => ((x = Math.min(1, Math.max(0, x))), x * x * (3 - 2 * x));
+  // うしろの写真は、紙がひらいていくのに合わせて出てくる
+  const pic = () => (tk.style.transform = `translateY(${92 * (1 - sm((p - 0.6) / 0.4))}px)`);
+  pic();
+  // 指で動かしているあいだは、画面を描き直さない（load が待つ）
+  const hold = on => {
+    if (on === held) return;
+    held = on;
+    c.hold = (c.hold || 0) + (on ? 1 : -1);
+    if (!on && !c.hold && c.late) {
+      c.late = false;
+      if (cur === c && view === 'diary') c.reload();
+    }
+  };
+  const end = () => {
+    if (mode === 'done') return;
+    mode = 'done';
+    clearTimeout(tm);
+    folded = null;
+    if (cur === c && view === 'diary' && vw.isConnected) done();
+    hold(false);
+    // 使い終わった3Dは、画面が落ち着いてから片づける
+    setTimeout(() => {
+      S?.dispose();
+      if (!folded) fxf?.then(M => M.free());
+    }, 600);
+  };
+  const step = now => {
+    raf = 0;
+    if (!vw.isConnected || mode === 'done') return hold(false);
+    if (S.lost) return goal === 1 && mode === 'go' ? end() : off();
+    const dt = Math.min(0.032, (now - last) / 1000 || 0.016);
+    last = now;
+    if (mode === 'idle') {
+      // ときどき、ふちが少しうく
+      const u = (now - t0) / 1500;
+      p = REST + (u < 1 ? 0.15 * Math.sin(Math.PI * u) ** 2 : 0);
+      S.draw(p);
+      if (u < 1) return go();
+      tm = setTimeout(hint, ++n < 3 ? 2100 : 8000);
+      return;
+    }
+    if (mode === 'drag') p += (goal - p) * (1 - Math.exp(-dt * 38));
+    else {
+      // 行きすぎないばね
+      const k = goal === 1 ? 46 : 90;
+      v += (k * (goal - p) - 2 * Math.sqrt(k) * v) * dt;
+      p += v * dt;
+      // ひらくときは、見た目が平らになったところで終わりにして、ボタンを待たせない
+      const near = goal === 1 ? 0.012 : 0.002;
+      if (Math.abs(goal - p) < near && Math.abs(v) < near * 15) {
+        p = goal;
+        if (goal === 1) {
+          S.draw(1);
+          pic();
+          return end();
+        }
+        mode = 'idle';
+        S.draw(p);
+        pic();
+        hold(false);
+        tm = setTimeout(hint, 2600);
+        return;
+      }
+    }
+    S.draw(Math.min(1, Math.max(0, p)));
+    pic();
+    go();
+  };
+  const go = () => (raf = raf || requestAnimationFrame(step));
+  const hint = () => {
+    if (mode !== 'idle' || !S || document.hidden || !vw.isConnected || $('.pgt')) {
+      if (mode === 'idle' && vw.isConnected) tm = setTimeout(hint, 1500);
+      else if (!vw.isConnected && folded?.S === S) {
+        folded = null; // 別の画面へ移った
+        S?.dispose();
+        fxf?.then(M => M.free());
+      }
+      return;
+    }
+    t0 = last = performance.now();
+    go();
+  };
+  // 3Dをやめて、css の折った紙にもどす
+  const off = () => {
+    nb.classList.remove('f3');
+    S?.canvas.remove();
+    S = folded = null;
+    mode = 'idle';
+    p = REST;
+    pic();
+    hold(false);
+  };
+  const show = s => {
+    S = s;
+    S.draw(p);
+    nb.append(S.canvas);
+    nb.classList.add('f3');
+    folded = { key, S };
+    last = performance.now();
+    tm = setTimeout(hint, 900);
+  };
+  const ready = (async () => {
+    if (RM) return;
+    key += `|${innerWidth}x${innerHeight}|${W}x${H}|${fold}`;
+    if (folded?.key === key && !folded.S.lost) return show(folded.S);
+    const M = await loadFxFold();
+    await Promise.race([document.fonts?.ready, wait(600)]);
+    // ページめくりの途中では重い仕事をしない。めくり終わるまで待つ
+    for (let i = 0; i < 100 && ($('.pgt') || !vw.isConnected); i++) await wait(80);
+    if (!vw.isConnected || !W) return;
+    const full = await paintCard(card),
+      k = full._s,
+      cv = (h, f) => {
+        const e = document.createElement('canvas');
+        e.width = full.width;
+        e.height = Math.round(h * k);
+        f(e.getContext('2d'), e);
+        return e;
+      };
+    if (!vw.isConnected || mode === 'done') return;
+    const next = cv(H, x => {
+        x.scale(k, k);
+        paintPaper(x, 0, 0, W, H);
+      }),
+      front = cv(H, x => x.drawImage(full, 0, 0)),
+      // 折り返した紙の表：紙の下の部分が、上下さかさに出ている
+      back = cv(H - fold, (x, e) => {
+        x.save();
+        x.scale(1, -1);
+        x.drawImage(next, 0, -Math.round(H * k));
+        x.restore();
+        x.fillStyle = 'rgba(120,84,44,.05)';
+        x.fillRect(0, 0, e.width, e.height);
+        const st = getComputedStyle(to);
+        x.scale(k, k);
+        x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+        x.fillStyle = st.color;
+        x.textAlign = 'center';
+        x.textBaseline = 'alphabetic';
+        const m = x.measureText(to.textContent),
+          q = to.getBoundingClientRect(),
+          b = btn.getBoundingClientRect(),
+          // 行の箱のまん中に、字の上下の幅をそろえる（画面の字と同じ高さ）
+          y = q.top + q.height / 2 - b.top - edgeTop() + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+        x.fillText(to.textContent, W / 2, y);
+      });
+    const q = vw.getBoundingClientRect();
+    folded?.S.dispose();
+    show(
+      M.makeFold({
+        W: innerWidth,
+        H: innerHeight,
+        rect: { left: q.left, top: q.top, width: W, height: H },
+        fold,
+        front,
+        back,
+        next
       })
-    ]);
-  } catch (e) {
-    return;
-  }
-  const W = innerWidth,
-    H = innerHeight;
-  let r = card.getBoundingClientRect();
-  // 本の形は思い出の本と同じ縦横（約1:1.48）。読む画面が縦に長いときは、上の部分だけを本のページにする
-  // ページは上から書かれて見えるように：新しい日記まで紙の上の部分に入るなら一番上へ、入らなければ新しい日記が上に来るようにスクロールしてから、見えている部分を本のページにする
-  const vw = $('#vw'),
-    en = card.querySelector(`.ent[data-en="${n}"]`);
-  if (vw) {
-    const c0 = card.getBoundingClientRect(),
-      v0 = vw.getBoundingClientRect(),
-      cap = Math.min(v0.height, c0.width * 1.6);
-    if (!en || en.getBoundingClientRect().bottom - c0.top <= cap) vw.scrollTop = 0;
-    else vw.scrollTop += en.getBoundingClientRect().top - v0.top - 12;
-  }
-  r = card.getBoundingClientRect();
-  const vb = (vw || card).getBoundingClientRect(),
-    vt = Math.max(r.top, vb.top),
-    vbt = Math.min(r.bottom, vb.bottom);
-  const full = await paintCard(card),
-    rh = Math.max(40, Math.min(vbt - vt, r.width * 1.6)),
-    rr = { left: r.left, top: vt, width: r.width, height: rh, right: r.right, bottom: vt + rh };
-  const right = document.createElement('canvas');
-  right.width = full.width;
-  right.height = Math.round(rh * full._s);
-  right.getContext('2d').drawImage(full, 0, -Math.round((vt - r.top) * full._s));
-  const lc = document.createElement('canvas');
-  lc.width = right.width;
-  lc.height = right.height;
-  const lx = lc.getContext('2d');
-  lx.scale(full._s, full._s);
-  paintPaper(lx, 0, 0, r.width, rh);
-  const cover = card.closest('.nb');
-  const nm = from ? (from === me ? 'あなた' : nameOf(from, d) + 'さん') : '';
-  const f = fxLayer(
-    `<div class="stg3"></div><p class="fxt fxtop">${nm ? `<b>${esc(nm)}から届きました</b>` : ''}</p>`,
-    'fxnote fxopen'
-  );
-  let S;
-  try {
-    S = M.makeNoteScene(f.querySelector('.stg3'), {
-      w: W,
-      h: H,
-      rect: rr,
-      right,
-      left: lc,
-      shine: false
-    });
-  } catch (e) {
-    f.remove();
-    return;
-  }
-  const back = cover ? [...cover.querySelectorAll('.tk,.dn')] : []; // 日付と写真は、紙が置かれてから出てくる
-  f.style.background = 'radial-gradient(120% 70% at 50% 40%,#34261e,#0a0909 62%)';
-  S.canvas.style.opacity = '0';
-  fade(f, 0, 1, { duration: 320 })
-    .finished.catch(() => {})
-    .then(() => {
-      card.style.visibility = 'hidden';
-      if (cover) cover.style.opacity = '0';
-      back.forEach(e => (e.style.visibility = 'hidden'));
-      covered && covered();
-    });
-  S.stateAt(S.END);
-  const bx = S.bookBox(),
-    cv = S.canvas;
-  cv.style.transformOrigin = `${bx.x + bx.w / 2}px ${bx.y + bx.h / 2}px`;
-  cv.style.transition = 'none';
-  cv.style.transform = `translate(0,${-(bx.y + bx.h)}px) scale(.25) rotate(-12deg)`;
-  await Promise.race([S.ready, wait(600)]);
-  S.stateAt(S.END); // 表紙の輪が読みこまれてから見せる
-  // 本が手前にそっと置かれる（下からすべりこんで止まる。はねたり光ったりはしない）
-  cv.style.transition = 'none';
-  cv.style.transform = `translate(0,${H - bx.y + 20}px)`;
-  await wait(30);
-  f.classList.add('done');
-  cv.style.transition = 'transform .6s cubic-bezier(.2,.7,.25,1),opacity .2s';
-  cv.style.opacity = '1';
-  cv.style.transform = 'none';
-  await wait(560);
-  try {
-    sfxPatan();
-  } catch (e) {}
-  await wait(220);
-  cv.style.transition = 'none';
-  // 書き終えたときの動きを逆に再生：本がひらき、相手のページへだんだん近づいて、そのまま読む画面に戻る
-  const T0 = performance.now(),
-    END = S.END,
-    P1 = END - 380,
-    DV = 900,
-    rad = parseFloat(getComputedStyle(vw || card).borderTopRightRadius) || 0;
-  await new Promise(res => {
-    const tick = () => {
-      const t = performance.now() - T0;
-      let tt;
-      if (t < P1) tt = END - t;
-      else {
-        const u = Math.min(1, (t - P1) / DV);
-        tt = 380 * (1 - (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2));
+    );
+    fade(S.canvas, 0, 1, { duration: 160 });
+  })().catch(e => console.warn('fold', e));
+  const edgeTop = () => 2 * fold - H;
+
+  const open = async () => {
+    if (mode === 'go' || mode === 'wait' || mode === 'done') return;
+    clearTimeout(tm);
+    if (!S && !RM) {
+      mode = 'wait';
+      await Promise.race([ready, wait(1500)]);
+    }
+    if (!vw.isConnected) return;
+    hold(true);
+    if (S && !S.lost) {
+      goal = 1;
+      mode = 'go';
+      last = performance.now();
+      return go();
+    }
+    if (!RM)
+      await btn.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'both' }).finished.catch(() => {});
+    end();
+  };
+  btn.onclick = open;
+
+  // 指でめくる。横に動いたときは、ページめくり（turnTouch）にまかせる
+  const start = (t, no) => {
+      g = no || !S || S.lost || mode === 'go' || mode === 'wait' ? null : { x: t.clientX, y: t.clientY };
+    },
+    move = (e, t) => {
+      if (!g) return;
+      const dx = t.clientX - g.x,
+        dy = t.clientY - g.y,
+        now = performance.now();
+      if (!g.on) {
+        if (dy > 0 && dy > Math.abs(dx) && e.cancelable) e.preventDefault(); // 画面が下へ引っぱられないように
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        if (dy < Math.abs(dx)) return (g = null);
+        clearTimeout(tm);
+        g = { x: t.clientX, y: t.clientY, on: true, tip: S.tip(p), v: 0, lp: p, lt: now };
+        goal = p;
+        v = 0;
+        mode = 'drag';
+        hold(true);
+        last = now;
+        go();
+        return;
       }
-      S.stateAt(tt);
-      pageClip(cv, rr, W, H, rad, tt);
-      if (tt < 300) f.classList.remove('done');
-      if (cover) cover.style.opacity = tt < 14 ? 1 - tt / 14 : 0; // ページが元の場所に着くころ、画面の紙が出てくる
-      if (tt < 260) {
-        const A = Math.max(0, tt - 10) / 250;
-        f.style.background = `radial-gradient(120% 70% at 50% 40%,rgba(52,38,30,${A}),rgba(10,9,9,${A}) 62%)`;
+      if (e.cancelable) e.preventDefault();
+      goal = S.inv(g.tip - dy * 1.12);
+      if (now > g.lt) {
+        g.v = 0.6 * g.v + (0.4 * (goal - g.lp) * 1000) / (now - g.lt);
+        g.lp = goal;
+        g.lt = now;
       }
-      tt > 0 ? requestAnimationFrame(tick) : res();
+    },
+    drop = ok => {
+      const q = g;
+      g = null;
+      if (!q?.on || mode !== 'drag') return;
+      v = performance.now() - q.lt > 80 ? 0 : Math.max(-4, Math.min(4, q.v));
+      goal = ok && p + v * 0.18 > 0.42 ? 1 : REST;
+      mode = 'go';
+      go();
     };
-    requestAnimationFrame(tick);
+  vw.addEventListener('touchstart', e => start(e.touches[0], e.touches.length > 1 || e.touches[0].clientX < 24), {
+    passive: true
   });
-  card.style.visibility = '';
-  if (cover) cover.style.opacity = '';
-  back.forEach(e => (e.style.visibility = ''));
-  tuck(cover, null, 120);
-  f.style.transition = 'opacity .35s';
-  f.style.opacity = '0';
-  await wait(360);
-  f.remove();
-  S.dispose();
+  vw.addEventListener('touchmove', e => move(e, e.touches[0]), { passive: false });
+  vw.addEventListener('touchend', () => drop(true));
+  vw.addEventListener('touchcancel', () => drop(false));
+  vw.addEventListener('mousedown', e => {
+    if (e.button) return;
+    start(e);
+    const mv = m => move(m, m),
+      up = () => {
+        removeEventListener('mousemove', mv);
+        removeEventListener('mouseup', up);
+        if (!g?.on) return (g = null);
+        drop(true);
+        // めくって離した所を、押したことにしない
+        const no = x => {
+          x.stopPropagation();
+          x.preventDefault();
+        };
+        addEventListener('click', no, { capture: true, once: true });
+        setTimeout(() => removeEventListener('click', no, true));
+      };
+    addEventListener('mousemove', mv);
+    addEventListener('mouseup', up);
+  });
 }
 window.DuariFx = { sealFx: (t, o) => sealFx(t, o), sendFx: t => sendFx(t) };
 async function openBook(btn, items, label, md) {

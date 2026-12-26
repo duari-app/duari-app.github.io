@@ -5588,17 +5588,93 @@ main > :is(.nav, .warn):has(+ .nb) {
   font-size: 17px;
   border-radius: 11px;
 }
-/* まだひらいていない日記 */
-.paper .env2 {
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  font-size: 17px;
+/* 届いたページ：下の半分が折り返されている（2026-12-26 ユーザー決定「折ったページ」）。--f＝折り目の高さ、--h＝紙の高さ。3D（js/fxfold.js）の閉じた形と同じ見た目 */
+.paper .shut .rx {
+  opacity: 0;
 }
-.paper .env2 svg {
-  width: 52px;
-  height: 52px;
-  color: var(--wine);
+.fold {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--lpi);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.fold > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  font-style: normal;
+}
+.fold .nx {
+  top: var(--f);
+  bottom: 0;
+}
+.fold .fp {
+  top: calc(2 * var(--f) - var(--h));
+  height: calc(var(--h) - var(--f));
+  overflow: visible;
+  display: grid;
+  place-items: center;
+  border-radius: 4px 4px 0 0;
+  box-shadow:
+    0 -1px 2px rgba(90, 62, 36, 0.32),
+    0 -4px 14px rgba(90, 62, 36, 0.12);
+  clip-path: inset(-30px 0 0);
+}
+.fold b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--h);
+  background:
+    var(--lpg),
+    var(--lp) var(--lpn);
+}
+/* 折り目のすぐ下の影 */
+.fold .nx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgba(70, 40, 16, 0.34),
+    rgba(80, 48, 22, 0.16) 5px,
+    rgba(80, 48, 22, 0.08) 26px,
+    transparent 84px
+  );
+}
+/* 折り返した紙は、紙の下の部分がさかさに出ている */
+.fold .fp b {
+  bottom: auto;
+  top: 0;
+  transform: scaleY(-1);
+  clip-path: inset(var(--f) 0 0 round 0 0 4px 4px);
+}
+.fold span {
+  position: relative;
+  font-size: 44px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.nb > canvas.gl {
+  position: absolute;
+  flex: none;
+  max-width: none;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+.nb.f3 .fold > i {
+  opacity: 0;
 }
 /* 書く画面：自分の紙に書く */
 .wpaper {
@@ -5682,6 +5758,7 @@ main.fit > .nb {
   aspect-ratio: 1/1.5;
 }
 #vw {
+  position: relative;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -6493,25 +6570,6 @@ main:has(#list .dmk2) .plusb {
   }
 }
 
-/* 届いたノートをひらく */
-.fxnote .fxtop {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: calc(env(safe-area-inset-top) + 18%);
-  bottom: auto;
-  opacity: 0;
-  transform: translateY(-8px);
-  transition:
-    opacity 0.45s,
-    transform 0.45s;
-  z-index: 2;
-}
-.fxnote.done .fxtop {
-  opacity: 1;
-  transform: none;
-}
-
 /* デイリーレター：三つ折りの手紙に長押しで封ろうを押して送る（2026-12-21 ユーザー決定、封筒なし） */
 .fx3 .lmv {
   position: fixed;
@@ -6941,11 +6999,6 @@ main:has(#list .dmk2) .plusb {
 }
 #vw {
   touch-action: pan-y;
-}
-.pgv.hold {
-  position: fixed;
-  z-index: 5;
-  pointer-events: none;
 }
 .pgt {
   position: fixed;
