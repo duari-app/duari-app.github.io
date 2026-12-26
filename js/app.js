@@ -19,7 +19,7 @@ function route() {
     return;
   }
   const kind =
-    a == null || a === b
+    a == null || a === b || (/^lm-/.test(a) && a.slice(0, 39) === b.slice(0, 39)) // 同じ場所の中は、本の表紙が動く
       ? null
       : a === 'today'
         ? $('.tdw.sealing')
@@ -51,8 +51,8 @@ function route0(same) {
   }
   if (m && ready && me) return openDiary(m[1].toUpperCase());
   if (FL.test(h) && ready && me) return openGuest(h.slice(2));
-  const lm = h.match(/^lm-([0-9a-f-]{36})$/);
-  if (lm && ready && me) return openLandmark(lm[1]);
+  const lm = h.match(/^lm-([0-9a-f-]{36})(?:-(0|[0-9a-f-]{36}))?$/); // 場所に並ぶ本。後ろに本があれば、その1冊
+  if (lm && ready && me) return openLandmark(lm[1], lm[2]);
   if (h === 'news' && ready && me) return openNews();
   if (h === 'places') return openPlaces();
   if (h === 'shelf') return openShelf();

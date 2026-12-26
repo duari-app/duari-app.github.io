@@ -721,11 +721,12 @@ function cityBox(l) {
 const lmTag = (uid, nm, x = '', ex = '') =>
   `<${ex ? 'button' : 'span'} class="pn${uid === me ? ' me' : ''}${ex ? ' exn' : ''}"${ex}><span class="av" style="--c:${COLORS[hue(uid) % COLORS.length]}" aria-hidden="true">${esc(ch1(nm))}</span><b>${esc(nm)}</b>${x}</${ex ? 'button' : 'span'}>`;
 // 書く紙：前の人の日記のすぐ下に、自分のらんがある（2026-12-26 ユーザー決定「つづきを書く形」）。キーボードの上におさまる。書きかけの文は残る（2026-12-24 総点検77）
-function write(l, before, from, done) {
-  const lk = 'lmd-' + l.id,
+// book：書く本（'0' は場所の名前の本）。fresh：新しい本を作る。先に表紙で題をきめ、表紙がひらくと1行目を書く
+function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {}) {
+  const lk = 'lmd-' + l.id + (fresh ? '-new' : book === '0' ? '' : '-' + book),
     e = document.createElement('div');
   e.className = 'lmw';
-  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr">1日1回。本名や連絡先は書かないでください</p><div class="lmp"><div class="lmg long"><div class="old" aria-hidden="true" inert></div><div class="lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div><i class="bl"></i></div></div>`;
+  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="lmp"><div class="lmg long"><div class="old" aria-hidden="true" inert></div><div class="lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div><i class="bl"></i></div></div>`;
   before.forEach(x => e.querySelector('.old').append(x.cloneNode(true)));
   document.body.append(e);
   const t = $('#lmT'),
@@ -734,7 +735,7 @@ function write(l, before, from, done) {
     vv = window.visualViewport;
   // 紙の大きさは、読むときと同じまま変えない（2026-12-26 ユーザー「ノートが伸びるのは気持ち悪い」）。
   // キーボードに隠れる分だけ、紙の中を送って、書いている行を見せる
-  p.style.height = from.offsetHeight + 'px';
+  p.style.height = (h || from.offsetHeight) + 'px';
   const fit = ev => {
     const h = vv ? vv.height : innerHeight;
     e.style.transform = vv && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
@@ -752,12 +753,57 @@ function write(l, before, from, done) {
     ls.set(lk, t.value);
     fit();
   });
-  t.focus({ preventScroll: true });
+  const rule = x => (e.querySelector('.lmr').textContent = x + '本名や連絡先は書かないでください');
+  rule('1日1回。');
+  // 題をきめる
+  const ti = $('#lmB'),
+    title = () => ti.value.trim().replace(/\s+/g, ' ');
+  const step1 = () => {
+    e.classList.add('ttl');
+    e.querySelector('.t').textContent = l.name;
+    $('#lmGo').textContent = '次へ';
+    rule('20字まで。');
+  };
+  if (fresh) {
+    step1();
+    ti.value = ls.get(lk + 't', '');
+    // 20字までの題が、いつも1行におさまる大きさにする
+    const size = () => (ti.style.fontSize = Math.min(24, (innerWidth - 40) / Math.max(1, ti.value.length)) + 'px');
+    size();
+    ti.oninput = () => {
+      ls.set(lk + 't', ti.value);
+      size();
+    };
+    ti.onkeydown = ev => {
+      if (ev.key === 'Enter' && !ev.isComposing) $('#lmGo').click();
+    };
+  }
+  const next = () => {
+    if (!title()) return tell('題を書いてください');
+    if (taken.some(x => normLm(x) === normLm(title()))) return tell('同じ題の本があります');
+    const a = e.querySelector('.lmt .cvr').getBoundingClientRect();
+    unsay(true);
+    e.classList.remove('ttl');
+    e.querySelector('.t').textContent = title();
+    $('#lmGo').textContent = 'ここに置く';
+    rule('');
+    t.focus({ preventScroll: true });
+    fit();
+    if (RM) return;
+    p.style.visibility = 'hidden';
+    const f = coverFly(a, p.getBoundingClientRect());
+    f.there.then(() => {
+      p.style.visibility = '';
+      f.open();
+      t.focus({ preventScroll: true });
+    });
+  };
+  (fresh ? ti : t).focus({ preventScroll: true });
   fit();
   vv?.addEventListener('resize', fit);
   vv?.addEventListener('scroll', fit);
   // 読んでいた紙が、そのまま上がってくる。閉じると元の所へおりる
-  from.style.visibility = 'hidden';
+  if (from) from.style.visibility = 'hidden';
   const slide = back => {
     const y = from.getBoundingClientRect().top - p.getBoundingClientRect().top,
       o = { duration: 420, easing: EASE, fill: 'both', direction: back ? 'reverse' : 'normal' },
@@ -768,7 +814,7 @@ function write(l, before, from, done) {
     e.animate([{ backgroundColor: 'transparent' }, {}], o);
     return move(p, y);
   };
-  if (!RM) slide();
+  if (!RM) from ? slide() : fade(e, 0, 1);
   const off = () => {
     vv?.removeEventListener('resize', fit);
     vv?.removeEventListener('scroll', fit);
@@ -776,6 +822,7 @@ function write(l, before, from, done) {
   const shut = () => {
     if (e._bye) return;
     off();
+    if (!from) return bye(e);
     e._bye = 1;
     const end = () => {
       from.style.visibility = '';
@@ -790,17 +837,30 @@ function write(l, before, from, done) {
   $('#lmX').onclick = shut;
   $('#lmGo').onclick = ev =>
     guard(async () => {
+      if (e.classList.contains('ttl')) return next();
       const b = t.value.trim();
       if (!b) throw '何か書いてから置いてください';
-      await sure(
-        'lm:' + l.id,
-        () => say('write_landmark_note', { p_id: l.id, p_body: b }),
-        async () =>
-          (await q(sb.from('landmark_notes').select('author,body,at').eq('landmark_id', l.id).eq('author', me))).some(
-            x => x.body === b && Date.parse(x.at) > _realNow() - 6e5
-          )
-      );
+      const k = await sure(
+        'lm:' + lk,
+        () =>
+          say('write_landmark_note', {
+            p_id: l.id,
+            p_body: b,
+            ...(fresh ? { p_title: title() } : book === '0' ? {} : { p_book: book })
+          }),
+        async () => {
+          const x = (
+            await q(sb.from('landmark_notes').select('author,body,at,book').eq('landmark_id', l.id).eq('author', me))
+          ).find(x => x.body === b && Date.parse(x.at) > _realNow() - 6e5);
+          return x && (x.book || true);
+        }
+      ).catch(x => {
+        // 題が使えなかったら、題を直す所へもどす
+        if (fresh && String(x?.message || x).includes('題')) step1();
+        throw x;
+      });
       ls.set(lk, '');
+      if (fresh) ls.set(lk + 't', '');
       t.blur();
       const [top, my, old] = [p, g.querySelector(':scope > .lme'), g.firstElementChild].map(
           x => x.getBoundingClientRect().top
@@ -808,77 +868,137 @@ function write(l, before, from, done) {
         was = { top, my, old, el: g.firstElementChild };
       off();
       if (view === 'lm' && lmId === l.id) {
-        await done(was);
+        await done(was, k);
         p.style.visibility = 'hidden';
       }
       bye(e);
-      hush('日記を置きました');
+      hush(fresh ? '本を作りました' : '日記を置きました');
     }, ev.currentTarget);
 }
-let lmId = '';
-async function openLandmark(id) {
+// 本の表紙。題は表紙にのせず、下にそろえて置く（2026-12-26 ユーザー決定「A 本の下」）
+const COVER = '<span class="cvr"><img src="img/cover.webp" alt=""></span>',
+  COVER_R = 639 / 896;
+// ノートの紙がおさまる所。本が並ぶ画面でも、1冊をひらいた画面でも同じ
+const paperAt = row => {
+  const b = row.getBoundingClientRect();
+  return { left: b.left + 16, top: b.top + 24, width: b.width - 32, height: b.height - 44 };
+};
+// 表紙の動き：本 a が手前に来て、紙 b と重なり（there）、表紙がひらく（open）。back は、その逆で本にもどす
+function coverFly(a, b, back) {
+  const e = document.createElement('div'),
+    o = { duration: 460, easing: EASE, fill: 'both' };
+  e.className = 'lmfx';
+  e.innerHTML = COVER;
+  e.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
+  document.body.append(e);
+  const c = e.firstElementChild,
+    at = r => `translate(${r.left - b.left}px,${r.top - b.top}px) scale(${r.width / b.width},${r.height / b.height})`,
+    turn = shut =>
+      c.animate(
+        [
+          { transform: 'none', opacity: 1 },
+          { opacity: 1, offset: 0.75 },
+          { transform: 'rotateY(-112deg)', opacity: 0 }
+        ],
+        { duration: 520, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both', direction: shut ? 'reverse' : 'normal' }
+      ).finished;
+  const ok = p => p.catch(() => {});
+  if (back) e.there = ok(turn(true));
+  else e.there = ok(e.animate([{ transform: at(a) }, { transform: 'none' }], o).finished);
+  e.open = () => ok(turn()).then(() => e.remove());
+  e.home = r => ok(e.animate([{ transform: 'none' }, { transform: at(r) }], o).finished).then(() => e.remove());
+  return e;
+}
+let lmId = '',
+  lmBk = null, // ひらいている本。null は本が並ぶ画面、'0' は場所の名前の本
+  lmCity = null, // 街の絵。同じ場所の中では使いまわす
+  lmShelf = null, // 本が並ぶ画面の中身。本からもどるときに、すぐ出す
+  lmFly = null, // 選んだ本の表紙
+  lmLand = null; // いま作った本に置いた日記
+async function openLandmark(id, bk = null) {
+  const same = view === 'lm' && lmId === id && lmCity && app.contains(lmCity),
+    was = lmBk,
+    fly = lmFly,
+    land = lmLand;
   view = 'lm';
   lmId = id;
-  let city = null, // 街の絵
-    wrote = null, // いま書いた紙と日記のあった高さ
+  lmBk = bk;
+  lmFly = lmLand = null;
+  if (!same) lmCity = null;
+  let wrote = land && land.was, // いま書いた紙と日記のあった高さ
     seen = false; // 1回目は、いちばん新しいページをひらく
   stopSubs();
-  const gone = () => view !== 'lm' || lmId !== id; // gone：読んでいるあいだに別の場所をひらいた（2026-12-24 総点検84）
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ひらいています…</p>`;
-  tabs('');
+  const gone = () => view !== 'lm' || lmId !== id || lmBk !== bk; // gone：読んでいるあいだに別の所をひらいた（2026-12-24 総点検84）
+  if (same) app.classList.add('lm');
+  else {
+    app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ひらいています…</p>`;
+    tabs('');
+  }
   const load = async () => {
     let l,
       pr,
+      sh, // 並ぶ本
       ns = [],
       day = []; // この24時間に、全部の場所で書いた時刻（サーバーの上限は1日5つ）
     try {
-      [l, pr] = await Promise.all([
+      const nq = sb.from('landmark_notes').select('*').eq('landmark_id', id);
+      [l, pr, sh, day, ns] = await Promise.all([
         q(sb.from('landmarks').select('id,name,lat,lng,radius_m').eq('id', id).maybeSingle()),
-        q(sb.from('landmark_presence').select('until').eq('landmark_id', id).eq('user_id', me).maybeSingle())
+        q(sb.from('landmark_presence').select('until').eq('landmark_id', id).eq('user_id', me).maybeSingle()),
+        rpc('landmark_shelf', { p_id: id }),
+        q(
+          sb
+            .from('landmark_notes')
+            .select('at')
+            .eq('author', me)
+            .gt('at', new Date(Date.now() - 864e5).toISOString())
+            .order('at')
+        ),
+        bk ? q((bk === '0' ? nq.is('book', null) : nq.eq('book', bk)).order('at', { ascending: false }).limit(300)) : []
       ]);
-      if (l) {
-        [ns, day] = await Promise.all([
-          q(sb.from('landmark_notes').select('*').eq('landmark_id', id).order('at', { ascending: false }).limit(300)),
-          q(
-            sb
-              .from('landmark_notes')
-              .select('at')
-              .eq('author', me)
-              .gt('at', new Date(Date.now() - 864e5).toISOString())
-              .order('at')
-          )
-        ]);
-        ns.reverse(); // 1冊の日記なので、古い順に読む
-        if (ns.length) {
-          const rs = await q(
-            sb
-              .from('lm_reactions')
-              .select('note_id,user_id,kind,at')
-              .in(
-                'note_id',
-                ns.map(n => n.id)
-              )
-          );
-          ns.forEach(n => (n.reacts = rs.filter(r => r.note_id === n.id)));
-          await markShut(ns, 'author');
-        }
+      ns.reverse(); // 1冊の日記なので、古い順に読む
+      if (ns.length) {
+        const rs = await q(
+          sb
+            .from('lm_reactions')
+            .select('note_id,user_id,kind,at')
+            .in(
+              'note_id',
+              ns.map(n => n.id)
+            )
+        );
+        ns.forEach(n => (n.reacts = rs.filter(r => r.note_id === n.id)));
+        await markShut(ns, 'author');
       }
     } catch (e) {
+      fly?.remove();
       if (gone()) return;
       app.classList.remove('lm');
-      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div>${RETRY}`;
-      retry(app, () => openLandmark(id));
+      app.innerHTML = `<div class="nav"><a class="nbtn l" href="${bk ? '#lm-' + esc(id) : '#places'}">${IC.back}</a></div>${RETRY}`;
+      retry(app, () => openLandmark(id, bk));
       return;
     }
-    if (gone()) return;
+    if (gone()) return fly?.remove();
     if (!l) {
+      fly?.remove();
       app.classList.remove('lm');
       app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;
       return;
     }
     if (!favLms.length && !favSet.size) {
       await loadFavs();
-      if (gone()) return;
+      if (gone()) return fly?.remove();
+    }
+    if (fly) {
+      await fly.out;
+      if (gone()) return fly.remove();
+    }
+    const book = bk && (bk === '0' ? { id: '0', title: `${l.name}の日記` } : sh.books.find(x => x.id === bk));
+    // もうない本・題を見られない本（遠くにいる）は、並ぶ画面へ
+    if (bk && !book) {
+      fly?.remove();
+      lmShelf = null;
+      return location.replace('#lm-' + id);
     }
     const until = pr ? Date.parse(pr.until) : 0,
       now = until > Date.now(),
@@ -890,11 +1010,26 @@ async function openLandmark(id) {
       L = open ? ns : mine,
       d = here && distM(here, { lat: l.lat, lng: l.lng });
     // まだ読めない日記があるか（地図を通らずに来たときは、数だけ聞く）
-    let has = L.length > 0;
-    if (!open && !has) {
+    let has = L.length > 0 || sh.total > 0;
+    if (!has && !(open && bk)) {
       const c = lms.length ? lms : (await rpc('landmark_counts').catch(() => null)) || [];
-      if (gone()) return;
+      if (gone()) return fly?.remove();
       has = c.some(x => (x.landmark_id || x.id) === id && x.n > 0);
+    }
+    const limit = full
+        ? `1日に5つまで。あと${roughly(Date.parse(day[day.length - 5].at) + 864e5 - Date.now())}で書けます・`
+        : '',
+      enter = '<button class="btn" id="lmIn">今いる場所でひらく</button>',
+      head = (h, right, sub = '') =>
+        `<div class="nav"><a class="nbtn l" href="${bk ? '#lm-' + esc(id) : '#places'}" aria-label="戻る">${IC.back}</a><span class="t">${esc(sub)}</span>${right}</div><h1 class="lmn" style="--n:${Math.max(4, [...h].length)}">${esc(h)}</h1>${cityPin(has)}`,
+      scene = () => {
+        app.classList.add('lm');
+        if (!lmCity) lmCity = cityBox(l);
+        app.prepend(lmCity);
+      };
+    if (!bk) {
+      drawShelf({ id, l, sh, now, until, open, fav, full, limit, d, enter, head, scene, load });
+      return;
     }
     // 1つの日記。名前を押すと友だち・交換日記、文か「…」を押すとリアクションと通報
     const entry = n => {
@@ -912,20 +1047,17 @@ async function openLandmark(id) {
         ? `<button class="btn" id="lmW">${ns.length ? 'つづきを書く' : '最初の1行を書く'}</button>`
         : now
           ? ''
-          : '<button class="btn" id="lmIn">今いる場所でひらく</button>',
+          : enter,
       note = now
-        ? `${full && !mine.some(n => n.day === ymd()) ? `1日に5つまで。あと${roughly(Date.parse(day[day.length - 5].at) + 864e5 - Date.now())}で書けます・` : ''}${hm(new Date(until))}まで`
+        ? `${mine.some(n => n.day === ymd()) ? '' : limit}${hm(new Date(until))}まで`
         : open
           ? '管理人として読んでいます'
           : '';
-    app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a><span class="t"></span><button class="nbtn r fav${fav ? ' on' : ''}" id="bFav" aria-pressed="${fav}" aria-label="${fav ? 'お気に入りから外す' : 'お気に入りに入れる'}">${fav ? IC.starOn : IC.star}</button></div><h1 class="lmn" style="--n:${Math.max(4, [...l.name].length)}">${esc(l.name)}</h1>${cityPin(has)}<div class="lms">${open ? '' : far}${open || L.length ? page : ''}</div><div class="lmd" hidden></div><div class="lmf">${foot}${note ? `<p>${note}</p>` : ''}</div>`;
-    app.classList.add('lm');
-    if (!city) city = cityBox(l);
-    app.prepend(city);
+    app.innerHTML = `${head(book.title, bk === '0' ? '<span class="nbtn"></span>' : `<button class="nbtn r" id="lmM" aria-label="この本のその他の操作">${IC.more}</button>`, bk === '0' ? '' : l.name)}<div class="lms">${open ? '' : far}${open || L.length ? page : ''}</div><div class="lmd"></div><div class="lmf">${foot}${note ? `<p>${note}</p>` : ''}</div>`;
+    scene();
     // 1冊の日記：上から順に並べ、紙がいっぱいになったら次のページへ
     const row = app.querySelector('.lms'),
       dots = app.querySelector('.lmd');
-    dots.hidden = false; // ページの数の行の高さも入れて測る
     let g = row.querySelector('.lmg');
     if (g) {
       g.innerHTML = L.map(entry).join('');
@@ -955,6 +1087,15 @@ async function openLandmark(id) {
       row.onscroll = step;
       step();
     }
+    if (open && !seen && fly?.isConnected) {
+      // 選んだ本の表紙がひらいて、このページになる
+      row.style.visibility = 'hidden';
+      ['.lmn', '.lmd', '.lmf'].forEach(x => fade(app.querySelector(x), 0, 1, { duration: 320 }));
+      fly.there.then(() => {
+        row.style.visibility = '';
+        fly.open();
+      });
+    } else fly?.remove();
     if (open) seen = true;
     // 書いた紙が、大きさを変えずにそのまま元の所へおりる。日記も紙の中の自分の行へなめらかに動く
     if (wrote) {
@@ -995,44 +1136,62 @@ async function openLandmark(id) {
         if (stopped()) return;
         // 書くときは、いちばん新しいページ
         const p = row.lastElementChild;
-        write(l, [...p.querySelectorAll('.lme')], p, async was => {
-          wrote = was;
-          await load();
-        });
+        write(
+          l,
+          [...p.querySelectorAll('.lme')],
+          p,
+          async was => {
+            wrote = was;
+            await load();
+          },
+          { book: bk }
+        );
       };
-    $('#bFav').onclick = e =>
-      guardLite(async () => {
-        if (!approved) throw INVITE_ONLY;
-        const on = await rpc('toggle_lm_fav', { p_lm: id });
-        const b = $('#bFav');
-        if (!b) return;
-        if (on) {
-          favSet.add(id);
-          favLms.unshift({ id, name: l.name, lat: l.lat, lng: l.lng });
-        } else {
-          favSet.delete(id);
-          favLms = favLms.filter(x => x.id !== id);
-        }
-        b.classList.toggle('on', on);
-        b.innerHTML = on ? IC.starOn : IC.star;
-        b.setAttribute('aria-pressed', on);
-        b.setAttribute('aria-label', on ? 'お気に入りから外す' : 'お気に入りに入れる');
-        hush(on ? 'お気に入りに入れました' : 'お気に入りから外しました');
-      }, e.currentTarget);
-    $('#lmIn') &&
-      ($('#lmIn').onclick = e =>
-        guard(async () => {
-          tell('今いる場所を確かめています', { wait: 1 });
-          const c = await whereAmI();
-          setHere(c);
-          const r = await rpc('enter_landmark', { p_id: id, p_lat: c.latitude, p_lng: c.longitude });
-          await load(); // まだ遠いときも、紙の上の距離を今のものにする
-          if (r.ok) hush('ひらきました（30分）');
-          else
-            explain(
-              `<b>まだひらけません</b>「${esc(l.name)}」まで、あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくとひらけます。`
-            );
-        }, e.currentTarget));
+    if ($('#lmIn')) $('#lmIn').onclick = e => comeIn(l, load, e.currentTarget);
+    if ($('#lmM'))
+      $('#lmM').onclick = () => {
+        const alone = !ns.some(n => n.author !== me);
+        sheet([
+          book.mine
+            ? {
+                label: alone ? 'この本を消す' : '題を消す',
+                red: true,
+                go: async () => {
+                  if (
+                    !(await ask(
+                      alone
+                        ? '<b>この本を消しますか？</b>元には戻せません。'
+                        : '<b>題を消しますか？</b>ほかの人の日記は残り、「題のない本」になります。',
+                      '消す',
+                      { red: true }
+                    ))
+                  )
+                    return;
+                  guardLite(async () => {
+                    await rpc('delete_my_lm_book', { p_book: bk });
+                    hush(alone ? '本を消しました' : '題を消しました');
+                    await load();
+                  });
+                }
+              }
+            : {
+                label: '題を通報',
+                go: () => askWhy('この本の題', w => rpc('report_landmark_book', { p_book: bk, p_reason: w }))
+              },
+          ...(isOwner
+            ? [
+                {
+                  label: book.hidden ? '本を表示に戻す' : '本ごと非表示にする',
+                  go: () =>
+                    guard(async () => {
+                      await rpc('admin_toggle_lm_book', { p_book: bk });
+                      await load();
+                    })
+                }
+              ]
+            : [])
+        ]);
+      };
     const reportNote = nid => askWhy('この日記', w => rpc('report_landmark_note', { p_note: nid, p_reason: w }));
     app.querySelectorAll('[data-ex]').forEach(
       b =>
@@ -1124,5 +1283,161 @@ async function openLandmark(id) {
         })
     );
   };
-  load();
+  // 本からもどる：表紙を閉じて、並んでいた所へもどす
+  const c = lmShelf;
+  if (same && !bk && was && c?.id === id) {
+    const row = app.querySelector('.lms');
+    if (row && !RM && !swiped) {
+      ['.lmn', '.lmd', '.lmf'].forEach(x =>
+        app.querySelector(x)?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' })
+      );
+      const f = coverFly(null, paperAt(row), true);
+      await f.there;
+      if (gone()) return f.remove();
+      drawShelf(c, was, f);
+    } else drawShelf(c, was);
+  }
+  await load();
+  land?.ok();
+}
+
+/* ---------- 場所に並ぶ本 ---------- */
+// 場所に来たことを確かめる（30分ひらける）
+const comeIn = (l, load, b) =>
+  guard(async () => {
+    tell('今いる場所を確かめています', { wait: 1 });
+    const c = await whereAmI();
+    setHere(c);
+    const r = await rpc('enter_landmark', { p_id: l.id, p_lat: c.latitude, p_lng: c.longitude });
+    await load(); // まだ遠いときも、距離を今のものにする
+    if (r.ok) hush('ひらきました（30分）');
+    else
+      explain(
+        `<b>まだひらけません</b>「${esc(l.name)}」まで、あと約${distTxt(r.dist)}。${l.radius_m}m以内に近づくとひらけます。`
+      );
+  }, b);
+const favOn = l => e =>
+  guardLite(async () => {
+    if (!approved) throw INVITE_ONLY;
+    const on = await rpc('toggle_lm_fav', { p_lm: l.id });
+    const b = $('#bFav');
+    if (!b) return;
+    if (on) {
+      favSet.add(l.id);
+      favLms.unshift({ id: l.id, name: l.name, lat: l.lat, lng: l.lng });
+    } else {
+      favSet.delete(l.id);
+      favLms = favLms.filter(x => x.id !== l.id);
+    }
+    b.classList.toggle('on', on);
+    b.innerHTML = on ? IC.starOn : IC.star;
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', on ? 'お気に入りから外す' : 'お気に入りに入れる');
+    hush(on ? 'お気に入りに入れました' : 'お気に入りから外しました');
+  }, e.currentTarget);
+// 1画面に6冊（大きい画面はもっと）。多いときは横にめくる。back は、いま読んでいた本、f はその表紙
+function drawShelf(c, back, f) {
+  const { id, l, sh, now, until, open, full, limit, d, enter, head, scene, load } = c,
+    fav = favSet.has(id),
+    B = [{ id: '0', title: `${l.name}の日記` }, ...sh.books],
+    key = JSON.stringify([sh, now, open, full, Math.round(d || 0)]);
+  // もどったあとの読み直しで何も変わっていなければ、描き直さない
+  if (!back && lmShelf?.id === id && lmShelf.key === key && app.querySelector('.lmb')) return;
+  lmShelf = { ...c, key };
+  const keep = app.querySelector('.lmb')?.scrollLeft || 0;
+  // 題を見られない本は、表紙だけを並べる
+  for (let i = Math.min(60, sh.total - sh.books.length); i > 0; i--) B.push({});
+  const note = now
+      ? `${limit || (sh.made ? '本を作れるのは1日1冊・' : '')}${hm(new Date(until))}まで`
+      : open
+        ? '管理人として読んでいます'
+        : `${d ? `約${distTxt(d)}。` : ''}${l.radius_m}m以内に近づくとひらけます`,
+    foot = !now ? enter : full || sh.made ? '' : '<button class="btn" id="lmA">新しい本を作る</button>';
+  app.innerHTML = `${head(l.name, `<button class="nbtn r fav${fav ? ' on' : ''}" id="bFav" aria-pressed="${fav}" aria-label="${fav ? 'お気に入りから外す' : 'お気に入りに入れる'}">${fav ? IC.starOn : IC.star}</button>`)}<div class="lmb"></div><div class="lmd"></div><div class="lmf">${foot}<p>${note}</p></div>`;
+  scene();
+  const row = app.querySelector('.lmb'),
+    dots = app.querySelector('.lmd'),
+    W = row.clientWidth - 32,
+    H = row.clientHeight - 24;
+  let rows = 2,
+    w = (H / 2 - 56) * COVER_R; // 56：題の2行と、すきま
+  if (w < 60) {
+    rows = 1;
+    w = (H - 56) * COVER_R;
+  }
+  w = Math.floor(Math.min(w, (W - 76) / 3));
+  const cols = Math.max(3, Math.min(5, Math.floor(W / (w + 26)))),
+    per = cols * rows,
+    tot = Math.ceil(B.length / per);
+  // 街の絵にかからないように、下へそろえる
+  row.style.cssText = `--bw:${w}px;--cols:${cols};--bt:${Math.max(0, Math.floor(H - rows * (w / COVER_R + 43) - (rows - 1) * 12 - 4))}px`;
+  row.innerHTML = Array.from(
+    { length: tot },
+    (_, i) =>
+      `<div class="lmbp">${B.slice(i * per, i * per + per)
+        .map(
+          x =>
+            `<button class="bki${x.hidden ? ' off' : ''}" data-b="${esc(x.id || '')}"${x.title ? '' : ' aria-label="題は、この場所に来ると見えます"'}>${COVER}<span class="bkn">${esc(x.title || '')}</span></button>`
+        )
+        .join('')}</div>`
+  ).join('');
+  phrase(row);
+  const step = () => {
+    const n = Math.min(tot - 1, Math.round(row.scrollLeft / row.clientWidth));
+    if (tot > 8) dots.textContent = `${n + 1} / ${tot}`;
+    else dots.innerHTML = Array.from({ length: tot }, (_, i) => `<i${i === n ? ' class="on"' : ''}></i>`).join('');
+  };
+  const at = back ? row.querySelector(`[data-b="${CSS.escape(back)}"]`) : null;
+  row.scrollLeft = at ? [...row.children].indexOf(at.parentNode) * row.clientWidth : keep;
+  if (tot > 1) {
+    row.onscroll = step;
+    step();
+  }
+  if (f) {
+    const v = at?.querySelector('.cvr');
+    ['.lmn', '.lmb', '.lmd', '.lmf'].forEach(x => fade(app.querySelector(x), 0, 1, { duration: 320 }));
+    if (v) {
+      v.style.visibility = 'hidden';
+      f.home(v.getBoundingClientRect()).then(() => (v.style.visibility = ''));
+    } else bye(f);
+  }
+  row.onclick = e => {
+    const b = e.target.closest('.bki');
+    if (!b || lmFly) return;
+    const k = b.dataset.b;
+    if (!k)
+      return explain(
+        `<b>まだひらけない本</b>「${esc(l.name)}」の${l.radius_m}m以内に近づくと、題が見えて、ひらけるようになります。`
+      );
+    if (!RM && open) {
+      const v = b.querySelector('.cvr');
+      lmFly = coverFly(v.getBoundingClientRect(), paperAt(row));
+      v.style.visibility = 'hidden';
+      // ほかの本が消えきるまでは、次の画面に描きかえない
+      lmFly.out = Promise.all(
+        ['.lmn', '.lmb', '.lmd', '.lmf'].map(
+          x =>
+            app.querySelector(x).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).finished
+        )
+      ).catch(() => {});
+    }
+    location.hash = `lm-${id}-${k}`;
+  };
+  $('#bFav').onclick = favOn(l);
+  if ($('#lmIn')) $('#lmIn').onclick = e => comeIn(l, load, e.currentTarget);
+  if ($('#lmA'))
+    $('#lmA').onclick = () => {
+      if (stopped()) return;
+      write(
+        l,
+        [],
+        null,
+        (was, k) =>
+          new Promise(ok => {
+            lmLand = { was, ok };
+            location.hash = `lm-${id}` + (typeof k === 'string' ? '-' + k : '');
+          }),
+        { fresh: true, h: paperAt(row).height, taken: B.map(x => x.title || '') }
+      );
+    };
 }
