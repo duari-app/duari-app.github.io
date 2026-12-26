@@ -58,7 +58,10 @@ const GEO_KEEP = 90 * 864e5, GEO_MAX = 3000;
 async function geo(req, env) {
   if (req.method !== 'GET') return none(405);
   if (req.headers.get('sec-fetch-site') === 'cross-site' && req.headers.get('origin') !== APP) return none(403);
-  const q = (new URL(req.url).searchParams.get('q') || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+  // アカウントのある人だけ：Supabase（geo_pass）が出した10分の印を確かめる（2026-12-26 点検62）
+  const sp = new URL(req.url).searchParams;
+  if (!alive(sp.get('e')) || !await signed(env, `geo|${sp.get('e')}`, sp.get('s'))) return none(403);
+  const q = (sp.get('q') || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
   if (!q || q.length > 40) return none(400);
   const db = env.PH1, say = body => new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'private, max-age=86400' } });
   try {

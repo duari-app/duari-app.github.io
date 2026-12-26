@@ -9,5 +9,6 @@
 - 公開の前に `node tools/release.mjs`。
 - 機能を変えたら、説明書（`guide.html`）も直す。
 - 本番の SQL を変えたら、`supabase/schema.sql` も同じ形に直す。本番に入れるのは本人（スマホ）。
+- サーバーの関数を足した・変えたときは、本番に SQL が入ったのを確かめてから画面を `main` に入れる（先に画面を出すと、そのあいだエラーになる）。`node tools/release.mjs` が、schema.sql にない関数を知らせる。
 - `legal/`（規約の前の版）と `supabase/history/` は消さない。
 - 秘密の値（合い鍵・合言葉・トークン）は、どのファイルにも書かない。

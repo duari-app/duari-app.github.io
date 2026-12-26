@@ -2350,7 +2350,7 @@ begin
   insert into open_accounts(user_id, at) values (me, _now()) on conflict (user_id) do nothing;
 end $$;
 
--- 友だちの友だちの手紙。今日の分と、21時までは昨日の分（eve）。1日10通まで、共通の友だちが多い順。via＝だれの友だちか
+-- 友だちの友だちの手紙。今日の分と、21時までは昨日の分（eve）。1日10通まで、共通の友だちが多い順。via＝だれの友だちか（その人も公開のときだけ。非公開なら出さない）
 create or replace function public.open_letters(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, via text, eve boolean)
 language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
@@ -2366,7 +2366,7 @@ begin
     select x.*, x.day < d0 e, _opened(me, x.day) and exists(select 1 from daily_posts y where y.author = me and y.day = x.day) o,
       exists(select 1 from daily_posts y where y.author = me and y.day = x.day) w, v.n vn, v.c vc
     from daily_posts x
-      cross join lateral (select count(*) c, min(q.name) n from follows a join follows b on b.follower = a.followee and b.followee = x.author
+      cross join lateral (select count(*) c, min(q.name) filter (where _is_open(q.id)) n from follows a join follows b on b.follower = a.followee and b.followee = x.author
         left join profiles q on q.id = a.followee where a.follower = me and _is_friend(me, a.followee) and _is_friend(a.followee, x.author)) v
     where x.author = any(fof) and (x.day = d0 or (x.day = d0 - 1 and not _opened(me, d0))) and _open_post(x) and _open_ok(me, x.author)),
   r as (select p.*, row_number() over (partition by p.day order by p.vc desc, p.id) k from p)
@@ -4226,3 +4226,49 @@ insert into public.app_settings(key, value) values ('watch_from', jsonb_build_ob
 -- 3. pois           駅と名所。supabase/pois_jp.sql を流す
 -- 4. duari-push     5分ごとに通知を送る cron。select public._push_enqueue(); のあとに、
 --                   net.http_post で Edge Function の push を呼ぶ（x-push-secret が要る。待つ時間は60秒）
+
+-- ===== みんなの日記の上限をサーバーでも・場所の検索に印（2026-12-26 点検56・62、ユーザー「全部」）=====
+-- 56：画面だけだった「24時間で5つまで」をサーバーでも止める。文字数も画面と同じ200字に
+CREATE OR REPLACE FUNCTION public.write_landmark_note(p_id uuid, p_body text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare me uuid := _me(); nm text := _need_profile(); b text := left(trim(coalesce(p_body, '')), 200); tz text; today date;
+begin
+  if not is_approved() then raise exception 'いまは新しい登録を止めています'; end if;
+  if is_banned(me) then raise exception '管理人によって利用が止められています'; end if;
+  if b = '' then raise exception 'なにか書いてから置きましょう'; end if;
+  if not exists(select 1 from landmark_presence where landmark_id = p_id and user_id = me and until > now()) then
+    raise exception 'この場所の近くでだけ書けます'; end if;
+  select coalesce(p.tz, 'Asia/Tokyo') into tz from profiles p where p.id = me;
+  begin today := (now() at time zone tz)::date; exception when others then today := (now() at time zone 'Asia/Tokyo')::date; end;
+  if exists(select 1 from landmark_notes where landmark_id = p_id and author = me and day = today) then
+    raise exception 'この場所には今日もう書きました。また明日どうぞ'; end if;
+  if not is_admin() and (select count(*) from landmark_notes where author = me and at > now() - interval '24 hours') >= 5 then
+    raise exception '1日に書けるのは5つまでです。また明日どうぞ'; end if;
+  insert into landmark_notes(landmark_id, author, author_name, body, day) values (p_id, me, nm, b, today);
+end $function$;
+
+-- 62：場所の検索（worker の /geo）は、アカウントのある人に10分だけ使える印を出して、それがあるときだけ答える
+create or replace function public.geo_pass() returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare e bigint := extract(epoch from now())::bigint + 600;
+begin
+  if auth.uid() is null or not public._has_account() then raise exception '検索できませんでした'; end if;
+  return '&e=' || e || '&s=' || public._photo_sig('geo|' || e);
+end $$;
+revoke execute on function public.geo_pass() from public, anon;
+grant execute on function public.geo_pass() to authenticated;
+
+-- 65：写真を送れなかったときは、出した名前を取り消して、1日の枚数と箱の使用量から引く（出してから10分以内・自分の写真だけ）
+create or replace function public.photo_fail(p_path text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare f public.photo_files;
+begin
+  delete from public.photo_files where path = p_path and owner = auth.uid() and gc = 0 and at > now() - interval '10 minutes' returning * into f;
+  if found then update public._photo_box set bytes = greatest(0, bytes - f.size) where n = f.box; end if;
+end $$;
+revoke execute on function public.photo_fail(text) from public, anon;
+grant execute on function public.photo_fail(text) to authenticated;

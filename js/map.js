@@ -33,10 +33,13 @@ async function hereOld() {
   return p?.state === 'granted';
 }
 // 外の検索（OpenStreetMap）は、全員合わせて1秒に1回まで。worker/index.js が間に入って、順番と答えの控えを受けもつ
+// 検索の印（geo_pass）は10分使えるので、9分のあいだは使い回す
+let geoPass = null;
 async function searchPlace(name) {
   let r;
   try {
-    r = await fetch((NATIVE ? CFG.appUrl : '/') + 'geo?q=' + encodeURIComponent(name));
+    if (!geoPass || geoPass.until < Date.now()) geoPass = { q: await rpc('geo_pass'), until: Date.now() + 54e4 };
+    r = await fetch((NATIVE ? CFG.appUrl : '/') + 'geo?q=' + encodeURIComponent(name) + geoPass.q);
   } catch (e) {
     throw '検索できませんでした。少し待ってから試してください';
   }
