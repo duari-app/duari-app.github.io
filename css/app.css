@@ -3539,7 +3539,9 @@ h1.big {
   border-radius: 8px 2px 2px 8px;
 }
 .fx.fxbook .bk2.pb {
-  background: linear-gradient(270deg, #cfc5b4 0, #e9e2d6 8%, #f1ebe1 30%, #ece5da);
+  background:
+    linear-gradient(270deg, rgba(70, 45, 20, 0.28), rgba(90, 60, 30, 0.08) 8%, rgba(90, 60, 30, 0) 30%),
+    var(--lp) var(--lpn);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
 }
 .fx.fxbook .cv .fr img {
@@ -3551,7 +3553,10 @@ h1.big {
   box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6);
 }
 .fx.fxbook .pgx {
-  background: linear-gradient(90deg, #d4d4d4 0, #efefef 5%, #fff 14%, #fff);
+  background:
+    linear-gradient(90deg, rgba(70, 45, 20, 0.3), rgba(90, 60, 30, 0.12) 5%, rgba(90, 60, 30, 0) 15%),
+    var(--lpg),
+    var(--lp) var(--lpn);
   color: #2b2522;
   padding: 26px 22px 30px 30px;
   box-shadow:
@@ -4780,6 +4785,15 @@ main > :is(.nav, .warn):has(+ .nb) {
   background: var(--pp) var(--lpn);
   color: var(--pi);
 }
+/* 光とふちの焼けは、罫線の上・字の下 */
+.paper .ent::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: var(--lpg);
+}
 .paper .ent.bl::before {
   content: '';
   flex: 1;
@@ -4972,14 +4986,24 @@ main > :is(.nav, .warn):has(+ .nb) {
 .paper .rx {
   position: static;
   margin: 12px 0 0;
-  background: var(--pp); /* 罫線を、並びの下に通さない */
 }
-.paper .ltr button {
+/* 罫線を、リアクションの並びの下に通さない */
+.paper .rkh::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -30px auto;
+  height: 400px;
+  background: var(--pp) var(--lpn);
+}
+.paper .ltr button,
+.lmp .ltr button {
   border-color: #d3c8b8;
   background: #efe6d8;
   color: var(--pi);
 }
-.paper .ltr button.on {
+.paper .ltr button.on,
+.lmp .ltr button.on {
   border-color: #c4283f;
   background: #f0d0c8;
 }
@@ -5798,6 +5822,30 @@ main:has(#list .dmk2) .plusb {
 }
 .ai .h:has(.lmo) > :first-child {
   margin-right: auto;
+}
+/* みんなの日記：1つずつ、手紙やノートと同じ紙に（2026-12-26） */
+.grp.lmp {
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.lmp .ai {
+  margin-bottom: 12px;
+  padding: 14px 16px 16px;
+  border: 0;
+  border-radius: 4px;
+  background:
+    var(--lpg),
+    var(--lp) var(--lpn);
+  color: var(--lpi);
+  --sub: var(--lps);
+  box-shadow:
+    0 1px 0 #cbbda6,
+    0 2px 0 #a99b84;
+}
+.lmp :is(.exn, .lmo) {
+  color: var(--lpi);
 }
 
 /* ノートを書き終えたときの3Dの演出（fxnote.js） */
@@ -6645,7 +6693,14 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   --lp: #f7f0e2;
   --lpi: #2a2124;
   --lps: #7a6a5e;
-  --lpn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .35 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* 紙の目（2026-12-26 ユーザー決定「紙は案1」）。640pxの絵を半分の大きさで敷く */
+  --lpn: url('../img/paper.webp') 0 0/320px;
+  /* 左上からの光と、ふちの焼け。3Dの紙（js/fx.js の paintPaper）も同じ数値 */
+  --lpg:
+    radial-gradient(120% 90% at 18% 0, rgba(255, 252, 240, 0.5), rgba(255, 252, 240, 0) 60%),
+    linear-gradient(200deg, rgba(120, 84, 44, 0) 60%, rgba(120, 84, 44, 0.1)),
+    linear-gradient(90deg, rgba(134, 98, 56, 0.1), rgba(134, 98, 56, 0) 7% 93%, rgba(134, 98, 56, 0.1)),
+    linear-gradient(rgba(134, 98, 56, 0.1), rgba(134, 98, 56, 0) 6% 94%, rgba(134, 98, 56, 0.1));
 }
 .ltpaper,
 .tnw,
@@ -6666,18 +6721,37 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
 .lpc {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   transform-origin: 0 0;
-  background: linear-gradient(
-    transparent calc(33.33% - 9px),
-    rgba(96, 70, 40, 0.07) 33.33%,
-    rgba(255, 255, 255, 0.4) calc(33.33% + 0.5px),
-    rgba(255, 255, 255, 0) calc(33.33% + 8px),
-    transparent calc(66.66% - 9px),
-    rgba(96, 70, 40, 0.07) 66.66%,
-    rgba(255, 255, 255, 0.4) calc(66.66% + 0.5px),
-    rgba(255, 255, 255, 0) calc(66.66% + 8px)
-  );
+  background:
+    linear-gradient(
+      transparent calc(33.33% - 9px),
+      rgba(96, 70, 40, 0.07) 33.33%,
+      rgba(255, 255, 255, 0.4) calc(33.33% + 0.5px),
+      rgba(255, 255, 255, 0) calc(33.33% + 8px),
+      transparent calc(66.66% - 9px),
+      rgba(96, 70, 40, 0.07) 66.66%,
+      rgba(255, 255, 255, 0.4) calc(66.66% + 0.5px),
+      rgba(255, 255, 255, 0) calc(66.66% + 8px)
+    ),
+    var(--lpg);
+}
+/* 折り目のない便せん（書く紙）の、光とふちの焼け。字の下に敷く */
+.lpg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lpg);
+}
+.tnw > :is(b, p),
+.tdcard > .tdd {
+  position: relative;
+}
+/* 大きさが変わるあいだ、小さい紙の目を重ねておいて、少しずつ消す */
+.pfly > .pfn {
+  background: var(--lp) var(--lpn);
 }
 .lph {
   position: relative;
