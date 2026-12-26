@@ -1,18 +1,32 @@
 // 写真：撮る・えらぶ、丸く切りぬく、大きく見る
 
 // 写真は長い辺800まで。1枚の大きさが半分くらいになり、0円で使える人数が増える（2026-12-24 ユーザー「お願いします」）
-function shrink(file, max = 800) {
+// cap を渡すと、その大きさ（バイト）に収まるまで、画質を少しずつ下げ、足りなければひと回り小さくする。端末によって、同じ画質でも大きさが倍ほど違うため
+function shrink(file, max = 800, cap = Infinity) {
   return new Promise((ok, ng) => {
     const u = URL.createObjectURL(file);
     const im = new Image();
     im.onload = () => {
-      const k = Math.min(1, max / Math.max(im.width, im.height));
       const c = document.createElement('canvas');
-      c.width = Math.round(im.width * k);
-      c.height = Math.round(im.height * k);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(u);
-      c.toBlob(b => (b ? ok(b) : ng('写真を読み込めませんでした')), 'image/jpeg', 0.75);
+      const draw = m => {
+        const k = Math.min(1, m / Math.max(im.width, im.height));
+        c.width = Math.round(im.width * k);
+        c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        save(m, 0.75);
+      };
+      const save = (m, q) =>
+        c.toBlob(
+          b => {
+            if (b && b.size > cap && q > 0.5) return save(m, q - 0.08);
+            if (b && b.size > cap && m > 320) return draw(m * 0.85);
+            URL.revokeObjectURL(u);
+            b ? ok(b) : ng('写真を読み込めませんでした');
+          },
+          'image/jpeg',
+          q
+        );
+      draw(max);
     };
     im.onerror = () => {
       URL.revokeObjectURL(u);
