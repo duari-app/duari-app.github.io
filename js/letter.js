@@ -492,15 +492,15 @@ async function openHome() {
     const k0 = $('.cdn .k');
     $('#hm').innerHTML =
       `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
-      ${frN ? `<a class="hmore" href="#follows" style="display:block;margin:0 0 12px">フレンドリクエストが${frN}件届いています</a>` : ''}
+      ${frN ? `<div class="grp frg">${sRow(SD.ppl, 'フレンドリクエスト', { href: '#follows', v: frN })}</div>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
-      <div class="sec opw">今日${pubOK && (tw || pn.length || pl.length) ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
-      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}${pl.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${pl[0].opened ? `今日の${at}まで` : pl[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${pl[0].opened ? ' op' : pl[0].wrote ? '' : ' mini'}">${pl.slice(0, 4).map(tcard).join('')}</div>${rest(pl, 4, 'q')}` : ''}` : ''}
+      <div class="sec hd opw">今日${pubOK && (tw || pn.length || pl.length) ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
+      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}${pl.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${pl[0].opened ? `今日の${at}まで` : pl[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${pl[0].opened ? ' op' : pl[0].wrote ? '' : ' mini'}">${pl.slice(0, 4).map(tcard).join('')}</div>${rest(pl, 4, 'q')}` : ''}` : ''}
       ${pub ? '' : tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
       ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? `<p class="empty">${bitsOf().length ? '友だちは、まだ書いていません' : 'まだ誰も書いていません'}</p>` : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
       ${!pub && noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
-      ${!pub && an.length ? `<div class="sec" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
-      ${!pub && ln.length ? `<div class="sec">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
+      ${!pub && an.length ? `<div class="sec hd" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
+      ${!pub && ln.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
       ${!pub && gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
     $('#cdP')?.replaceWith(clk.el);
     clk.fit();
@@ -1216,7 +1216,7 @@ async function openLetter(x, onClose, card) {
           : `<div class="sec lts">${IC.talk}コメント${th.comments.length ? ` ${th.comments.length}` : ''}</div>
     ${th.comments.length ? th.comments.map(c => `<div class="ltc">${ltAv(c.user_id, c.name, c.photo_av)}<div><b>${esc(c.user_id === me ? 'あなた' : c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id === me ? `<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>` : `<button class="nbtn lmo" data-cm="${esc(c.id)}" aria-label="${esc(c.name)}さんのコメントのその他の操作">${IC.more}</button>`}</div>`).join('') : '<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`
     }
-    </div><div class="ltf">${ltAv(me, myProf().name, myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
+    </div><div class="ltf">${ltAv(me, myProf().name, myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS" aria-label="送る">${IC.up}</button></div></div>`;
     // 描き直すのは、紙より下のリアクションとコメントだけ。入力らんは作り直さない（打っている途中で切れないように。2026-12-24 総点検83）
     if (!old) el.insertAdjacentHTML('beforeend', html);
     else {
