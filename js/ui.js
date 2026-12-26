@@ -412,6 +412,9 @@ function sheet(items) {
   $('#sheetBox').innerHTML =
     `<div class="grp">${items.map((x, i) => (x.html ? `<div class="shd">${x.html}</div>` : x.hint ? `<div class="hint">${esc(x.hint)}</div>` : `<button data-i="${i}" class="${x.red ? 'red' : ''}">${all ? ic[i] : ''}<span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`)).join('')}</div><button id="shNo" class="live">閉じる</button>`;
   placeMenu();
+  // 画面に入りきらない長いメニューだけは、上下のスクロールにする（それ以外は、指でなぞって選べる。tiny.js）
+  const g = $('#sheetBox .grp');
+  g.classList.toggle('long', g.scrollHeight > g.clientHeight + 1);
   $('#sheet').classList.add('on');
   const close = () => $('#sheet').classList.remove('on');
   layer($('#sheet'), close, () => $('#sheet').classList.contains('on'));
@@ -419,33 +422,6 @@ function sheet(items) {
   $('#sheet').onclick = e => {
     if (e.target.id === 'sheet') close();
   };
-  // 指を置いたまま上下に動かすと、項目がついてきて、離した所がえらばれる
-  let hv = null,
-    from = null;
-  const lit = b => {
-      if (b === hv) return;
-      hv?.classList.remove('hv');
-      hv = b;
-      b?.classList.add('hv');
-    },
-    under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#sheetBox [data-i]') || null;
-  $('#sheetBox').onpointerdown = e => {
-    from = under(e);
-    lit(from);
-  };
-  $('#sheetBox').onpointermove = e => {
-    if (!from) return;
-    const b = under(e);
-    if (b && b !== hv) hap();
-    lit(b);
-  };
-  $('#sheetBox').onpointerup = e => {
-    const b = under(e),
-      go = from && b && b !== from;
-    lit((from = null));
-    if (go) b.click();
-  };
-  $('#sheetBox').onpointercancel = () => lit((from = null));
   $('#sheetBox')
     .querySelectorAll('[data-i]')
     .forEach(

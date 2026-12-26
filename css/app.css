@@ -1496,7 +1496,6 @@ main.fit > * {
   width: 100%;
   min-height: 46px;
   padding: 8px 20px;
-  touch-action: pan-y;
   border: 0;
   background: none;
   font-size: 17px;
@@ -2267,6 +2266,134 @@ main.fit > * {
   background: #454042;
   font-weight: 600;
   box-shadow: 0 1px 3px #0002;
+}
+/* 指をすべらせて選ぶ所（tiny.js の SLIDE と組）。横に並んだ所は、上下のスクロールだけをブラウザにまかせる */
+#tabbar a,
+.seg,
+.seg *,
+.ops,
+.ops *,
+.ltr,
+.ltr *,
+span.wx,
+span.wx *,
+.dots,
+.dots *,
+[role='switch'],
+[role='switch'] *,
+#emo .eg,
+#emo .eg * {
+  touch-action: pan-y;
+}
+.sheet .grp:not(.long),
+.sheet .grp:not(.long) *,
+.dlg .bt,
+.dlg .bt *,
+.dlg .opts label,
+.dlg .opts label *,
+.dlg .opts [data-c],
+.grp.pvo,
+.grp.pvo * {
+  touch-action: none;
+}
+#tabbar a,
+.seg,
+.ops,
+.ltr,
+span.wx,
+.dots,
+#emo .eg,
+.sheet .grp,
+.dlg .bt,
+.dlg .opts label,
+.grp.pvo {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 板は、すこし遅れて指についてくる。つかんでいるあいだは、ひと回り大きい */
+.tabbar.drg .tp,
+.seg.drg > .segp {
+  transition: transform 0.14s ease-out;
+}
+.tabbar .tp i {
+  transition: transform 0.4s var(--snap);
+}
+.tabbar.drg .tp i {
+  transform: scale(1.1, 1.14);
+}
+.seg.drop > .segp {
+  transition: transform 0.5s var(--snap);
+}
+.tabbar.drg a.on:not(.hv) {
+  color: var(--sub);
+}
+.tabbar.drg a.hv,
+.ops.drg .hv {
+  color: var(--ink);
+}
+.tabbar.drg a:active {
+  transform: none;
+}
+.ops.drg [aria-pressed='true']:not(.hv) {
+  color: var(--sub);
+}
+/* リアクションと天気は、指の下の絵が持ち上がる */
+.ltr button,
+span.wx button {
+  transition:
+    transform 0.34s var(--snap),
+    background-color 0.2s;
+}
+.ltr.drg button:active,
+span.wx.drg button:active {
+  transform: none;
+}
+.ltr.drg button.hv,
+span.wx.drg button.hv {
+  z-index: 1;
+  transform: translateY(-10px) scale(1.32);
+  opacity: 1;
+}
+.dots i {
+  transition: transform 0.25s var(--snap);
+}
+.dots.drg i.hv {
+  transform: scale(1.9);
+}
+#emo .eg button {
+  transition:
+    transform 0.3s var(--snap),
+    opacity 0.2s;
+}
+#emo .eg.drg .hv {
+  transform: scale(1.3);
+  opacity: 1;
+}
+.dlg .bt button {
+  transition:
+    transform 0.3s var(--snap),
+    opacity 0.12s;
+}
+.dlg .bt.drg button:active {
+  opacity: 1;
+}
+.dlg .bt.drg button.hv {
+  transform: scale(1.04);
+  opacity: 0.8;
+}
+.dlg .opts label.hv,
+.grp.pvo .srw.hv {
+  background-color: #ffffff17;
+}
+/* 最初に押した物は、指がよそへ動いたら光らせない */
+.sheet .grp.drg button:active:not(.hv),
+.grp.pvo.drg .srw:active:not(.hv) {
+  background-color: transparent;
+}
+[role='switch'].drg > .tgl::after {
+  width: 45px;
+  transform: translateX(var(--x)) !important;
 }
 .seg > .segp {
   position: absolute;
