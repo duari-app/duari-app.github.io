@@ -34,7 +34,7 @@ function route() {
             : 'fade';
   shown = b;
   swap(kind, () => {
-    app.classList.remove('fit', 'sent');
+    app.classList.remove('fit', 'sent', 'lm');
     $('#full')?.remove();
     route0(a === b);
   });
