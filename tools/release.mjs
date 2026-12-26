@@ -29,3 +29,15 @@ if (missing.length) {
   console.log('\n注意：画面が呼ぶ関数のうち、supabase/schema.sql にないもの：' + missing.join('、'));
   console.log('本番に SQL を入れて schema.sql を直してから、公開してください。');
 }
+
+// 別々のファイルに同じ名前の関数がないかを確かめる（2026-12-26 点検）
+// js/ のファイルは名前を分け合うので、同じ名前があると、あとに読んだほうが前のほうを消し、前の画面が動かなくなる
+const seen = {};
+for (const [, f] of html['index.html'].matchAll(/<script src="(js\/[\w.-]+\.js)\?/g))
+  for (const m of readFileSync(at(f), 'utf8').matchAll(/^(?:async )?function\*? ([\w$]+)/gm)) (seen[m[1]] ??= []).push(f);
+const twice = Object.entries(seen).filter(([, fs]) => fs.length > 1);
+if (twice.length) {
+  console.log('\n注意：同じ名前の関数が2つあります：' + twice.map(([n, fs]) => `${n}（${fs.join('、')}）`).join('、'));
+  console.log('あとに読むほうの名前を変えてから、公開してください。');
+  process.exitCode = 1;
+}
