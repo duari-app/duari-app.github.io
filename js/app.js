@@ -313,6 +313,9 @@ if (location.hash === '#storydone') {
         !['stSeen', 'tourSeen', 'hadAcct'].some(k => ls.get(k, 0)) &&
         !FL.test(ls.get('after', ''))
       ) {
+        // ロゴが動いているあいだに、物語のプログラムを先に受け取っておく（物語の最初の案内が早く出る）
+        const v = document.querySelector('script[src*="js/app.js?v="]')?.src.split('?')[1] || '';
+        for (const f of ['story-sprites', 'story']) fetch(`js/${f}.js?${v}`).catch(() => {});
         if (IOS_BROWSER && !ls.get('after', '')) {
           hideSplash();
           await addGate();
@@ -325,6 +328,7 @@ if (location.hash === '#storydone') {
     }
     user = session.user;
     me = user.id;
+    openHome();
   } catch (e) {
     console.error(e);
     failMsg = NOCONN + '（ログインできませんでした）';

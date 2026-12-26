@@ -7432,7 +7432,7 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
 .pvo [aria-checked='true'] > svg {
   opacity: 1;
 }
-/* 場所の日記（2026-12-26 ユーザー決定「その場所の街」）：上にその場所の街の絵、下に便せんを横にならべる。書くときは、下から紙が出る。js/map.js の openLandmark */
+/* 場所の日記（2026-12-26 ユーザー決定「その場所の街」）：上にその場所の街の絵、下に、来た人みんなで書きつなぐ1冊の日記（同日ユーザー決定「つづきを書く形」）。js/map.js の openLandmark */
 main.lm {
   position: relative;
   height: 100dvh;
@@ -7543,60 +7543,59 @@ main.lm > .nav .fav.on {
   min-height: 0;
   margin-top: calc(var(--ch) * 0.75 - 56px);
   display: flex;
-  gap: 12px;
-  padding: 24px 20px 20px;
+  gap: 32px;
+  padding: 24px 16px 20px;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scroll-padding: 0 20px;
+  scroll-padding: 0 16px;
   scrollbar-width: none;
 }
 .lms::-webkit-scrollbar {
   display: none;
-}
-.lms.one {
-  justify-content: center;
 }
 .lmp {
   --pp: var(--lp);
   --pi: var(--lpi);
   --ps: var(--lps);
   flex: none;
-  width: min(100% - 48px, 420px);
+  width: 100%;
   display: flex;
   flex-direction: column;
   scroll-snap-align: start;
   border: 0;
   border-radius: 4px;
-  padding: 14px 18px;
+  padding: 16px 20px 10px;
   text-align: left;
   background:
     var(--lpg),
     var(--lp) var(--lpn);
   color: var(--lpi);
+  /* 下に、前のページが重なっている */
   box-shadow:
     0 1px 0 #cbbda6,
-    0 2.5px 0 #f1e8d8,
-    0 3.5px 0 #a99b84,
-    0 10px 24px #0008;
+    0 5px 0 -1px #e4dac7,
+    0 6px 0 -1px #b3a68f,
+    0 10px 0 -3px #d6cab4,
+    0 11px 0 -3px #9c8f79,
+    0 16px 26px #0009;
 }
 .lmp .ph {
   flex: none;
   display: flex;
   align-items: center;
-  height: 32px;
-  margin-bottom: 8px;
+  height: 28px;
 }
 .lmp .pn {
   display: flex;
   align-items: center;
-  height: 30px;
+  height: 26px;
   min-width: 0;
-  padding: 0 12px 0 4px;
+  padding: 0 11px 0 3px;
   border-radius: 99px;
   background: #121011;
   color: #fff;
-  font-size: 13.5px;
+  font-size: 12.5px;
 }
 .lmp .pn.me {
   background: var(--wine);
@@ -7607,9 +7606,9 @@ main.lm > .nav .fav.on {
   white-space: nowrap;
 }
 .lmp .pn .av {
-  width: 22px;
-  height: 22px;
-  margin-right: 7px;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
   font-size: 11px;
 }
 .lmp .pt {
@@ -7624,62 +7623,63 @@ main.lm > .nav .fav.on {
   margin: 0 -8px 0 0;
   color: var(--lps);
 }
-.lmb {
+.lmp .pt span {
+  margin-right: 9px;
+  font-weight: 600;
+}
+.lmg {
   flex: 1 1 0;
   min-height: 0;
+  margin: 0 -10px;
+  padding: 0 10px;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
-.lmb.long {
+.lmg.long {
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  -webkit-mask: linear-gradient(#000 calc(100% - 22px), transparent);
-  mask: linear-gradient(#000 calc(100% - 22px), transparent);
 }
-.lmb.long .ptx {
-  margin-bottom: 22px;
+.lme {
+  flex: none;
+  margin-bottom: 10px;
 }
-.lmp .ptx,
-.lmp .ta {
-  --rule: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% var(--lh, 28px);
+.lmp :is(.ptx, .ta) {
+  --lh: 36px;
+  display: block;
+  margin: 0;
+  font-size: 21px;
+  line-height: var(--lh);
+  font-weight: 600;
+}
+.lmp :is(.ptx, .ta),
+.lmg .bl {
+  --rule: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% var(--lh, 36px);
+}
+.lmp :is(.ptx, .ta),
+.lmg .bl {
+  background: var(--rule);
 }
 .lmp .ptx {
-  position: relative;
-  isolation: isolate;
+  cursor: pointer;
 }
-/* 罫線は、文の下で消えていく */
-.lmp .ptx::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 auto;
-  height: calc(100% + 3 * var(--lh, 28px));
-  background: var(--rule);
-  -webkit-mask: linear-gradient(#000 calc(100% - 3 * var(--lh, 28px)), transparent);
-  mask: linear-gradient(#000 calc(100% - 3 * var(--lh, 28px)), transparent);
+.lme.sm .ptx {
+  --lh: 29px;
+  font-size: 17px;
 }
-.lmp .rx {
-  flex: none;
+/* まだ書いていない行。下へいくほど消える */
+.lmg .bl {
+  flex: 1 1 0;
+  min-height: 0;
+  -webkit-mask: linear-gradient(#000 20%, transparent);
+  mask: linear-gradient(#000 20%, transparent);
 }
-.lmp .ltr button {
-  height: 38px;
-  border-color: #d3c8b8;
-  background: #efe6d8;
-  color: var(--lpi);
-}
-.lmp .ltr button.on {
-  border-color: #c4283f;
-  background: #f0d0c8;
-}
-.lmp.blank {
-  overflow: hidden;
-  color: var(--lps);
-}
-.lmp.blank .ptx {
-  --lh: 42px;
-  font-size: 23px;
-  line-height: 42px;
-  font-weight: 500;
-  white-space: pre-line;
+.lmp.thin {
+  box-shadow:
+    0 1px 0 #cbbda6,
+    0 2.5px 0 #f1e8d8,
+    0 3.5px 0 #a99b84,
+    0 10px 24px #0008;
 }
 .lmp.far {
   align-items: center;
@@ -7708,38 +7708,15 @@ main.lm > .nav .fav.on {
   font-weight: 500;
   color: var(--lps);
 }
-/* 下に、まだ読めない日記が重なっている */
-.lmp.pile {
-  box-shadow:
-    0 1px 0 #cbbda6,
-    0 5px 0 -1px #e4dac7,
-    0 6px 0 -1px #b3a68f,
-    0 10px 0 -3px #d6cab4,
-    0 11px 0 -3px #9c8f79,
-    0 16px 26px #0009;
-}
 .lmd {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 7px;
-  height: 14px;
+  height: 18px;
   margin-bottom: 8px;
-  font-size: 12px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--sub);
-}
-.lmd i {
-  width: 6px;
-  height: 6px;
-  border-radius: 9px;
-  background: #5b5557;
-  transition:
-    width 0.25s,
-    background-color 0.25s;
-}
-.lmd i.on {
-  width: 18px;
-  background: var(--ink);
 }
 .lmf {
   position: relative;
@@ -7767,15 +7744,21 @@ main.lm > .nav .fav.on {
   width: 100%;
   margin-top: 10px;
 }
+.lmw .old {
+  flex: none;
+  opacity: 0.6;
+}
+.lmw .old .lmo {
+  visibility: hidden;
+}
 .lmw .ta {
-  flex: 1;
   width: 100%;
   min-height: 0;
+  padding: 0;
   resize: none;
   outline: 0;
+  overflow: hidden;
   color: var(--lpi);
-  background: var(--rule);
-  background-attachment: local;
 }
 .lmw .ta::placeholder {
   color: var(--lps);
@@ -7798,4 +7781,16 @@ main.lm > .nav .fav.on {
   text-align: center;
   font-size: 12px;
   color: var(--sub);
+}
+/* 日記を押したときのシートの、リアクションの列 */
+.sheet .shd .rx {
+  margin: 0;
+}
+.sheet .shd .ltr button {
+  height: 46px;
+  border-color: transparent;
+  background: #ffffff12;
+}
+.sheet .shd .ltr button.on {
+  background: #ffffff30;
 }
