@@ -463,7 +463,7 @@ create table public._photo_cfg(
   one boolean default true primary key check (one),
   k text not null,
   on_ boolean not null default false,
-  boxes int not null default 1,
+  boxes int not null default 10,
   url text not null,
   since timestamptz not null default now()
 );

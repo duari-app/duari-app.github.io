@@ -9,8 +9,19 @@
     "run_worker_first": ["/p/*", "/geo", "/dem/*"],
     "html_handling": "auto-trailing-slash"
   },
-  // 写真の箱。450MBをこえそうになったら PH2 を足して、_photo_cfg の boxes を増やす。合い鍵 PHOTO_KEY は管理画面の Secret に入れる（ここには書かない）
+  // 写真の箱。1つ450MBまで使い、いっぱいになったら次へ（_photo_cfg の boxes が使う数）。無料で作れるのは10個・合計5GBまで
+  // 2つ目からは番号（database_id）を書かない。名前の箱がなければ、公開のときに自動で作られる
+  // 合い鍵 PHOTO_KEY は管理画面の Secret に入れる（ここには書かない）
   "d1_databases": [
-    { "binding": "PH1", "database_name": "duari-photos-1", "database_id": "138cb7a7-1cb5-42ce-9888-6522ac4875a0" }
+    { "binding": "PH1", "database_name": "duari-photos-1", "database_id": "138cb7a7-1cb5-42ce-9888-6522ac4875a0" },
+    { "binding": "PH2", "database_name": "duari-photos-2" },
+    { "binding": "PH3", "database_name": "duari-photos-3" },
+    { "binding": "PH4", "database_name": "duari-photos-4" },
+    { "binding": "PH5", "database_name": "duari-photos-5" },
+    { "binding": "PH6", "database_name": "duari-photos-6" },
+    { "binding": "PH7", "database_name": "duari-photos-7" },
+    { "binding": "PH8", "database_name": "duari-photos-8" },
+    { "binding": "PH9", "database_name": "duari-photos-9" },
+    { "binding": "PH10", "database_name": "duari-photos-10" }
   ]
 }
