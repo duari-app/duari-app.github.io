@@ -199,9 +199,9 @@ async function q(p) {
 const urls = {},
   urlAt = {};
 async function sign(paths) {
-  // 合い鍵は6時間で切れるので、ひらいたまま日をまたいだときは取り直す
+  // 合い鍵は1時間で切れるので（2026-12-26 点検74）、45分たったものは取り直す
   const now = Date.now(),
-    need = [...new Set(paths.filter(p => p && !(urlAt[p] > now - 5 * 36e5)))];
+    need = [...new Set(paths.filter(p => p && !(urlAt[p] > now - 27e5)))];
   if (!need.length) return;
   need.forEach(p => {
     if (!(p in urls)) urls[p] = null;
