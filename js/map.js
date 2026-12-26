@@ -743,7 +743,7 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
   const lk = 'lmd-' + l.id + (fresh ? '-new' : book === '0' ? '' : '-' + book),
     e = document.createElement('div');
   e.className = 'lmw';
-  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="nb cvd"><div class="page paper many one lmg"><div class="old" aria-hidden="true" inert></div><div class="ent me lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea><i class="rl"></i></div></div></div>`;
+  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="nb cvd">${from?.querySelector(':scope > .lp') ? LEFT : ''}<div class="page paper many one lmg"><div class="old" aria-hidden="true" inert></div><div class="ent me lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div></div></div>`;
   before.forEach(x => e.querySelector('.old').append(x.cloneNode(true)));
   document.body.append(e);
   const t = $('#lmT'),
@@ -798,47 +798,67 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
   const next = () => {
     if (!title()) return tell('題を書いてください');
     if (taken.some(x => normLm(x) === normLm(title()))) return tell('同じ題の本があります');
-    const go = () => {
-      unsay(true);
-      e.classList.remove('ttl');
-      e.querySelector('.t').textContent = title();
-      $('#lmGo').textContent = 'ここに置く';
-      rule('');
-      t.focus({ preventScroll: true });
-      fit();
-    };
-    if (RM) return go();
-    // 表紙と題が消えて、最初のページが下から出る
+    unsay(true);
+    // 上の題とボタンは、薄くなってから次の言葉で出てくる
+    const bar = ['.t', '#lmGo', '.lmr'].map(x => e.querySelector(x)),
+      words = () => {
+        bar[0].textContent = title();
+        bar[1].textContent = 'ここに置く';
+        rule('');
+      },
+      go = () => {
+        e.classList.remove('ttl');
+        t.focus({ preventScroll: true });
+        fit();
+      };
+    if (RM) {
+      words();
+      return go();
+    }
+    // 表紙がそのまま大きくなってひらき、最初のページになる
     t.focus({ preventScroll: true });
-    const x = e.querySelector('.lmt').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' });
-    x.onfinish = () => {
-      go();
-      x.cancel();
-      p.animate(
-        [
-          { transform: 'translateY(40px)', opacity: 0 },
-          { transform: 'none', opacity: 1 }
-        ],
-        {
-          duration: 380,
-          easing: EASE
-        }
-      );
-    };
+    const L = [],
+      box = e.querySelector('.lmt'),
+      f = bookFly(box.querySelector('.cvr'), p, true, (x, k, o) => L.push(x.animate(k, { fill: 'both', ...o })));
+    f.z.style.zIndex = 61;
+    L.push(ti.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'both' }));
+    L.push(box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 60, fill: 'both' }));
+    e.style.pointerEvents = 'none';
+    Promise.all(
+      bar.map(x => x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished)
+    ).then(
+      () => {
+        words();
+        bar.forEach(x => {
+          x.getAnimations().forEach(y => y.cancel());
+          fade(x, 0, 1);
+        });
+      },
+      () => 0
+    );
+    Promise.all(L.map(x => x.finished)).then(
+      () => {
+        e.style.pointerEvents = '';
+        go();
+        L.slice(-2).forEach(x => x.cancel());
+        f.end();
+      },
+      () => 0
+    );
   };
   (fresh ? ti : t).focus({ preventScroll: true });
   fit();
   vv?.addEventListener('resize', fit);
   vv?.addEventListener('scroll', fit);
   // 読んでいた紙が、そのまま上がってくる。閉じると元の所へおりる
-  if (from) from.style.visibility = 'hidden';
+  if (from) setTimeout(() => e.isConnected && !e._bye && (from.style.visibility = 'hidden'), 40); // 上がる紙が描けてから隠す
   const slide = back => {
     const y = from.getBoundingClientRect().top - p.getBoundingClientRect().top,
       o = { duration: 420, easing: EASE, fill: 'both', direction: back ? 'reverse' : 'normal' },
       move = (x, d) => x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], o);
     [...g.children].forEach(x => g.scrollTop && move(x, g.scrollTop));
-    [...e.children, ...g.querySelectorAll(':scope > .lme > :not(.rl)')].forEach(x => x !== p && fade(x, 0, 1, o)); // 紙と罫線は、読んでいたときのまま
-    fade(g.firstElementChild, 1, 0.6, o);
+    [...e.children, ...g.querySelectorAll(':scope > .lme > *')].forEach(x => x !== p && fade(x, 0, 1, o)); // 紙と罫線は、読んでいたときのまま
+    g.querySelectorAll('.old .lme > *').forEach(x => fade(x, 1, 0.6, o));
     e.animate([{ backgroundColor: 'transparent' }, {}], o);
     return move(p, y);
   };
@@ -854,7 +874,7 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
     e._bye = 1;
     const end = () => {
       from.style.visibility = '';
-      e.remove();
+      lift(e);
     };
     if (RM || swiped) return end();
     t.blur();
@@ -899,7 +919,11 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
         await done(was, k);
         p.style.visibility = 'hidden';
       }
-      bye(e);
+      // 紙がおりるのに合わせて、下の画面が見えてくる
+      e._bye = 1;
+      e.style.pointerEvents = 'none';
+      if (RM) e.remove();
+      else fade(e, 1, 0, { duration: 420, easing: EASE, fill: 'both' }).onfinish = () => e.remove();
       hush(fresh ? '本を作りました' : '日記を置きました');
     }, ev.currentTarget);
 }
@@ -913,9 +937,10 @@ const paperH = () =>
     app.clientHeight - 245 - (parseFloat(getComputedStyle(app).paddingBottom) - 10)
   );
 // ノートの1ページ。紙は2人のノートと同じ物（.nb と .paper）
-const LM_BLANK = '<div class="ent bk0"><p class="ptx"></p></div>'; // まだ何も書いていない紙
-const lmPage = (h, dots = '') =>
-  `<div class="lms"><div class="nb cvd"><div id="vw"><article class="page paper many one">${h}</article></div></div></div><div class="lmd">${dots}</div>`;
+const LM_BLANK = '<div class="ent"></div>'; // まだ何も書いていない紙
+const LEFT = '<i class="lp"></i>'; // めくったページ。表紙の上、左側に残る
+const lmPage = (h, dots = '', left) =>
+  `<div class="lms"><div class="nb cvd">${left ? LEFT : ''}<div id="vw"><article class="page paper many one">${h}</article></div></div></div><div class="lmd">${dots}</div>`;
 let lmId = '',
   lmTurn = null, // ひらいている本のページ（めくるときに使う）
   lmBk = null, // ひらいている本。null は本が並ぶ画面、'0' は場所の名前の本
@@ -1088,20 +1113,22 @@ async function openLandmark(id, bk = null) {
       }
       put();
     }
-    const tot = pages.length,
-      dots = i =>
-        tot < 2
-          ? ''
-          : tot > 12
-            ? `${i + 1} / ${tot}`
-            : pages.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
+    let tot = pages.length;
+    const dots = i =>
+      tot < 2
+        ? ''
+        : tot > 12
+          ? `${i + 1} / ${tot}`
+          : pages.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
     // めくりは、2人のノートと同じ部品（js/note.js の turnPage）
     const book2 = {
       root,
+      stay: true, // めくった紙は左に残る
       len: tot,
       pi: Math.min(tot - 1, wrote || (open && !seen) ? tot - 1 : (lmTurn?.root.isConnected && lmTurn.pi) || 0),
       draw() {
-        root.innerHTML = lmPage(pages[this.pi] || LM_BLANK, dots(this.pi));
+        root.innerHTML = lmPage(pages[this.pi] || LM_BLANK, dots(this.pi), this.pi);
+        root.querySelector('.lp')?.classList.toggle('new', this.pi === 1);
         bindPage();
         turnTouch($('#vw'), this.pi, tot, this);
         zoomPage?.(); // 本がひらいている途中で読めたら、その紙にも書く
@@ -1126,13 +1153,18 @@ async function openLandmark(id, bk = null) {
         c.classList.add('fly');
         c.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
         document.body.append(c);
-        c.firstElementChild.removeAttribute('id');
+        c.querySelector('#vw').removeAttribute('id');
         p.style.visibility = 'hidden';
         cg.querySelectorAll('.lme').forEach(x => {
           if (dy) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], o);
         });
+        // 字数だった所に、日付が出てくる
+        [...cg.querySelectorAll('.lme')]
+          .pop()
+          .querySelectorAll('.ph > :not(:first-child)')
+          .forEach(y => fade(y, 0, 1, o));
         const q = [...cg.querySelectorAll('.lme')].slice(0, -1);
-        q.forEach(x => fade(x, 0.6, 1, o));
+        q.forEach(x => [...x.children].forEach(y => fade(y, 0.6, 1, o)));
         // 次のページに移ったときは、前のページの文が上へ送られていく
         if (!q.length && w.el.children.length) {
           const u = w.el.cloneNode(true);
@@ -1143,17 +1175,27 @@ async function openLandmark(id, bk = null) {
         }
         c.animate([{ transform: `translateY(${w.top - b.top}px)` }, { transform: 'none' }], o).onfinish = () => {
           p.style.visibility = '';
-          c.remove();
+          lift(c);
         };
       }
     }
     if ($('#lmW'))
-      $('#lmW').onclick = () => {
-        if (stopped()) return;
+      $('#lmW').onclick = async () => {
+        if (stopped() || $('.pgt')) return;
+        const turn = async () => {
+          turnPage(tot - 1, false, book2);
+          if (!RM) await wait(640);
+          return !gone() && root.isConnected;
+        };
         // 書くときは、いちばん新しいページ
-        if (book2.pi !== tot - 1) {
-          book2.pi = tot - 1;
-          book2.draw();
+        if (book2.pi !== tot - 1 && !(await turn())) return;
+        // もう書く所がないページなら、先に次の白いページへめくる
+        const last = [...root.querySelectorAll('.lme .ptx')].pop(),
+          vw = $('#vw').getBoundingClientRect();
+        if (last && vw.bottom - last.getBoundingClientRect().bottom < 102) {
+          pages.push('');
+          book2.len = ++tot;
+          if (!(await turn())) return;
         }
         const p = root.querySelector('.nb');
         write(
@@ -1312,12 +1354,14 @@ async function openLandmark(id, bk = null) {
 /* ---------- 場所に並ぶ本 ---------- */
 // 選んだ本が手前に大きくなりながら表紙がひらき、中の紙がそのままノートになる。もどるときは、閉じながら元の所へ帰る
 let zoomPage = null;
-function bookZoom(g, m, bk, go) {
-  const fwd = !!app.querySelector('.lmk'),
-    [shelf, note] = fwd ? [m, app] : [app, m],
-    cv = shelf.querySelector(`[data-b="${CSS.escape(bk)}"] .cvr`),
-    nb = note.querySelector('.lms > .nb');
-  if (!cv || !nb) return null;
+// 着いた写しは、下の本物が描けてから外す。影は2重になると濃くなるので、先に写しのほうだけやめる
+const lift = x => {
+  x.classList.add('laid');
+  setTimeout(() => x.remove(), 90);
+};
+// 本を1冊、並んだ所（cv＝表紙）とひらいた所（nb＝紙）のあいだで動かす。
+// 影は急に出たり消えたりさせない：並んでいるときの影は元の所に残し、浮いているあいだの影と、ひらいて置いた影を、少しずつ入れかえる
+function bookFly(cv, nb, fwd, go) {
   const A = cv.getBoundingClientRect(),
     B = nb.getBoundingClientRect(),
     turn = L => (fwd ? L : L.reverse()),
@@ -1325,31 +1369,45 @@ function bookZoom(g, m, bk, go) {
   $('.lmz')?.remove();
   z.className = 'lmz';
   z.setAttribute('aria-hidden', 'true');
-  z.style.cssText = `left:${B.left}px;top:${B.top}px;width:${B.width}px;height:${B.height}px`;
-  z.innerHTML = `<i></i><div class="ov">${COVER}<b></b></div>`;
+  z.style.cssText = `left:${B.left}px;top:${B.top}px;width:${B.width}px;height:${B.height}px;--w:${B.width}px`;
+  z.innerHTML = `<i class="up"></i><i class="dn"></i><i class="dl"></i><i class="sd"></i><div class="ov"><div class="f">${COVER}<i></i></div><div class="b"><i></i></div></div>`;
   z.querySelector('img').decoding = 'sync';
+  const [up, dn, dl, sd, ov] = z.children,
+    [front, back] = ov.children;
+  let pg = null;
+  // 中の紙。左のページ（.lp）は、ひらく表紙の裏にのせて、いっしょに動かす
+  const page = n => {
+    const c = n.cloneNode(true),
+      l = c.querySelector(':scope > .lp');
+    c.removeAttribute('style');
+    const t = c.querySelector('textarea');
+    if (t) t.value = n.querySelector('textarea').value;
+    c.querySelector('#vw')?.removeAttribute('id');
+    back.querySelector('.lp')?.remove();
+    if (l) back.prepend(l);
+    pg ? pg.replaceWith(c) : sd.before(c);
+    pg = c;
+    return c;
+  };
+  page(nb);
+  document.body.append(z);
   // 表紙は紙より、とじ目の側へ4px、ほかの3つのふちへ9px大きい（css の .cvd と同じ）
   const kx = A.width / (B.width + 13),
-    ky = A.height / (B.height + 18);
-  const [sd, ov] = z.children,
-    page = () => {
-      const c = note.querySelector('.lms > .nb').cloneNode(true);
-      c.firstElementChild.removeAttribute('id');
-      return c;
-    };
-  let pg = page();
-  z.prepend(pg);
-  document.body.append(z);
-  g.classList.add('top', 'clr');
-  // 街の絵・ピン・戻るボタンは前の画面と同じなので、そのまま残す
-  m.querySelectorAll(':scope > .lmc, :scope > .cpin, :scope > .nav > .l').forEach(e => (e.style.visibility = 'hidden'));
-  app.classList.toggle('zin', fwd);
-  if (fwd) cv.style.visibility = 'hidden';
-  else {
-    nb.style.visibility = 'hidden';
-    cv.style.visibility = 'hidden';
-  }
-  const o = { duration: fwd ? 760 : 640, easing: fwd ? SMOOTH : 'cubic-bezier(.5,0,.1,1)' };
+    ky = A.height / (B.height + 18),
+    o = { duration: fwd ? 760 : 640, easing: fwd ? SMOOTH : 'cubic-bezier(.5,0,.1,1)' },
+    half = {
+      duration: fwd ? 620 : 460,
+      delay: fwd ? 160 : 0,
+      easing: fwd ? 'cubic-bezier(.5,0,.2,1)' : 'cubic-bezier(.3,0,.3,1)'
+    },
+    op = (e, L, t) =>
+      go(
+        e,
+        turn(L.map(x => (Array.isArray(x) ? { opacity: x[0], offset: x[1] } : { opacity: x }))).map((k, n, a) =>
+          k.offset == null || fwd ? k : { ...k, offset: 1 - k.offset }
+        ),
+        t
+      );
   go(
     z,
     turn([
@@ -1360,24 +1418,57 @@ function bookZoom(g, m, bk, go) {
     ]),
     o
   );
-  const half = {
-    duration: fwd ? 620 : 460,
-    delay: fwd ? 160 : 0,
-    easing: fwd ? 'cubic-bezier(.5,0,.2,1)' : 'cubic-bezier(.3,0,.3,1)'
-  };
   go(ov, turn([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-180deg)' }]), half);
-  go(sd, turn([{ opacity: 0.5 }, { opacity: 0 }]), half);
+  op(sd, [0.5, 0], half);
+  op(up, [0, [1, 0.35], 0], o);
+  op(dn, [0, 1], o);
+  op(dl, [0, [0, 0.5], 1], half);
+  // 立っていくほど面が暗くなり、ねるほど明るくなる
+  op(front.lastChild, [0, [0.55, 0.5], 0.55], half);
+  op(back.lastChild, [0.55, [0.55, 0.5], 0], half);
+  // 元の絵は、動く本が描けてから隠す（先に隠すと一瞬ぬける）
+  const img = cv.querySelector('img');
+  setTimeout(() => {
+    if (!z.isConnected) return;
+    img.style.visibility = 'hidden';
+    if (!fwd) nb.style.visibility = 'hidden';
+  }, 50);
+  return {
+    z,
+    page,
+    end() {
+      img.style.visibility = '';
+      lift(z);
+    }
+  };
+}
+function bookZoom(g, m, bk, go) {
+  const fwd = !!app.querySelector('.lmk'),
+    [shelf, note] = fwd ? [m, app] : [app, m],
+    cv = shelf.querySelector(`[data-b="${CSS.escape(bk)}"] .cvr`),
+    nb = note.querySelector('.lms > .nb');
+  if (!cv || !nb) return null;
+  g.classList.add('top', 'clr');
   // 並ぶ本も、選んだ本を中心に少し寄る
   const row = shelf.querySelector('.lmb'),
-    R = row.getBoundingClientRect();
+    R = row.getBoundingClientRect(),
+    A = cv.getBoundingClientRect(),
+    f = bookFly(cv, nb, fwd, go);
+  // 街の絵・ピン・戻るボタンは前の画面と同じなので、そのまま残す
+  m.querySelectorAll(':scope > .lmc, :scope > .cpin, :scope > .nav > .l').forEach(e => (e.style.visibility = 'hidden'));
+  app.classList.toggle('zin', fwd);
   row.style.transformOrigin = `${A.left + A.width / 2 - R.left}px ${A.top + A.height / 2 - R.top}px`;
-  go(row, turn([{ transform: 'none' }, { transform: 'scale(1.3)' }]), o);
+  const near = [{ transform: 'none' }, { transform: 'scale(1.3)' }];
+  go(row, fwd ? near : near.reverse(), {
+    duration: fwd ? 760 : 640,
+    easing: fwd ? SMOOTH : 'cubic-bezier(.5,0,.1,1)'
+  });
   const parts = r => [
     ...r.querySelectorAll(':scope > .nav > :not(.l), :scope > :not(.nav, .lmc, .cpin, .lmk)'),
     ...r.querySelectorAll(':scope > .lmk > .lmd')
   ];
   parts(m).forEach(e => go(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }));
-  const lead = z.getAnimations()[0],
+  const lead = f.z.getAnimations()[0],
     show = () =>
       parts(app).forEach(e => {
         const a = e.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -1391,18 +1482,15 @@ function bookZoom(g, m, bk, go) {
   show();
   if (fwd)
     zoomPage = () => {
-      const c = page();
-      pg.replaceWith(c);
-      pg = c;
+      const c = f.page(note.querySelector('.lms > .nb'));
       show();
       c.querySelectorAll('.lme').forEach(x => fade(x, 0, 1));
     };
   return () => {
     zoomPage = null;
     app.classList.remove('zin');
-    cv.style.visibility = '';
     row.style.transformOrigin = '';
-    setTimeout(() => z.remove(), 90); // 下の本物が描けてから外す（先に外すと、紙の目が一瞬消える）
+    f.end();
   };
 }
 // 場所に来たことを確かめる（30分ひらける）

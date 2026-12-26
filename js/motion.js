@@ -320,7 +320,8 @@ function swap(kind, draw, bk) {
   const end = () => {
     if (swapEnd !== end) return;
     swapEnd = null;
-    an.forEach(x => x.cancel());
+    // 動かした本（.lmz）は、着いた所の形のまま外す。先に動きをやめると、大きな本が一瞬出る
+    an.forEach(x => x.effect.target.closest('.lmz') || x.cancel());
     app.classList.remove('mv');
     clean && clean();
     g.remove();
