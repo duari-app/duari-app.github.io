@@ -5151,14 +5151,15 @@ window.render = function (t) {
   document.getElementById('fin').style.opacity = ss(32.3, 33.1, t);
 };
 
+// [止まる時刻, 案内の文, 止まる何秒前から案内を出すか]。案内が出てからの長押しだけを数える。止まる前に押し終えたら、止まらずに続く
 const STOPP = [
-  [0, '長押しで、はじめる'],
-  [7.6, '長押しで、次へ'],
-  [13.2, '長押しで、次へ'],
-  [20.0, '長押しで、次へ'],
-  [23.15, '長押しで、封をする'],
-  [28.45, '長押しで、ひらく'],
-  [33.6, '長押しで、はじめる']
+  [0, '長押しで、はじめる', 0],
+  [7.6, '長押しで、次へ', 3],
+  [13.2, '長押しで、次へ', 1.2],
+  [20.0, '長押しで、次へ', 1.2],
+  [23.15, '長押しで、封をする', 0],
+  [28.45, '長押しで、ひらく', 0],
+  [33.6, '長押しで、はじめる', 0]
 ];
 let T = 0,
   pi = 0,
@@ -5168,6 +5169,7 @@ let T = 0,
   last = 0,
   doneF = false;
 const HOLD = 650,
+  EARLY = 500, // 案内が出る直前に押した指は、このぶん（ミリ秒）だけ前まで認める。最初の場面だけは認めない（読みこみ中に触れた指のため）
   RC = 163.4;
 const hint = document.getElementById('hint'),
   ht = document.getElementById('ht'),
@@ -5414,7 +5416,7 @@ addEventListener('mouseup', () => {
   if (!touchMode) up();
 });
 addEventListener('contextmenu', e => e.preventDefault());
-let pauseAt = 0,
+let hintAt = 0, // 案内を出した時刻。0 は、まだ出していない
   errShown = false;
 function showErr(m) {
   console.error(m);
@@ -5461,16 +5463,18 @@ function loop1(now) {
   if (!paused) {
     T += dt;
     const p = STOPP[pi];
-    if (p && T >= p[0]) {
-      T = p[0];
-      paused = true;
-      pauseAt = now;
+    if (p && !hintAt && T >= p[0] - p[2]) {
+      hintAt = now;
       ht.textContent = p[1];
       hint.classList.add('on');
     }
-  } else if (holding) {
-    if (h0 < pauseAt) h0 = pauseAt;
-    const k = Math.min(1, (now - h0) / HOLD);
+    if (p && T >= p[0]) {
+      T = p[0];
+      paused = true;
+    }
+  }
+  if (holding && hintAt && h0 >= hintAt - (pi ? EARLY : 0)) {
+    const k = Math.min(1, Math.max(0, now - Math.max(h0, hintAt)) / HOLD);
     rf.style.strokeDashoffset = RC * (1 - k);
     if (k >= 1) {
       holding = false;
@@ -5480,6 +5484,7 @@ function loop1(now) {
         finish();
       } else {
         paused = false;
+        hintAt = 0;
         pi++;
         IN.classList.add('out');
       }
@@ -5495,7 +5500,7 @@ function loop1(now) {
   render(T);
 }
 Promise.race([
-  Promise.all([document.fonts.ready, FUJI.decode().catch(() => {}), WAXI.decode().catch(() => {})]),
+  Promise.all([document.fonts.ready, WAXI.decode().catch(() => {})]), // 富士山の絵は3つめの場面で使うので、待たない
   new Promise(r => setTimeout(r, 2500))
 ]).then(() => {
   render(0);
