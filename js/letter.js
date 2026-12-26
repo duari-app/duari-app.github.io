@@ -2230,9 +2230,7 @@ async function openToday() {
     if (t) {
       t.value = v;
       t.oninput = () => {
-        const cp = [...t.value],
-          n = Math.max(0, room(id));
-        if (cp.length > n) t.value = cp.slice(0, n).join('');
+        cap(t, Math.max(0, room(id)));
         ls.set(dk, t.value);
         fit();
         clearTimeout(idle);
@@ -2403,11 +2401,7 @@ async function openToday() {
         }
       });
       const e = $('#bitE');
-      e.oninput = () => {
-        const cp = [...e.value],
-          n = room(b.id);
-        if (cp.length > n) e.value = cp.slice(0, n).join('');
-      };
+      e.oninput = () => cap(e, room(b.id));
       if (!(await ok) || t === b.t) return;
       await put(b.id, t, b.p || null);
       await loadBits();

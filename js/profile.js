@@ -565,7 +565,11 @@ function bindBio(id, on) {
   const n = $('#' + id + 'N');
   const up = () => {
     const L = t.value.split('\n');
-    if (L.length > 3) t.value = L.slice(0, 3).join('\n') + ' ' + L.slice(3).join(' ');
+    if (L.length > 3) {
+      const at = t.selectionStart;
+      t.value = L.slice(0, 3).join('\n') + ' ' + L.slice(3).join(' ');
+      if (document.activeElement === t) t.setSelectionRange(at, at);
+    }
     if (n) n.textContent = [...t.value].length + '/' + BIO_MAX;
   };
   t.oninput = () => {
@@ -821,7 +825,11 @@ async function openPerson(uid, o = {}) {
       arrive(b.children);
       return;
     }
-    b.innerHTML = `<div class="sec">2人のノート</div><div class="books">${L.map(x => bookHtml(x.k, `data-d="${esc(x.d.code)}"`)).join('')}</div>`;
+    b.replaceChildren(...old.children);
+    b.insertAdjacentHTML(
+      'beforeend',
+      `<div class="sec">2人のノート</div><div class="books">${L.map(x => bookHtml(x.k, `data-d="${esc(x.d.code)}"`)).join('')}</div>`
+    );
     b.querySelectorAll('[data-d]').forEach(
       x =>
         (x.onclick = () => {
