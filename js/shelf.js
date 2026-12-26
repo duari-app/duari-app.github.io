@@ -299,9 +299,8 @@ async function openNews() {
   if (view !== 'news') return;
   const seen = newsSeen();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div>
-   ${frN ? `<div class="grp" style="margin-bottom:12px"><a class="nr go" href="#follows"><div class="nm"><div><b>フレンドリクエスト</b></div><div class="sub">${frN}件</div></div></a></div>` : ''}
-   ${asksN ? `<div class="grp" style="margin-bottom:12px"><a class="nr go" href="#asks"><div class="nm"><div><b>${asksWord()}</b></div><div class="sub">${asksN}件</div></div></a></div>` : ''}
-   ${news.length ? `<div class="grp">${news.map(n => `<div class="ai"><div class="h"><b>${esc(n.title)}</b>${Date.parse(n.at) > seen ? '<span class="pill open">新着</span>' : ''}</div><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><span style="white-space:pre-wrap">${esc(n.body)}</span>${isOwner ? `<div class="row"><button data-nd="${esc(n.id)}" style="color:var(--act)">消す</button></div>` : ''}</div>`).join('')}</div>` : newsBad || asksBad ? '' : '<p class="empty">まだお知らせはありません</p>'}${newsBad || asksBad ? RETRY : ''}`;
+   ${frN || asksN ? `<div class="grp">${frN ? sRow(SD.ppl, 'フレンドリクエスト', { href: '#follows', v: frN }) : ''}${asksN ? sRow(SD.book, asksWord(), { href: '#asks', v: asksN }) : ''}</div>` : ''}
+   ${news.length ? `<div class="grp">${news.map(n => `<div class="ai"><div class="h"><b>${esc(n.title)}</b>${Date.parse(n.at) > seen ? '<span class="pill open">新着</span>' : ''}</div><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><span style="white-space:pre-wrap">${esc(n.body)}</span>${isOwner ? `<div class="row"><button data-nd="${esc(n.id)}" style="color:var(--act)">消す</button></div>` : ''}</div>`).join('')}</div>` : newsBad || asksBad || frN || asksN ? '' : '<p class="empty">まだお知らせはありません</p>'}${newsBad || asksBad ? RETRY : ''}`;
   app.querySelectorAll('[data-re]').forEach(b => (b.onclick = openNews));
   if (news.length) ls.set('newsSeen', Date.parse(news[0].at));
   app.querySelectorAll('[data-nd]').forEach(
@@ -335,69 +334,40 @@ function openStart() {
     $('#bJoin').onclick = e => joinByCode($('#jc').value, e.currentTarget);
     return;
   }
-  const SIC = {
-    pair: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="9" r="3.2"/><circle cx="15.5" cy="9" r="3.2"/><path d="M3 19c.8-3 2.9-4.6 5.5-4.6S13.2 16 14 19M10 19c.8-3 2.9-4.6 5.5-4.6S20.2 16 21 19"/></svg>',
-    str: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>'
-  };
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf" aria-label="戻る">${IC.back}</a><span class="t">はじめる</span><span class="nbtn"></span></div>
-   <div class="stiles"${STRANGERS ? '' : ' hidden'}>
-    <button class="tile2" data-k="fr">${SIC.pair}<b>友だちと</b><span>2〜10人で</span></button>
-    <a class="tile2" href="#stranger">${SIC.str}<b>知らない誰かと</b><span>ペンネームで文通</span></a>
-   </div>
-   <div class="card" id="cfg" hidden></div>
-   <div class="sec">合言葉をもらった人</div>
-   <div class="joinrow"><input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="6文字の合言葉" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase"><button class="btn sub" id="bJoin">参加</button></div>`;
+   ${STRANGERS ? `<div class="grp"><div class="srw" aria-current="true">${SI(SD.ppl, 24)}<b>友だちと</b><span class="sv">2〜10人</span>${SI(SD.chk, 22)}</div>${sRow(SD.mail, '知らない誰かと', { href: '#stranger' })}</div>` : ''}
+   <div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">8時間後に届く</label></div>
+   <button class="btn" id="bMk">ノートを作る</button>
+   <div class="grp"><div class="srw">${SI(SD.link, 24)}<input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="6文字の合言葉" aria-label="合言葉"><button class="btn sub" id="bJoin">参加</button></div></div>`;
   tabs('shelf');
-  const cfg = $('#cfg');
-  document.querySelectorAll('.tile2[data-k]').forEach(
-    t =>
-      (t.onclick = () => {
-        const on = t.classList.contains('on');
-        document.querySelectorAll('.tile2').forEach(x => x.classList.remove('on'));
-        if (on) {
-          shrinkOut(cfg, () => {
-            cfg.hidden = true;
+  $('#bMk').onclick = e =>
+    guard(async () => {
+      const dl = document.querySelector('input[name=dl]:checked')?.value || 'now';
+      if (!Object.keys(info).length) await refreshInfo().catch(() => {});
+      const had = unsure.had || (unsure.had = new Set(Object.keys(info)));
+      const r = await sure(
+        'mk',
+        () =>
+          rpc('create_diary', {
+            p_mode: 'pair', // 3人目が入ると、サーバーがグループに変える
+            p_delivery: dl,
+            p_max: 10,
+            p_tz: myTz || null,
+            p_cc: myCc || null
+          }),
+        async () => {
+          await refreshInfo();
+          const c = Object.keys(info).find(c => {
+            const x = info[c].d;
+            return !had.has(c) && x.mode === 'pair' && x.created > _realNow() - 6e5 && (x.members || []).length === 1;
           });
-          return;
+          return c && { code: c };
         }
-        t.classList.add('on');
-        cfg.hidden = false;
-        cfg.innerHTML = `<div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">8時間後に届く</label></div><button class="btn" id="bMk">ノートを作る</button>`;
-        grow(cfg);
-        $('#bMk').onclick = e =>
-          guard(async () => {
-            const dl = document.querySelector('input[name=dl]:checked')?.value || 'now';
-            if (!Object.keys(info).length) await refreshInfo().catch(() => {});
-            const had = unsure.had || (unsure.had = new Set(Object.keys(info)));
-            const r = await sure(
-              'mk',
-              () =>
-                rpc('create_diary', {
-                  p_mode: 'pair', // 3人目が入ると、サーバーがグループに変える
-                  p_delivery: dl,
-                  p_max: 10,
-                  p_tz: myTz || null,
-                  p_cc: myCc || null
-                }),
-              async () => {
-                await refreshInfo();
-                const c = Object.keys(info).find(c => {
-                  const x = info[c].d;
-                  return (
-                    !had.has(c) && x.mode === 'pair' && x.created > _realNow() - 6e5 && (x.members || []).length === 1
-                  );
-                });
-                return c && { code: c };
-              }
-            );
-            unsure.had = null;
-            go(r.code);
-          }, e.currentTarget);
-      })
-  );
+      );
+      unsure.had = null;
+      go(r.code);
+    }, e.currentTarget);
   $('#bJoin').onclick = e => joinByCode($('#jc').value, e.currentTarget);
-  // えらぶものが1つなら、はじめからひらいておく
-  if (!STRANGERS) $('.tile2[data-k]').click();
 }
 function openStranger() {
   view = 'stranger';
