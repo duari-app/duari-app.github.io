@@ -328,9 +328,90 @@ function cap(t, max) {
   t.value = head + b.slice(0, max - a.length).join('');
   if (document.activeElement === t) t.setSelectionRange(head.length, head.length);
 }
+// メニューの絵。全部の項目にあるときだけ出す（あったりなかったりすると、字の頭がそろわない）
+const MIC = [
+  [
+    /^ノートの設定$/,
+    '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'
+  ],
+  [
+    /^(メンバー|友だちになる|フレンドリクエストを送る)$/,
+    '<circle cx="9" cy="8.500" r="3.200"/><path d="M3 19c.6-3.500 3-5.300 6-5.300s5.400 1.800 6 5.300M15.500 5.600a3.200 3.200 0 0 1 0 5.800M17.500 14.300c1.900.7 3.100 2.300 3.500 4.700"/>'
+  ],
+  [
+    /^困ったとき$/,
+    '<circle cx="12" cy="12" r="8.800"/><path d="M9.700 9.600a2.400 2.400 0 1 1 3.500 2.300c-.8.4-1.200.9-1.200 1.800M12 16.800v.1"/>'
+  ],
+  [
+    /招待$/,
+    '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>'
+  ],
+  [
+    /^制限/,
+    '<path d="M3 3l18 18M9.500 5.300A10 10 0 0 1 12 5c5 0 8.300 4 9.500 7-.5 1.100-1.300 2.400-2.400 3.600M6.300 7.300C4.400 8.600 3.100 10.500 2.500 12c1.200 3 4.500 7 9.500 7 1.500 0 2.900-.4 4.100-1"/>'
+  ],
+  [/^通報$/, '<path d="M5.500 21V4M5.500 5c4-2.500 7 2.500 13 0v9c-6 2.500-9-2.500-13 0"/>'],
+  [
+    /^(友だちをやめる|このノートから抜ける|リクエストを取り消す)$/,
+    '<circle cx="10" cy="8.500" r="3.500"/><path d="M3.500 19.500c.6-3.700 3.200-5.600 6.500-5.600 1.500 0 2.900.4 4 1.200M15.500 18.500h5.500"/>'
+  ],
+  [/ブロック(する)?$/, '<circle cx="12" cy="12" r="8.800"/><path d="m5.800 5.800 12.400 12.400"/>'],
+  [
+    /消す$/,
+    '<path d="M4.500 6.500h15M9.500 6.500V4h5v2.500M6.500 6.500l1 13.500h9l1-13.500M10.200 10.500v5.500M13.800 10.500v5.500"/>'
+  ],
+  [
+    /(書き直す|変える)$/,
+    '<path d="M15.200 4.300a2.600 2.600 0 0 1 3.700 0l.8.8a2.600 2.600 0 0 1 0 3.700L9.200 19.300 4 20.500l1.200-5.200z"/>'
+  ],
+  [
+    /^写真を見る$/,
+    '<rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="m4 16.500 4.500-4.500 3.500 3.500 3-3 5 5"/>'
+  ],
+  [/外す$/, '<circle cx="12" cy="12" r="8.800"/><path d="M8 12h8"/>'],
+  [/終わりにする$/, '<path d="M10 3.500H5v17h5M15.500 7.500 20 12l-4.500 4.500M20 12H9.500"/>'],
+  [/再開する$/, '<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.500 3.500v4h-4"/>']
+];
+const mIcon = l => {
+  const m = MIC.find(([re]) => re.test(l));
+  return m
+    ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${m[1]}</svg>`
+    : '';
+};
+// メニューは、押した物のすぐそばに開く（2026-12-26 ユーザー決定）。メニューの中で押して次のメニューが出るときは、同じ場所に開く
+let menuAt = null;
+document.addEventListener(
+  'click',
+  e => {
+    const el = e.target.closest?.('button,a,[role=button]') || e.target;
+    if (el.getBoundingClientRect && !el.closest('#sheet,#dlg')) menuAt = { el, r: el.getBoundingClientRect() };
+  },
+  true
+);
+function placeMenu() {
+  const b = $('#sheetBox'),
+    r = menuAt?.el.isConnected && menuAt.el.offsetWidth ? menuAt.el.getBoundingClientRect() : menuAt?.r,
+    W = innerWidth,
+    top = Math.max(12, $('.nav')?.getBoundingClientRect().top || 0),
+    end = (visualViewport?.height || innerHeight) - 20,
+    w = b.offsetWidth,
+    h = b.offsetHeight,
+    q = r || { left: W - 60, right: W - 16, top, bottom: top + 44 },
+    right = (q.left + q.right) / 2 > W / 2;
+  // 下に入ればすぐ下、入らなければすぐ上、どちらにも入らなければ画面の中に収める
+  const y = q.bottom + 8 + h <= end ? q.bottom + 8 : q.top - 8 - h >= top ? q.top - 8 - h : Math.max(top, end - h),
+    x = Math.min(Math.max(16, right ? q.right - w : q.left), W - 16 - w);
+  b.style.left = x + 'px';
+  b.style.top = y + 'px';
+  // 押した物の所から広がり、そこへ戻る
+  b.style.transformOrigin = `${Math.min(w, Math.max(0, (q.left + q.right) / 2 - x))}px ${Math.min(h, Math.max(0, (q.top + q.bottom) / 2 - y))}px`;
+}
 function sheet(items) {
+  const ic = items.map(x => (x.label ? mIcon(x.label) : '')),
+    all = items.every((x, i) => !x.label || ic[i]);
   $('#sheetBox').innerHTML =
-    `<div class="grp">${items.map((x, i) => (x.html ? `<div class="shd">${x.html}</div>` : x.hint ? `<div class="hint">${esc(x.hint)}</div>` : `<button data-i="${i}" class="${x.red ? 'red' : ''}">${esc(x.label)}</button>`)).join('')}</div><button id="shNo">閉じる</button>`;
+    `<div class="grp">${items.map((x, i) => (x.html ? `<div class="shd">${x.html}</div>` : x.hint ? `<div class="hint">${esc(x.hint)}</div>` : `<button data-i="${i}" class="${x.red ? 'red' : ''}">${all ? ic[i] : ''}<span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>`)).join('')}</div><button id="shNo" class="live">閉じる</button>`;
+  placeMenu();
   $('#sheet').classList.add('on');
   const close = () => $('#sheet').classList.remove('on');
   layer($('#sheet'), close, () => $('#sheet').classList.contains('on'));
@@ -338,6 +419,33 @@ function sheet(items) {
   $('#sheet').onclick = e => {
     if (e.target.id === 'sheet') close();
   };
+  // 指を置いたまま上下に動かすと、項目がついてきて、離した所がえらばれる
+  let hv = null,
+    from = null;
+  const lit = b => {
+      if (b === hv) return;
+      hv?.classList.remove('hv');
+      hv = b;
+      b?.classList.add('hv');
+    },
+    under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#sheetBox [data-i]') || null;
+  $('#sheetBox').onpointerdown = e => {
+    from = under(e);
+    lit(from);
+  };
+  $('#sheetBox').onpointermove = e => {
+    if (!from) return;
+    const b = under(e);
+    if (b && b !== hv) hap();
+    lit(b);
+  };
+  $('#sheetBox').onpointerup = e => {
+    const b = under(e),
+      go = from && b && b !== from;
+    lit((from = null));
+    if (go) b.click();
+  };
+  $('#sheetBox').onpointercancel = () => lit((from = null));
   $('#sheetBox')
     .querySelectorAll('[data-i]')
     .forEach(
@@ -588,7 +696,7 @@ function tabs(on) {
     [
       'places',
       'みんなの日記',
-      '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="var(--bg)"/></svg>'
+      '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 22s-7-6.6-7-12a7 7 0 0 1 14 0c0 5.4-7 12-7 12zm0-14.600a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200z" fill="currentColor" fill-rule="evenodd"/></svg>'
     ],
     ['me', 'プロフィール', IC.user]
   ];
@@ -596,8 +704,21 @@ function tabs(on) {
   const bar = $('#tabbar'),
     dot = k => k === 'shelf' && turn && on !== 'shelf';
   bar.classList.toggle('off', !on);
-  if (bar.children.length) {
-    [...bar.children].forEach((e, i) => {
+  const k0 = t.findIndex(x => x[0] === on);
+  if (k0 >= 0) {
+    const p = bar.querySelector('.tp'),
+      was = bar.style.getPropertyValue('--k');
+    bar.style.setProperty('--k', k0);
+    // すべるあいだ、板が進む向きへほんの少しのびる
+    if (p && !RM && was !== String(k0))
+      p.firstChild.animate(
+        [{ transform: 'none' }, { transform: 'scale(1.14,.94)', offset: 0.3 }, { transform: 'none' }],
+        { duration: 460, easing: 'ease-in-out' }
+      );
+  }
+  const links = bar.querySelectorAll('a');
+  if (links.length) {
+    links.forEach((e, i) => {
       const k = t[i][0],
         h = e.querySelector('.bd');
       if (on) {
@@ -611,12 +732,14 @@ function tabs(on) {
     });
     return;
   }
-  bar.innerHTML = t
-    .map(
-      ([k, l, ic]) =>
-        `<a href="#${k}" class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''}>${ic}${l}${dot(k) ? '<span class="bd"></span>' : ''}</a>`
-    )
-    .join('');
+  bar.innerHTML =
+    '<span class="tp" aria-hidden="true"><i></i></span>' +
+    t
+      .map(
+        ([k, l, ic]) =>
+          `<a href="#${k}" class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''}>${ic}${l}${dot(k) ? '<span class="bd"></span>' : ''}</a>`
+      )
+      .join('');
 }
 /* 上の帯：ロゴ・ベル・日数 */
 let myDays = null;
@@ -688,6 +811,18 @@ function rollStreak() {
     () => {}
   );
 }
+// 下へ送ったときの上の帯：大きな題がかくれたら帯の中に小さく出し、中身が帯の下にかかったら、ふちをぼかす
+function navFold() {
+  const n = $('#app>.nav');
+  if (!n) return;
+  n.classList.toggle('sc', scrollY > 4);
+  const h = $('#app h1.big');
+  if (!h || !n.querySelector('.logo')) return;
+  if (!n.querySelector('.nt'))
+    n.insertAdjacentHTML('afterbegin', `<span class="nt" aria-hidden="true">${esc(h.textContent)}</span>`);
+  n.classList.toggle('cl', h.getBoundingClientRect().bottom < n.getBoundingClientRect().bottom + 8);
+}
+addEventListener('scroll', navFold, { passive: true });
 function topNav() {
   const bd = asksN || frN || unseenNews().length;
   return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd ? '<span class="bd"></span>' : ''}</a><span class="stk"${(stkWas ?? stkT()) === 0 ? ' hidden' : ''} aria-label="つづけた日数"><small>連続</small><b id="stkN">${stkWas ?? stkT()}</b><small>日目</small></span></div>`;
@@ -1146,7 +1281,7 @@ function tzPicker() {
   const o = document.createElement('div');
   o.id = 'tzp';
   o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
-   <input type="search" id="tzq" placeholder="国や都市の名前で探す" aria-label="国や都市の名前で探す" autocomplete="off">
+   <div class="tzs">${IC.search}<input type="search" id="tzq" placeholder="国や都市" aria-label="国や都市の名前で探す" autocomplete="off"></div>
    <div class="tzl" id="tzl"></div>`;
   const close = () => bye(o, 340);
   layer(o, close);
