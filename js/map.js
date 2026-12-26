@@ -743,7 +743,7 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
   const lk = 'lmd-' + l.id + (fresh ? '-new' : book === '0' ? '' : '-' + book),
     e = document.createElement('div');
   e.className = 'lmw';
-  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="nb cvd"><div class="page paper many lmg"><div class="old" aria-hidden="true" inert></div><div class="ent me lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div></div></div>`;
+  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="nb cvd"><div class="page paper many one lmg"><div class="old" aria-hidden="true" inert></div><div class="ent me lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea><i class="rl"></i></div></div></div>`;
   before.forEach(x => e.querySelector('.old').append(x.cloneNode(true)));
   document.body.append(e);
   const t = $('#lmT'),
@@ -837,7 +837,7 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
       o = { duration: 420, easing: EASE, fill: 'both', direction: back ? 'reverse' : 'normal' },
       move = (x, d) => x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], o);
     [...g.children].forEach(x => g.scrollTop && move(x, g.scrollTop));
-    [...e.children, g.querySelector(':scope > .lme')].forEach(x => x !== p && fade(x, 0, 1, o));
+    [...e.children, ...g.querySelectorAll(':scope > .lme > :not(.rl)')].forEach(x => x !== p && fade(x, 0, 1, o)); // 紙と罫線は、読んでいたときのまま
     fade(g.firstElementChild, 1, 0.6, o);
     e.animate([{ backgroundColor: 'transparent' }, {}], o);
     return move(p, y);
@@ -913,9 +913,9 @@ const paperH = () =>
     app.clientHeight - 245 - (parseFloat(getComputedStyle(app).paddingBottom) - 10)
   );
 // ノートの1ページ。紙は2人のノートと同じ物（.nb と .paper）
-const LM_BLANK = '<div class="ent"><p class="ptx"></p></div>'; // まだ何も書いていない紙
+const LM_BLANK = '<div class="ent bk0"><p class="ptx"></p></div>'; // まだ何も書いていない紙
 const lmPage = (h, dots = '') =>
-  `<div class="lms"><div class="nb cvd"><div id="vw"><article class="page paper many">${h}</article></div></div></div><div class="lmd">${dots}</div>`;
+  `<div class="lms"><div class="nb cvd"><div id="vw"><article class="page paper many one">${h}</article></div></div></div><div class="lmd">${dots}</div>`;
 let lmId = '',
   lmTurn = null, // ひらいている本のページ（めくるときに使う）
   lmBk = null, // ひらいている本。null は本が並ぶ画面、'0' は場所の名前の本
