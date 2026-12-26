@@ -740,8 +740,21 @@ async function paintCard(card) {
     };
   x.scale(S, S);
   paintPaper(x, 0, 0, r.width, r.height);
+  const join = card.matches('.join'),
+    cs = getComputedStyle(card);
   card.querySelectorAll('.ent').forEach(e => {
     const q = at(e);
+    if (join) {
+      // 何人も書いた紙（css の .paper.join）：1枚の紙に、同じ間かくの罫線を通す
+      const l = parseFloat(cs.getPropertyValue('--lh')),
+        tb = e.matches(':last-child') ? parseFloat(cs.getPropertyValue('--tb')) : Infinity;
+      for (let y = l; y <= q.h + 0.5; y += l) {
+        const a = Math.max(0, Math.min(1, 1 - (y - 0.5 - tb) / (l * 3)));
+        x.fillStyle = `rgba(142,36,48,${0.24 * a})`;
+        x.fillRect(q.x + 22, q.y + y - 1, q.w - 42, 1);
+      }
+      return;
+    }
     paintPaper(x, q.x, q.y, q.w, q.h);
     // 罫線（css の .ptx::before・.ta と同じ）：文のうしろに引き、文の下の3行で消えていく
     const t = e.querySelector('.ptx:not(.sys),.ta');
@@ -786,7 +799,7 @@ async function paintCard(card) {
       x.fillRect(q.x, q.y, q.w, q.h);
     }
     x.restore();
-    if (e.matches('.ltr button')) {
+    if (e.matches('.ltr button') && parseFloat(st.borderTopWidth)) {
       x.save();
       x.globalAlpha = o;
       x.strokeStyle = st.borderTopColor;
@@ -1122,7 +1135,10 @@ function foldPage(vw, key, done) {
     W = vw.clientWidth,
     REST = 0.035; // 閉じていても、ふちは少しだけうく
   // 名前の下で折り返す。あて名の入る高さ（170pxの半分）は残す
-  const en = card.querySelector('.ent.shut .ph').getBoundingClientRect().bottom - vw.getBoundingClientRect().top + 9,
+  const en =
+      card.querySelector('.ent.shut .ph').getBoundingClientRect().bottom -
+      vw.getBoundingClientRect().top +
+      (card.matches('.join') ? 2 : 9),
     edge = Math.max(0, Math.min(en, H - 170)),
     fold = Math.round((H + edge) / 2);
   btn.style.setProperty('--f', fold + 'px');

@@ -5313,9 +5313,6 @@ main > :is(.nav, .warn):has(+ .nb) {
 .paper .ent.me {
   --plate: var(--wine);
 }
-.paper .ent + .ent {
-  box-shadow: inset 0 1px 0 var(--pl);
-}
 .ptx {
   margin: 0 0 auto;
   white-space: pre-wrap;
@@ -5537,25 +5534,49 @@ main > :is(.nav, .warn):has(+ .nb) {
   bottom: -22px;
 }
 /* 同じ日に2つ・3つ以上 */
-.paper.two .ent {
-  padding: 12px 20px 12px 22px;
+/* 何人書いても、1枚の紙。紙の目・光・ふちの焼けは紙ぜんたいに1回だけ付け、日記ごとの影や境目は付けない（2026-12-26 ユーザー「1枚のノートになってないやん」）。
+   罫線は上から下まで同じ間かくで通し（--lh）、最後の文の下（--tb）で消えていく。高さは js/note.js の fitJoined が決める */
+.paper.join {
+  isolation: isolate;
+  padding-top: 10px;
+  background:
+    var(--lpg),
+    var(--pp) var(--lpn);
 }
-.paper.two .ph {
-  margin-bottom: 8px;
+.paper.join .ent {
+  flex: none;
+  isolation: auto;
+  padding: 0 20px 0 22px;
+  background: none;
 }
-.paper.many .ent {
-  padding: 10px 16px 8px 20px;
+.paper.join .ent:last-child {
+  flex: 1 0 auto;
+  padding-bottom: 12px;
 }
-.paper.many .ph {
-  height: 28px;
-  margin-bottom: 4px;
+.paper.join .ent::after {
+  inset: 0 20px 0 22px;
+  background: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% var(--lh);
 }
-.paper.many .pn {
-  padding-left: 3px;
+.paper.join .ent:last-child::after {
+  -webkit-mask: linear-gradient(#000 var(--tb), transparent calc(var(--tb) + 3 * var(--lh)));
+  mask: linear-gradient(#000 var(--tb), transparent calc(var(--tb) + 3 * var(--lh)));
 }
-.paper.many .pn .av {
-  width: 22px;
-  height: 22px;
+.paper.join .ptx::before,
+.paper.join .rkh::after {
+  content: none;
+}
+/* 名前も1行分に入れる */
+.paper.join .ph {
+  --ph: min(32px, var(--lh) - 5px);
+  height: var(--lh);
+  margin: 0;
+}
+.paper.join .pn {
+  height: var(--ph);
+}
+.paper.join .pn .av {
+  width: calc(var(--ph) - 7px);
+  height: calc(var(--ph) - 7px);
   font-size: 11px;
 }
 .paper.many .pn b {

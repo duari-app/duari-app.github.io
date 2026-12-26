@@ -430,13 +430,13 @@ function textStep(text, w, down = 0, typing = false) {
 function fitPaper(pp, H) {
   phrase(pp);
   const L = [...pp.querySelectorAll('.ent[data-en] .ptx:not(.sys)')],
-    m = pp.querySelectorAll('.ent').length;
+    es = [...pp.querySelectorAll('.ent')],
+    m = es.length;
+  pp.classList.toggle('join', m > 1);
   pp.classList.toggle('two', m === 2);
   pp.classList.toggle('many', m > 2);
-  L.forEach(x => {
-    const down = m > 2 ? 3 : m > 1 ? 2 : 0;
-    setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth, down));
-  });
+  if (m > 1) return fitJoined(pp, H, L, es);
+  L.forEach(x => setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth)));
   const last = TXT.length - 1,
     lh = TXT[last][1],
     over = () => pp.offsetHeight - H > 1,
@@ -452,6 +452,52 @@ function fitPaper(pp, H) {
     x.style.setProperty('--cl', rows(x) - 1);
     x.classList.add('clamp', 'more');
   }
+}
+// 同じ日に何人も書いた紙：字の大きさをそろえ、日記の高さを行の倍数にして、1枚の紙の上から下まで同じ罫線にのせる
+function fitJoined(pp, H, L, es) {
+  const min = TXT.length - 1,
+    m = es.length,
+    st = L.map(x => textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth, m > 2 ? 3 : 2)),
+    wide = Math.min(...st.map(v => v[1])),
+    inner = H - parseFloat(getComputedStyle(pp).paddingTop);
+  let k = Math.max(m > 2 ? 3 : 2, ...st.map(v => v[0])),
+    lh,
+    hs;
+  const put = () => {
+      L.forEach(x => setText(x, k, wide));
+      lh = L.length ? parseFloat(L[0].style.lineHeight) : TXT[k][1];
+      pp.style.setProperty('--lh', lh + 'px');
+      measure();
+    },
+    measure = () => {
+      es.forEach(e => (e.style.cssText = 'flex:none'));
+      hs = es.map((e, i) => (i < m - 1 ? Math.ceil((e.offsetHeight - 1) / lh) * lh : e.offsetHeight));
+    },
+    free = () => inner - hs.reduce((a, h) => a + h, 0),
+    rows = x => Math.round(x.offsetHeight / lh);
+  put();
+  while (free() < 0 && k < min) {
+    k++;
+    put();
+  }
+  while (free() < 0) {
+    const x = [...L].sort((a, b) => b.offsetHeight - a.offsetHeight)[0];
+    if (!x || rows(x) <= 2) break;
+    x.style.setProperty('--cl', rows(x) - 1);
+    x.classList.add('clamp', 'more');
+    measure();
+  }
+  // あまった高さは1行ずつ、低い日記から分ける（みんなが同じくらいの高さになるまで）。最後の日記が残りをぜんぶ使う
+  for (;;) {
+    const i = hs.indexOf(Math.min(...hs.slice(0, -1)));
+    // 最後の日記には、名前の下で紙を折れる高さ（js/fx.js の foldPage の170px）を残す
+    if (free() < lh || hs[i] + lh / 2 > inner / m || hs[m - 1] + free() < 175 + 2 * lh) break;
+    hs[i] += lh;
+  }
+  es.forEach((e, i) => (e.style.cssText = i < m - 1 ? `height:${hs[i]}px` : ''));
+  // 罫線は、最後の文の下の3行で消えていく
+  const t = es[m - 1].querySelector('.ptx');
+  if (t) pp.style.setProperty('--tb', t.offsetTop + t.offsetHeight + 'px');
 }
 function openFull(e, d) {
   $('#full')?.remove();
