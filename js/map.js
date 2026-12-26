@@ -725,25 +725,29 @@ function write(l, before, from, done) {
   const lk = 'lmd-' + l.id,
     e = document.createElement('div');
   e.className = 'lmw';
-  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><div class="lmp"><div class="lmg long"><div class="old" aria-hidden="true" inert></div><div class="lme"><div class="ph">${lmTag(me, nameOf(me))}</div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div></div><span id="lmN"></span></div><p class="lmr">1日1回。本名や連絡先は書かないでください</p>`;
+  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr">1日1回。本名や連絡先は書かないでください</p><div class="lmp"><div class="lmg long"><div class="old" aria-hidden="true" inert></div><div class="lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div><i class="bl"></i></div></div>`;
   before.forEach(x => e.querySelector('.old').append(x.cloneNode(true)));
   document.body.append(e);
   const t = $('#lmT'),
     p = e.querySelector('.lmp'),
     g = e.querySelector('.lmg'),
     vv = window.visualViewport;
-  const fit = () => {
-    // キーボードに隠れない高さ
+  // 紙の大きさは、読むときと同じまま変えない（2026-12-26 ユーザー「ノートが伸びるのは気持ち悪い」）。
+  // キーボードに隠れる分だけ、紙の中を送って、書いている行を見せる
+  p.style.height = from.offsetHeight + 'px';
+  const fit = ev => {
     const h = vv ? vv.height : innerHeight;
     e.style.transform = vv && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
-    p.style.height = Math.max(140, h - p.offsetTop - 56) + 'px';
+    g.style.paddingBottom = Math.max(0, p.offsetTop + p.offsetHeight - h) + 'px';
     t.style.height = 'auto';
     t.style.height = t.scrollHeight + 'px';
-    if (t.selectionEnd === t.value.length) g.scrollTop = g.scrollHeight; // 途中を直しているときは動かさない
+    // 途中を直しているときは動かさない
+    if (t.selectionEnd === t.value.length)
+      g.scrollTo({ top: g.scrollHeight, behavior: ev?.type === 'resize' && !RM ? 'smooth' : 'instant' });
     $('#lmN').textContent = `${t.value.length}/200`;
   };
   t.value = ls.get(lk, '');
-  p.after(care(t));
+  p.before(care(t));
   t.addEventListener('input', () => {
     ls.set(lk, t.value);
     fit();
@@ -752,22 +756,35 @@ function write(l, before, from, done) {
   fit();
   vv?.addEventListener('resize', fit);
   vv?.addEventListener('scroll', fit);
-  if (!RM) {
-    const a = from.getBoundingClientRect(),
-      b = p.getBoundingClientRect();
-    fade(e, 0, 1, { duration: 200 });
-    p.animate([{ transform: `translateY(${a.top - b.top}px)` }, { transform: 'none' }], {
-      duration: 420,
-      easing: EASE
-    });
-  }
+  // 読んでいた紙が、そのまま上がってくる。閉じると元の所へおりる
+  from.style.visibility = 'hidden';
+  const slide = back => {
+    const y = from.getBoundingClientRect().top - p.getBoundingClientRect().top,
+      o = { duration: 420, easing: EASE, fill: 'both', direction: back ? 'reverse' : 'normal' },
+      move = (x, d) => x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], o);
+    [...g.children].forEach(x => g.scrollTop && move(x, g.scrollTop));
+    [...e.children, g.querySelector(':scope > .lme')].forEach(x => x !== p && fade(x, 0, 1, o));
+    fade(g.firstElementChild, 1, 0.6, o);
+    e.animate([{ backgroundColor: 'transparent' }, {}], o);
+    return move(p, y);
+  };
+  if (!RM) slide();
   const off = () => {
     vv?.removeEventListener('resize', fit);
     vv?.removeEventListener('scroll', fit);
   };
   const shut = () => {
+    if (e._bye) return;
     off();
-    bye(e);
+    e._bye = 1;
+    const end = () => {
+      from.style.visibility = '';
+      e.remove();
+    };
+    if (RM || swiped) return end();
+    t.blur();
+    e.style.pointerEvents = 'none';
+    slide(true).onfinish = end;
   };
   layer(e, shut);
   $('#lmX').onclick = shut;
@@ -785,10 +802,13 @@ function write(l, before, from, done) {
       );
       ls.set(lk, '');
       t.blur();
-      const top = g.querySelector(':scope > .lme').getBoundingClientRect().top;
+      const [top, my, old] = [p, g.querySelector(':scope > .lme'), g.firstElementChild].map(
+          x => x.getBoundingClientRect().top
+        ),
+        was = { top, my, old, el: g.firstElementChild };
       off();
       if (view === 'lm' && lmId === l.id) {
-        await done(top);
+        await done(was);
         p.style.visibility = 'hidden';
       }
       bye(e);
@@ -800,7 +820,7 @@ async function openLandmark(id) {
   view = 'lm';
   lmId = id;
   let city = null, // 街の絵
-    wrote = null, // いま書いた日記のあった高さ
+    wrote = null, // いま書いた紙と日記のあった高さ
     seen = false; // 1回目は、いちばん新しいページをひらく
   stopSubs();
   const gone = () => view !== 'lm' || lmId !== id; // gone：読んでいるあいだに別の場所をひらいた（2026-12-24 総点検84）
@@ -911,7 +931,7 @@ async function openLandmark(id) {
       g.innerHTML = L.map(entry).join('');
       phrase(g);
       const es = [...g.children],
-        over = () => g.scrollHeight > g.clientHeight + 1;
+        over = () => g.scrollHeight > g.clientHeight + 10; // 最後の日記の下のすきまは、はみ出してよい
       g.textContent = '';
       for (const e of es) {
         g.append(e);
@@ -931,28 +951,40 @@ async function openLandmark(id) {
       wide = tot > 1 ? row.children[1].offsetLeft - row.children[0].offsetLeft : 1,
       step = () => (dots.textContent = `${Math.min(tot, Math.round(row.scrollLeft / wide) + 1)} / ${tot}`);
     if (tot > 1) {
-      row.scrollLeft = wrote != null || (open && !seen) ? row.scrollWidth : keep;
+      row.scrollLeft = wrote || (open && !seen) ? row.scrollWidth : keep;
       row.onscroll = step;
       step();
     }
     if (open) seen = true;
-    // 書いた日記は、その場から動かず、紙ごとページにおさまる
-    if (wrote != null) {
+    // 書いた紙が、大きさを変えずにそのまま元の所へおりる。日記も紙の中の自分の行へなめらかに動く
+    if (wrote) {
       const p = row.lastElementChild,
         b = p.getBoundingClientRect(),
         my = [...p.querySelectorAll('.lme')].pop(),
-        y = my ? wrote - my.getBoundingClientRect().top : 0;
+        w = wrote;
       wrote = null;
       if (my && !RM) {
-        const c = p.cloneNode(true); // 列の外にはみ出すと切れるので、写しを動かす
+        const c = p.cloneNode(true), // 列の外にはみ出すと切れるので、写しを動かす
+          o = { duration: 520, easing: EASE },
+          dy = w.my - w.top - (my.getBoundingClientRect().top - b.top);
         c.classList.add('fly');
         c.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px`;
         document.body.append(c);
         p.style.visibility = 'hidden';
-        c.animate([{ transform: `translateY(${y}px)` }, { transform: 'none' }], {
-          duration: 520,
-          easing: EASE
-        }).onfinish = () => {
+        c.querySelectorAll('.lme,.bl').forEach(x => {
+          if (dy) x.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], o);
+        });
+        const q = [...c.querySelectorAll('.lme')].slice(0, -1);
+        q.forEach(x => fade(x, 0.6, 1, o));
+        // 次のページに移ったときは、前のページの文が上へ送られていく
+        if (!q.length && w.el.children.length) {
+          const u = w.el.cloneNode(true);
+          u.classList.add('up');
+          u.style.top = w.old - w.top - c.firstElementChild.offsetTop + 'px';
+          c.firstElementChild.append(u);
+          u.animate([{ transform: 'none' }, { transform: `translateY(${-dy}px)` }], { ...o, fill: 'forwards' });
+        }
+        c.animate([{ transform: `translateY(${w.top - b.top}px)` }, { transform: 'none' }], o).onfinish = () => {
           p.style.visibility = '';
           c.remove();
         };
@@ -961,9 +993,10 @@ async function openLandmark(id) {
     if ($('#lmW'))
       $('#lmW').onclick = () => {
         if (stopped()) return;
-        const es = [...row.querySelectorAll('.lme')].slice(-3);
-        write(l, es, row, async top => {
-          wrote = top;
+        // 書くときは、いちばん新しいページ
+        const p = row.lastElementChild;
+        write(l, [...p.querySelectorAll('.lme')], p, async was => {
+          wrote = was;
           await load();
         });
       };
