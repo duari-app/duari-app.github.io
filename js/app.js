@@ -18,26 +18,30 @@ function route() {
     route0();
     return;
   }
+  const bk = /^lm-.{36}/.test(a) && a.slice(0, 39) === b.slice(0, 39) && (a.slice(40) || b.slice(40)); // 同じ場所の、並ぶ本と1冊のあいだ
   const kind =
     a == null || a === b || lmLand // lmLand：いま作った本へ。書いた紙がそのままおりる
       ? null
-      : a === 'today'
-        ? $('.tdw.sealing')
-          ? 'fade'
-          : b === 'home' && !RM && !swiped
-            ? null
-            : 'down'
-        : depth(b) > depth(a)
-          ? 'push'
-          : depth(b) < depth(a)
-            ? 'pop'
-            : 'fade';
+      : bk
+        ? 'zoom'
+        : a === 'today'
+          ? $('.tdw.sealing')
+            ? 'fade'
+            : b === 'home' && !RM && !swiped
+              ? null
+              : 'down'
+          : depth(b) > depth(a)
+            ? 'push'
+            : depth(b) < depth(a)
+              ? 'pop'
+              : 'fade';
   shown = b;
-  swap(kind, () => {
+  const draw = () => {
     app.classList.remove('fit', 'sent', 'lm');
     $('#full')?.remove();
     route0(a === b);
-  });
+  };
+  swap(kind, draw, bk);
 }
 function route0(same) {
   const h = location.hash.slice(1);

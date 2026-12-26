@@ -1097,6 +1097,7 @@ async function openLandmark(id, bk = null) {
         root.innerHTML = lmPage(pages[this.pi], dots(this.pi));
         bindPage();
         turnTouch($('#vw'), this.pi, tot, this);
+        zoomPage?.(); // 本がひらいている途中で読めたら、その紙にも書く
       }
     };
     lmTurn = book2;
@@ -1302,6 +1303,99 @@ async function openLandmark(id, bk = null) {
 }
 
 /* ---------- 場所に並ぶ本 ---------- */
+// 選んだ本が手前に大きくなりながら表紙がひらき、中の紙がそのままノートになる。もどるときは、閉じながら元の所へ帰る
+let zoomPage = null;
+function bookZoom(g, m, bk, go) {
+  const fwd = !!app.querySelector('.lmk'),
+    [shelf, note] = fwd ? [m, app] : [app, m],
+    cv = shelf.querySelector(`[data-b="${CSS.escape(bk)}"] .cvr`),
+    nb = note.querySelector('.lms > .nb');
+  if (!cv || !nb) return null;
+  const A = cv.getBoundingClientRect(),
+    B = nb.getBoundingClientRect(),
+    turn = L => (fwd ? L : L.reverse()),
+    z = document.createElement('div');
+  z.className = 'lmz';
+  z.setAttribute('aria-hidden', 'true');
+  z.style.cssText = `left:${B.left}px;top:${B.top}px;width:${B.width}px;height:${B.height}px`;
+  z.innerHTML = `<i></i><div class="ov">${COVER}<b></b></div>`;
+  z.querySelector('img').decoding = 'sync';
+  const [sd, ov] = z.children,
+    page = () => {
+      const c = note.querySelector('.lms > .nb').cloneNode(true);
+      c.firstElementChild.removeAttribute('id');
+      return c;
+    };
+  let pg = page();
+  z.prepend(pg);
+  document.body.append(z);
+  g.classList.add('top', 'clr');
+  // 街の絵・ピン・戻るボタンは前の画面と同じなので、そのまま残す
+  m.querySelectorAll(':scope > .lmc, :scope > .cpin, :scope > .nav > .l').forEach(e => (e.style.visibility = 'hidden'));
+  app.classList.toggle('zin', fwd);
+  if (fwd) cv.style.visibility = 'hidden';
+  else {
+    nb.style.visibility = 'hidden';
+    cv.style.visibility = 'hidden';
+  }
+  const o = { duration: 640, easing: fwd ? SMOOTH : 'cubic-bezier(.5,0,.1,1)' };
+  go(
+    z,
+    turn([
+      {
+        transform: `translate(${A.left - B.left}px,${A.top - B.top}px) scale(${A.width / B.width},${A.height / B.height})`
+      },
+      { transform: 'none' }
+    ]),
+    o
+  );
+  const half = {
+    duration: fwd ? 560 : 460,
+    delay: fwd ? 120 : 0,
+    easing: fwd ? 'cubic-bezier(.5,0,.2,1)' : 'cubic-bezier(.3,0,.3,1)'
+  };
+  go(ov, turn([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-180deg)' }]), half);
+  go(sd, turn([{ opacity: 0.5 }, { opacity: 0 }]), half);
+  // 左へひらききった表紙は、画面のはしで消える
+  go(ov.lastChild, turn([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]), half);
+  // 並ぶ本も、選んだ本を中心に少し寄る
+  const row = shelf.querySelector('.lmb'),
+    R = row.getBoundingClientRect();
+  row.style.transformOrigin = `${A.left + A.width / 2 - R.left}px ${A.top + A.height / 2 - R.top}px`;
+  go(row, turn([{ transform: 'none' }, { transform: 'scale(1.3)' }]), o);
+  const parts = r => [
+    ...r.querySelectorAll(':scope > .nav > :not(.l), :scope > :not(.nav, .lmc, .cpin, .lmk)'),
+    ...r.querySelectorAll(':scope > .lmk > .lmd')
+  ];
+  parts(m).forEach(e => go(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }));
+  const lead = z.getAnimations()[0],
+    show = () =>
+      parts(app).forEach(e => {
+        const a = e.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 300,
+          delay: 140,
+          easing: 'ease-out',
+          fill: 'backwards'
+        });
+        a.currentTime = lead?.currentTime || 0; // 途中で描き直したときも、つづきから出す
+      });
+  show();
+  if (fwd)
+    zoomPage = () => {
+      const c = page();
+      pg.replaceWith(c);
+      pg = c;
+      show();
+      c.querySelectorAll('.lme').forEach(x => fade(x, 0, 1));
+    };
+  return () => {
+    zoomPage = null;
+    app.classList.remove('zin');
+    cv.style.visibility = '';
+    row.style.transformOrigin = '';
+    z.remove();
+  };
+}
 // 場所に来たことを確かめる（30分ひらける）
 const comeIn = (l, load, b) =>
   guard(async () => {
