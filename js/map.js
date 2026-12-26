@@ -743,7 +743,7 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
   const lk = 'lmd-' + l.id + (fresh ? '-new' : book === '0' ? '' : '-' + book),
     e = document.createElement('div');
   e.className = 'lmw';
-  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="nb"><div class="page paper many lmg"><div class="old" aria-hidden="true" inert></div><div class="ent me lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div></div></div>`;
+  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="nb cvd"><div class="page paper many lmg"><div class="old" aria-hidden="true" inert></div><div class="ent me lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div></div></div>`;
   before.forEach(x => e.querySelector('.old').append(x.cloneNode(true)));
   document.body.append(e);
   const t = $('#lmT'),
@@ -906,9 +906,16 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
 // 本の表紙。題は表紙にのせず、下にそろえて置く（2026-12-26 ユーザー決定「A 本の下」）
 const COVER = '<span class="cvr"><img src="img/cover.webp" alt=""></span>',
   COVER_R = 639 / 896;
+// 本をひらいたときの紙の高さ（css の .lms と同じ。上138px・下107pxは2人のノートの画面と同じ）
+const paperH = () =>
+  Math.min(
+    (app.clientWidth - 32) * 1.5,
+    app.clientHeight - 245 - (parseFloat(getComputedStyle(app).paddingBottom) - 10)
+  );
 // ノートの1ページ。紙は2人のノートと同じ物（.nb と .paper）
+const LM_BLANK = '<div class="ent"><p class="ptx"></p></div>'; // まだ何も書いていない紙
 const lmPage = (h, dots = '') =>
-  `<div class="lms"><div class="nb"><div id="vw"><article class="page paper many">${h}</article></div></div></div><div class="lmd">${dots}</div>`;
+  `<div class="lms"><div class="nb cvd"><div id="vw"><article class="page paper many">${h}</article></div></div></div><div class="lmd">${dots}</div>`;
 let lmId = '',
   lmTurn = null, // ひらいている本のページ（めくるときに使う）
   lmBk = null, // ひらいている本。null は本が並ぶ画面、'0' は場所の名前の本
@@ -935,7 +942,7 @@ async function openLandmark(id, bk = null) {
     if (c && !bk) drawShelf(c, was);
     else if (!wrote) {
       const t = c && (bk === '0' ? `${c.l.name}の日記` : c.sh.books.find(x => x.id === bk)?.title);
-      app.innerHTML = `${c ? c.head(t || '', '<span class="nbtn"></span>', bk === '0' ? '' : c.l.name, bk) : ''}<div class="lmk">${lmPage('')}</div><div class="lmf"></div>`;
+      app.innerHTML = `${c ? c.head(t || '', '<span class="nbtn"></span>', bk === '0' ? '' : c.l.name, bk) : ''}<div class="lmk">${lmPage(LM_BLANK)}</div><div class="lmf"></div>`;
     }
     app.classList.add('lm');
     app.prepend(lmCity);
@@ -1094,7 +1101,7 @@ async function openLandmark(id, bk = null) {
       len: tot,
       pi: Math.min(tot - 1, wrote || (open && !seen) ? tot - 1 : (lmTurn?.root.isConnected && lmTurn.pi) || 0),
       draw() {
-        root.innerHTML = lmPage(pages[this.pi], dots(this.pi));
+        root.innerHTML = lmPage(pages[this.pi] || LM_BLANK, dots(this.pi));
         bindPage();
         turnTouch($('#vw'), this.pi, tot, this);
         zoomPage?.(); // 本がひらいている途中で読めたら、その紙にも書く
@@ -1315,11 +1322,15 @@ function bookZoom(g, m, bk, go) {
     B = nb.getBoundingClientRect(),
     turn = L => (fwd ? L : L.reverse()),
     z = document.createElement('div');
+  $('.lmz')?.remove();
   z.className = 'lmz';
   z.setAttribute('aria-hidden', 'true');
   z.style.cssText = `left:${B.left}px;top:${B.top}px;width:${B.width}px;height:${B.height}px`;
   z.innerHTML = `<i></i><div class="ov">${COVER}<b></b></div>`;
   z.querySelector('img').decoding = 'sync';
+  // 表紙は紙より、とじ目の側へ4px、ほかの3つのふちへ9px大きい（css の .cvd と同じ）
+  const kx = A.width / (B.width + 13),
+    ky = A.height / (B.height + 18);
   const [sd, ov] = z.children,
     page = () => {
       const c = note.querySelector('.lms > .nb').cloneNode(true);
@@ -1343,7 +1354,7 @@ function bookZoom(g, m, bk, go) {
     z,
     turn([
       {
-        transform: `translate(${A.left - B.left}px,${A.top - B.top}px) scale(${A.width / B.width},${A.height / B.height})`
+        transform: `translate(${A.left - B.left + 4 * kx}px,${A.top - B.top + 9 * ky}px) scale(${kx},${ky})`
       },
       { transform: 'none' }
     ]),
@@ -1356,8 +1367,6 @@ function bookZoom(g, m, bk, go) {
   };
   go(ov, turn([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-180deg)' }]), half);
   go(sd, turn([{ opacity: 0.5 }, { opacity: 0 }]), half);
-  // 左へひらききった表紙は、画面のはしで消える
-  go(ov.lastChild, turn([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]), half);
   // 並ぶ本も、選んだ本を中心に少し寄る
   const row = shelf.querySelector('.lmb'),
     R = row.getBoundingClientRect();
@@ -1393,7 +1402,7 @@ function bookZoom(g, m, bk, go) {
     app.classList.remove('zin');
     cv.style.visibility = '';
     row.style.transformOrigin = '';
-    z.remove();
+    setTimeout(() => z.remove(), 90); // 下の本物が描けてから外す（先に外すと、紙の目が一瞬消える）
   };
 }
 // 場所に来たことを確かめる（30分ひらける）
@@ -1511,7 +1520,7 @@ function drawShelf(c, back) {
             lmLand = { was, ok };
             location.hash = `lm-${id}` + (typeof k === 'string' ? '-' + k : '');
           }),
-        { fresh: true, h: row.clientHeight - 44, taken: B.map(x => x.title || '') }
+        { fresh: true, h: paperH(), taken: B.map(x => x.title || '') }
       );
     };
 }
