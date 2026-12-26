@@ -3,7 +3,7 @@
 // いま画面に出ているものと、次に出すものの深さで、動く向きを決める（2026-12-23）
 let shown = null;
 const depth = h =>
-  /^(account|stranger|admin-.+|set-.+)$/.test(h)
+  /^(account|stranger|admin-.+|set-.+|lm-.{36}-.+)$/.test(h)
     ? 2
     : /^(d-|lm-|news|asks|start|settings|follows|admin|today)/.test(h)
       ? 1
@@ -18,26 +18,30 @@ function route() {
     route0();
     return;
   }
+  const bk = /^lm-.{36}/.test(a) && a.slice(0, 39) === b.slice(0, 39) && (a.slice(40) || b.slice(40)); // 同じ場所の、並ぶ本と1冊のあいだ
   const kind =
-    a == null || a === b
+    a == null || a === b || lmLand // lmLand：いま作った本へ。書いた紙がそのままおりる
       ? null
-      : a === 'today'
-        ? $('.tdw.sealing')
-          ? 'fade'
-          : b === 'home' && !RM && !swiped
-            ? null
-            : 'down'
-        : depth(b) > depth(a)
-          ? 'push'
-          : depth(b) < depth(a)
-            ? 'pop'
-            : 'fade';
+      : bk
+        ? 'zoom'
+        : a === 'today'
+          ? $('.tdw.sealing')
+            ? 'fade'
+            : b === 'home' && !RM && !swiped
+              ? null
+              : 'down'
+          : depth(b) > depth(a)
+            ? 'push'
+            : depth(b) < depth(a)
+              ? 'pop'
+              : 'fade';
   shown = b;
-  swap(kind, () => {
+  const draw = () => {
     app.classList.remove('fit', 'sent', 'lm');
     $('#full')?.remove();
     route0(a === b);
-  });
+  };
+  swap(kind, draw, bk);
 }
 function route0(same) {
   const h = location.hash.slice(1);
@@ -51,8 +55,8 @@ function route0(same) {
   }
   if (m && ready && me) return openDiary(m[1].toUpperCase());
   if (FL.test(h) && ready && me) return openGuest(h.slice(2));
-  const lm = h.match(/^lm-([0-9a-f-]{36})$/);
-  if (lm && ready && me) return openLandmark(lm[1]);
+  const lm = h.match(/^lm-([0-9a-f-]{36})(?:-(0|[0-9a-f-]{36}))?$/); // 場所に並ぶ本。後ろに本があれば、その1冊
+  if (lm && ready && me) return openLandmark(lm[1], lm[2]);
   if (h === 'news' && ready && me) return openNews();
   if (h === 'places') return openPlaces();
   if (h === 'shelf') return openShelf();

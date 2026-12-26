@@ -61,7 +61,7 @@ h2{flex:none;font-size:24px;font-weight:800;line-height:1.35;margin:0;padding:18
 <div id="g"><noscript>説明書を見るには、JavaScriptをオンにしてください。</noscript></div>
 <script>
 {
-const MK={"one":{"h":520},"eight":{"h":520},"town":{"h":520},"name":{"h":585,"b":[6.7,36.6,86.7,37.9]},"today":{"h":591,"b":[2.6,89.3,47.3,9.8]},"letter":{"h":540,"b":[2.6,66.3,95.9,33]},"shelf":{"h":560,"b":[2.6,29.3,94.9,14.6]},"join":{"h":420,"b":[2.6,48.3,94.9,14.5]},"more":{"h":420,"b":[83.1,0.7,14.4,12.6]},"stranger":{"h":570,"b":[2.6,87.6,94.9,10.5]},"acct":{"h":560,"b":[12.3,10.4,75.5,47.2]},"cont":{"h":540,"b":[7.2,37.4,85.6,7.8]},"home":{"h":505,"b":[2.6,37.8,47.7,36.8]},"push":{"h":310,"b":[2.6,46.5,94.9,45.2]},"seal":{"h":480},"follow":{"h":530,"b":[2.6,1.1,94.9,13.6]},"start":{"h":430,"b":[2.6,55.3,94.9,14.4]},"read":{"h":600,"b":[24.5,96.8,51,2.7]},"map":{"h":530,"b":[42.1,41.1,12.8,9.4]},"me":{"h":620,"b":[0.8,65.4,98.5,34.2]},"mutual":{"h":365,"b":[47.2,37.1,34.4,13.2]},"gate":{"h":480,"b":[4.6,53.5,90.8,45]},"open":{"h":421,"b":[49.7,10.4,47.7,44.2]},"fsheet":{"h":330,"b":[34.4,18.2,63.1,20.8]},"invite":{"h":420,"b":[6.7,41.5,86.7,14.8]},"write":{"h":600,"b":[72.1,0.5,25.4,8.8]},"spot":{"h":732},"book":{"h":500},"ask":{"h":360,"b":[7.7,41.3,74.4,16.1]},"report":{"h":360,"b":[1,44.4,97.9,19.5]}};
+const MK={"one":{"h":520},"eight":{"h":520},"town":{"h":520},"name":{"h":585,"b":[6.7,36.6,86.7,37.9]},"today":{"h":591,"b":[2.6,89.3,47.3,9.8]},"letter":{"h":540,"b":[2.6,66.3,95.9,33]},"shelf":{"h":560,"b":[2.6,29.3,94.9,14.6]},"join":{"h":420,"b":[2.6,48.3,94.9,14.5]},"more":{"h":420,"b":[83.1,0.7,14.4,12.6]},"stranger":{"h":570,"b":[2.6,87.6,94.9,10.5]},"acct":{"h":560,"b":[12.3,10.4,75.5,47.2]},"cont":{"h":540,"b":[7.2,37.4,85.6,7.8]},"home":{"h":505,"b":[2.6,37.8,47.7,36.8]},"push":{"h":310,"b":[2.6,46.5,94.9,45.2]},"seal":{"h":480},"follow":{"h":530,"b":[2.6,1.1,94.9,13.6]},"start":{"h":430,"b":[2.6,55.3,94.9,14.4]},"read":{"h":600,"b":[24.5,96.8,51,2.7]},"map":{"h":530,"b":[42.1,41.1,12.8,9.4]},"me":{"h":620,"b":[0.8,65.4,98.5,34.2]},"mutual":{"h":365,"b":[47.2,37.1,34.4,13.2]},"gate":{"h":480,"b":[4.6,53.5,90.8,45]},"open":{"h":421,"b":[49.7,10.4,47.7,44.2]},"fsheet":{"h":330,"b":[34.4,18.2,63.1,20.8]},"invite":{"h":420,"b":[6.7,41.5,86.7,14.8]},"write":{"h":600,"b":[72.1,0.5,25.4,8.8]},"books":{"h":732},"spot":{"h":732},"book":{"h":500},"ask":{"h":360,"b":[7.7,29.9,74.4,16.1]},"report":{"h":360,"b":[1,44.4,97.9,19.5]}};
 const $=s=>document.querySelector(s),g=$('#g');
 const UA=navigator.userAgent,AND=/Android/i.test(UA);
 // iPhoneアプリ版には、知らない人とのノートがない（js/base.js の STRANGERS と同じ）
@@ -96,7 +96,8 @@ const C=[
  {i:'more',h:'やめたいときは、右上の「…」'}]},
 {id:'place',t:'みんなの日記',ic:PIN,pg:[
  {i:'map',h:'その場所に行くと、日記が読める'},
- {i:'spot',h:'前の人のつづきを書いて、みんなで1冊にする'},
+ {i:'books',h:'題のついた本が並ぶ。その場所にいれば、新しい本も作れる'},
+ {i:'spot',h:'1冊ひらいて、前の人のつづきを書く'},
  ...(NATIVE?[]:[{i:'ask',h:'名前を押すと、交換日記を申し込める'}])]},
 {id:'friend',t:'友だち',ic:'<circle cx="8.500" cy="9" r="3.200"/><circle cx="15.500" cy="9" r="3.200"/><path d="M3 19c.8-3 2.900-4.600 5.500-4.600S13.200 16 14 19M10 19c.8-3 2.900-4.600 5.500-4.600S20.200 16 21 19"/>',pg:[
  {i:'follow',h:'IDで友だちを探す'},
@@ -110,7 +111,7 @@ const ADD={ios:[...(V26?[[D3,'Safariの「…」']]:[]),[SH,V26?'「共有」':'
 const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
 const rows=r=>`<div class="see">${r.map(([k,b,w])=>`<div>${sv(k,40)}<p><span>${b}</span><b>${w}</b></p></div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
- return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=38" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>${x.s?`<p class="sb">${x.s}</p>`:''}`:''}</section>`};
+ return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=41" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>${x.s?`<p class="sb">${x.s}</p>`:''}`:''}</section>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-os]');if(b){b.closest('[data-add]').innerHTML=addHtml(b.dataset.os)}});
 const leave=()=>{location.href=FIRST?'./#guidedone':'./#settings'};
 

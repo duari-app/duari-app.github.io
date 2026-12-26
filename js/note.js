@@ -477,15 +477,29 @@ const ramp = (k, a, b) => {
   return u * u * (3 - 2 * u);
 };
 // めくる動きは transform と透明度だけにして、画面の合成にまかせる（2026-12-23 iPhoneでカクついたため）。1コマごとに計算すると、少し忙しいだけでコマが落ちる
-function turnPage(n, drag) {
+// o＝めくる本。root の中身を draw() で描き直す。2人のノートのほか、みんなの日記の本（js/map.js）でも使う
+const NOTE = {
+  root: app,
+  get pi() {
+    return cur?.pi;
+  },
+  set pi(v) {
+    cur.pi = v;
+  },
+  get len() {
+    return cur.len;
+  },
+  draw: () => drawDiary()
+};
+function turnPage(n, drag, o = NOTE) {
   const vw = $('#vw');
   if (!vw || RM) {
-    cur.pi = n;
-    drawDiary();
+    o.pi = n;
+    o.draw();
     return null;
   }
   $('.pgt')?.remove();
-  const from = cur.pi,
+  const from = o.pi,
     fwd = n > from,
     r = vw.getBoundingClientRect(),
     st = vw.scrollTop;
@@ -510,9 +524,9 @@ function turnPage(n, drag) {
   const parts = v => [behind(v, '.dn', 'day'), behind(v, '.tk', 'pic'), behind(v, '.tk', 'pic')];
   const old = copy(vw, r.height),
     oldB = parts(vw),
-    was = [...app.childNodes];
-  cur.pi = n;
-  drawDiary();
+    was = [...o.root.childNodes];
+  o.pi = n;
+  o.draw();
   phrase(app);
   const v2 = $('#vw');
   if (!v2) return null;
@@ -521,9 +535,9 @@ function turnPage(n, drag) {
   // 指でめくるあいだは前のページの画面に戻しておき、決まったら次のページの画面を出す（作り直さず、同じ部品を入れかえる）
   let next = null;
   if (drag) {
-    next = [...app.childNodes];
-    cur.pi = from;
-    app.replaceChildren(...was);
+    next = [...o.root.childNodes];
+    o.pi = from;
+    o.root.replaceChildren(...was);
     vw.scrollTop = st;
   }
   const L = document.createElement('div');
@@ -604,10 +618,10 @@ function turnPage(n, drag) {
   const commit = async (ms, ease) => {
     const done = run(1, ms, ease);
     if (drag) {
-      cur.pi = n;
+      o.pi = n;
       // 紙が動きだしてから、下の画面を入れかえる（先に入れかえると、その重さのぶん出だしのコマが飛ぶ）
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-      if (cur.pi === n && app.firstChild === was[0]) app.replaceChildren(...next);
+      if (o.pi === n && o.root.firstChild === was[0]) o.root.replaceChildren(...next);
     }
     if (await done) L.remove();
   };
@@ -637,7 +651,7 @@ function turnPage(n, drag) {
     }
   };
 }
-function turnTouch(vw, pi, len) {
+function turnTouch(vw, pi, len, o = NOTE) {
   let x0,
     y0,
     t0,
@@ -661,7 +675,7 @@ function turnTouch(vw, pi, len) {
         if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         const n = pi + (dx < 0 ? 1 : -1);
-        if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || n >= len || cur.pi !== pi) {
+        if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || n >= len || o.pi !== pi) {
           st = 'no';
           return;
         }
@@ -670,11 +684,11 @@ function turnTouch(vw, pi, len) {
         x0 = t.clientX;
         t0 = performance.now();
         if (RM) {
-          turnPage(n);
+          turnPage(n, false, o);
           st = 'no';
           return;
         }
-        T = turnPage(n, true);
+        T = turnPage(n, true, o);
         if (!T) st = 'no';
         return;
       }
@@ -726,10 +740,10 @@ function turnTouch(vw, pi, len) {
 }
 // パソコンでは、左右の矢印キーでもめくれる
 addEventListener('keydown', e => {
-  const n = cur?.pi + { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-  if (!(n >= 0 && n < cur.len) || view !== 'diary' || cur.writing || LAYERS.length || $('.pgt,#sheet.on,#dlg.on'))
-    return;
-  if (!e.target.closest?.('input,textarea,select')) turnPage(n);
+  const o = view === 'diary' ? NOTE : view === 'lm' && lmBk ? lmTurn : null,
+    n = o?.pi + { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!(n >= 0 && n < o.len) || cur?.writing || LAYERS.length || $('.pgt,#sheet.on,#dlg.on')) return;
+  if (!e.target.closest?.('input,textarea,select')) turnPage(n, false, o);
 });
 // そっと知らせる：1日1回。知らせたあとは、同じボタンの字が「知らせました」に変わって、その日はそのまま残る
 const nudgeHtml = (d, last) => {
