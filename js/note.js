@@ -364,6 +364,11 @@ function tuck(nb, old, delay = 0) {
   slip(nb, of(old, '.tk'), of(nb, '.tk'), delay);
   if (!a || !b || a.dataset.d !== b.dataset.d) slip(nb, a, b, delay);
 }
+// 折ったまま届いているページ。.nx＝下にある次のページ、.fp＝折り返した紙。形と高さは js/fx.js の foldPage が決める
+function foldHtml(e, d) {
+  const to = d.mode === 'group' ? 'みんな' : nameOf(me, d);
+  return `<button class="fold" aria-label="${esc(nameOf(e.author, d))}さんから届いたページをひらく"><i class="nx"><b></b></i><i class="fp"><b></b><span>${esc(to)}へ</span></i></button>`;
+}
 // day＝紙のうしろに大きく出ている日。その日に書いた日記は、時刻だけにする
 function entryHtml(p, d, day) {
   const mine = p.author === me,
@@ -425,13 +430,13 @@ function textStep(text, w, down = 0, typing = false) {
 function fitPaper(pp, H) {
   phrase(pp);
   const L = [...pp.querySelectorAll('.ent[data-en] .ptx:not(.sys)')],
-    m = pp.querySelectorAll('.ent').length;
+    es = [...pp.querySelectorAll('.ent')],
+    m = es.length;
+  pp.classList.toggle('join', m > 1);
   pp.classList.toggle('two', m === 2);
   pp.classList.toggle('many', m > 2);
-  L.forEach(x => {
-    const down = m > 2 ? 3 : m > 1 ? 2 : 0;
-    setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth, down));
-  });
+  if (m > 1) return fitJoined(pp, H, L, es);
+  L.forEach(x => setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth)));
   const last = TXT.length - 1,
     lh = TXT[last][1],
     over = () => pp.offsetHeight - H > 1,
@@ -447,6 +452,52 @@ function fitPaper(pp, H) {
     x.style.setProperty('--cl', rows(x) - 1);
     x.classList.add('clamp', 'more');
   }
+}
+// 同じ日に何人も書いた紙：字の大きさをそろえ、日記の高さを行の倍数にして、1枚の紙の上から下まで同じ罫線にのせる
+function fitJoined(pp, H, L, es) {
+  const min = TXT.length - 1,
+    m = es.length,
+    st = L.map(x => textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth, m > 2 ? 3 : 2)),
+    wide = Math.min(...st.map(v => v[1])),
+    inner = H - parseFloat(getComputedStyle(pp).paddingTop);
+  let k = Math.max(m > 2 ? 3 : 2, ...st.map(v => v[0])),
+    lh,
+    hs;
+  const put = () => {
+      L.forEach(x => setText(x, k, wide));
+      lh = L.length ? parseFloat(L[0].style.lineHeight) : TXT[k][1];
+      pp.style.setProperty('--lh', lh + 'px');
+      measure();
+    },
+    measure = () => {
+      es.forEach(e => (e.style.cssText = 'flex:none'));
+      hs = es.map((e, i) => (i < m - 1 ? Math.ceil((e.offsetHeight - 1) / lh) * lh : e.offsetHeight));
+    },
+    free = () => inner - hs.reduce((a, h) => a + h, 0),
+    rows = x => Math.round(x.offsetHeight / lh);
+  put();
+  while (free() < 0 && k < min) {
+    k++;
+    put();
+  }
+  while (free() < 0) {
+    const x = [...L].sort((a, b) => b.offsetHeight - a.offsetHeight)[0];
+    if (!x || rows(x) <= 2) break;
+    x.style.setProperty('--cl', rows(x) - 1);
+    x.classList.add('clamp', 'more');
+    measure();
+  }
+  // あまった高さは1行ずつ、低い日記から分ける（みんなが同じくらいの高さになるまで）。最後の日記が残りをぜんぶ使う
+  for (;;) {
+    const i = hs.indexOf(Math.min(...hs.slice(0, -1)));
+    // 最後の日記には、名前の下で紙を折れる高さ（js/fx.js の foldPage の170px）を残す
+    if (free() < lh || hs[i] + lh / 2 > inner / m || hs[m - 1] + free() < 175 + 2 * lh) break;
+    hs[i] += lh;
+  }
+  es.forEach((e, i) => (e.style.cssText = i < m - 1 ? `height:${hs[i]}px` : ''));
+  // 罫線は、最後の文の下の3行で消えていく
+  const t = es[m - 1].querySelector('.ptx');
+  if (t) pp.style.setProperty('--tb', t.offsetTop + t.offsetHeight + 'px');
 }
 function openFull(e, d) {
   $('#full')?.remove();
@@ -854,7 +905,9 @@ function drawDiary() {
   const pi = Math.max(0, Math.min(cur.pi, sheets.length - 1));
   cur.len = sheets.length;
   const cs = sheets[pi];
-  const cu = cs ? cs.es.find(unread) : null;
+  const cu = cs ? cs.es.find(unread) : null; // 折ったまま届いているページ。1回めくれば、その日の分は全部ひらく
+  const ci = cu ? cs.es.indexOf(cu) : -1;
+  const later = p => unread(p) && !cs?.es.includes(p); // ほかの日の、まだ読んでいない日記
   const head = {
     mine: 'あなたの番',
     tomorrow: '今日はもう書きました',
@@ -867,8 +920,9 @@ function drawDiary() {
   }[st.k];
 
   let dock = '';
-  if (cu) dock = `<button class="btn" id="dk" data-a="open">ひらいて読む</button>`;
-  else if (fu >= 0) dock = `<button class="btn" id="dk" data-a="jump">届いたページを読む</button>`;
+  // 折ったページの下では、ひらいたあとのボタンを見えないまま置いておく（紙の大きさを変えないため）
+  const fj = vis.some(later) ? sheets.findIndex(sh => sh.es.some(later)) : -1;
+  if (fj >= 0) dock = `<button class="btn" id="dk" data-a="jump">届いたページを読む</button>`;
   else if (st.k === 'mine' || (st.k === 'wait' && st.canFirst))
     dock = `<button class="btn${st.k === 'wait' && d.mode !== 'random' ? ' sub' : ''}" id="dk" data-a="write">今日の日記を書く</button>`;
   else if (st.k === 'theirs' && !cur.admin && last) dock = nudgeHtml(d, last);
@@ -877,7 +931,7 @@ function drawDiary() {
       ? `<a class="btn" href="#d-${esc(d.next)}">次の月のノートをひらく</a>`
       : `<button class="btn" id="dk" data-a="next">次の月のノートへ</button>`;
   // いつまでに書けば番が回らないか
-  const due = st.k === 'mine' && !cu && fu < 0 && turnLeft(d, last);
+  const due = st.k === 'mine' && fj < 0 && turnLeft(d, last);
   if (due)
     dock += `<p class="dn">${due < 864e5 ? `あと${roughly(due)}で、` : `${byWhen(due)}までに書かないと、`}${grp ? '次の人' : '相手'}の番になります</p>`;
   if (fuE) cur.autoNext = true; // 読んでいないページがあれば、先に読めるように次の月へ進まない（2026-12-24 総点検106）
@@ -899,7 +953,7 @@ function drawDiary() {
   const blank =
     cs && !cs.es.length ? '<div class="ent bl" role="img" aria-label="この日は誰も書いていません"></div>' : '';
   const page = cs
-    ? `<article class="page paper">${blank}${cs.es.map(e => (unread(e) ? `<div class="ent env2">${IC.env}<b>${esc(nameOf(e.author, d))}さんから届いています</b></div>` : entryHtml(e, d, dateOfDay(cs.g)))).join('')}</article>`
+    ? `<article class="page paper">${blank}${cs.es.map(e => entryHtml(e, d, dateOfDay(cs.g))).join('')}</article>${cu ? foldHtml(cu, d) : ''}`
     : '';
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="戻る">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
     [
@@ -922,8 +976,8 @@ function drawDiary() {
    ${d.mode === 'random' && !cur.admin && pages.length < 3 ? '<div class="warn">本名や連絡先は書かないでください。</div>' : ''}
    ${
      page
-       ? `<div class="nb">${bigDay(dateOfDay(cs.g))}${tucked(cs.es.filter(e => e.photo && !unread(e) && (!e.hidden || cur.admin)).map(e => duo(e.photo, src, e.author !== me)))}<div id="vw">${page}</div></div>
-    <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>${dock ? `<div class="dock">${dock}</div>` : ''}`
+       ? `<div class="nb">${bigDay(dateOfDay(cs.g))}${tucked(cs.es.filter(e => e.photo && (!e.hidden || cur.admin)).map(e => duo(e.photo, src, e.author !== me)))}<div id="vw">${page}</div></div>
+    <div class="flip"><div class="dots" aria-label="${esc(jd(dateOfDay(cs.g)))}・${cs.g}/${totalOf(d, pages)}">${dots}</div></div>${dock ? `<div class="dock"${cu ? ' style="visibility:hidden"' : ''}>${dock}</div>` : ''}`
        : `${st.k === 'wait' && d.mode !== 'random' ? '' : '<div class="card" style="text-align:center"><p>まだ白紙のノートです。</p></div>'}${dock ? `<div class="dock">${dock}</div>` : ''}`
    }
    ${st.k === 'transit' && !st.mine && last ? `<p class="empty">あと${esc(left(last.deliverAt - now))}で届きます。</p>` : ''}`;
@@ -933,41 +987,23 @@ function drawDiary() {
     const n = Math.max(0, Math.min(i, sheets.length - 1));
     if (n !== cur.pi) turnPage(n);
   };
-  const openP = n => {
-    const o = ls.get('opened-' + code, {});
-    o[n] = 1;
+  // めくり終わったら、同じ場所に本物の紙を出し、リアクションとボタンをあとから出す
+  const openP = () => {
+    const ns = cs.es.filter(unread).map(e => e.n),
+      o = ls.get('opened-' + code, {});
+    ns.forEach(n => (o[n] = 1));
     ls.set('opened-' + code, o);
-    markRead([code + ':' + n]);
+    markRead(ns.map(n => code + ':' + n));
     if (info[code]) info[code].unread = false;
-    const fromE = cu,
-      v0 = $('#vw');
-    let hold = null;
-    if (!RM && v0) {
-      const q = v0.getBoundingClientRect();
-      hold = v0.cloneNode(true);
-      hold.removeAttribute('id');
-      hold.className = 'pgv hold';
-      Object.assign(hold.style, {
-        left: q.left + 'px',
-        top: q.top + 'px',
-        width: q.width + 'px',
-        height: q.height + 'px'
-      });
-      document.body.append(hold);
-    }
     drawDiary();
-    const rel = () => {
-      if (hold) {
-        hold.remove();
-        hold = null;
-      }
-    };
-    openNoteFx(n, fromE ? fromE.author : null, d, rel)
-      .catch(() => {
-        const c = $('#vw .paper');
-        if (c) c.style.visibility = '';
-      })
-      .finally(rel);
+    if (RM) return;
+    const on = (e, k, x) => e?.animate(k, { duration: 420, easing: EASE, fill: 'backwards', ...x });
+    cs.es.slice(ci).forEach(e => on($(`#vw [data-en="${e.n}"] .rx`), [{ opacity: 0 }, { opacity: 1 }]));
+    on($('.dock'), [
+      { opacity: 0, transform: 'translateY(26px)' },
+      { opacity: 1, transform: 'none' }
+    ]);
+    on($('.dots .on'), [{ background: '#c4283f' }, {}]);
   };
   app.querySelectorAll('[data-go]').forEach(x => (x.onclick = () => goP(+x.dataset.go)));
   const vw = $('#vw');
@@ -976,8 +1012,7 @@ function drawDiary() {
   $('#dk') &&
     ($('#dk').onclick = e => {
       const a = e.currentTarget.dataset.a;
-      if (a === 'open') openP(cu.n);
-      else if (a === 'jump') goP(fu);
+      if (a === 'jump') goP(fj);
       else if (a === 'write') startWriting();
       else if (a === 'nudge') nudge(e.currentTarget, d, last);
       else if (a === 'next') guard(nextVolume, e.currentTarget);
@@ -994,7 +1029,7 @@ function drawDiary() {
   // となりのページの写真は、めくる前に読んでおく
   cur.near = [pi - 1, pi + 1].flatMap(i =>
     (sheets[i]?.es || [])
-      .filter(e => e.photo && !unread(e) && (!e.hidden || cur.admin) && src(e.photo.back))
+      .filter(e => e.photo && (!e.hidden || cur.admin) && src(e.photo.back))
       .map(e => {
         const im = new Image();
         im.src = src(e.photo.back);
@@ -1016,7 +1051,12 @@ function drawDiary() {
         })
     );
   }
-  if (cu) loadFxNote().catch(() => {});
+  if (cu) {
+    const es = [...pp.querySelectorAll('.ent')];
+    es.slice(ci).forEach(e => e.classList.add('shut'));
+    es.forEach(e => e.setAttribute('aria-hidden', 'true'));
+    foldPage(vw, JSON.stringify([code, cs]), openP);
+  }
   $('#more') &&
     ($('#more').onclick = () =>
       moreMenu(st, cs ? cs.es.filter(e => !unread(e) && e.author !== me).slice(-1)[0] : null));
