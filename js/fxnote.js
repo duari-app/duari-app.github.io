@@ -31,10 +31,7 @@ const tex = (c, srgb = true) => {
   return t;
 };
 
-export function makeNoteScene(
-  stage,
-  { w, h, rect, right, left, ringUrl = 'ring.png', target, shine: useShine = true }
-) {
+export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target }) {
   let ringReady;
   const ready = new Promise(r => {
     ringReady = r;
@@ -417,7 +414,7 @@ export function makeNoteScene(
     key.intensity = 40 * (1 - 0.75 * turn);
     const gl = eio(seg(t, 800, 1220));
     shT.offset.set(lerp(0.5, 0, gl), 0);
-    shine.material.opacity = useShine && cz > 0.98 ? Math.min(1, Math.sin(Math.PI * gl) * 1.6) * 0.42 : 0;
+    shine.material.opacity = cz > 0.98 ? Math.min(1, Math.sin(Math.PI * gl) * 1.6) * 0.42 : 0;
     r.render(sc, cam);
   };
   const run = on =>
