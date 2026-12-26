@@ -1014,14 +1014,14 @@ async function openLandmark(id, bk = null) {
     } catch (e) {
       if (gone()) return;
       app.classList.remove('lm');
-      app.innerHTML = `<div class="nav"><a class="nbtn l" href="${bk ? '#lm-' + esc(id) : '#places'}">${IC.back}</a></div>${RETRY}`;
+      app.innerHTML = `<div class="nav"><a class="nbtn l" href="${bk ? '#lm-' + esc(id) : '#places'}" aria-label="戻る">${IC.back}</a></div>${RETRY}`;
       retry(app, () => openLandmark(id, bk));
       return;
     }
     if (gone()) return;
     if (!l) {
       app.classList.remove('lm');
-      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;
+      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;
       return;
     }
     if (!favLms.length && !favSet.size) {
