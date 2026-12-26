@@ -1110,6 +1110,7 @@ async function openLandmark(id, bk = null) {
         }
         // 1つで1ページに入らない長い文は字を小さくし、それでも入らないときは紙の中で送る
         while (over() && x._k < TXT.length - 1) setText(x, x._k + 1);
+        e.style.setProperty('--lh', x.style.lineHeight); // 罫線も、小さくした字の間かくに合わせる
       }
       put();
     }
