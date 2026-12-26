@@ -2294,7 +2294,7 @@ async function openToday() {
             ])
           : guardLite(async () => {
               const f = await shoot('environment');
-              if (f) shot(await shrink(f, 640));
+              if (f) shot(await shrink(f, 640, 50000)); // 1枚50KBまで（2026-12-26 ユーザー決定）
             });
     if ($('#tdK')) $('#tdK').onclick = e => guardLite(leaveBit, e.currentTarget);
     $('#tdS').onclick = e =>
