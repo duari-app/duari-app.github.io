@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
   }
   const hop = Number(req.headers.get("x-push-hop")) || 0;
   webpush.setVapidDetails(
-    "https://duari-app.github.io/",
+    "https://app.duari.workers.dev/",
     Deno.env.get("VAPID_PUBLIC")!,
     Deno.env.get("VAPID_PRIVATE")!,
   );

@@ -463,7 +463,7 @@ create table public._photo_cfg(
   one boolean default true primary key check (one),
   k text not null,
   on_ boolean not null default false,
-  boxes int not null default 1,
+  boxes int not null default 10,
   url text not null,
   since timestamptz not null default now()
 );
@@ -3312,6 +3312,14 @@ language plpgsql security definer set search_path = public as $$
 begin
   delete from kept where at < now() - interval '1 year'; delete from watch_hits where at < now() - interval '30 days'; update reports set context = null where context is not null and at < now() - interval '1 year'; delete from push_daily where day < current_date - 7;
   delete from push_daily_k where day < current_date - 7;
+  -- 通報と対応の記録は1年まで（プライバシーポリシー第8条）。まだ対応していない通報と、続いている利用停止は残す
+  if now() >= timestamptz '2027-01-03 00:00+09' then
+    delete from reports where handled and at < now() - interval '1 year';
+    delete from hidden_pages where at < now() - interval '1 year';
+    delete from admin_log where at < now() - interval '1 year';
+    delete from bans where until < now() - interval '1 year';
+    delete from ban_mails m where not is_banned(m.user_id);
+  end if;
   delete from daily_bits b where b.day < current_date - 4 and not exists(select 1 from daily_posts x where x.author = b.author and x.day = b.day);
   begin execute 'delete from cron.job_run_details where start_time < now() - interval ''2 days'''; exception when others then null; end;
   begin perform public._photo_gc(); exception when others then null; end;
@@ -3658,6 +3666,7 @@ begin
   if not found then raise exception 'その日記は見つかりませんでした'; end if;
   if pg.hidden then
     select * into h from hidden_pages where page_id = pg.id;
+    if not found then raise exception '1年を過ぎて消えたので、元に戻せません'; end if;
     update pages set hidden = false, body = coalesce(h.body, ''), photo = h.photo where id = pg.id;
     delete from hidden_pages where page_id = pg.id;
     perform _alog('show', pg.author, p_diary, p_n::text || '番目の日記');
@@ -4272,3 +4281,376 @@ begin
 end $$;
 revoke execute on function public.photo_fail(text) from public, anon;
 grant execute on function public.photo_fail(text) to authenticated;
+
+-- ===== 点検67〜75（2026-12-26 ユーザー「全部」「入れる」「もう一度入れる」、本番に入れたものと同じ）=====
+-- 67：手紙の日付は、端末が送る時刻の国ではなく、サーバーにあるその人の時刻の国で決める。
+--     国を変えてから24時間は、前の国と新しい国の遅いほうの日付にする（0時をすぎてから「きのうの手紙」を書けないように）
+create or replace function public._write_day(p_user uuid) returns date
+language plpgsql stable security definer set search_path = public as $$
+declare t text; h text; hu timestamptz; d date; d2 date;
+begin
+  select coalesce(nullif(tz, ''), 'Asia/Tokyo'), tz_hold, tz_hold_until into t, h, hu from profiles where id = p_user;
+  begin d := (_now() at time zone coalesce(t, 'Asia/Tokyo'))::date; exception when others then d := (_now() at time zone 'Asia/Tokyo')::date; end;
+  if h is not null and hu > now() then
+    begin d2 := (_now() at time zone h)::date; exception when others then d2 := null; end;
+    if d2 > d then d := d2; end if;
+  end if;
+  return d;
+end $$;
+revoke execute on function public._write_day(uuid) from public, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.post_today(p_body text, p_photo text DEFAULT NULL::text, p_tz text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare me uuid := _me(); b text := left(trim(coalesce(p_body, '')), 200); d0 date := _write_day(me);
+  tst boolean := exists(select 1 from admin_test t where t.user_id = me);
+begin
+  perform _need_profile();
+  if not is_approved() then raise exception 'ノートに参加してから書けます'; end if;
+  -- ためた断片があれば、それを1通にする
+  if exists(select 1 from daily_bits where author = me and day = d0) then
+    if b <> '' or p_photo is not null then perform put_bit(b, p_photo, p_tz); end if;
+    if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
+    perform _seal_bits(me, d0); return;
+  end if;
+  if b = '' then raise exception 'なにか書いてから封をしましょう'; end if;
+  if p_photo is not null and p_photo not like 'daily/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
+  if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
+  insert into daily_posts(author, day, body, photo, is_test) values (me, d0, b, p_photo, tst);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.put_bit(p_body text, p_photo text DEFAULT NULL::text, p_tz text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare i uuid;
+begin
+  select id into i from daily_bits where author = _me() and day = _write_day(_me()) and not more
+    and extract(hour from tm) = extract(hour from _now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo')) order by tm desc limit 1;
+  perform keep_bit(coalesce(i, gen_random_uuid()), p_body, p_photo, p_tz);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.keep_bit(p_id uuid, p_body text, p_photo text DEFAULT NULL::text, p_tz text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare me uuid := _me(); b text := trim(coalesce(p_body, '')); d0 date := _write_day(me);
+  x daily_bits; n int; c int; ph int; j text;
+begin
+  perform _need_profile();
+  if not is_approved() then raise exception 'ノートに参加してから書けます'; end if;
+  if p_id is null then raise exception 'もう一度試してください'; end if;
+  if p_photo is not null and p_photo not like 'daily/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
+  perform pg_advisory_xact_lock(hashtext('bits' || me));
+  perform _seal_due(array[me]);
+  if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
+  select * into x from daily_bits where id = p_id;
+  if x.id is not null and (x.author <> me or x.day <> d0 or x.more) then raise exception 'この一言は、もう書き直せません'; end if;
+  if b = '' and p_photo is null then delete from daily_bits where id = x.id; return; end if;
+  select count(*), coalesce(sum(char_length(body) + 1), 0), count(photo) into n, c, ph from daily_bits where author = me and day = d0 and id <> p_id;
+  if n >= 5 then raise exception '1日に書けるのは、5つまでです'; end if;
+  if c + char_length(b) > 200 then raise exception '1日の手紙は、合わせて200字までです'; end if;
+  if ph >= 3 and p_photo is not null then raise exception '写真は、1日3枚までです'; end if;
+  if x.id is null then
+    insert into daily_bits(id, author, day, tm, body, photo, is_test)
+      values (p_id, me, d0, (_now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo'))::time, b, p_photo, exists(select 1 from admin_test where user_id = me));
+  else update daily_bits set body = b, photo = p_photo where id = x.id; end if;
+  -- 続けて読むと使えない言葉になるものも、ここで止める（21時に手紙にできなくならないように）
+  select string_agg(body, E'\n' order by tm) into j from daily_bits where author = me and day = d0;
+  if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.add_more(p_post uuid, p_body text, p_tz text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare me uuid := _me(); b text := trim(regexp_replace(coalesce(p_body, ''), '\s+', ' ', 'g')); x daily_posts; j text; n int;
+begin
+  perform _need_profile();
+  perform pg_advisory_xact_lock(hashtext('bits' || me));
+  select * into x from daily_posts where id = p_post and author = me;
+  if not found then raise exception 'もう消えています'; end if;
+  if x.hidden or not _opened(me, x.day) then raise exception 'この手紙はまだひらいていません'; end if;
+  if x.day <> _write_day(me) then raise exception '0時をすぎました。つづきは、今日の手紙に書けます'; end if;
+  if b = '' then raise exception 'なにか書いてから添えましょう'; end if;
+  if char_length(b) > 100 then raise exception 'つづきは、1回100字までです'; end if;
+  select count(*), string_agg(body, E'\n' order by at) into n, j from daily_bits where author = me and day = x.day and more;
+  if n >= 5 then raise exception 'つづきは、1日5回までです'; end if;
+  -- 続けて読むと使えない言葉になるものも止める（1日の断片と同じ）
+  j := concat_ws(E'\n', j, b);
+  if _ng(j) or _ng2(j) then raise exception '使えない言葉が入っています'; end if;
+  insert into daily_bits(author, day, tm, body, at, is_test, more)
+    values (me, x.day, (_now() at time zone coalesce(_valid_tz(p_tz), 'Asia/Tokyo'))::time, b, _now(), x.is_test, true);
+  -- 非公開に戻したあとに書いたつづきは、また公開にしても出さない
+  if x.open and not _is_open(me) then update daily_posts set open = false where id = x.id; end if;
+end $function$;
+
+-- 68：場所の名前にも、言葉のチェック
+drop trigger if exists ng on public.landmarks;
+create trigger ng before insert or update of name on public.landmarks for each row execute function public._ng_guard('name');
+
+-- 69：ユーザーIDにも、言葉のチェック
+drop trigger if exists ng on public.profiles;
+create trigger ng before insert or update of name, bio, handle on public.profiles for each row execute function public._ng_guard('name', 'bio', 'handle');
+drop trigger if exists safe on public.profiles;
+create trigger safe before insert or update of name, bio, handle on public.profiles for each row execute function public._safe_guard('name', 'bio', 'handle');
+
+-- 70：利用停止中は、ペンネームとアイコンを変えられない
+CREATE OR REPLACE FUNCTION public.save_profile(p_name text, p_photo text, p_tz text, p_cc text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare me uuid := _me(); n text := left(trim(coalesce(p_name, '')), 16); v_tz text := _valid_tz(p_tz);
+begin
+  if is_banned(me) and not is_admin() then raise exception '管理人によって利用が止められています。いまは変えられません'; end if;
+  if n = '' then raise exception 'ペンネームを書いてください'; end if;
+  if p_photo is not null and p_photo not like 'avatars/' || me || '/%' then raise exception '写真の場所が正しくありません'; end if;
+  insert into profiles(id, name, photo, tz, cc) values (me, n, p_photo, v_tz, left(p_cc, 2))
+  on conflict (id) do update set name = excluded.name, photo = excluded.photo,
+    tz = coalesce(excluded.tz, profiles.tz), cc = excluded.cc, updated_at = now();
+  update diary_members set nick = n where user_id = me;
+  update landmark_notes set author_name = n where author = me and author_name is distinct from n;
+end $function$;
+
+-- 71：管理人の一覧は、管理人だけ
+create or replace function public.admin_ids() returns uuid[]
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  return coalesce((select array_agg(user_id) from admins), '{}');
+end $$;
+
+-- 72：書く関数は、say からだけ呼べる（言葉に引っかかった回数を、もれなく数える）
+revoke execute on function public.write_page(uuid, text, text, text, text, text, text, uuid, integer) from public, anon, authenticated;
+revoke execute on function public.post_today(text, text, text) from public, anon, authenticated;
+revoke execute on function public.put_bit(text, text, text) from public, anon, authenticated;
+revoke execute on function public.keep_bit(uuid, text, text, text) from public, anon, authenticated;
+revoke execute on function public.add_more(uuid, text, text) from public, anon, authenticated;
+revoke execute on function public.daily_comment(uuid, text) from public, anon, authenticated;
+revoke execute on function public.write_landmark_note(uuid, text) from public, anon, authenticated;
+revoke execute on function public.save_bio(text) from public, anon, authenticated;
+
+-- 73：ノートの合言葉は、暗号向けの乱数で作る
+create or replace function public._gen_code() returns text
+language plpgsql volatile set search_path = public as $$
+declare a text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; s text; r bytea; i int;
+begin
+  loop
+    r := extensions.gen_random_bytes(6); s := '';
+    for i in 0..5 loop s := s || substr(a, 1 + (get_byte(r, i) % 32), 1); end loop;
+    exit when not exists(select 1 from public.diaries where code = s);
+  end loop;
+  return s;
+end $$;
+
+-- 74：写真のリンクの期限を6時間から1時間に
+CREATE OR REPLACE FUNCTION public.photo_links(p_paths text[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare e bigint := extract(epoch from now())::bigint + 3600;
+begin
+  if coalesce(array_length(p_paths, 1), 0) > 200 then raise exception '一度に読める写真は200枚までです'; end if;
+  return (select coalesce(jsonb_object_agg(p, '?e=' || e || '&s=' || public._photo_sig('get|' || p || '|' || e)), '{}')
+    from (select distinct unnest(p_paths) p) x where public._photo_get_ok(p));
+end $function$;
+
+-- 75：通知の中のアドレスを、新しいアドレスに
+do $$
+declare f text; d text;
+begin
+  foreach f in array array['public._push_collect', 'public._push_friends'] loop
+    d := pg_get_functiondef(f::regproc);
+    if position('https://duari-app.github.io/' in d) > 0 then execute replace(d, 'https://duari-app.github.io/', 'https://app.duari.workers.dev/'); end if;
+  end loop;
+end $$;
+
+-- ===== みんなの日記：場所に、題のついた本が何冊も並ぶ（2026-12-26 ユーザー決定）=====
+-- 本の表。landmark_notes.book が空の日記は、どの場所にもある「（場所の名前）の日記」の本に入る（前からの日記もここ）
+create table public.landmark_books(
+  id uuid default gen_random_uuid() primary key,
+  landmark_id uuid not null references public.landmarks(id) on delete cascade,
+  author uuid, -- 作った人。題を消したとき・アカウントを消したときは空
+  title text not null check (char_length(title) between 1 and 20),
+  day date not null,
+  at timestamptz not null default now(),
+  hidden boolean not null default false
+);
+alter table public.landmark_books enable row level security;
+revoke all on public.landmark_books from anon, authenticated; -- 読むのも書くのも、下の関数だけ
+create unique index landmark_books_title on public.landmark_books (landmark_id, public._lm_norm(lower(title))) where author is not null;
+create index landmark_books_author on public.landmark_books (author, at);
+alter table public.landmark_notes add column book uuid references public.landmark_books(id) on delete cascade;
+create index landmark_notes_book on public.landmark_notes (book, at);
+
+-- 題にも、日記と同じ言葉のチェック（連絡先・仕事のさそい・使えない言葉）。運営に見える題も止める
+do $$ declare d text := pg_get_functiondef('public._safe_guard()'::regprocedure); k text := 'if tg_table_name = ''landmark_notes'' or c = ''bio''';
+begin
+  if strpos(d, k) = 0 then raise exception '_safe_guard が思っていた形とちがいます'; end if;
+  execute replace(d, k, 'if tg_table_name = ''landmark_books'' and not is_admin() and lower(normalize(v, NFKC)) ~ ''管理人|運営|事務局|duari'' then raise exception ''この題は使えません''; end if;
+      if tg_table_name in (''landmark_notes'', ''landmark_books'') or c = ''bio''');
+end $$;
+create trigger ng before insert on public.landmark_books for each row execute function public._ng_guard('title');
+create trigger safe before insert on public.landmark_books for each row execute function public._safe_guard('title');
+
+-- 日記が1つもなくなった本は、消える
+create function public._book_gone() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.book is not null then
+    delete from landmark_books b where b.id = old.book and not exists(select 1 from landmark_notes where book = b.id); end if;
+  return null;
+end $$;
+create trigger book_gone after delete on public.landmark_notes for each row execute function public._book_gone();
+
+-- 読める本か（隠された本・ブロックした人の本は、中の日記ごと見えない）
+create function duari_in.book_ok(p uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p is null or exists(select 1 from landmark_books b where b.id = p and not b.hidden and (b.author is null or not duari_in.lm_blocked(b.author)))
+$$;
+drop policy r on public.landmark_notes;
+create policy r on public.landmark_notes for select to authenticated
+  using (
+    is_admin()
+    or (author = (select auth.uid()))
+    or (is_approved()
+      and (not hidden)
+      and (exists (select 1 from landmark_presence lp where ((lp.landmark_id = landmark_notes.landmark_id) and (lp.user_id = (select auth.uid())) and (lp.until > now()))))
+      and (not duari_in.lm_blocked(author))
+      and duari_in.book_ok(book)));
+
+create or replace function public.landmark_counts() returns table(landmark_id uuid, n bigint, last_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select ln.landmark_id, count(*), max(ln.at) from landmark_notes ln
+  where public.is_approved() and not ln.hidden and not duari_in.lm_blocked(ln.author) and duari_in.book_ok(ln.book) group by ln.landmark_id
+$$;
+
+-- 場所に並ぶ本。題が見えるのは、その場所にいる人・自分が書いた本・管理人だけ（ポリシー第3条のとおり）。ほかの人には冊数だけ
+create function public.landmark_shelf(p_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := _me(); ad boolean := is_admin(); op boolean;
+begin
+  if not is_approved() then raise exception 'いまは新しい登録を止めています'; end if;
+  op := ad or exists(select 1 from landmark_presence where landmark_id = p_id and user_id = me and until > now());
+  return (with x as (
+    select b.id, b.title, b.hidden, coalesce(b.author = me, false) mine,
+      (select count(*) from landmark_notes n where n.book = b.id and (ad or n.author = me or (not n.hidden and not duari_in.lm_blocked(n.author)))) n,
+      exists(select 1 from landmark_notes n where n.book = b.id and n.author = me) wrote,
+      (select max(n.at) from landmark_notes n where n.book = b.id) last
+    from landmark_books b where b.landmark_id = p_id and (ad or duari_in.book_ok(b.id)))
+    select jsonb_build_object('total', count(*), 'made', exists(select 1 from landmark_books where author = me and at > now() - interval '24 hours'), 'books', coalesce(jsonb_agg(jsonb_build_object('id', id, 'title', title, 'n', n, 'mine', mine, 'hidden', hidden) order by last desc)
+      filter (where op or wrote), '[]')) from (select * from x where n > 0 order by last desc limit 300) x);
+end $$;
+
+-- 書く。題（p_title）があれば新しい本を作り、その1行目に置く。1冊に1日1回・24時間で5つまで・本は24時間に1冊まで
+drop function public.write_landmark_note(uuid, text);
+create function public.write_landmark_note(p_id uuid, p_body text, p_book uuid default null, p_title text default null) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); nm text := _need_profile(); b text := left(trim(coalesce(p_body, '')), 200); today date; k uuid := p_book;
+  t text := trim(regexp_replace(coalesce(p_title, ''), '\s+', ' ', 'g'));
+begin
+  if not is_approved() then raise exception 'いまは新しい登録を止めています'; end if;
+  if is_banned(me) then raise exception '管理人によって利用が止められています'; end if;
+  if b = '' then raise exception 'なにか書いてから置きましょう'; end if;
+  if not exists(select 1 from landmark_presence where landmark_id = p_id and user_id = me and until > now()) then
+    raise exception 'この場所の近くでだけ書けます'; end if;
+  perform pg_advisory_xact_lock(hashtext('lm' || me));
+  begin today := (now() at time zone (select coalesce(tz, 'Asia/Tokyo') from profiles where id = me))::date; exception when others then today := (now() at time zone 'Asia/Tokyo')::date; end;
+  if p_title is not null then
+    if t = '' then raise exception '題を書いてください'; end if;
+    if char_length(t) > 20 then raise exception '題は20字までです'; end if;
+    if not is_admin() and exists(select 1 from landmark_books where author = me and at > now() - interval '24 hours') then
+      raise exception '本を作れるのは、1日1冊までです。また明日どうぞ'; end if;
+    if exists(select 1 from landmarks where id = p_id and _lm_norm(lower(name || 'の日記')) = _lm_norm(lower(t))) then raise exception '同じ題の本があります'; end if;
+    begin
+      insert into landmark_books(landmark_id, author, title, day) values (p_id, me, t, today) returning id into k;
+    exception when unique_violation then raise exception '同じ題の本があります'; end;
+  elsif k is not null and not exists(select 1 from landmark_books where id = k and landmark_id = p_id and duari_in.book_ok(id)) then
+    raise exception 'この本は見つかりません';
+  end if;
+  if exists(select 1 from landmark_notes where landmark_id = p_id and author = me and day = today and book is not distinct from k) then
+    raise exception 'この本には今日もう書きました。また明日どうぞ'; end if;
+  if not is_admin() and (select count(*) from landmark_notes where author = me and at > now() - interval '24 hours') >= 5 then
+    raise exception '1日に書けるのは5つまでです。また明日どうぞ'; end if;
+  insert into landmark_notes(landmark_id, author, author_name, body, day, book) values (p_id, me, nm, b, today, k);
+  return k;
+end $$;
+
+-- 自分で作った本：ほかの人の日記がなければ本ごと消す。あれば題だけを消す
+create function public.delete_my_lm_book(p_book uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me();
+begin
+  if not exists(select 1 from landmark_books where id = p_book and author = me) then raise exception 'この本は見つかりません'; end if;
+  if exists(select 1 from landmark_notes where book = p_book and author <> me) then
+    update landmark_books set author = null, title = '題のない本' where id = p_book;
+  else delete from landmark_notes where book = p_book; end if;
+end $$;
+
+create function public.report_landmark_book(p_book uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := _me(); b landmark_books;
+begin
+  if not is_approved() then raise exception 'いまは新しい登録を止めています'; end if;
+  select * into b from landmark_books where id = p_book;
+  if not found then raise exception 'この本は見つかりません'; end if;
+  if exists(select 1 from reports where reporter = me and kind = 'book' and ref = p_book and not handled) then return; end if;
+  perform _report_ok(me);
+  insert into reports(reporter, author, reason, excerpt, kind, ref) values (me, b.author, left(coalesce(p_reason, ''), 60), b.title, 'book', p_book);
+end $$;
+
+create function public.admin_toggle_lm_book(p_book uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare b landmark_books;
+begin
+  perform _need_admin();
+  update landmark_books set hidden = not hidden where id = p_book returning * into b;
+  if found then perform _alog('lm_toggle', b.author, null, case when b.hidden then '本を隠した：' else '本をもどした：' end || b.title); end if;
+end $$;
+
+create or replace function public.admin_lm_recent(p_limit int default 100) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform _need_admin();
+  return coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'lm', l.name, 'lmid', l.id, 'author', n.author, 'name', n.author_name,
+      'body', n.body, 'at', n.at, 'hidden', n.hidden, 'book', b.id, 'title', b.title, 'bhidden', coalesce(b.hidden, false)) order by n.at desc)
+    from (select * from landmark_notes order by at desc limit greatest(1, least(500, p_limit))) n join landmarks l on l.id = n.landmark_id
+      left join landmark_books b on b.id = n.book), '[]'::jsonb);
+end $$;
+
+-- ほかの関数：書く窓口・アカウントを消す・人をまとめる・通報の一覧・控え
+do $$ declare r record; d text;
+begin
+  for r in select * from (values
+    ('say', 'perform write_landmark_note((a->>''p_id'')::uuid, a->>''p_body'')', 'r := to_jsonb(write_landmark_note((a->>''p_id'')::uuid, a->>''p_body'', (a->>''p_book'')::uuid, a->>''p_title''))'),
+    ('delete_my_account', 'delete from landmark_notes where author = me;', 'update landmark_books set author = null, title = ''題のない本'' where author = me;
+  delete from landmark_notes where author = me;'),
+    ('admin_merge_users', 'update landmark_notes set author = p_to where author = p_from;', 'update landmark_notes set author = p_to where author = p_from;
+  update landmark_books set author = p_to where author = p_from;'),
+    ('admin_report_state', 'x.hidden, false)', 'x.hidden, (select b.hidden from landmark_books b where r.kind = ''book'' and b.id = r.ref), false)'),
+    ('admin_export', '''landmark_notes'', (', '''landmark_books'', (select coalesce(jsonb_agg(to_jsonb(b)), ''[]'') from landmark_books b),
+    ''landmark_notes'', (')) v(f, a, b)
+  loop
+    select pg_get_functiondef(oid) into strict d from pg_proc where pronamespace = 'public'::regnamespace and proname = r.f;
+    if strpos(d, r.a) = 0 then raise exception '% が思っていた形とちがいます', r.f; end if;
+    execute replace(d, r.a, r.b);
+  end loop;
+end $$;
+
+revoke execute on function public._book_gone(), public.landmark_shelf(uuid), public.write_landmark_note(uuid, text, uuid, text), public.delete_my_lm_book(uuid),
+  public.report_landmark_book(uuid, text), public.admin_toggle_lm_book(uuid), duari_in.book_ok(uuid) from public, anon, authenticated;
+grant execute on function public.landmark_shelf(uuid), public.delete_my_lm_book(uuid), public.report_landmark_book(uuid, text),
+  public.admin_toggle_lm_book(uuid), duari_in.book_ok(uuid) to authenticated;
