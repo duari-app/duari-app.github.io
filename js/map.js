@@ -1338,7 +1338,7 @@ function bookZoom(g, m, bk, go) {
     nb.style.visibility = 'hidden';
     cv.style.visibility = 'hidden';
   }
-  const o = { duration: 640, easing: fwd ? SMOOTH : 'cubic-bezier(.5,0,.1,1)' };
+  const o = { duration: fwd ? 760 : 640, easing: fwd ? SMOOTH : 'cubic-bezier(.5,0,.1,1)' };
   go(
     z,
     turn([
@@ -1350,8 +1350,8 @@ function bookZoom(g, m, bk, go) {
     o
   );
   const half = {
-    duration: fwd ? 560 : 460,
-    delay: fwd ? 120 : 0,
+    duration: fwd ? 620 : 460,
+    delay: fwd ? 160 : 0,
     easing: fwd ? 'cubic-bezier(.5,0,.2,1)' : 'cubic-bezier(.3,0,.3,1)'
   };
   go(ov, turn([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-180deg)' }]), half);
