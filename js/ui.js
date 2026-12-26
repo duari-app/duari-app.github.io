@@ -419,6 +419,33 @@ function sheet(items) {
   $('#sheet').onclick = e => {
     if (e.target.id === 'sheet') close();
   };
+  // 指を置いたまま上下に動かすと、項目がついてきて、離した所がえらばれる
+  let hv = null,
+    from = null;
+  const lit = b => {
+      if (b === hv) return;
+      hv?.classList.remove('hv');
+      hv = b;
+      b?.classList.add('hv');
+    },
+    under = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#sheetBox [data-i]') || null;
+  $('#sheetBox').onpointerdown = e => {
+    from = under(e);
+    lit(from);
+  };
+  $('#sheetBox').onpointermove = e => {
+    if (!from) return;
+    const b = under(e);
+    if (b && b !== hv) hap();
+    lit(b);
+  };
+  $('#sheetBox').onpointerup = e => {
+    const b = under(e),
+      go = from && b && b !== from;
+    lit((from = null));
+    if (go) b.click();
+  };
+  $('#sheetBox').onpointercancel = () => lit((from = null));
   $('#sheetBox')
     .querySelectorAll('[data-i]')
     .forEach(
@@ -677,8 +704,21 @@ function tabs(on) {
   const bar = $('#tabbar'),
     dot = k => k === 'shelf' && turn && on !== 'shelf';
   bar.classList.toggle('off', !on);
-  if (bar.children.length) {
-    [...bar.children].forEach((e, i) => {
+  const k0 = t.findIndex(x => x[0] === on);
+  if (k0 >= 0) {
+    const p = bar.querySelector('.tp'),
+      was = bar.style.getPropertyValue('--k');
+    bar.style.setProperty('--k', k0);
+    // すべるあいだ、板が進む向きへほんの少しのびる
+    if (p && !RM && was !== String(k0))
+      p.firstChild.animate(
+        [{ transform: 'none' }, { transform: 'scale(1.14,.94)', offset: 0.3 }, { transform: 'none' }],
+        { duration: 460, easing: 'ease-in-out' }
+      );
+  }
+  const links = bar.querySelectorAll('a');
+  if (links.length) {
+    links.forEach((e, i) => {
       const k = t[i][0],
         h = e.querySelector('.bd');
       if (on) {
@@ -692,12 +732,14 @@ function tabs(on) {
     });
     return;
   }
-  bar.innerHTML = t
-    .map(
-      ([k, l, ic]) =>
-        `<a href="#${k}" class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''}>${ic}${l}${dot(k) ? '<span class="bd"></span>' : ''}</a>`
-    )
-    .join('');
+  bar.innerHTML =
+    '<span class="tp" aria-hidden="true"><i></i></span>' +
+    t
+      .map(
+        ([k, l, ic]) =>
+          `<a href="#${k}" class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''}>${ic}${l}${dot(k) ? '<span class="bd"></span>' : ''}</a>`
+      )
+      .join('');
 }
 /* 上の帯：ロゴ・ベル・日数 */
 let myDays = null;
@@ -769,6 +811,18 @@ function rollStreak() {
     () => {}
   );
 }
+// 下へ送ったときの上の帯：大きな題がかくれたら帯の中に小さく出し、中身が帯の下にかかったら、ふちをぼかす
+function navFold() {
+  const n = $('#app>.nav');
+  if (!n) return;
+  n.classList.toggle('sc', scrollY > 4);
+  const h = $('#app h1.big');
+  if (!h || !n.querySelector('.logo')) return;
+  if (!n.querySelector('.nt'))
+    n.insertAdjacentHTML('afterbegin', `<span class="nt" aria-hidden="true">${esc(h.textContent)}</span>`);
+  n.classList.toggle('cl', h.getBoundingClientRect().bottom < n.getBoundingClientRect().bottom + 8);
+}
+addEventListener('scroll', navFold, { passive: true });
 function topNav() {
   const bd = asksN || frN || unseenNews().length;
   return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd ? '<span class="bd"></span>' : ''}</a><span class="stk"${(stkWas ?? stkT()) === 0 ? ' hidden' : ''} aria-label="つづけた日数"><small>連続</small><b id="stkN">${stkWas ?? stkT()}</b><small>日目</small></span></div>`;
@@ -1227,7 +1281,7 @@ function tzPicker() {
   const o = document.createElement('div');
   o.id = 'tzp';
   o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
-   <input type="search" id="tzq" placeholder="国や都市の名前で探す" aria-label="国や都市の名前で探す" autocomplete="off">
+   <div class="tzs">${IC.search}<input type="search" id="tzq" placeholder="国や都市" aria-label="国や都市の名前で探す" autocomplete="off"></div>
    <div class="tzl" id="tzl"></div>`;
   const close = () => bye(o, 340);
   layer(o, close);

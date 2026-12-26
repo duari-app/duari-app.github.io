@@ -10,11 +10,85 @@
   --float: #211f20;
   --pop: #262324;
   --hair: inset 0 0 0 0.5px #ffffff24;
+  /* iPhoneと同じ「ばね」の動き。--smooth は行きすぎずに静かに止まる（画面・板）、--snap はほんの少し行きすぎて戻る（メニュー・つまみ）。
+     数字は、ばねの式（減衰1と0.78）を細かく写したもの */
+  --smooth: cubic-bezier(0.32, 0.72, 0, 1);
+  --snap: cubic-bezier(0.3, 1.2, 0.5, 1);
   --acc: #c4283f;
   /* 文字に使う赤。--acc は、カードの上では暗くて読みづらい */
   --act: #e5606f;
   --red: #ff3b30;
   --wine: #8e2430;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --smooth: linear(
+      0,
+      0.0338,
+      0.1126,
+      0.2119,
+      0.3166,
+      0.418,
+      0.5112,
+      0.594,
+      0.6658,
+      0.727,
+      0.7785,
+      0.8212,
+      0.8564,
+      0.8851,
+      0.9084,
+      0.9272,
+      0.9424,
+      0.9545,
+      0.9641,
+      0.9718,
+      0.9779,
+      0.9826,
+      0.9864,
+      0.9894,
+      0.9917,
+      0.9936,
+      0.995,
+      0.9961,
+      1
+    );
+    --snap: linear(
+      0,
+      0.0341,
+      0.1176,
+      0.2275,
+      0.3476,
+      0.4665,
+      0.5771,
+      0.6753,
+      0.7593,
+      0.8288,
+      0.8845,
+      0.9277,
+      0.9602,
+      0.9837,
+      0.9999,
+      1.0103,
+      1.0164,
+      1.0193,
+      1.0199,
+      1.019,
+      1.0173,
+      1.015,
+      1.0126,
+      1.0103,
+      1.0081,
+      1.0062,
+      1.0046,
+      1.0032,
+      1.0022,
+      1.0013,
+      1.0007,
+      1.0003,
+      1
+    );
+  }
 }
 * {
   box-sizing: border-box;
@@ -23,6 +97,10 @@
 html,
 body {
   margin: 0;
+}
+/* html にも付けると、body が自分の幅で切る。右から重なる画面が、画面の幅を広げてしまうのを防ぐ（下のタブがずれる） */
+html {
+  overflow-x: clip;
 }
 body {
   background: var(--bg);
@@ -100,6 +178,45 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 下へ送ると、大きな題がロゴと入れかわって、帯の中に小さく残る（ui.js の navFold） */
+.nav .logo,
+.nav .nt {
+  transition:
+    opacity 0.22s ease,
+    transform 0.5s var(--smooth);
+}
+.nav .nt {
+  position: absolute;
+  left: 16px;
+  font-size: 17px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+}
+.nav.cl .nt {
+  opacity: 1;
+  transform: none;
+}
+.nav.cl .logo {
+  opacity: 0;
+  transform: translateY(-12px);
+  pointer-events: none;
+}
+/* 送った中身は、帯のふちでぷつりと切れず、うすく消えていく */
+.nav::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 18px;
+  background: linear-gradient(var(--bg), transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.nav.sc::after {
+  opacity: 1;
+}
 .nav .sp {
   flex: 1;
 }
@@ -167,9 +284,10 @@ main {
   min-width: 0;
   height: 44px;
   padding: 0;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
+  border-radius: 22px;
+  border: 0;
+  box-shadow: var(--hair);
+  background: var(--float);
   font-size: 20px;
   position: relative;
   color: #fff;
@@ -179,8 +297,8 @@ main {
   margin: auto;
 }
 .ltr button.on {
-  border-color: #c4283f;
-  background: rgba(196, 40, 63, 0.18);
+  box-shadow: inset 0 0 0 1.5px #c4283f;
+  background: #3a1920;
 }
 .ltr i {
   font-style: normal;
@@ -288,7 +406,7 @@ main {
   --pin2: #fff;
   height: clamp(220px, calc(100dvh - 520px), 380px);
   margin: 14px 0 12px;
-  border-radius: 12px;
+  border-radius: 26px;
   overflow: hidden;
   background: #e5e5ea;
   z-index: 0;
@@ -352,7 +470,7 @@ main {
 }
 .pmap.leaflet-container .leaflet-bar {
   border: 0;
-  border-radius: 10px;
+  border-radius: 19px;
   overflow: hidden;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
 }
@@ -415,6 +533,24 @@ main {
   font-weight: 600;
   color: var(--sub);
   margin: 24px 16px 8px;
+}
+.sec.hd {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 26px 0 10px;
+}
+.sec.hd > span:not(.ops) {
+  font-size: 15px;
+  line-height: 30px;
+  color: var(--sub);
+}
+/* 一覧の下の、ひとことの説明 */
+.foot {
+  margin: 8px 16px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sub);
 }
 .grp {
   background: var(--card);
@@ -613,13 +749,13 @@ select {
   max-width: 100%;
   flex-shrink: 1;
   border: 0;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--fill);
   caret-color: var(--acc);
   padding: 12px 14px;
   font-size: 16px;
-  min-height: 46px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  min-height: 48px;
+  box-shadow: none;
   -webkit-appearance: none;
   appearance: none;
 }
@@ -640,7 +776,7 @@ input[type='search']:focus,
 textarea:focus,
 select:focus {
   outline: none;
-  box-shadow: inset 0 0 0 1.5px var(--acc);
+  box-shadow: inset 0 0 0 1px #ffffff40;
 }
 select {
   background-image:
@@ -727,6 +863,87 @@ textarea {
 .joinrow {
   display: flex;
   gap: 8px;
+}
+/* 場所を探すらん：虫めがねも、らんの中に入れる */
+.joinrow:has(> #lmS) {
+  position: relative;
+}
+.joinrow > #lmQ {
+  min-height: 48px;
+  padding: 0 56px 0 18px;
+  border-radius: 24px;
+  background: var(--card);
+  font-size: 17px;
+}
+.joinrow > #lmS {
+  position: absolute;
+  right: 0;
+  width: 52px;
+  min-height: 48px;
+  background: none;
+  box-shadow: none;
+}
+/* 一覧の行に、名前とIDをそのまま書く */
+.fld .srw b {
+  flex: none;
+  width: 104px;
+}
+.fld .uid {
+  flex: 1;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.fld .uid > span {
+  left: 0;
+}
+.fld .uid > input[type='text'] {
+  padding-left: 20px;
+}
+.fld + .foot {
+  margin-bottom: 24px;
+}
+.frg {
+  margin-bottom: 4px;
+}
+/* まだ何もないとき：板に入れず、画面のまん中に置く */
+.none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16vh 24px 0;
+  text-align: center;
+}
+.none h3 {
+  margin: 14px 0 0;
+  font-size: 22px;
+}
+.none p {
+  margin: 0 0 18px;
+  color: var(--sub);
+  font-size: 15px;
+}
+.none .btn {
+  width: auto;
+  padding: 0 28px;
+}
+/* 書くらんだけの板は、板そのものをらんにする */
+.bioc1 {
+  margin: 0;
+  padding: 4px;
+}
+.bioc1 textarea.bio {
+  background: none;
+  box-shadow: none;
+  font-size: 17px;
+}
+.bioc1 .bioc {
+  padding: 0 14px 10px;
+}
+.foot + .btn {
+  margin-top: 24px;
 }
 .joinrow input {
   flex: 1 1 auto;
@@ -1216,6 +1433,21 @@ main.fit > * {
   letter-spacing: -0.03em;
   color: var(--sub);
 }
+/* えらんだ所の板。となりのタブへ、ばねですべる */
+.tabbar .tp {
+  position: absolute;
+  z-index: 0;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / 4);
+  transform: translateX(calc(var(--k, 0) * 100%));
+  transition: transform 0.52s var(--snap);
+}
+.tabbar .tp i {
+  display: block;
+  height: 100%;
+  border-radius: 27px;
+  background: #3a3637;
+}
 .tabbar a .bd {
   position: absolute;
   top: 5px;
@@ -1264,6 +1496,7 @@ main.fit > * {
   width: 100%;
   min-height: 46px;
   padding: 8px 20px;
+  touch-action: pan-y;
   border: 0;
   background: none;
   font-size: 17px;
@@ -1624,6 +1857,12 @@ main.fit > * {
 .ai.ask .row .btn {
   flex: 1;
   margin: 0;
+  min-height: 44px;
+  border-radius: 99px;
+}
+.ai.ask .row .btn:not(.sub) {
+  background: var(--ink);
+  color: #0a0909;
 }
 .ai.ask .sub1 {
   color: var(--sub);
@@ -1862,19 +2101,19 @@ main.fit > * {
   opacity: 0;
   transform: scale(0.3);
   transition:
-    transform 0.2s cubic-bezier(0.4, 0, 0.8, 0.4),
-    opacity 0.16s ease;
+    transform 0.28s var(--smooth),
+    opacity 0.18s ease;
 }
 #sheet.on .sheet {
   opacity: 1;
   transform: none;
   transition:
-    transform 0.38s cubic-bezier(0.3, 1.3, 0.5, 1),
-    opacity 0.16s ease;
+    transform 0.5s var(--snap),
+    opacity 0.14s ease;
 }
 #dlg .box {
-  transform: scale(0.95);
-  transition: transform 0.22s ease;
+  transform: scale(1.09);
+  transition: transform 0s 0.22s;
 }
 #dlg.on .box {
   transform: none;
@@ -1928,6 +2167,18 @@ main.fit > * {
 .gho.clr {
   background: none;
 }
+/* 右から重なる・右へどくときは、中身だけが動く。帯のボタンはその場に残り、題だけが入れかわる（motion.js） */
+.gho.gsl {
+  background: none;
+}
+.gho.gsl > main {
+  min-height: 100%;
+  background: var(--bg);
+}
+#app.mv > .nav,
+.gho.gsl.top > main > .nav {
+  background: none;
+}
 #app.mv {
   position: relative;
   z-index: 3;
@@ -1951,8 +2202,8 @@ main.fit > * {
 .tnc[data-lt],
 .shero .pic {
   transition:
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
-    opacity 0.18s ease,
+    transform 0.5s var(--snap),
+    opacity 0.25s ease,
     background-color 0.2s,
     color 0.2s,
     box-shadow 0.2s;
@@ -2032,15 +2283,16 @@ main.fit > * {
 }
 /* 確認の小窓：ばねで少しふくらんで止まる */
 #dlg.on .box {
-  transition: transform 0.36s cubic-bezier(0.34, 1.4, 0.64, 1);
+  transition: transform 0.5s var(--smooth);
 }
 /* 下からのメニューと確認の小窓：押しているあいだ、押した段がうすく色づく */
 .sheet .grp button,
 .dlg .bt button {
-  transition: background-color 0.25s;
+  transition: background-color 0.12s;
 }
+.sheet .grp button.hv,
 .sheet .grp button:active {
-  background: #ffffff14;
+  background: #ffffff17;
   transition: none;
 }
 .dlg .bt button:active {
@@ -2103,16 +2355,35 @@ main.fit > * {
   }
 }
 .btn:active,
-.nr:active,
 .atile:active,
 .tnc[data-lt]:active {
   transform: scale(0.97);
   opacity: 0.85;
 }
-#tabbar a:active,
+#tabbar a:active {
+  transform: scale(0.94);
+}
+/* 浮いた丸いボタンは、押すと指の下でふくらんで明るくなる */
 .nbtn:active,
+.plusb:active,
 .shero .pic:active {
-  transform: scale(0.9);
+  transform: scale(1.12);
+}
+.nav .nbtn:not(:empty):active,
+.shero .pic.r:active {
+  background: #3a3637;
+}
+/* 一覧の行は縮めずに、行いっぱいがふっと明るくなり、離すとゆっくり消える */
+.nr,
+.srw,
+#tzp .tzr {
+  transition: background-color 0.45s ease;
+}
+.nr:active,
+.srw:active:not(div),
+#tzp .tzr:active {
+  background-color: #ffffff17;
+  transition: none;
 }
 .tabbar {
   transition:
@@ -2370,7 +2641,6 @@ h1.big {
 }
 .tabbar a.on {
   color: var(--ink);
-  background: #3a3637;
 }
 .calm {
   background: var(--card);
@@ -2886,7 +3156,7 @@ h1.big {
 }
 .shero .pic {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 14px);
+  top: 6px;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -2920,8 +3190,8 @@ h1.big {
   display: flex;
   gap: 0;
   margin-top: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
+  border-radius: 24px;
+  background: var(--card);
   overflow: hidden;
 }
 .shero .sct > * {
@@ -2935,7 +3205,7 @@ h1.big {
   min-width: 84px;
 }
 .shero .sct > * + * {
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: -0.5px 0 0 var(--line);
 }
 .shero .sct b {
   font-size: 22px;
@@ -4204,7 +4474,7 @@ html.spfly #gate h1 {
   color: #8d898a;
 }
 #lt .ltf input:focus {
-  box-shadow: inset 0 0 0 1.5px var(--acc);
+  box-shadow: inset 0 0 0 1px #ffffff40;
 }
 #lt #ltS {
   position: absolute;
@@ -5389,17 +5659,31 @@ main.fit > .nb {
 #tzp .fnav .t {
   flex: 1;
   text-align: center;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 700;
 }
 #tzp input {
   width: 100%;
-  font-size: 16px;
-  padding: 11px 14px;
-  border-radius: 12px;
+  font-size: 17px;
+  padding: 0 16px 0 46px;
+  min-height: 48px;
+  border-radius: 24px;
   border: 0;
   background: var(--card);
   color: var(--ink);
-  margin-bottom: 6px;
+}
+#tzp .tzs {
+  position: relative;
+  flex: none;
+  margin: 4px 0 6px;
+}
+#tzp .tzs svg {
+  position: absolute;
+  left: 15px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--sub);
 }
 #tzp .tzl {
   flex: 1;
@@ -5418,10 +5702,14 @@ main.fit > .nb {
   color: inherit;
   font: inherit;
   text-align: left;
-  padding: 8px 14px;
+  padding: 8px 16px;
+  position: relative;
 }
-#tzp .tzr + .tzr {
-  border-top: 1px solid var(--line);
+#tzp .tzr + .tzr::before {
+  content: '';
+  position: absolute;
+  inset: 0 16px auto 56px;
+  border-top: 0.5px solid var(--line);
 }
 #tzp .tzr .fl {
   font-size: 22px;
@@ -5436,8 +5724,8 @@ main.fit > .nb {
   flex-direction: column;
 }
 #tzp .tzr .nm b {
-  font-weight: 600;
-  font-size: 15px;
+  font-weight: 400;
+  font-size: 17px;
 }
 #tzp .tzr small {
   font-size: 12px;
@@ -6298,10 +6586,6 @@ main:has(#list .dmk2) .plusb {
   text-align: left;
   text-decoration: none;
   position: relative;
-  transition: background-color 0.15s;
-}
-.srw:active:not(div) {
-  background: var(--fill);
 }
 .srw.red {
   color: #ff5a52;
@@ -6386,8 +6670,8 @@ main:has(#list .dmk2) .plusb {
   border-radius: 12px;
   background: var(--sub);
   transition:
-    transform 0.22s cubic-bezier(0.3, 0.8, 0.3, 1),
-    background-color 0.22s;
+    transform 0.42s var(--snap),
+    background-color 0.3s;
 }
 [aria-checked='true'] > .tgl {
   background: var(--ink);
@@ -7832,4 +8116,26 @@ main.lm > .nav .fav.on {
 }
 .sheet .shd .ltr button.on {
   background: #ffffff30;
+}
+
+/* iPhoneの部品と同じ、つなぎ目のない角（Safari 27.3から）。丸い角より小さく見えるので、数字は大きくする */
+@supports (corner-shape: squircle) {
+  .grp,
+  .card,
+  .bys,
+  .sheet .grp,
+  .dlg .box {
+    corner-shape: squircle;
+  }
+  .grp,
+  .card,
+  .bys {
+    border-radius: 34px;
+  }
+  .sheet .grp {
+    border-radius: 38px;
+  }
+  .dlg .box {
+    border-radius: 48px;
+  }
 }
