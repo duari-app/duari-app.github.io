@@ -2208,19 +2208,6 @@ async function openToday() {
   bitKeep = keep;
   const snap = () => (blob ? blob.u || (blob.u = URL.createObjectURL(blob)) : path && src(path)),
     fit = () => $('#tdCard') && fitBits($('#tdCard'), $('#tdCard .lpt').clientHeight);
-  const size = () => {
-    const w = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340));
-    return [w, Math.round(w * 1.32)];
-  };
-  // 書いている途中で向きを変えたら、紙の大きさを合わせ直す（横向きの大きさは css/app.css）
-  const turned = () => {
-    const c = $('#tdCard');
-    if (view !== 'today' || !c || $('.tdw.sealing')) return;
-    [c.style.width, c.style.height] = size().map(n => n + 'px');
-    fit();
-  };
-  LOW.addEventListener('change', turned);
-  unsub.push(() => LOW.removeEventListener('change', turned));
   const draw = () => {
     const v = $('#tdB')?.value || ls.get(dk, '') || cur()?.t || '',
       L = past(),
@@ -2233,7 +2220,8 @@ async function openToday() {
           : now
             ? `<figure class="duo" id="tdP" style="--i:0"><img class="bk" src="${esc(now)}" alt="いまの写真"></figure>`
             : `<button class="duo slot" id="tdP" style="--i:0" aria-label="写真を撮る">${CAM}</button>`;
-    const [LW, LH] = size();
+    const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
+      LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
    <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
    <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">のこす</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
