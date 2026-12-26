@@ -169,9 +169,10 @@ function pull(root, sel, close) {
   root.addEventListener('touchcancel', end);
 }
 /* 画面の移動。draw() が中身を入れかえたあと、前の中身を1枚の紙として残し、2枚をいっしょに動かす
-   push=右から重なる／pop=右へどいて戻る／up・down=書く画面が下から出る・しまう／paper=ノートの紙がそのまま形を変える／fade=同じ階の移動 */
+   push=右から重なる／pop=右へどいて戻る／up・down=書く画面が下から出る・しまう／paper=ノートの紙がそのまま形を変える／fade=同じ階の移動
+   zoom=場所に並ぶ本が、手前に大きくなってひらく・閉じて帰る（bk がその本。js/map.js の bookZoom） */
 let swapEnd = null;
-function swap(kind, draw) {
+function swap(kind, draw, bk) {
   if (swapEnd) swapEnd();
   $('.pgt')?.remove();
   const kids = [...app.childNodes],
@@ -179,6 +180,8 @@ function swap(kind, draw) {
     y = scrollY,
     vw = $('#vw'),
     vs = vw ? vw.scrollTop : 0,
+    sh = app.querySelector('.lmb'),
+    sx = sh ? sh.scrollLeft : 0,
     pa = kind === 'paper' && app.querySelector('.nb'),
     A = pa && pa.getBoundingClientRect();
   swapping = true;
@@ -204,11 +207,16 @@ function swap(kind, draw) {
   document.body.append(g);
   g.scrollTop = y;
   if (vw) vw.scrollTop = vs;
+  if (sh) sh.scrollLeft = sx;
   const an = [],
     go = (e, k, o) => an.push(e.animate(k, { duration: 400, easing: EASE, fill: 'both', ...o }));
   const pb = pa && app.querySelector('.nb');
   if (kind === 'paper' && !pb) kind = 'fade';
-  if (kind === 'push' || kind === 'pop') {
+  const clean = kind === 'zoom' && bookZoom(g, m, bk, go);
+  if (kind === 'zoom' && !clean) kind = app.querySelector('.lmk') ? 'push' : 'pop';
+  if (clean) {
+    // 動きは bookZoom がつけた
+  } else if (kind === 'push' || kind === 'pop') {
     // 前へ進むと右から重なり、戻ると右へどく。帯は同じだけ逆へ動かして、その場に止めておく
     const fwd = kind === 'push',
       W = app.offsetWidth,
@@ -314,6 +322,7 @@ function swap(kind, draw) {
     swapEnd = null;
     an.forEach(x => x.cancel());
     app.classList.remove('mv');
+    clean && clean();
     g.remove();
   };
   swapEnd = end;

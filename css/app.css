@@ -7879,6 +7879,47 @@ main.lm > .nav .fav.on {
 .lmb::-webkit-scrollbar {
   display: none;
 }
+/* 選んだ本が手前に大きくなってひらく（map.js の bookZoom） */
+#app.zin .lms {
+  visibility: hidden;
+}
+.lmz {
+  position: fixed;
+  z-index: 5;
+  transform-origin: 0 0;
+  perspective: 1500px;
+  perspective-origin: 50% 45%;
+  pointer-events: none;
+  will-change: transform;
+}
+.lmz > * {
+  position: absolute;
+  inset: 0;
+}
+.lmz > i {
+  border-radius: 4px;
+  background: linear-gradient(90deg, #000d, #0004);
+  will-change: opacity;
+}
+.lmz > .ov {
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.lmz > .ov > * {
+  position: absolute;
+  inset: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.lmz > .ov > .cvr {
+  aspect-ratio: auto;
+}
+.lmz > .ov > b {
+  border-radius: 3px;
+  background: linear-gradient(270deg, #0006, #0000 30%) #211f20;
+  transform: rotateY(180deg);
+}
 /* 1冊をひらいた画面。紙・名前の枠・めくりは、2人のノートと同じ物を使う（2026-12-26 ユーザー「ノート、2人のノートのやつとかと同じでいいよ？」） */
 .lmk {
   position: relative;
