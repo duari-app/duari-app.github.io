@@ -32,14 +32,14 @@
 | `sw.js` | 通知を受け取る・見た写真を端末に残す |
 | `vendor/` | ほかの人が作った部品 |
 | `app/` | iPhoneアプリ版の入れ物。画面は同じファイルを `app/build.mjs` が集めて使う |
-| `worker/`・`wrangler.jsonc` | Cloudflare の設定と、写真の出し入れ |
+| `worker/`・`wrangler.jsonc` | Cloudflare の設定と、写真の出し入れ・場所の検索（`/geo`）・山の高さ（`/dem/`） |
 | `supabase/schema.sql` | データベースの設計書（本番と同じ内容） |
 | `supabase/history/` | 本番に流した SQL の記録 |
 | `tools/` | 公開のときに使う道具 |
 
 ### js/（`index.html` に書いた順に読みこむ）
 
-どのファイルも同じ場所で動き、ほかのファイルの関数をそのまま呼べる。`import` は使わない（3D の2つだけは、使うときに読みこむ）。
+どのファイルも同じ場所で動き、ほかのファイルの関数をそのまま呼べる。`import` は使わない（3D の3つだけは、使うときに読みこむ）。
 
 | ファイル | 中身 |
 |---|---|
@@ -52,6 +52,7 @@
 | `letterfx.js`・`letter.js` | 封ろうなどの動き／手紙 |
 | `shelf.js`・`note.js` | ノートの一覧／ノートを読む・書く |
 | `map.js` | みんなの日記と地図 |
+| `city.js` | 場所をひらいたときの、その場所の街の絵（3D で描いて、1枚の絵にする） |
 | `profile.js`・`settings.js` | プロフィールと友だち／設定 |
 | `fx.js`・`fx3d.js`・`fxnote.js` | 手紙に封をする・ひらく、ノートを届けるときの 3D |
 | `admin.js` | 管理人の画面 |

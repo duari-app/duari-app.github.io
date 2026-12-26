@@ -4537,9 +4537,6 @@ html.spfly #gate h1 {
 #dlgOpts:has(label:nth-of-type(7) input:checked) #whyT {
   display: block;
 }
-#lmN {
-  float: right;
-}
 .tels {
   display: block;
   margin-top: 10px;
@@ -5831,33 +5828,6 @@ main:has(#list .dmk2) .plusb {
   width: 22px;
   height: 22px;
 }
-.ai .h:has(.lmo) > :first-child {
-  margin-right: auto;
-}
-/* みんなの日記：1つずつ、手紙やノートと同じ紙に（2026-12-26） */
-.grp.lmp {
-  background: none;
-  border-radius: 0;
-  box-shadow: none;
-  overflow: visible;
-}
-.lmp .ai {
-  margin-bottom: 12px;
-  padding: 14px 16px 16px;
-  border: 0;
-  border-radius: 4px;
-  background:
-    var(--lpg),
-    var(--lp) var(--lpn);
-  color: var(--lpi);
-  --sub: var(--lps);
-  box-shadow:
-    0 1px 0 #cbbda6,
-    0 2px 0 #a99b84;
-}
-.lmp :is(.exn, .lmo) {
-  color: var(--lpi);
-}
 
 /* ノートを書き終えたときの3Dの演出（fxnote.js） */
 .fx.fx.fxnote,
@@ -6457,7 +6427,8 @@ main:has(#list .dmk2) .plusb {
 #emo.bye {
   animation: bgOut 0.24s ease both;
 }
-#lt.bye {
+#lt.bye,
+.lmw.bye {
   animation: fadeOut 0.24s ease both;
 }
 #rxs.bye .sh,
@@ -7457,4 +7428,370 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
 }
 .pvo [aria-checked='true'] > svg {
   opacity: 1;
+}
+/* 場所の日記（2026-12-26 ユーザー決定「その場所の街」）：上にその場所の街の絵、下に、来た人みんなで書きつなぐ1冊の日記（同日ユーザー決定「つづきを書く形」）。js/map.js の openLandmark */
+main.lm {
+  position: relative;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0 0 calc(10px + env(safe-area-inset-bottom));
+}
+main.lm > :not(.lms) {
+  flex: none;
+}
+main.lm > .nav {
+  position: relative;
+  background: none;
+  margin: 0;
+}
+main.lm > .nav .nbtn {
+  color: #fff;
+  filter: drop-shadow(0 0 5px #0007);
+}
+main.lm > .nav .fav.on {
+  color: #ffc42e;
+}
+.lmc {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--ch);
+  overflow: hidden;
+  -webkit-mask: linear-gradient(#000 80%, transparent);
+  mask: linear-gradient(#000 80%, transparent);
+}
+.lmc.day {
+  background: linear-gradient(#2f6fc0, #7fb2e6 36%, #dcebf5 58%, #aab4b4);
+}
+.lmc.dusk {
+  background: linear-gradient(#44609c, #c39da8 36%, #ffc592 58%, #8a6a62);
+}
+.lmc.night {
+  background: linear-gradient(#070b22, #18224e 36%, #4a4168 58%, #14152c);
+}
+.lmc img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lmc::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40%;
+  background: linear-gradient(#0003, #0000);
+}
+.lmc small {
+  position: absolute;
+  z-index: 1;
+  right: 8px;
+  bottom: calc(25% - 10px);
+  font-size: 9px;
+  line-height: 1;
+  color: #fffc;
+  text-shadow: 0 0 3px #000a;
+}
+.lmn {
+  position: absolute;
+  z-index: 1;
+  top: 48px;
+  left: 20px;
+  right: 20px;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(22px, calc((min(100vw, 600px) - 48px) / var(--n)), 34px);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-shadow: 0 1px 14px #0006;
+}
+.cpin {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: calc(var(--ch) * 0.75);
+  width: 42px;
+  height: 55px;
+  margin: -55px 0 0 -21px;
+  fill: #1a1819;
+  stroke: #fff;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 6px 6px #0006);
+}
+.cpin circle {
+  fill: var(--lp);
+  stroke: none;
+}
+.cpin .ln {
+  fill: none;
+  stroke: #1a1819;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.lms {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: calc(var(--ch) * 0.75 - 56px);
+  display: flex;
+  gap: 32px;
+  padding: 24px 16px 20px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 16px;
+  scrollbar-width: none;
+}
+.lms::-webkit-scrollbar {
+  display: none;
+}
+.lmp {
+  --pp: var(--lp);
+  --pi: var(--lpi);
+  --ps: var(--lps);
+  flex: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  scroll-snap-align: start;
+  border: 0;
+  border-radius: 4px;
+  padding: 16px 20px 10px;
+  text-align: left;
+  background:
+    var(--lpg),
+    var(--lp) var(--lpn);
+  color: var(--lpi);
+  /* 下に、前のページが重なっている */
+  box-shadow:
+    0 1px 0 #cbbda6,
+    0 5px 0 -1px #e4dac7,
+    0 6px 0 -1px #b3a68f,
+    0 10px 0 -3px #d6cab4,
+    0 11px 0 -3px #9c8f79,
+    0 16px 26px #0009;
+}
+.lmp .ph {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 28px;
+}
+.lmp .pn {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  min-width: 0;
+  padding: 0 11px 0 3px;
+  border-radius: 99px;
+  background: #121011;
+  color: #fff;
+  font-size: 12.5px;
+}
+.lmp .pn.me {
+  background: var(--wine);
+}
+.lmp .pn b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lmp .pn .av {
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  font-size: 11px;
+}
+.lmp .pt {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 12px;
+  color: var(--lps);
+}
+.lmp .lmo {
+  flex: none;
+  margin: 0 -8px 0 0;
+  color: var(--lps);
+}
+.lmp .pt span {
+  margin-right: 9px;
+  font-weight: 600;
+}
+.lmg {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0 -10px;
+  padding: 0 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lmg.long {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.lme {
+  flex: none;
+  margin-bottom: 10px;
+}
+.lmp :is(.ptx, .ta) {
+  --lh: 36px;
+  display: block;
+  margin: 0;
+  font-size: 21px;
+  line-height: var(--lh);
+  font-weight: 600;
+}
+.lmp :is(.ptx, .ta),
+.lmg .bl {
+  --rule: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% var(--lh, 36px);
+}
+.lmp :is(.ptx, .ta),
+.lmg .bl {
+  background: var(--rule);
+}
+.lmp .ptx {
+  cursor: pointer;
+}
+.lme.sm .ptx {
+  --lh: 29px;
+  font-size: 17px;
+}
+/* まだ書いていない行。下へいくほど消える */
+.lmg .bl {
+  flex: 1 1 0;
+  min-height: 0;
+  -webkit-mask: linear-gradient(#000 20%, transparent);
+  mask: linear-gradient(#000 20%, transparent);
+}
+.lmp.thin {
+  box-shadow:
+    0 1px 0 #cbbda6,
+    0 2.5px 0 #f1e8d8,
+    0 3.5px 0 #a99b84,
+    0 10px 24px #0008;
+}
+.lmp.far {
+  align-items: center;
+  justify-content: center;
+}
+.lmp.far b {
+  font-size: 60px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.lmp.far b small {
+  margin-left: 3px;
+  font-size: 0.42em;
+  letter-spacing: 0;
+}
+.lmp.far p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.lmp.far b + p {
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lps);
+}
+.lmd {
+  height: 18px;
+  margin-bottom: 8px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+}
+.lmf {
+  min-height: 73px; /* ボタンや時刻がないときも、紙の大きさを変えない */
+  position: relative;
+  z-index: 2;
+  padding: 0 16px;
+}
+.lmf p {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sub);
+}
+.lmw {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 16px;
+  background: var(--bg);
+}
+.lmw .lmp {
+  position: relative;
+  width: 100%;
+  margin-top: 10px;
+}
+.lmp .old {
+  flex: none;
+  opacity: 0.6;
+}
+.lmw .ta {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  resize: none;
+  outline: 0;
+  overflow: hidden;
+  color: var(--lpi);
+}
+.lmw .ta::placeholder {
+  color: var(--lps);
+  opacity: 0.8;
+}
+#lmN {
+  align-self: flex-end;
+  font-size: 12px;
+  color: var(--lps);
+}
+.lmp.fly {
+  position: fixed;
+  z-index: 61;
+  margin: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.lmp .old.up {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+}
+.lmr {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--sub);
+}
+/* 日記を押したときのシートの、リアクションの列 */
+.sheet .shd .rx {
+  margin: 0;
+}
+.sheet .shd .ltr button {
+  height: 46px;
+  border-color: transparent;
+  background: #ffffff12;
+}
+.sheet .shd .ltr button.on {
+  background: #ffffff30;
 }
