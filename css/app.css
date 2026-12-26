@@ -8269,21 +8269,21 @@ main.lm:has(> .lmk) {
 .paper.one .ptx::before {
   content: none;
 }
-/* 罫線は、上から下まで34pxおき。名前も1行分に入れて、読むときも書くときも線の位置が動かないようにする */
+/* 罫線は、上から下まで34pxおき（1ページに入らない長い文だけは、小さくした字に合わせる）。名前も1行分に入れて、読むときも書くときも線の位置が動かないようにする */
 .paper.one {
   padding-top: 14px;
 }
 .paper.one .ent {
   --lh: 34px;
   padding: 0 16px 0 20px;
-  background: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% 34px content-box
+  background: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% var(--lh) content-box
     content-box;
 }
 .paper.one .far {
   background: none;
 }
 .paper.one .ph {
-  height: 34px;
+  height: var(--lh);
   margin: 0;
 }
 .paper.one .pn {
