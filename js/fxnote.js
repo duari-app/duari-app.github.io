@@ -31,16 +31,6 @@ const tex = (c, srgb = true) => {
   return t;
 };
 
-// 画面のノートと同じ紙を canvas に描く（色は手紙の便せんと同じ --lp）
-export function drawPaper(x, l, t, w, h, color) {
-  x.fillStyle = color;
-  x.fillRect(l, t, w, h);
-  for (let i = 0; i < (w * h) / 75; i++) {
-    x.fillStyle = `rgba(0,0,0,${rnd() * 0.035})`;
-    x.fillRect(l + rnd() * w, t + rnd() * h, 0.5 + rnd(), 0.5 + rnd());
-  }
-}
-
 export function makeNoteScene(
   stage,
   { w, h, rect, right, left, ringUrl = 'ring.png', target, shine: useShine = true }
