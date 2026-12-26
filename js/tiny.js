@@ -5,7 +5,6 @@
 (() => {
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (RM) return;
-  const SPRING = 'cubic-bezier(.34,1.56,.64,1)';
   const live = el => el && el.isConnected && !el.closest('.gho');
   // ぽんと弾む（えらんだ・入れた）
   const pop = (el, s = 1.22) => {
@@ -55,7 +54,7 @@
         { transform: `translate(${o.x - b.offsetLeft}px,${o.y - b.offsetTop}px)`, width: o.w + 'px' },
         { transform: 'none', width: b.offsetWidth + 'px' }
       ],
-      { duration: 380, easing: SPRING }
+      { duration: 480, easing: SNAP }
     );
     const end = () => {
       if (p.isConnected) {
@@ -64,7 +63,7 @@
       }
     };
     a.finished.then(end, end);
-    setTimeout(end, 600);
+    setTimeout(end, 700);
   }
   addEventListener(
     'change',
@@ -105,7 +104,7 @@
     attributeOldValue: true
   });
 
-  /* 4. 下のタブ：えらんだタブのアイコンが小さく跳ねる。新しく出た赤い点はぽんと出る */
+  /* 4. 下のタブ：えらんだタブのアイコンが、板が来るのに合わせてふくらむ。新しく出た赤い点はぽんと出る */
   const bar = document.getElementById('tabbar');
   if (bar)
     new MutationObserver(ms =>
@@ -119,16 +118,7 @@
             !bar.classList.contains('off')
           ) {
             const i = a.querySelector('svg,span');
-            i &&
-              i.animate(
-                [
-                  { transform: 'none' },
-                  { transform: 'translateY(-4px) scale(1.12)', offset: 0.35 },
-                  { transform: 'translateY(1px) scale(.97)', offset: 0.7 },
-                  { transform: 'none' }
-                ],
-                { duration: 460, easing: 'ease-out' }
-              );
+            i && i.animate([{ transform: 'scale(.86)' }, { transform: 'none' }], { duration: 520, easing: SNAP });
           }
         } else
           m.addedNodes.forEach(n => {
