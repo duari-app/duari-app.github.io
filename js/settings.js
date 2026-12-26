@@ -67,12 +67,10 @@ const sayMail = () => {
   const dev = IS_IOS ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'パソコン',
     how = NATIVE ? 'アプリ' : STANDALONE ? 'ホーム画面から' : 'ブラウザから';
   const body = [
-    'いつもご利用いただき、ありがとうございます。',
-    'こちらは、Duariの',
-    'ご意見フォームとなっております。',
+    'いつもDuariを使っていただき、ありがとうございます。',
+    'このメールで、Duariへのご意見を送れます。',
     '',
-    '下記の空欄をご記入のうえ、',
-    'このまま送信してください。',
+    '【 】の下に書いて、このまま送ってください。',
     'わかる所だけでかまいません。',
     '',
     '【どの画面についてですか】',
@@ -90,12 +88,12 @@ const sayMail = () => {
     '【ご利用の端末】',
     `${dev}（${how}）`,
     '',
-    'お寄せいただいたご意見は、',
-    '今後の改善の参考にいたします。',
+    'いただいたご意見は、',
+    'これからのDuariづくりに役立てます。',
     '',
     'Duari 運営'
   ].join('\r\n');
-  return `mailto:${MAILTO}?subject=${encodeURIComponent('Duari ご意見フォーム')}&body=${encodeURIComponent(body)}`;
+  return `mailto:${MAILTO}?subject=${encodeURIComponent('Duariへのご意見')}&body=${encodeURIComponent(body)}`;
 };
 const sndOn = () => !!ls.get('snd', 1);
 function openSettings() {
@@ -228,7 +226,7 @@ async function openSetPrivacy() {
     `<button class="srw" role="radio" aria-checked="${to.open === v}" data-to="${v ? 1 : ''}"><b>${n}${keyB(!v)}</b>${SI('<path d="m5 12.500 4.500 4.500L19 7.500"/>', 22)}</button>`;
   const toNote = () =>
     to.open
-      ? 'プロフィールと手紙を、友だちの友だちも見られます。手紙を読めるのは、その日に書いた人だけです。'
+      ? 'プロフィールと手紙を、友だちの友だちも見られます。手紙を読めるのは、その日に書いた人だけです。公開のあいだの手紙は、次の日からもプロフィールの本に残ります。'
       : 'プロフィールと手紙は、友だちだけが見られます。';
   const draw = () => {
     const o = $('#pv');
@@ -257,7 +255,7 @@ async function openSetPrivacy() {
           if (
             v &&
             !(await ask(
-              '<b>アカウントを公開にしますか？</b>プロフィールと、次に書く手紙から、友だちの友だちも見られるようになります。',
+              '<b>アカウントを公開にしますか？</b>プロフィールと、次に書く手紙から、友だちの友だちも見られるようになります。手紙は、次の日からもプロフィールの本に残ります。',
               '公開にする'
             ))
           )

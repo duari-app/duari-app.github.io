@@ -36,6 +36,46 @@ async function sealFx(text, o = {}) {
   if (o.card) o.card.style.visibility = 'hidden';
   return sealFxCss(text);
 }
+// 画面の紙（css の --lp・--lpn・--lpg）と同じ紙を canvas に描く。3Dの紙と入れかわる瞬間に、目や色が変わらないように
+const paperImg = new Image();
+paperImg.src = 'img/paper.webp';
+function paintPaper(x, l, t, w, h) {
+  const fill = s => {
+      x.fillStyle = s;
+      x.fillRect(0, 0, w, h);
+    },
+    grad = (g, c, ...stops) => {
+      stops.forEach(([at, a]) => g.addColorStop(at, `rgba(${c},${a})`));
+      fill(g);
+    };
+  x.save();
+  x.translate(l, t);
+  fill('#f7f0e2');
+  if (paperImg.naturalWidth) {
+    x.beginPath();
+    x.rect(0, 0, w, h);
+    x.clip();
+    for (let j = 0; j < h; j += 320) for (let i = 0; i < w; i += 320) x.drawImage(paperImg, i, j, 320, 320);
+  }
+  // css の linear-gradient(200deg) は、向きにそって箱の角から角まで
+  const a = (200 * Math.PI) / 180,
+    L = (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2,
+    dx = Math.sin(a) * L,
+    dy = -Math.cos(a) * L,
+    edge = '134,98,56';
+  grad(x.createLinearGradient(0, 0, 0, h), edge, [0, 0.1], [0.06, 0], [0.94, 0], [1, 0.1]);
+  grad(x.createLinearGradient(0, 0, w, 0), edge, [0, 0.1], [0.07, 0], [0.93, 0], [1, 0.1]);
+  grad(x.createLinearGradient(w / 2 - dx, h / 2 - dy, w / 2 + dx, h / 2 + dy), '120,84,44', [0.6, 0], [1, 0.1]);
+  // 左上の光は横長の丸。縦横の比だけ変えて描く
+  x.translate(w * 0.18, 0);
+  x.scale(w * 1.2, h * 0.9);
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, 'rgba(255,252,240,.5)');
+  g.addColorStop(0.6, 'rgba(255,252,240,0)');
+  x.fillStyle = g;
+  x.fillRect(-0.15, 0, 1 / 1.2, 1 / 0.9);
+  x.restore();
+}
 const inkOf = e => {
   const c = getComputedStyle(e);
   return {
@@ -172,7 +212,7 @@ async function sealFx3d(M, text, o = {}) {
   const LW = rc ? rc.width : Math.min(W * 0.68, 280);
   const d = fxLayer(
     `<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="img/wax-b.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div>
-   <p class="lhint">手紙は送りました。長押しで封をしてください</p>
+   <p class="lhint">手紙は送りました。長押しで、スタンプを押す</p>
    <p class="fxt"><b>封をしました</b><span>${sealNote()}</span></p>`,
     'fxseal fx3' + (rc ? ' inpl' : '')
   );
@@ -505,7 +545,7 @@ async function noteFx3d(M, card, o) {
     fill: 'forwards'
   });
   await wait(230);
-  const right = await paintCard(M, card);
+  const right = await paintCard(card);
   // 左のページ：前に書いた人の日記（読めるものだけ）。画面の外に同じ紙を作って写す
   const op = ls.get('opened-' + (cur && cur.code), {});
   const prev = (o.pages || [])
@@ -518,7 +558,7 @@ async function noteFx3d(M, card, o) {
   const lp = box.firstChild;
   fitPaper(lp, r.height);
   lp.style.height = r.height + 'px';
-  const lc = await paintCard(M, lp);
+  const lc = await paintCard(lp);
   box.remove();
   const next = holderOf(d, { author: o.writer }) || o.writer;
   const mem = d.members || [];
@@ -672,7 +712,7 @@ async function cardPics(card) {
   return alt;
 }
 // 画面のノートの紙を、見えているとおりに絵にする
-async function paintCard(M, card) {
+async function paintCard(card) {
   const alt = await cardPics(card);
   // 長いページは3倍だとiPhoneの絵の大きさの上限に近づくので、1200万画素までに収める
   const r = card.getBoundingClientRect(),
@@ -700,10 +740,10 @@ async function paintCard(M, card) {
       x.drawImage(im, (iw - q.w / k) / 2, (ih - q.h / k) / 2, q.w / k, q.h / k, q.x, q.y, q.w, q.h);
     };
   x.scale(S, S);
-  M.drawPaper(x, 0, 0, r.width, r.height, getComputedStyle(card).backgroundColor);
+  paintPaper(x, 0, 0, r.width, r.height);
   card.querySelectorAll('.ent').forEach(e => {
     const q = at(e);
-    M.drawPaper(x, q.x, q.y, q.w, q.h, getComputedStyle(e).backgroundColor);
+    paintPaper(x, q.x, q.y, q.w, q.h);
     // 罫線（css の .ptx::before・.ta と同じ）：文のうしろに引き、文の下の3行で消えていく
     const t = e.querySelector('.ptx:not(.sys),.ta');
     if (!t) return;
@@ -828,7 +868,6 @@ async function paintCard(M, card) {
 }
 // ===== 手紙をひらく（2026-12-25）：一覧の封筒が、そのまま手元に来てひらき、もとの場所でカードになる。3Dは fx3d.js の makeOpenScene =====
 // 「開封済み」のカードを、画面に出るとおりに絵にする。html を画面の外に置いて、場所を読みとって描く
-let paperNoise = null;
 async function paintLetter(html, size) {
   const box = document.createElement('div');
   box.setAttribute('aria-hidden', 'true');
@@ -849,24 +888,12 @@ async function paintLetter(html, size) {
         const q = e.getBoundingClientRect();
         return { x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height };
       };
-    if (!paperNoise) {
-      const u = /url\("(.+)"\)/.exec(getComputedStyle(card).backgroundImage),
-        i = new Image();
-      if (u) {
-        i.src = u[1].replace(/\\"/g, '"');
-        await i.decode().catch(() => {});
-      }
-      paperNoise = i;
-    }
     c.width = c.height = Math.round(size * S);
     x.scale(S, S);
     x.beginPath();
     x.roundRect(0, 0, size, size, parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0);
     x.clip();
-    x.fillStyle = getComputedStyle(card).backgroundColor;
-    x.fillRect(0, 0, size, size);
-    if (paperNoise.naturalWidth)
-      for (let i = 0; i < size; i += 160) for (let j = 0; j < size; j += 160) x.drawImage(paperNoise, i, j, 160, 160);
+    paintPaper(x, 0, 0, size, size);
     // 三つ折りの折り目（css の .lpc と同じ）
     for (const f of [size / 3, (size * 2) / 3]) {
       const g = x.createLinearGradient(0, f - 9, 0, f),
@@ -1090,7 +1117,7 @@ async function openNoteFx(n, from, d, covered) {
   const vb = (vw || card).getBoundingClientRect(),
     vt = Math.max(r.top, vb.top),
     vbt = Math.min(r.bottom, vb.bottom);
-  const full = await paintCard(M, card),
+  const full = await paintCard(card),
     rh = Math.max(40, Math.min(vbt - vt, r.width * 1.6)),
     rr = { left: r.left, top: vt, width: r.width, height: rh, right: r.right, bottom: vt + rh };
   const right = document.createElement('canvas');
@@ -1100,7 +1127,9 @@ async function openNoteFx(n, from, d, covered) {
   const lc = document.createElement('canvas');
   lc.width = right.width;
   lc.height = right.height;
-  M.drawPaper(lc.getContext('2d'), 0, 0, lc.width, lc.height, getComputedStyle(card).backgroundColor);
+  const lx = lc.getContext('2d');
+  lx.scale(full._s, full._s);
+  paintPaper(lx, 0, 0, r.width, rh);
   const cover = card.closest('.nb');
   const nm = from ? (from === me ? 'あなた' : nameOf(from, d) + 'さん') : '';
   const f = fxLayer(
@@ -1240,7 +1269,7 @@ async function openBook(btn, items, label, md) {
   const d = fxLayer(
     `<div class="fly" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px;transform:${T0}"><img class="fa" src="${esc(img.getAttribute('src'))}" alt=""><img class="fb" src="img/bookf-${m}.webp" alt=""></div>
     <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}ページ書きました。</p></div></div>${leaves}</div>
-    <div class="rdi" style="top:${Y + H + 18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx bkm" aria-label="このページのその他の操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,
+    <div class="rdi" style="top:${Y + H + 18}px"><b id="rdN"></b><span>左右でめくる・上下で閉じる</span></div><button class="bkx bkm" aria-label="このページのその他の操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,
     'fxbook'
   );
   img.style.visibility = 'hidden';
@@ -1253,6 +1282,13 @@ async function openBook(btn, items, label, md) {
     d.querySelector('.bkm').hidden = at === 0 || at > n;
     const e = d.querySelector('#rdN');
     if (e) e.innerHTML = at === 0 ? esc(label) : at > n ? 'おしまい' : `${at} / ${n}`;
+  };
+  // 読んでいる紙は、止まっているあいだだけ平らにする。立体のままだと、長い手紙を指で動かせない
+  let flat = 0;
+  const still = () => {
+    clearTimeout(flat);
+    lf.forEach(e => e.classList.remove('still'));
+    if (!closing) flat = setTimeout(() => lf[at]?.classList.add('still'), RM ? 0 : 720);
   };
   const turn = k => {
     const e = lf[k];
@@ -1273,6 +1309,7 @@ async function openBook(btn, items, label, md) {
     if (at > n || closing) return;
     turn(at);
     at++;
+    still();
     lab();
     try {
       hap(1);
@@ -1282,6 +1319,7 @@ async function openBook(btn, items, label, md) {
     if (at <= 0 || closing) return;
     at--;
     back(at);
+    still();
     lab();
     try {
       hap(1);
@@ -1298,31 +1336,110 @@ async function openBook(btn, items, label, md) {
   rd.style.transform = `translateX(${X - X0}px)`;
   lab();
   next();
-  let sx = null;
+  let sx = null,
+    sy = 0,
+    oy = 0; // 上下に引いた分
   rd.onpointerdown = e => {
     sx = e.clientX;
+    sy = e.clientY;
   };
   rd.onpointercancel = () => {
     sx = null;
   };
   /* 長い手紙を上下に動かしたとき */ rd.onpointerup = e => {
     if (sx == null) return;
-    const dx = e.clientX - sx;
+    const dx = e.clientX - sx,
+      dy = Math.abs(e.clientY - sy);
     sx = null;
+    if (dy > 12 && dy > Math.abs(dx)) return; // 縦の動きでは、めくらない
     if (dx < -30) next();
     else if (dx > 30) prev();
     else (e.clientX - X > W * 0.25 ? next : prev)();
   };
+  // 上か下に引くと、本が指についてきて、離すと棚へ戻る（2026-12-26 ユーザー「上にスワイプしたら閉じれるように」）
+  const dim = a => d.style.setProperty('--pull', a),
+    hold = (y, tr) => {
+      oy = y;
+      rd.style.transition = tr ? '' : 'none';
+      rd.style.transform = `translate(${X - X0}px,${y}px)`;
+      d.classList.toggle('held', !tr);
+      dim(1 - Math.min(1, Math.abs(y) / 220));
+    };
+  let g = null;
+  d.addEventListener(
+    'touchstart',
+    e => {
+      if (g?.on) hold(0, true);
+      g = null;
+      if (e.touches.length > 1 || closing || !d.matches('.flat') || e.target.closest('.bkx')) return;
+      const t = e.touches[0],
+        b = [...(e.target.closest('.pgx')?.querySelectorAll(':scope > p, :scope > .bts') || [])].find(
+          x => x.contains(e.target) && x.scrollHeight > x.clientHeight + 1
+        );
+      g = {
+        x: t.clientX,
+        y: t.clientY,
+        // 長い手紙は、読み終わりより下・読みはじめより上へ引いたときだけ、本を動かす
+        up: !b || b.scrollTop + b.clientHeight >= b.scrollHeight - 1,
+        down: !b || b.scrollTop <= 0,
+        P: []
+      };
+    },
+    { passive: true }
+  );
+  d.addEventListener(
+    'touchmove',
+    e => {
+      if (!g || closing) return;
+      const x = e.touches[0].clientX - g.x,
+        y = e.touches[0].clientY - g.y;
+      if (!g.on) {
+        if (Math.abs(x) >= Math.abs(y) || !(y < 0 ? g.up : g.down)) {
+          if (Math.hypot(x, y) > 8) g = null;
+          return;
+        }
+        if (e.cancelable) e.preventDefault();
+        if (Math.abs(y) < 6) return;
+        g.on = true;
+        sx = null; // 引いたあと元の場所で離しても、めくらない
+        g.y += Math.sign(y) * 6;
+      }
+      if (e.cancelable) e.preventDefault();
+      const v = e.touches[0].clientY - g.y;
+      g.P.push([performance.now(), v]);
+      while (g.P.length > 2 && g.P.at(-1)[0] - g.P[0][0] > 90) g.P.shift();
+      hold(v);
+    },
+    { passive: false }
+  );
+  const drop = go => {
+    const t = g;
+    g = null;
+    if (!t?.on || closing) return;
+    const [t1, y1] = t.P[0],
+      s = Math.sign(oy) || 1,
+      v = ((oy - y1) * s) / Math.max(1, performance.now() - t1);
+    if (go && v > -0.2 && Math.abs(oy) > 24 && (Math.abs(oy) > 80 || v > 0.4)) {
+      rd.style.transition = '';
+      d.classList.remove('held');
+      close();
+    } else hold(0, true);
+  };
+  d.addEventListener('touchend', () => drop(true));
+  d.addEventListener('touchcancel', () => drop(false));
   const close = async () => {
     if (closing) return;
     closing = true;
+    still();
+    // 引いて閉じるときは、引いた場所で本を閉じて、そこから棚へ戻す
+    const rest = oy ? `translateY(${oy}px)` : '';
     d.classList.add('shut');
     if (at > 0 && !RM) {
       lf.forEach(e => {
         clearTimeout(e._t);
         e.classList.remove('turned');
       });
-      rd.style.transform = '';
+      rd.style.transform = rest;
       await wait(330);
       lf.forEach((e, k) => {
         e.style.zIndex = n + 2 - k;
@@ -1335,8 +1452,14 @@ async function openBook(btn, items, label, md) {
       e.style.zIndex = n + 2 - k;
     });
     rd.classList.remove('slide');
-    rd.style.transform = '';
+    rd.style.transform = rest;
     at = 0;
+    if (rest) {
+      fly.style.transition = 'none';
+      fly.style.transform = rest;
+      fly.offsetWidth;
+      fly.style.transition = '';
+    }
     await wait(RM ? 0 : 60);
     d.classList.remove('flat');
     await wait(RM ? 0 : 120);

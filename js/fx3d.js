@@ -31,22 +31,7 @@ function paperTexture(W, H, text, dateLabel, F, pr) {
   g.beginPath();
   g.roundRect ? g.roundRect(0, 0, W, H, 6) : g.rect(0, 0, W, H);
   g.clip();
-  g.fillStyle = '#f7f0e2';
-  g.fillRect(0, 0, W, H); // 便せんと同じクリーム色（css の --lp）
-  // 紙のざらつき：画面の便せんの --lpn（灰色を3.5%まで）と同じくらいの細かさと濃さ
-  {
-    const n = document.createElement('canvas');
-    n.width = n.height = 160;
-    const ng = n.getContext('2d'),
-      id = ng.createImageData(160, 160);
-    for (let i = 0; i < id.data.length; i += 4) {
-      id.data[i] = id.data[i + 1] = id.data[i + 2] = 89;
-      id.data[i + 3] = Math.round(255 * 0.035 * (0.1 + Math.random() * 0.3));
-    }
-    ng.putImageData(id, 0, 0);
-    g.fillStyle = g.createPattern(n, 'repeat');
-    g.fillRect(0, 0, W, H);
-  }
+  paintPaper(g, 0, 0, W, H); // js/fx.js。画面の便せんと同じ紙
   const pad = 20,
     top = (F && F.rt) || 50,
     bot = (F && F.rb) || H - 30,

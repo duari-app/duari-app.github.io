@@ -199,9 +199,9 @@ async function q(p) {
 const urls = {},
   urlAt = {};
 async function sign(paths) {
-  // 合い鍵は6時間で切れるので、ひらいたまま日をまたいだときは取り直す
+  // 合い鍵は1時間で切れるので（2026-12-26 点検74）、45分たったものは取り直す
   const now = Date.now(),
-    need = [...new Set(paths.filter(p => p && !(urlAt[p] > now - 5 * 36e5)))];
+    need = [...new Set(paths.filter(p => p && !(urlAt[p] > now - 27e5)))];
   if (!need.length) return;
   need.forEach(p => {
     if (!(p in urls)) urls[p] = null;
@@ -255,7 +255,7 @@ async function putPhoto(dir, blob, kind = '') {
       } catch (e) {}
       if (r && (r.ok || r.status === 409)) return t.path; // 409 は、返事が届く前に置けていたとき
       if (k || (r && r.status < 500)) {
-        if (kind) await sb.rpc('photo_drop', { p_path: t.path });
+        await sb.rpc('photo_fail', { p_path: t.path }); // 送れなかった写真は、1日の枚数と使用量から引く（2026-12-26 点検65）
         throw Error('photo ' + (r ? r.status : 'net'));
       }
       await wait(800);

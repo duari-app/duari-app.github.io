@@ -176,6 +176,7 @@ main {
   overflow-x: auto;
   scrollbar-width: none;
   font-size: 14px;
+  padding-bottom: 5px; /* 名前の丸に付く絵文字の下が切れないように */
 }
 .ltr + .rxs {
   margin-top: 8px;
@@ -796,6 +797,13 @@ textarea {
 }
 .testbar ~ main .nav {
   top: 28px;
+}
+/* 1画面におさめるノートは、帯の分だけ低くする（中では動かないので、見出しは下げない） */
+.testbar ~ main.fit {
+  height: calc(100dvh - 29px);
+}
+.testbar ~ main.fit .nav {
+  top: 0;
 }
 .tsel {
   font-size: 14px;
@@ -3439,7 +3447,15 @@ h1.big {
   will-change: opacity;
 }
 .fx.fxbook.dim::before {
-  opacity: 0.88;
+  opacity: calc(0.88 - 0.4 * (1 - var(--pull, 1)));
+}
+/* 上下に引いているあいだは、指にそのままついてくる */
+.fx.fxbook.held::before {
+  transition: none;
+}
+.fx.fxbook.held.flat :is(.rdi, .bkx) {
+  opacity: var(--pull, 1);
+  transition: none;
 }
 .fx.fxbook .fly {
   position: absolute;
@@ -3502,6 +3518,9 @@ h1.big {
     transform 0.7s cubic-bezier(0.45, 0.05, 0.25, 1),
     opacity 0.15s;
 }
+.fx.fxbook .lf.still {
+  transform-style: flat;
+}
 .fx.fxbook .lf.nt {
   transition: none;
 }
@@ -3531,7 +3550,9 @@ h1.big {
   border-radius: 8px 2px 2px 8px;
 }
 .fx.fxbook .bk2.pb {
-  background: linear-gradient(270deg, #cfc5b4 0, #e9e2d6 8%, #f1ebe1 30%, #ece5da);
+  background:
+    linear-gradient(270deg, rgba(70, 45, 20, 0.28), rgba(90, 60, 30, 0.08) 8%, rgba(90, 60, 30, 0) 30%),
+    var(--lp) var(--lpn);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
 }
 .fx.fxbook .cv .fr img {
@@ -3543,7 +3564,10 @@ h1.big {
   box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6);
 }
 .fx.fxbook .pgx {
-  background: linear-gradient(90deg, #d4d4d4 0, #efefef 5%, #fff 14%, #fff);
+  background:
+    linear-gradient(90deg, rgba(70, 45, 20, 0.3), rgba(90, 60, 30, 0.12) 5%, rgba(90, 60, 30, 0) 15%),
+    var(--lpg),
+    var(--lp) var(--lpn);
   color: #2b2522;
   padding: 26px 22px 30px 30px;
   box-shadow:
@@ -4772,6 +4796,15 @@ main > :is(.nav, .warn):has(+ .nb) {
   background: var(--pp) var(--lpn);
   color: var(--pi);
 }
+/* 光とふちの焼けは、罫線の上・字の下 */
+.paper .ent::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: var(--lpg);
+}
 .paper .ent.bl::before {
   content: '';
   flex: 1;
@@ -4887,6 +4920,13 @@ main > :is(.nav, .warn):has(+ .nb) {
   width: 14px;
   height: 14px;
 }
+/* 自分の枠はワイン色なので、管理人の印は白地にする */
+.paper .ent.me .admb path:first-of-type {
+  fill: #fff;
+}
+.paper .ent.me .admb path:last-of-type {
+  stroke: var(--wine);
+}
 .paper .ph .pt,
 .paper .ph .lo {
   flex: none;
@@ -4957,14 +4997,24 @@ main > :is(.nav, .warn):has(+ .nb) {
 .paper .rx {
   position: static;
   margin: 12px 0 0;
-  background: var(--pp); /* 罫線を、並びの下に通さない */
 }
-.paper .ltr button {
+/* 罫線を、リアクションの並びの下に通さない */
+.paper .rkh::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -30px auto;
+  height: 400px;
+  background: var(--pp) var(--lpn);
+}
+.paper .ltr button,
+.lmp .ltr button {
   border-color: #d3c8b8;
   background: #efe6d8;
   color: var(--pi);
 }
-.paper .ltr button.on {
+.paper .ltr button.on,
+.lmp .ltr button.on {
   border-color: #c4283f;
   background: #f0d0c8;
 }
@@ -6628,7 +6678,14 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   --lp: #f7f0e2;
   --lpi: #2a2124;
   --lps: #7a6a5e;
-  --lpn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .35 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* 紙の目（2026-12-26 ユーザー決定「紙は案1」）。640pxの絵を半分の大きさで敷く */
+  --lpn: url('../img/paper.webp') 0 0/320px;
+  /* 左上からの光と、ふちの焼け。3Dの紙（js/fx.js の paintPaper）も同じ数値 */
+  --lpg:
+    radial-gradient(120% 90% at 18% 0, rgba(255, 252, 240, 0.5), rgba(255, 252, 240, 0) 60%),
+    linear-gradient(200deg, rgba(120, 84, 44, 0) 60%, rgba(120, 84, 44, 0.1)),
+    linear-gradient(90deg, rgba(134, 98, 56, 0.1), rgba(134, 98, 56, 0) 7% 93%, rgba(134, 98, 56, 0.1)),
+    linear-gradient(rgba(134, 98, 56, 0.1), rgba(134, 98, 56, 0) 6% 94%, rgba(134, 98, 56, 0.1));
 }
 .ltpaper,
 .tnw,
@@ -6649,18 +6706,37 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
 .lpc {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   transform-origin: 0 0;
-  background: linear-gradient(
-    transparent calc(33.33% - 9px),
-    rgba(96, 70, 40, 0.07) 33.33%,
-    rgba(255, 255, 255, 0.4) calc(33.33% + 0.5px),
-    rgba(255, 255, 255, 0) calc(33.33% + 8px),
-    transparent calc(66.66% - 9px),
-    rgba(96, 70, 40, 0.07) 66.66%,
-    rgba(255, 255, 255, 0.4) calc(66.66% + 0.5px),
-    rgba(255, 255, 255, 0) calc(66.66% + 8px)
-  );
+  background:
+    linear-gradient(
+      transparent calc(33.33% - 9px),
+      rgba(96, 70, 40, 0.07) 33.33%,
+      rgba(255, 255, 255, 0.4) calc(33.33% + 0.5px),
+      rgba(255, 255, 255, 0) calc(33.33% + 8px),
+      transparent calc(66.66% - 9px),
+      rgba(96, 70, 40, 0.07) 66.66%,
+      rgba(255, 255, 255, 0.4) calc(66.66% + 0.5px),
+      rgba(255, 255, 255, 0) calc(66.66% + 8px)
+    ),
+    var(--lpg);
+}
+/* 折り目のない便せん（書く紙）の、光とふちの焼け。字の下に敷く */
+.lpg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lpg);
+}
+.tnw > :is(b, p),
+.tdcard > .tdd {
+  position: relative;
+}
+/* 大きさが変わるあいだ、小さい紙の目を重ねておいて、少しずつ消す */
+.pfly > .pfn {
+  background: var(--lp) var(--lpn);
 }
 .lph {
   position: relative;
@@ -6779,6 +6855,13 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   color: inherit;
   font-weight: 600;
 }
+.tnc .lpf .sl img {
+  width: 16px;
+  height: 16px;
+}
+.tnc .lpf:has(.sl) {
+  white-space: nowrap;
+}
 .tnc .lpf .tcm {
   margin: 0 0 0 auto;
   opacity: 1;
@@ -6854,6 +6937,24 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   }
 }
 @media (max-width: 374px) {
+  .tnc .lpf .sl {
+    gap: 2px;
+  }
+  .tnc .lpf:has(.sl) > span {
+    font-size: 10px;
+  }
+  /* 友だちの行：名前と説明がつぶれないように、ボタンは下の段に置く */
+  .nr:has(> .fwho + .btn) {
+    flex-wrap: wrap;
+  }
+  .nr > .fwho:has(+ .btn) {
+    flex: 1 0 calc(100% - 60px);
+  }
+  .nr > .fwho + .btn {
+    order: 1;
+    flex: 1 0 calc(100% - 52px);
+    margin-left: 52px;
+  }
   /* 日付と、うしろの写真が重ならないように */
   .nb > .dn {
     font-size: 100px;
@@ -7469,7 +7570,9 @@ main.lm > .nav .fav.on {
   border-radius: 4px;
   padding: 14px 18px;
   text-align: left;
-  background: var(--lp) var(--lpn);
+  background:
+    var(--lpg),
+    var(--lp) var(--lpn);
   color: var(--lpi);
   box-shadow:
     0 1px 0 #cbbda6,
