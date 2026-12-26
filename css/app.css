@@ -3447,7 +3447,15 @@ h1.big {
   will-change: opacity;
 }
 .fx.fxbook.dim::before {
-  opacity: 0.88;
+  opacity: calc(0.88 - 0.4 * (1 - var(--pull, 1)));
+}
+/* 上下に引いているあいだは、指にそのままついてくる */
+.fx.fxbook.held::before {
+  transition: none;
+}
+.fx.fxbook.held.flat :is(.rdi, .bkx) {
+  opacity: var(--pull, 1);
+  transition: none;
 }
 .fx.fxbook .fly {
   position: absolute;
@@ -3509,6 +3517,9 @@ h1.big {
   transition:
     transform 0.7s cubic-bezier(0.45, 0.05, 0.25, 1),
     opacity 0.15s;
+}
+.fx.fxbook .lf.still {
+  transform-style: flat;
 }
 .fx.fxbook .lf.nt {
   transition: none;
