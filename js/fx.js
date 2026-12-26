@@ -1269,7 +1269,7 @@ async function openBook(btn, items, label, md) {
   const d = fxLayer(
     `<div class="fly" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px;transform:${T0}"><img class="fa" src="${esc(img.getAttribute('src'))}" alt=""><img class="fb" src="img/bookf-${m}.webp" alt=""></div>
     <div class="rd" style="left:${X0}px;top:${Y}px;width:${W}px;height:${H}px"><div class="lf end"><div class="fr pgx"><div class="ph">${esc(label)}</div><p class="fin">おしまい。<br>${n}ページ書きました。</p></div></div>${leaves}</div>
-    <div class="rdi" style="top:${Y + H + 18}px"><b id="rdN"></b><span>左右にめくる</span></div><button class="bkx bkm" aria-label="このページのその他の操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,
+    <div class="rdi" style="top:${Y + H + 18}px"><b id="rdN"></b><span>左右でめくる・上下で閉じる</span></div><button class="bkx bkm" aria-label="このページのその他の操作" hidden>${IC.more}</button><button class="bkx" id="bkX" aria-label="閉じる">${IC.close}</button>`,
     'fxbook'
   );
   img.style.visibility = 'hidden';
@@ -1282,6 +1282,13 @@ async function openBook(btn, items, label, md) {
     d.querySelector('.bkm').hidden = at === 0 || at > n;
     const e = d.querySelector('#rdN');
     if (e) e.innerHTML = at === 0 ? esc(label) : at > n ? 'おしまい' : `${at} / ${n}`;
+  };
+  // 読んでいる紙は、止まっているあいだだけ平らにする。立体のままだと、長い手紙を指で動かせない
+  let flat = 0;
+  const still = () => {
+    clearTimeout(flat);
+    lf.forEach(e => e.classList.remove('still'));
+    if (!closing) flat = setTimeout(() => lf[at]?.classList.add('still'), RM ? 0 : 720);
   };
   const turn = k => {
     const e = lf[k];
@@ -1302,6 +1309,7 @@ async function openBook(btn, items, label, md) {
     if (at > n || closing) return;
     turn(at);
     at++;
+    still();
     lab();
     try {
       hap(1);
@@ -1311,6 +1319,7 @@ async function openBook(btn, items, label, md) {
     if (at <= 0 || closing) return;
     at--;
     back(at);
+    still();
     lab();
     try {
       hap(1);
@@ -1327,31 +1336,110 @@ async function openBook(btn, items, label, md) {
   rd.style.transform = `translateX(${X - X0}px)`;
   lab();
   next();
-  let sx = null;
+  let sx = null,
+    sy = 0,
+    oy = 0; // 上下に引いた分
   rd.onpointerdown = e => {
     sx = e.clientX;
+    sy = e.clientY;
   };
   rd.onpointercancel = () => {
     sx = null;
   };
   /* 長い手紙を上下に動かしたとき */ rd.onpointerup = e => {
     if (sx == null) return;
-    const dx = e.clientX - sx;
+    const dx = e.clientX - sx,
+      dy = Math.abs(e.clientY - sy);
     sx = null;
+    if (dy > 12 && dy > Math.abs(dx)) return; // 縦の動きでは、めくらない
     if (dx < -30) next();
     else if (dx > 30) prev();
     else (e.clientX - X > W * 0.25 ? next : prev)();
   };
+  // 上か下に引くと、本が指についてきて、離すと棚へ戻る（2026-12-26 ユーザー「上にスワイプしたら閉じれるように」）
+  const dim = a => d.style.setProperty('--pull', a),
+    hold = (y, tr) => {
+      oy = y;
+      rd.style.transition = tr ? '' : 'none';
+      rd.style.transform = `translate(${X - X0}px,${y}px)`;
+      d.classList.toggle('held', !tr);
+      dim(1 - Math.min(1, Math.abs(y) / 220));
+    };
+  let g = null;
+  d.addEventListener(
+    'touchstart',
+    e => {
+      if (g?.on) hold(0, true);
+      g = null;
+      if (e.touches.length > 1 || closing || !d.matches('.flat') || e.target.closest('.bkx')) return;
+      const t = e.touches[0],
+        b = [...(e.target.closest('.pgx')?.querySelectorAll(':scope > p, :scope > .bts') || [])].find(
+          x => x.contains(e.target) && x.scrollHeight > x.clientHeight + 1
+        );
+      g = {
+        x: t.clientX,
+        y: t.clientY,
+        // 長い手紙は、読み終わりより下・読みはじめより上へ引いたときだけ、本を動かす
+        up: !b || b.scrollTop + b.clientHeight >= b.scrollHeight - 1,
+        down: !b || b.scrollTop <= 0,
+        P: []
+      };
+    },
+    { passive: true }
+  );
+  d.addEventListener(
+    'touchmove',
+    e => {
+      if (!g || closing) return;
+      const x = e.touches[0].clientX - g.x,
+        y = e.touches[0].clientY - g.y;
+      if (!g.on) {
+        if (Math.abs(x) >= Math.abs(y) || !(y < 0 ? g.up : g.down)) {
+          if (Math.hypot(x, y) > 8) g = null;
+          return;
+        }
+        if (e.cancelable) e.preventDefault();
+        if (Math.abs(y) < 6) return;
+        g.on = true;
+        sx = null; // 引いたあと元の場所で離しても、めくらない
+        g.y += Math.sign(y) * 6;
+      }
+      if (e.cancelable) e.preventDefault();
+      const v = e.touches[0].clientY - g.y;
+      g.P.push([performance.now(), v]);
+      while (g.P.length > 2 && g.P.at(-1)[0] - g.P[0][0] > 90) g.P.shift();
+      hold(v);
+    },
+    { passive: false }
+  );
+  const drop = go => {
+    const t = g;
+    g = null;
+    if (!t?.on || closing) return;
+    const [t1, y1] = t.P[0],
+      s = Math.sign(oy) || 1,
+      v = ((oy - y1) * s) / Math.max(1, performance.now() - t1);
+    if (go && v > -0.2 && Math.abs(oy) > 24 && (Math.abs(oy) > 80 || v > 0.4)) {
+      rd.style.transition = '';
+      d.classList.remove('held');
+      close();
+    } else hold(0, true);
+  };
+  d.addEventListener('touchend', () => drop(true));
+  d.addEventListener('touchcancel', () => drop(false));
   const close = async () => {
     if (closing) return;
     closing = true;
+    still();
+    // 引いて閉じるときは、引いた場所で本を閉じて、そこから棚へ戻す
+    const rest = oy ? `translateY(${oy}px)` : '';
     d.classList.add('shut');
     if (at > 0 && !RM) {
       lf.forEach(e => {
         clearTimeout(e._t);
         e.classList.remove('turned');
       });
-      rd.style.transform = '';
+      rd.style.transform = rest;
       await wait(330);
       lf.forEach((e, k) => {
         e.style.zIndex = n + 2 - k;
@@ -1364,8 +1452,14 @@ async function openBook(btn, items, label, md) {
       e.style.zIndex = n + 2 - k;
     });
     rd.classList.remove('slide');
-    rd.style.transform = '';
+    rd.style.transform = rest;
     at = 0;
+    if (rest) {
+      fly.style.transition = 'none';
+      fly.style.transform = rest;
+      fly.offsetWidth;
+      fly.style.transition = '';
+    }
     await wait(RM ? 0 : 60);
     d.classList.remove('flat');
     await wait(RM ? 0 : 120);
