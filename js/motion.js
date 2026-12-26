@@ -4,6 +4,10 @@
    決まり：形・大きさ・画面を急に切りかえない。前の画面と次の画面を、同じ物の動きとしてつなぐ。動かすのは位置・傾き・透けかただけ（軽くて、かくつかない） */
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.32,.72,0,1)';
+// iPhoneと同じ「ばね」の動き（app.css の --smooth と --snap）。画面の移動は520ミリ秒で使う
+const cssEase = (k, old) => getComputedStyle(document.documentElement).getPropertyValue(k).trim() || old;
+const SMOOTH = cssEase('--smooth', EASE),
+  SNAP = cssEase('--snap', EASE);
 // 文節の改行（budoux.js）は次のコマで入るので、動かす前に済ませる。動きはじめてから行が変わると、紙の高さがとび、描き直しも増える
 const phrase = e => {
   try {
@@ -153,7 +157,7 @@ function pull(root, sel, close) {
       close();
       if (box.closest('.dim')) box.style.transform = '';
     } else {
-      box.style.transition = `transform .3s ${EASE}`;
+      box.style.transition = `transform .3s ${SMOOTH}`;
       box.style.transform = '';
       const b = box;
       setTimeout(() => {
@@ -204,27 +208,53 @@ function swap(kind, draw) {
     go = (e, k, o) => an.push(e.animate(k, { duration: 400, easing: EASE, fill: 'both', ...o }));
   const pb = pa && app.querySelector('.nb');
   if (kind === 'paper' && !pb) kind = 'fade';
-  if (kind === 'push') {
-    app.classList.add('mv');
-    go(app, [{ transform: 'translateX(100%)' }, { transform: 'none' }]);
-    go(g, [
-      { transform: 'none', opacity: 1 },
-      { transform: 'translateX(-28%)', opacity: 0.35 }
-    ]);
-  } else if (kind === 'pop') {
-    g.classList.add('top');
-    go(g, [{ transform: 'none' }, { transform: 'translateX(100%)' }]);
-    go(app, [
-      { transform: 'translateX(-28%)', opacity: 0.35 },
-      { transform: 'none', opacity: 1 }
-    ]);
+  if (kind === 'push' || kind === 'pop') {
+    // 前へ進むと右から重なり、戻ると右へどく。帯は同じだけ逆へ動かして、その場に止めておく
+    const fwd = kind === 'push',
+      W = app.offsetWidth,
+      o = { duration: 520, easing: SMOOTH },
+      x = v => ({ transform: `translateX(${v}px)` }),
+      over = fwd ? app : m,
+      under = fwd ? m : app,
+      turn = L => (fwd ? L : L.reverse());
+    g.classList.add('gsl');
+    if (fwd) app.classList.add('mv');
+    else g.classList.add('top');
+    go(over, turn([x(W), x(0)]), o);
+    go(
+      under,
+      turn([
+        { ...x(0), opacity: 1 },
+        { ...x(-W * 0.28), opacity: 0.4 }
+      ]),
+      o
+    );
+    const bar = (root, a, b, inn) => {
+      const n = root.querySelector(':scope>.nav');
+      if (!n) return;
+      go(n, [x(-a), x(-b)], o);
+      go(n, inn ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
+        duration: inn ? 260 : 180,
+        delay: inn ? 60 : 0,
+        easing: 'ease-out'
+      });
+      const t = n.querySelector('.t');
+      if (t) go(t, inn ? [x(fwd ? 36 : -36), x(0)] : [x(0), x(fwd ? -36 : 36)], o);
+    };
+    if (fwd) {
+      bar(app, W, 0, true);
+      bar(m, 0, -W * 0.28, false);
+    } else {
+      bar(app, -W * 0.28, 0, true);
+      bar(m, 0, W, false);
+    }
   } else if (kind === 'up') {
     app.classList.add('mv');
-    go(app, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 460 });
-    go(g, [{ opacity: 1 }, { opacity: 0.35 }], { duration: 460 });
+    go(app, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 560, easing: SMOOTH });
+    go(g, [{ opacity: 1 }, { opacity: 0.35 }], { duration: 560, easing: SMOOTH });
   } else if (kind === 'down') {
     g.classList.add('top');
-    go(g, [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 400 });
+    go(g, [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 460, easing: SMOOTH });
     go(app, [{ opacity: 0.35 }, { opacity: 1 }]);
   } else if (kind === 'paper') {
     g.classList.add('top', 'clr');
@@ -272,8 +302,12 @@ function swap(kind, draw) {
     );
   } else {
     g.classList.add('top', 'clr');
-    go(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-out' });
-    go(app, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 70, easing: 'ease-out' });
+    // タブどうしは、上の帯（ロゴ・ベル・日数）が同じなので、そのまま残して中身だけを入れかえる
+    const same = [m, app].every(e => e.querySelector(':scope>.nav .logo')) && !app.querySelector('.nav.cl');
+    if (same) m.querySelector(':scope>.nav').style.visibility = 'hidden';
+    const L = same ? [...app.children].filter(e => !e.matches('.nav')) : [app];
+    go(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' });
+    L.forEach(e => go(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 40, easing: 'ease-out' }));
   }
   const end = () => {
     if (swapEnd !== end) return;

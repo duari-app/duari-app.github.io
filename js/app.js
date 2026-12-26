@@ -85,7 +85,6 @@ window.addEventListener('hashchange', route);
     if (e.target && e.target.classList && e.target.classList.contains('ns')) e.preventDefault();
   })
 );
-pull($('#sheet'), '.sheet', () => $('#sheet').classList.remove('on'));
 // 電波がもどったら、読めなかった画面だけ読み直す
 addEventListener('online', () => {
   if (!ready) return;

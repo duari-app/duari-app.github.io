@@ -47,6 +47,10 @@ Object.assign(SD, {
   box: '<path d="M4 8h16v10.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 8l2-4.500h12L20 8M12 11.500v5.500M9.500 14.700 12 17.200l2.500-2.500"/>',
   say: '<path d="M5.500 4.500h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H12l-4.500 4v-4h-2a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/>',
   info: '<circle cx="12" cy="12" r="8.800"/><path d="M12 11v5.500M12 7.500v.1"/>',
+  mag: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
+  ppl: '<circle cx="9" cy="8.500" r="3.200"/><path d="M3 19c.6-3.500 3-5.300 6-5.300s5.400 1.800 6 5.300M15.500 5.600a3.200 3.200 0 0 1 0 5.800M17.500 14.300c1.900.7 3.100 2.300 3.500 4.700"/>',
+  chk: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
   key: '<circle cx="8" cy="15.500" r="4"/><path d="m11 12.500 8.500-8.500M16 7.500l2.800 2.800"/>'
 });
 const sRow = (ic, t, o = {}) => {
@@ -400,17 +404,15 @@ function openAccount() {
   view = 'account';
   stopSubs();
   const mail = user?.email || '';
-  const ed = (id, l, v, c) =>
-    `<button class="aed ${c}" id="${id}" aria-label="${l}を変える"><span>${v}</span>${SI(SD.pen, 17)}</button>`;
   const draw = () => {
     if (view !== 'account') return;
     const p = myProf(),
       has = !!(p.photo && src(p.photo));
     app.innerHTML = `<div class="nav"><a class="nbtn l" href="#settings" aria-label="戻る">${IC.back}</a><span class="t">アカウント</span><span class="nbtn"></span></div>
-    <div class="prof"><button class="wrap" id="pick" aria-label="${has ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">${av(me, null, 'xl')}<span class="cam">${IC.cam}</span></button>
-     ${ed('aNm', 'ペンネーム', esc(p.name || ''), 'n')}${ed('aId', 'ユーザーID', ids[me] ? '@' + esc(ids[me]) : me in ids ? 'IDを決める' : '', 'i')}${ed('aBio', 'ひとこと紹介', bios[me] ? esc(bios[me]) : me in bios ? '紹介を書く' : '', '')}</div>
-    <div class="grp">${sRow(SD.key, 'パスワードを決める', { id: 'bPw', bare: 1 })}${sRow(SD.out, 'ログアウト', { id: 'bOut', bare: 1 })}</div>
-    <p class="aml">${SI(SD.mail, 18)}<span>${esc(mail)}</span></p>${isOwner ? '' : `<button class="adl" id="bAdm">${noAdminYet ? '管理人になる' : '管理人の招待を受けた人'}</button><button class="adl" id="bDel" style="color:#c0392b">アカウントを消す</button>`}`;
+    <div class="prof"><button class="wrap" id="pick" aria-label="${has ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">${av(me, null, 'xl')}<span class="cam">${IC.cam}</span></button></div>
+    <div class="grp">${sRow('', 'ペンネーム', { id: 'aNm', v: esc(p.name || '') })}${sRow('', 'ユーザーID', { id: 'aId', v: ids[me] ? '@' + esc(ids[me]) : me in ids ? '決める' : '' })}${sRow('', 'ひとこと紹介', { id: 'aBio', v: bios[me] ? esc(bios[me]) : me in bios ? '書く' : '' })}</div>
+    <div class="grp">${mail ? `<div class="srw"><b>メール</b><span class="sv">${esc(mail)}</span></div>` : ''}${sRow('', 'パスワードを決める', { id: 'bPw' })}${isOwner ? '' : sRow('', noAdminYet ? '管理人になる' : '管理人の招待を受けた人', { id: 'bAdm' })}</div>
+    <div class="grp">${sRow('', 'ログアウト', { id: 'bOut', bare: 1 })}${isOwner ? '' : sRow('', 'アカウントを消す', { id: 'bDel', red: 1 })}</div>`;
     const pick = () =>
       guardLite(async () => {
         try {
