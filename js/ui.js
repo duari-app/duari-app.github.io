@@ -316,8 +316,6 @@ function ask(html, yes = 'はい', o = {}) {
   });
 }
 const explain = html => ask(html, 'OK', { single: true });
-// 横向きのスマホ（高さが足りない画面）。css/app.css の横向きの条件と同じにする
-const LOW = matchMedia('(orientation: landscape) and (max-height: 500px)');
 // 字数をこえた分は、いま打った所（カーソルの前）から削る。うしろの文は消さず、カーソルも動かさない
 function cap(t, max) {
   const at = t.selectionStart,
