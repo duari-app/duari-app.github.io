@@ -336,6 +336,11 @@ async function openHome() {
       : null;
   view = 'home';
   stopSubs();
+  // ログインする前は、うしろに何も出さない（登録や「ホーム画面に追加」の裏に「読み込んでいます…」が残るため）
+  if (!me && !failMsg) {
+    app.innerHTML = '';
+    return;
+  }
   app.innerHTML = `${topNav()}
    <h1 class="big">${TN}</h1>
    ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読み込んでいます…'}</div>` : ''}
