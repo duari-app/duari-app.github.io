@@ -5004,14 +5004,12 @@ main > :is(.nav, .warn):has(+ .nb) {
   height: 400px;
   background: var(--pp) var(--lpn);
 }
-.paper .ltr button,
-.lmp .ltr button {
+.paper .ltr button {
   border-color: #d3c8b8;
   background: #efe6d8;
   color: var(--pi);
 }
-.paper .ltr button.on,
-.lmp .ltr button.on {
+.paper .ltr button.on {
   border-color: #c4283f;
   background: #f0d0c8;
 }
@@ -7438,7 +7436,7 @@ main.lm {
   overflow: hidden;
   padding: 0 0 calc(10px + env(safe-area-inset-bottom));
 }
-main.lm > :not(.lms, .lmb) {
+main.lm > :not(.lmk, .lmb) {
   flex: none;
 }
 main.lm > .nav {
@@ -7543,7 +7541,6 @@ main.lm > .nav .fav.on {
   stroke-width: 2.2;
   stroke-linecap: round;
 }
-.lms,
 .lmb {
   position: relative;
   z-index: 2;
@@ -7551,237 +7548,88 @@ main.lm > .nav .fav.on {
   min-height: 0;
   margin-top: calc(var(--ch) * 0.75 - 56px);
   display: flex;
-  padding: 24px 0 20px;
+  padding: 24px 0 0;
   overflow: auto hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-.lms::-webkit-scrollbar,
 .lmb::-webkit-scrollbar {
   display: none;
 }
-.lmp {
-  --pp: var(--lp);
-  --pi: var(--lpi);
-  --ps: var(--lps);
-  flex: none;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  border: 0;
-  border-radius: 0 4px 4px 0;
-  padding: 16px 20px 10px;
-  text-align: left;
-  background:
-    var(--lpg),
-    var(--lp) var(--lpn);
-  color: var(--lpi);
-  /* 左のとじ目のかげ */
-  box-shadow: inset 16px 0 16px -14px #0005;
-}
-/* ひらいた本。表紙は紙よりひとまわり大きく、左へひらいた前の表紙は画面の外へつづく */
+/* 1冊をひらいた画面。紙・名前の枠・めくりは、2人のノートと同じ物を使う（2026-12-26 ユーザー「ノート、2人のノートのやつとかと同じでいいよ？」） */
 .lmk {
   position: relative;
-  isolation: isolate;
-  perspective: 3600px;
+  z-index: 2;
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: calc(var(--ch) * 0.75 - 56px);
+  display: flex;
+  flex-direction: column;
 }
-.lmk > * {
-  position: absolute;
-  inset: 0;
+.lms {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 24px 16px 20px;
 }
-.lmk > .lmp {
-  z-index: 1;
-  transform-origin: 0 50%;
-}
-.lmk > .ura > * {
-  visibility: hidden; /* めくれた裏は、白い紙 */
-}
-.lmk > .bc,
-.lmk > .fc,
-.lmfx .cvf i {
-  background: url(../img/leather.webp) 0 0/140px;
-}
-.lmk > .bc {
-  inset: -7px -8px -17px -6px;
-  border-radius: 2px 5px 5px 2px;
-  box-shadow:
-    inset 0 1px 0 #ffffff2e,
-    inset -1px -1px 0 #ffffff14,
-    inset 9px 0 7px -4px #000c,
-    0 14px 26px #000c;
-}
-.lmk > .fc {
-  inset: -7px auto -17px -46px;
-  width: 40px;
-  box-shadow:
-    inset 0 1px 0 #ffffff2e,
-    inset -9px 0 8px -6px #000b;
-}
-.lmk.shut > .fc {
-  visibility: hidden;
-}
-.lmk > .pb {
-  border-radius: 0 4px 4px 0;
-  background: var(--lp);
-  /* 下に、前のページが重なっている */
-  box-shadow:
-    0 1px 0 #cbbda6,
-    0 5px 0 -1px #e4dac7,
-    0 6px 0 -1px #b3a68f,
-    0 10px 0 -3px #d6cab4,
-    0 11px 0 -3px #9c8f79;
-}
-.lmq {
-  position: relative;
-  flex: none;
-  width: calc(var(--n, 1) * 100%);
-}
-.lmq > div {
-  position: sticky;
-  left: 0;
-  width: calc(100% / var(--n, 1));
-  height: 100%;
-  padding: 0 16px;
-}
-.lmq > div > .lmk {
+.lms > .nb {
   height: 100%;
 }
-.lmq > i {
-  position: absolute;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  scroll-snap-align: start;
+.lme {
+  text-align: left;
 }
-.lmp .ph {
+/* 何人もつづけて書くので、文の長さの分だけ場所をとり、最後の人の下があく */
+.paper .lme:not(:last-child) {
   flex: none;
-  display: flex;
-  align-items: center;
-  height: 28px;
 }
-.lmp .pn {
-  display: flex;
-  align-items: center;
-  height: 26px;
-  min-width: 0;
-  padding: 0 11px 0 3px;
-  border-radius: 99px;
-  background: #121011;
-  color: #fff;
-  font-size: 12.5px;
+.paper .old + .lme {
+  box-shadow: inset 0 1px 0 var(--pl);
 }
-.lmp .pn.me {
-  background: var(--wine);
+.paper .old:empty + .lme {
+  box-shadow: none;
 }
-.lmp .pn b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.lme .pn {
+  border: 0;
+  text-align: left;
 }
-.lmp .pn .av {
-  width: 20px;
-  height: 20px;
-  margin-right: 6px;
-  font-size: 11px;
-}
-.lmp .pt {
+.lme .lmo {
   flex: none;
-  margin-left: auto;
-  padding-left: 8px;
-  font-size: 12px;
-  color: var(--lps);
+  margin: 0 -8px 0 -4px;
+  color: var(--ps);
 }
-.lmp .lmo {
-  flex: none;
-  margin: 0 -8px 0 0;
-  color: var(--lps);
-}
-.lmp .pt span {
+.lme .pt span {
   margin-right: 9px;
   font-weight: 600;
 }
-.lmg {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  margin: 0 -10px;
-  padding: 0 10px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.lmg.long {
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-.lme {
-  flex: none;
-  margin-bottom: 10px;
-}
-.lmp :is(.ptx, .ta) {
-  --lh: 36px;
-  display: block;
-  margin: 0;
-  font-size: 21px;
-  line-height: var(--lh);
-  font-weight: 600;
-}
-.lmp :is(.ptx, .ta),
-.lmg .bl {
-  --rule: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% var(--lh, 36px);
-}
-.lmp :is(.ptx, .ta),
-.lmg .bl {
-  background: var(--rule);
-}
-.lmp .ptx {
+.lme .ptx {
   cursor: pointer;
 }
-.lme.sm .ptx {
-  --lh: 29px;
-  font-size: 17px;
-}
-/* まだ書いていない行。下へいくほど消える */
-.lmg .bl {
-  flex: 1 1 0;
-  min-height: 0;
-  -webkit-mask: linear-gradient(#000 20%, transparent);
-  mask: linear-gradient(#000 20%, transparent);
-}
-.lmp.thin {
-  box-shadow:
-    0 1px 0 #cbbda6,
-    0 2.5px 0 #f1e8d8,
-    0 3.5px 0 #a99b84,
-    0 10px 24px #0008;
-}
-.lmp.far {
+.paper .far {
   align-items: center;
   justify-content: center;
 }
-.lmp.far b {
+.far b {
   font-size: 60px;
   line-height: 1;
   font-weight: 800;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
-.lmp.far b small {
+.far b small {
   margin-left: 3px;
   font-size: 0.42em;
   letter-spacing: 0;
 }
-.lmp.far p {
+.far p {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
 }
-.lmp.far b + p {
+.far b + p {
   margin-top: 14px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--lps);
+  color: var(--ps);
 }
 .lmd {
   height: 18px;
@@ -7807,9 +7655,6 @@ main.lm > .nav .fav.on {
   color: var(--sub);
 }
 /* 場所に並ぶ本（2026-12-26 ユーザー決定「黒い表紙」「題は本の下」）。js/map.js の drawShelf */
-.lmb {
-  padding-bottom: 0;
-}
 .lmbp {
   flex: none;
   width: 100%;
@@ -7878,42 +7723,7 @@ main.lm > .nav .fav.on {
 .lmd i.on {
   background: #fff;
 }
-/* 動いている表紙。ひらいた本と同じ大きさで置き、縮めて本の所に合わせる */
-.lmfx {
-  position: fixed;
-  z-index: 62;
-  transform-origin: 0 0;
-  perspective: 2200px;
-  pointer-events: none;
-}
-.lmfx > * {
-  position: absolute;
-  inset: 0;
-  aspect-ratio: auto;
-}
-.lmfx .cvf {
-  transform-origin: 0 50%;
-  transform-style: preserve-3d;
-}
-/* 表は、絵のうち革のところだけ（右は小口の絵） */
-.lmfx .cvf img {
-  width: 100%;
-  height: 100%;
-  clip-path: inset(0 4.2% 0 0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-.lmfx .cvf i {
-  position: absolute;
-  inset: 0 4.2% 0 0;
-  transform: rotateY(180deg);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  box-shadow:
-    inset 0 1px 0 #ffffff2e,
-    inset -9px 0 8px -6px #000b;
-}
-.lmw.ttl .lmk {
+.lmw.ttl .nb {
   opacity: 0;
   pointer-events: none;
 }
@@ -7954,41 +7764,50 @@ main.lm > .nav .fav.on {
   margin: 0 auto;
   padding: 0 16px;
   background: var(--bg);
-  overflow-x: clip;
 }
-.lmw > .lmk {
+.lmw > .nb {
   margin-top: 10px;
 }
-.lmp .old {
+.lmg {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.old {
   flex: none;
   opacity: 0.6;
 }
 .lmw .ta {
+  --lh: 34px;
   width: 100%;
   min-height: 0;
   padding: 0;
   resize: none;
   outline: 0;
   overflow: hidden;
-  color: var(--lpi);
+  background: var(--rule);
+  color: var(--pi);
+  font-size: 21px;
+  line-height: var(--lh);
+  font-weight: 500;
 }
 .lmw .ta::placeholder {
-  color: var(--lps);
+  color: var(--ps);
   opacity: 0.8;
 }
 #lmN {
   align-self: flex-end;
   font-size: 12px;
-  color: var(--lps);
+  color: var(--ps);
 }
-.lmk.fly {
+.nb.fly {
   position: fixed;
   z-index: 61;
   margin: 0;
   transform-origin: 0 0;
   pointer-events: none;
 }
-.lmp .old.up {
+.old.up {
   position: absolute;
   left: 10px;
   right: 10px;
