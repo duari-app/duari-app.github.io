@@ -674,13 +674,13 @@ async function openLandmark(id) {
       }
     } catch (e) {
       if (gone()) return;
-      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div>${RETRY}`;
+      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a></div>${RETRY}`;
       retry(app, () => openLandmark(id));
       return;
     }
     if (gone()) return;
     if (!l) {
-      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;
+      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;
       return;
     }
     if (!favLms.length && !favSet.size) {

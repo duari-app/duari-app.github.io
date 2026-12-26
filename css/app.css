@@ -1493,6 +1493,7 @@ main.fit > * {
   flex-direction: column;
   gap: 6px;
   font-size: 14px;
+  overflow-wrap: anywhere; /* 切れ目のない長いリンクも、枠の中で折り返す */
 }
 .ai:first-child {
   border-top: 0;
@@ -5527,6 +5528,7 @@ textarea.bio {
   line-height: 1.55;
   color: #e8e3de;
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .shero .sed {
   margin-top: 4px;
@@ -5580,6 +5582,8 @@ textarea.bio {
   white-space: nowrap;
 }
 .fwho .sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--sub);
   line-height: 1.4;
@@ -6962,13 +6966,7 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
     font-weight: 700;
   }
 }
-@media (max-width: 374px) {
-  .tnc .lpf .sl {
-    gap: 2px;
-  }
-  .tnc .lpf:has(.sl) > span {
-    font-size: 10px;
-  }
+@media (max-width: 379px) {
   /* 友だちの行：名前と説明がつぶれないように、ボタンは下の段に置く */
   .nr:has(> .fwho + .btn) {
     flex-wrap: wrap;
@@ -6980,6 +6978,14 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
     order: 1;
     flex: 1 0 calc(100% - 52px);
     margin-left: 52px;
+  }
+}
+@media (max-width: 374px) {
+  .tnc .lpf .sl {
+    gap: 2px;
+  }
+  .tnc .lpf:has(.sl) > span {
+    font-size: 10px;
   }
   /* 日付と、うしろの写真が重ならないように */
   .nb > .dn {
@@ -7169,6 +7175,16 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   margin-bottom: 22px;
   position: relative;
   min-height: 0;
+}
+/* いちばん小さい字でも入りきらない日は、紙の中で送る。罫線も字といっしょに動く */
+.tdcard .lpt.sc {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.22) 0) 0 0/100% var(--rw) local;
+}
+.tdcard .lpt.sc .lpr {
+  display: none;
 }
 .tdcard .bt.now time {
   color: var(--wine);

@@ -1159,6 +1159,8 @@ async function openLetter(x, onClose, card) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'デイリーレター');
+  const ck = 'cdraft-' + x.id,
+    pk = 'psdraft-' + x.id;
   let rkOn = false,
     tapNow = null, // いま出ている並びの押し方（選んでいるあいだに描き直されることがある）
     th = { reactions: [], comments: [] },
@@ -1225,6 +1227,9 @@ async function openLetter(x, onClose, card) {
       old.querySelector('.ltf .ltca').replaceWith(t.content.querySelector('.ltf .ltca'));
     }
     const inp = el.querySelector('#ltIn');
+    // 書きかけのコメントは、手紙を閉じても残す
+    if (!old) inp.value = ls.get(ck, '');
+    inp.oninput = () => ls.set(ck, inp.value);
     el.querySelectorAll('[data-re]').forEach(
       b =>
         (b.onclick = () => {
@@ -1344,7 +1349,9 @@ async function openLetter(x, onClose, card) {
           () => say('daily_comment', { p_post: x.id, p_body: v }),
           async () => same((await rpc('daily_thread', { p_post: x.id })).comments || []) > n0
         );
-        inp.value = '';
+        // 送っているあいだに次の文を書きはじめていたら、消さない
+        if (inp.value.trim() === v) inp.value = '';
+        ls.set(ck, inp.value);
         changed = true;
         await load();
         const b = el.querySelector('.ltb');
@@ -1427,6 +1434,7 @@ async function openLetter(x, onClose, card) {
       }
       return;
     }
+    t.value = ls.get(pk, '');
     let b = f.querySelector('#psS');
     if (!b) {
       b = document.createElement('button');
@@ -1461,7 +1469,7 @@ async function openLetter(x, onClose, card) {
                 await withBits(y);
                 return psN(y[0]) > n;
               }
-            ),
+            ).then(() => ls.set(pk, t.value.trim() === v ? '' : t.value)),
           true
         );
       }, b);
@@ -1472,6 +1480,7 @@ async function openLetter(x, onClose, card) {
     t.onblur = on;
     t.oninput = () => {
       t.value = t.value.replace(/\n/g, '');
+      ls.set(pk, t.value);
       fitL();
       on();
     };
@@ -2008,9 +2017,9 @@ function letterPull(el, id, close) {
       if (e.touches.length > 1) return end(false);
       const t = e.touches[0],
         b = e.target.closest('.ltb'),
-        // 入力中なら、まずキーボードをしまう。書きかけの字があるときは、閉じない
+        // 入力中なら、まずキーボードをしまう。書きかけの字は残るので、そのまま閉じてよい
         inp = [...el.querySelectorAll('input,textarea')],
-        busy = inp.some(i => i.value.trim() || i === document.activeElement);
+        busy = inp.some(i => i === document.activeElement);
       t0 = {
         x: t.clientX,
         y: t.clientY,
@@ -2232,7 +2241,22 @@ async function openToday() {
   window._tdI = setInterval(() => (view === 'today' ? today() : clearInterval(window._tdI)), 2000);
   bitKeep = keep;
   const snap = () => (blob ? blob.u || (blob.u = URL.createObjectURL(blob)) : path && src(path)),
-    fit = () => $('#tdCard') && fitBits($('#tdCard'), $('#tdCard .lpt').clientHeight);
+    fit = () => {
+      const p = $('#tdCard .lpt');
+      if (!p) return;
+      p.classList.remove('sc');
+      fitBits($('#tdCard'), p.clientHeight);
+      if (p.scrollHeight <= p.clientHeight + 1) return;
+      // 封をするときは初めの行から見せ、はみ出す分だけ隠す
+      if ($('.tdw.sealing')) {
+        p.style.overflow = 'hidden';
+        p.scrollTop = 0;
+        return;
+      }
+      // 書いている行は、いつも見えるところに
+      p.classList.add('sc');
+      p.scrollTop = p.scrollHeight;
+    };
   const draw = () => {
     const v = $('#tdB')?.value || ls.get(dk, '') || cur()?.t || '',
       L = past(),
