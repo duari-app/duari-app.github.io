@@ -81,8 +81,8 @@ const fitBits = (root, H) => {
 };
 const paperMini = v =>
   bitsOf().length
-    ? `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><div class="mb"><i class="lpr"></i>${bitRows(bitsOf())}</div>${bitsOf().length < BITS ? IC.pen : ''}${bitTk(bitsOf())}`
-    : `<b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><p class="${v ? '' : 'nt'}">${v ? esc(v) : '今日あったことを、ひとこと。'}</p>${IC.pen}`;
+    ? `<i class="lpg"></i><b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><div class="mb"><i class="lpr"></i>${bitRows(bitsOf())}</div>${bitsOf().length < BITS ? IC.pen : ''}${bitTk(bitsOf())}`
+    : `<i class="lpg"></i><b>${new Date().getMonth() + 1}月${new Date().getDate()}日</b><p class="${v ? '' : 'nt'}">${v ? esc(v) : '今日あったことを、ひとこと。'}</p>${IC.pen}`;
 // いまの画面をそのまま上に重ねておく（下で次の画面に描きかえて、重ねた分をうすくして消す）
 function paperKeep() {
   const a = app.getBoundingClientRect(),
@@ -123,6 +123,12 @@ function paperFly(l, S, L, grow, to, text) {
       b.style.height = a.style.height;
     }
   }
+  // 紙の光は1つにまとめ、小さい紙の形から大きい紙の形へのばす。紙の目は、小さい紙の細かさから大きい紙の細かさへ
+  F.querySelectorAll('.lpg').forEach(e => e.remove());
+  F.insertAdjacentHTML(
+    'afterbegin',
+    `<i class="pfn" style="width:${S.width}px;height:${S.height}px;transform:scale(${1 / k})"></i><i class="lpg"></i>`
+  );
   F.inert = true;
   F.setAttribute('aria-hidden', 'true');
   document.body.appendChild(F);
@@ -142,6 +148,15 @@ function paperFly(l, S, L, grow, to, text) {
       clipPath: `inset(0 0 ${(L.height - H) * (1 - q)}px 0 round ${6 / z}px)`
     });
   }
+  const even = Array.from({ length: n + 1 }, (_, i) => mj(i / n));
+  F.querySelector('.pfn').animate(
+    even.map(e => ({ opacity: grow ? 1 - e : e })),
+    o
+  );
+  F.querySelector('.lpg').animate(
+    even.map(e => ({ transform: `scaleY(${(H + (L.height - H) * (grow ? e : 1 - e)) / L.height})` })),
+    o
+  );
   const big = F.querySelector('.tdcard'),
     small = F.querySelector('.tnw');
   if (bitsOf().length) {
@@ -2233,7 +2248,7 @@ async function openToday() {
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
+   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><i class="lpg"></i><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
    <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">のこす</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');

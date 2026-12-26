@@ -36,6 +36,46 @@ async function sealFx(text, o = {}) {
   if (o.card) o.card.style.visibility = 'hidden';
   return sealFxCss(text);
 }
+// 画面の紙（css の --lp・--lpn・--lpg）と同じ紙を canvas に描く。3Dの紙と入れかわる瞬間に、目や色が変わらないように
+const paperImg = new Image();
+paperImg.src = 'img/paper.webp';
+function paintPaper(x, l, t, w, h) {
+  const fill = s => {
+      x.fillStyle = s;
+      x.fillRect(0, 0, w, h);
+    },
+    grad = (g, c, ...stops) => {
+      stops.forEach(([at, a]) => g.addColorStop(at, `rgba(${c},${a})`));
+      fill(g);
+    };
+  x.save();
+  x.translate(l, t);
+  fill('#f7f0e2');
+  if (paperImg.naturalWidth) {
+    x.beginPath();
+    x.rect(0, 0, w, h);
+    x.clip();
+    for (let j = 0; j < h; j += 320) for (let i = 0; i < w; i += 320) x.drawImage(paperImg, i, j, 320, 320);
+  }
+  // css の linear-gradient(200deg) は、向きにそって箱の角から角まで
+  const a = (200 * Math.PI) / 180,
+    L = (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2,
+    dx = Math.sin(a) * L,
+    dy = -Math.cos(a) * L,
+    edge = '134,98,56';
+  grad(x.createLinearGradient(0, 0, 0, h), edge, [0, 0.1], [0.06, 0], [0.94, 0], [1, 0.1]);
+  grad(x.createLinearGradient(0, 0, w, 0), edge, [0, 0.1], [0.07, 0], [0.93, 0], [1, 0.1]);
+  grad(x.createLinearGradient(w / 2 - dx, h / 2 - dy, w / 2 + dx, h / 2 + dy), '120,84,44', [0.6, 0], [1, 0.1]);
+  // 左上の光は横長の丸。縦横の比だけ変えて描く
+  x.translate(w * 0.18, 0);
+  x.scale(w * 1.2, h * 0.9);
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, 'rgba(255,252,240,.5)');
+  g.addColorStop(0.6, 'rgba(255,252,240,0)');
+  x.fillStyle = g;
+  x.fillRect(-0.15, 0, 1 / 1.2, 1 / 0.9);
+  x.restore();
+}
 const inkOf = e => {
   const c = getComputedStyle(e);
   return {
@@ -505,7 +545,7 @@ async function noteFx3d(M, card, o) {
     fill: 'forwards'
   });
   await wait(230);
-  const right = await paintCard(M, card);
+  const right = await paintCard(card);
   // 左のページ：前に書いた人の日記（読めるものだけ）。画面の外に同じ紙を作って写す
   const op = ls.get('opened-' + (cur && cur.code), {});
   const prev = (o.pages || [])
@@ -518,7 +558,7 @@ async function noteFx3d(M, card, o) {
   const lp = box.firstChild;
   fitPaper(lp, r.height);
   lp.style.height = r.height + 'px';
-  const lc = await paintCard(M, lp);
+  const lc = await paintCard(lp);
   box.remove();
   const next = holderOf(d, { author: o.writer }) || o.writer;
   const mem = d.members || [];
@@ -672,7 +712,7 @@ async function cardPics(card) {
   return alt;
 }
 // 画面のノートの紙を、見えているとおりに絵にする
-async function paintCard(M, card) {
+async function paintCard(card) {
   const alt = await cardPics(card);
   // 長いページは3倍だとiPhoneの絵の大きさの上限に近づくので、1200万画素までに収める
   const r = card.getBoundingClientRect(),
@@ -700,10 +740,10 @@ async function paintCard(M, card) {
       x.drawImage(im, (iw - q.w / k) / 2, (ih - q.h / k) / 2, q.w / k, q.h / k, q.x, q.y, q.w, q.h);
     };
   x.scale(S, S);
-  M.drawPaper(x, 0, 0, r.width, r.height, getComputedStyle(card).backgroundColor);
+  paintPaper(x, 0, 0, r.width, r.height);
   card.querySelectorAll('.ent').forEach(e => {
     const q = at(e);
-    M.drawPaper(x, q.x, q.y, q.w, q.h, getComputedStyle(e).backgroundColor);
+    paintPaper(x, q.x, q.y, q.w, q.h);
     // 罫線（css の .ptx::before・.ta と同じ）：文のうしろに引き、文の下の3行で消えていく
     const t = e.querySelector('.ptx:not(.sys),.ta');
     if (!t) return;
@@ -828,7 +868,6 @@ async function paintCard(M, card) {
 }
 // ===== 手紙をひらく（2026-12-25）：一覧の封筒が、そのまま手元に来てひらき、もとの場所でカードになる。3Dは fx3d.js の makeOpenScene =====
 // 「開封済み」のカードを、画面に出るとおりに絵にする。html を画面の外に置いて、場所を読みとって描く
-let paperNoise = null;
 async function paintLetter(html, size) {
   const box = document.createElement('div');
   box.setAttribute('aria-hidden', 'true');
@@ -849,24 +888,12 @@ async function paintLetter(html, size) {
         const q = e.getBoundingClientRect();
         return { x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height };
       };
-    if (!paperNoise) {
-      const u = /url\("(.+)"\)/.exec(getComputedStyle(card).backgroundImage),
-        i = new Image();
-      if (u) {
-        i.src = u[1].replace(/\\"/g, '"');
-        await i.decode().catch(() => {});
-      }
-      paperNoise = i;
-    }
     c.width = c.height = Math.round(size * S);
     x.scale(S, S);
     x.beginPath();
     x.roundRect(0, 0, size, size, parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0);
     x.clip();
-    x.fillStyle = getComputedStyle(card).backgroundColor;
-    x.fillRect(0, 0, size, size);
-    if (paperNoise.naturalWidth)
-      for (let i = 0; i < size; i += 160) for (let j = 0; j < size; j += 160) x.drawImage(paperNoise, i, j, 160, 160);
+    paintPaper(x, 0, 0, size, size);
     // 三つ折りの折り目（css の .lpc と同じ）
     for (const f of [size / 3, (size * 2) / 3]) {
       const g = x.createLinearGradient(0, f - 9, 0, f),
@@ -1090,7 +1117,7 @@ async function openNoteFx(n, from, d, covered) {
   const vb = (vw || card).getBoundingClientRect(),
     vt = Math.max(r.top, vb.top),
     vbt = Math.min(r.bottom, vb.bottom);
-  const full = await paintCard(M, card),
+  const full = await paintCard(card),
     rh = Math.max(40, Math.min(vbt - vt, r.width * 1.6)),
     rr = { left: r.left, top: vt, width: r.width, height: rh, right: r.right, bottom: vt + rh };
   const right = document.createElement('canvas');
@@ -1100,7 +1127,9 @@ async function openNoteFx(n, from, d, covered) {
   const lc = document.createElement('canvas');
   lc.width = right.width;
   lc.height = right.height;
-  M.drawPaper(lc.getContext('2d'), 0, 0, lc.width, lc.height, getComputedStyle(card).backgroundColor);
+  const lx = lc.getContext('2d');
+  lx.scale(full._s, full._s);
+  paintPaper(lx, 0, 0, r.width, rh);
   const cover = card.closest('.nb');
   const nm = from ? (from === me ? 'あなた' : nameOf(from, d) + 'さん') : '';
   const f = fxLayer(
