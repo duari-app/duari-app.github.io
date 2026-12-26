@@ -1216,7 +1216,7 @@ async function openLetter(x, onClose, card) {
           : `<div class="sec lts">${IC.talk}コメント${th.comments.length ? ` ${th.comments.length}` : ''}</div>
     ${th.comments.length ? th.comments.map(c => `<div class="ltc">${ltAv(c.user_id, c.name, c.photo_av)}<div><b>${esc(c.user_id === me ? 'あなた' : c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id === me ? `<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>` : `<button class="nbtn lmo" data-cm="${esc(c.id)}" aria-label="${esc(c.name)}さんのコメントのその他の操作">${IC.more}</button>`}</div>`).join('') : '<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`
     }
-    </div><div class="ltf">${ltAv(me, myProf().name, myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS">送る</button></div></div>`;
+    </div><div class="ltf">${ltAv(me, myProf().name, myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS" aria-label="送る">${IC.up}</button></div></div>`;
     // 描き直すのは、紙より下のリアクションとコメントだけ。入力らんは作り直さない（打っている途中で切れないように。2026-12-24 総点検83）
     if (!old) el.insertAdjacentHTML('beforeend', html);
     else {

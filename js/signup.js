@@ -11,12 +11,14 @@ const WORDS_C =
 // 18歳未満の年と月をえらんだときだけ、保護者の同意のらんを出す（2026-12-24）
 const PAR_C =
   '<label class="gck" id="gParL" hidden><input type="checkbox" id="gPar"><span>保護者の同意をもらっています</span></label>';
+const agreeBox = par => `<div class="grp">${par ? PAR_C : ''}${TERMS_C}${WORDS_C}</div>`;
 const ageOf = (y, m) => {
   const t = new Date(Date.now() + 9 * 36e5);
   return t.getUTCFullYear() - y - (t.getUTCMonth() + 1 < m ? 1 : 0);
 };
 document.addEventListener('change', e => {
   if (e.target.id !== 'byY' && e.target.id !== 'byM') return;
+  e.target.parentNode.querySelector('.sv').textContent = e.target.selectedOptions[0].textContent;
   const l = $('#gParL');
   if (l) l.hidden = !($('#byY').value && $('#byM').value && ageOf(+$('#byY').value, +$('#byM').value) < 18);
 });
@@ -29,14 +31,12 @@ function agreeVal() {
 }
 const birthSel = () => {
   const now = new Date().getFullYear();
-  return `<div class="bys"><select id="byY" aria-label="生まれた年"><option value="">生まれた年</option>${Array.from(
-    { length: 91 },
-    (_, i) => now - 5 - i
-  )
-    .map(y => `<option value="${y}">${y}年</option>`)
-    .join(
-      ''
-    )}</select><select id="byM" aria-label="生まれた月"><option value="">月</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join('')}</select></div>`;
+  // 見た目は設定と同じ1行。上にすき通った select を重ね、押すとiPhoneの選ぶ画面が出る
+  const row = (id, t, l, L) =>
+    `<label class="srw"><b>${t}</b><span class="sv">選ぶ</span><svg viewBox="0 0 12 18" width="12" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 4-4 4 4M2 12l4 4 4-4"/></svg><select id="${id}" aria-label="${l}"><option value="">選ぶ</option>${L}</select></label>`;
+  const ys = Array.from({ length: 91 }, (_, i) => now - 5 - i),
+    ms = Array.from({ length: 12 }, (_, i) => i + 1);
+  return `<div class="bys">${row('byY', '年', '生まれた年', ys.map(y => `<option value="${y}">${y}年</option>`).join(''))}${row('byM', '月', '生まれた月', ms.map(m => `<option value="${m}">${m}月</option>`).join(''))}</div>`;
 };
 // 13歳から使える。日本の今の年と月で数える（サーバーの agree_terms と同じ）
 function birthVal() {
@@ -77,7 +77,7 @@ function termsGate(hasBirth) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', '利用規約');
-    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">利用規約が新しくなりました。</p>${hasBirth ? '' : birthSel() + PAR_C}${TERMS_C}${WORDS_C}<button class="btn" id="tGo">同意して続ける</button>${isOwner ? '' : '<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
+    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">利用規約が新しくなりました。</p>${hasBirth ? '' : birthSel()}${agreeBox(!hasBirth)}<button class="btn" id="tGo">同意して続ける</button>${isOwner ? '' : '<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     const busy = async (b, fn) => {
@@ -465,7 +465,7 @@ function authGate(sess) {
       const S = {
         age: [
           by ? `${esc(by.name)}さんから` : '生まれた年と月',
-          `${by ? '<p class="gl">毎晩21時に、手紙をひらきあうアプリです。</p>' : ''}${birthSel()}${PAR_C}${TERMS_C}${WORDS_C}`,
+          `${by ? '<p class="gl">毎晩21時に、手紙をひらきあうアプリです。</p>' : ''}${birthSel()}${agreeBox(true)}`,
           '次へ',
           link('gIn', 'アカウントがある人はログイン'),
           ageGo

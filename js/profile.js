@@ -195,7 +195,8 @@ async function followSheet(uid, name, extra = []) {
   };
   if (f.friend) {
     items.push({
-      label: f.restricted ? '制限をやめる' : '制限する（あなたの手紙を見せない）',
+      label: f.restricted ? '制限をやめる' : '制限する',
+      sub: f.restricted ? '' : 'あなたの手紙を見せない',
       go: () =>
         guardLite(async () => {
           await rpc('restrict_user', { p_user: uid, p_on: !f.restricted });
@@ -244,7 +245,7 @@ async function openFollows() {
   view = 'follows';
   stopSubs();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#me" aria-label="戻る">${IC.back}</a><span class="t">友だち</span><span class="nbtn"></span></div>
-   <form class="uidq" id="idF">${idField('idQ', '')}<button class="btn sub" type="submit">探す</button></form><div id="idR"></div><button class="btn" id="fInv">友だちを誘う</button><div id="fl"><p class="empty ld">読み込んでいます…</p></div>`;
+   <form class="grp" id="idF"><div class="srw"><button class="scb" type="submit" aria-label="探す">${SI(SD.mag, 22)}</button><input type="text" id="idQ" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ユーザーID" aria-label="ユーザーID" enterkeyhint="search"></div></form><div id="idR"></div><div class="grp">${sRow(SD.link, '友だちを誘う', { id: 'fInv' })}</div><div id="fl"><p class="empty ld">読み込んでいます…</p></div>`;
   tabs('me');
   const pics = {};
   const face = x =>
@@ -329,8 +330,6 @@ async function openFollows() {
   };
   bindInvite($('#fInv'));
   // IDでさがす（2026-12-22）：ぴったり同じIDの人だけ
-  $('#idQ').placeholder = '友だちのユーザーID';
-  $('#idQ').setAttribute('enterkeyhint', 'search');
   $('#idF').onsubmit = e => {
     e.preventDefault();
     const b = e.submitter || e.target.querySelector('button');
@@ -425,8 +424,6 @@ async function openFollows() {
           .map(x => row(x, at(x), noB(x, 'cx', 'リクエストを取り消す')))
           .join('')
       ) || '<p class="empty">まだ友だちがいません。IDを聞いて探すか、リンクを送ってください。</p>';
-  // 色のついたボタンは1つだけ。リクエストが届いていれば、そちらを先に
-  if (L.some(x => x.received)) $('#fInv')?.classList.add('sub');
   bind(box);
 }
 // リンクを送る。共有の画面は押した直後でないと開けないので、先に読んでおく
@@ -909,7 +906,8 @@ async function openPerson(uid, o = {}) {
         ...(f.friend
           ? [
               {
-                label: f.restricted ? '制限をやめる' : '制限する（あなたの手紙を見せない）',
+                label: f.restricted ? '制限をやめる' : '制限する',
+                sub: f.restricted ? '' : 'あなたの手紙を見せない',
                 go: () =>
                   guardLite(async () => {
                     const on = !f.restricted;
