@@ -3,7 +3,7 @@
 // いま画面に出ているものと、次に出すものの深さで、動く向きを決める（2026-12-23）
 let shown = null;
 const depth = h =>
-  /^(account|stranger|admin-.+|set-.+)$/.test(h)
+  /^(account|stranger|admin-.+|set-.+|lm-.{36}-.+)$/.test(h)
     ? 2
     : /^(d-|lm-|news|asks|start|settings|follows|admin|today)/.test(h)
       ? 1
@@ -19,7 +19,7 @@ function route() {
     return;
   }
   const kind =
-    a == null || a === b || (/^lm-/.test(a) && a.slice(0, 39) === b.slice(0, 39)) // 同じ場所の中は、本の表紙が動く
+    a == null || a === b || lmLand // lmLand：いま作った本へ。書いた紙がそのままおりる
       ? null
       : a === 'today'
         ? $('.tdw.sealing')
