@@ -654,7 +654,7 @@ async function cityPic(l, w, h) {
     sun = sunAt(l.lat, l.lng, now),
     mood = moodAt(sun),
     dpr = Math.min(devicePixelRatio || 1, 2.5),
-    name = `city/1/${l.id}/${mood}${sun.az < 0 ? '-am' : ''}/${new Date(now).getMonth()}/${w}x${h}@${dpr}`,
+    name = `city/2/${l.id}/${mood}${sun.az < 0 ? '-am' : ''}/${new Date(now).getMonth()}/${w}x${h}@${dpr}`,
     key = new URL(name, location.href).href;
   const box = await caches.open('duari-city').catch(() => null);
   const old = await box?.match(key).catch(() => null);
@@ -694,7 +694,7 @@ const cityPin = has =>
 function cityBox(l) {
   const w = Math.min(innerWidth, 600),
     vh = app.clientHeight || innerHeight,
-    h = Math.round(Math.min(vh * (vh < 720 ? 0.54 : 0.62), w * 1.4)),
+    h = Math.round(Math.min(vh * 0.36, 360)), // 日記の紙が主役（2026-12-26 ユーザー「もっと日記するスペース欲しい」）
     e = document.createElement('div');
   app.style.setProperty('--ch', h + 'px');
   e.className = 'lmc ' + moodAt(sunAt(l.lat, l.lng, Date.now()));
@@ -732,7 +732,7 @@ function write(l, from, done) {
     // キーボードに隠れない高さ
     const h = vv ? vv.height : innerHeight;
     e.style.transform = vv && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
-    p.style.height = Math.max(140, Math.min(360, h - p.offsetTop - 56)) + 'px';
+    p.style.height = Math.max(140, h - p.offsetTop - 56) + 'px';
     let [k, wide] = textStep(t.value || t.placeholder, t.clientWidth - 8, 0, true);
     if (!t.value) k = Math.max(k, 3);
     setText(t, k, wide);
@@ -903,7 +903,7 @@ async function openLandmark(id) {
     // 文は、紙に入るいちばん大きい字にする。いちばん小さくても入らないときは、紙の中で送る
     row.querySelectorAll('.lmb').forEach(b => {
       const t = b.firstElementChild;
-      let [k, wide] = textStep(t.textContent.replace(/\u200b/g, ''), t.clientWidth, 1);
+      let [k, wide] = textStep(t.textContent.replace(/\u200b/g, ''), t.clientWidth);
       setText(t, k, wide);
       while (k < TXT.length - 1 && t.offsetHeight > b.clientHeight) setText(t, ++k);
       b.classList.toggle('long', t.offsetHeight > b.clientHeight);

@@ -7491,7 +7491,7 @@ main.lm > .nav .fav.on {
   position: absolute;
   z-index: 1;
   right: 8px;
-  bottom: calc(25% - 46px);
+  bottom: calc(25% - 10px);
   font-size: 9px;
   line-height: 1;
   color: #fffc;
@@ -7500,13 +7500,13 @@ main.lm > .nav .fav.on {
 .lmn {
   position: absolute;
   z-index: 1;
-  top: calc(var(--ch) * 0.045 + 44px);
+  top: 48px;
   left: 20px;
   right: 20px;
   margin: 0;
   text-align: center;
   text-wrap: balance;
-  font-size: clamp(22px, calc((min(100vw, 600px) - 48px) / var(--n)), 40px);
+  font-size: clamp(22px, calc((min(100vw, 600px) - 48px) / var(--n)), 34px);
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -7518,9 +7518,9 @@ main.lm > .nav .fav.on {
   z-index: 1;
   left: 50%;
   top: calc(var(--ch) * 0.75);
-  width: 54px;
-  height: 71px;
-  margin: -71px 0 0 -27px;
+  width: 42px;
+  height: 55px;
+  margin: -55px 0 0 -21px;
   fill: #1a1819;
   stroke: #fff;
   stroke-width: 1.6;
@@ -7541,7 +7541,7 @@ main.lm > .nav .fav.on {
   z-index: 2;
   flex: 1 1 0;
   min-height: 0;
-  margin-top: calc(var(--ch) * 0.75 - 24px);
+  margin-top: calc(var(--ch) * 0.75 - 56px);
   display: flex;
   gap: 12px;
   padding: 24px 20px 20px;
@@ -7676,7 +7676,7 @@ main.lm > .nav .fav.on {
 }
 .lmp.blank .ptx {
   --lh: 42px;
-  font-size: 25px;
+  font-size: 23px;
   line-height: 42px;
   font-weight: 500;
   white-space: pre-line;
