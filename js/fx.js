@@ -1114,8 +1114,8 @@ async function openLetterFx(el, html) {
     S.busy = false;
   };
 }
-// 届いたページ（2026-12-26 ユーザー決定「折ったページ」）：下の半分が折り返されていて、表にあて名がある。
-// ふちを指で下へ引くと1行ずつ見え、途中で放すと閉じる。押すだけでもひらく。3D（fxfold.js）が使えないときは、css の折った紙がふわっと消える
+// 届いたページ（2026-12-26 ユーザー決定「折ったページ」）：右のはしが、とじた側と平行に左へ折ってあり、表にあて名がある。
+// ふちを指で右へ引くと字が見えてきて、途中で放すと閉じる。押すだけでもひらく。3D（fxfold.js）が使えないときは、css の折った紙がふわっと消える
 let fxf = null;
 const loadFxFold = () =>
   fxf ||
@@ -1134,17 +1134,13 @@ function foldPage(vw, key, done) {
     H = vw.clientHeight,
     W = vw.clientWidth,
     REST = 0.035; // 閉じていても、ふちは少しだけうく
-  // 名前の下で折り返す。あて名の入る高さ（170pxの半分）は残す
-  const en =
-      card.querySelector('.ent.shut .ph').getBoundingClientRect().bottom -
-      vw.getBoundingClientRect().top +
-      (card.matches('.join') ? 2 : 9),
-    edge = Math.max(0, Math.min(en, H - 170)),
-    fold = Math.round((H + edge) / 2);
+  // とじた側と平行に、右のはしを左へ折る。左には、名前と行のはじめの字だけが見える
+  const fold = Math.round(W * 0.64),
+    fp = btn.querySelector('.fp');
   btn.style.setProperty('--f', fold + 'px');
-  btn.style.setProperty('--h', H + 'px');
+  btn.style.setProperty('--w', W + 'px');
   const to = btn.querySelector('span');
-  to.style.fontSize = Math.min(44, (H - fold) * 0.3, (W - 48) / Math.max(1, to.offsetWidth / 44)) + 'px';
+  to.style.fontSize = Math.min(44, (44 * (W - fold - 20)) / Math.max(1, to.offsetWidth)) + 'px';
 
   let S = null,
     p = REST,
@@ -1187,7 +1183,10 @@ function foldPage(vw, key, done) {
   };
   const step = now => {
     raf = 0;
-    if (!vw.isConnected || mode === 'done') return hold(false);
+    if (!vw.isConnected || mode === 'done') {
+      if (mode === 'idle') tm = setTimeout(hint, 1500);
+      return hold(false);
+    }
     if (S.lost) return goal === 1 && mode === 'go' ? end() : off();
     const dt = Math.min(0.032, (now - last) / 1000 || 0.016);
     last = now;
@@ -1230,7 +1229,8 @@ function foldPage(vw, key, done) {
   const go = () => (raf = raf || requestAnimationFrame(step));
   const hint = () => {
     if (mode !== 'idle' || !S || document.hidden || !vw.isConnected || $('.pgt')) {
-      if (mode === 'idle' && vw.isConnected) tm = setTimeout(hint, 1500);
+      // 横にめくっている途中は、画面から外れていても、もどってくることがある
+      if (mode === 'idle' && (vw.isConnected || $('.pgt'))) tm = setTimeout(hint, 1500);
       else if (!vw.isConnected && folded?.S === S) {
         folded = null; // 別の画面へ移った
         S?.dispose();
@@ -1271,39 +1271,40 @@ function foldPage(vw, key, done) {
     if (!vw.isConnected || !W) return;
     const full = await paintCard(card),
       k = full._s,
-      cv = (h, f) => {
+      cv = (w, h, f) => {
         const e = document.createElement('canvas');
-        e.width = full.width;
+        e.width = Math.round(w * k);
         e.height = Math.round(h * k);
         f(e.getContext('2d'), e);
         return e;
       };
     if (!vw.isConnected || mode === 'done') return;
-    const next = cv(H, x => {
+    const next = cv(W, H, x => {
         x.scale(k, k);
         paintPaper(x, 0, 0, W, H);
       }),
-      front = cv(H, x => x.drawImage(full, 0, 0)),
+      front = cv(W, H, x => x.drawImage(full, 0, 0)),
       // 折り返した紙の表：紙の下の部分が、上下さかさに出ている
-      back = cv(H - fold, (x, e) => {
+      // 折った紙の表：紙の右の部分が、左右さかさに出ている
+      back = cv(W - fold, H, (x, e) => {
         x.save();
-        x.scale(1, -1);
-        x.drawImage(next, 0, -Math.round(H * k));
+        x.scale(-1, 1);
+        x.drawImage(next, -next.width, 0);
         x.restore();
         x.fillStyle = 'rgba(120,84,44,.05)';
         x.fillRect(0, 0, e.width, e.height);
-        const st = getComputedStyle(to);
         x.scale(k, k);
-        x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-        x.fillStyle = st.color;
         x.textAlign = 'center';
         x.textBaseline = 'alphabetic';
+        const st = getComputedStyle(to),
+          b = fp.getBoundingClientRect(),
+          q = to.getBoundingClientRect();
+        x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+        x.fillStyle = st.color;
         const m = x.measureText(to.textContent),
-          q = to.getBoundingClientRect(),
-          b = btn.getBoundingClientRect(),
           // 行の箱のまん中に、字の上下の幅をそろえる（画面の字と同じ高さ）
-          y = q.top + q.height / 2 - b.top - edgeTop() + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
-        x.fillText(to.textContent, W / 2, y);
+          y = q.top + q.height / 2 - b.top + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+        x.fillText(to.textContent, q.left + q.width / 2 - b.left, y);
       });
     const q = vw.getBoundingClientRect();
     folded?.S.dispose();
@@ -1320,7 +1321,6 @@ function foldPage(vw, key, done) {
     );
     fade(S.canvas, 0, 1, { duration: 160 });
   })().catch(e => console.warn('fold', e));
-  const edgeTop = () => 2 * fold - H;
 
   const open = async () => {
     if (mode === 'go' || mode === 'wait' || mode === 'done') return;
@@ -1343,9 +1343,11 @@ function foldPage(vw, key, done) {
   };
   btn.onclick = open;
 
-  // 指でめくる。横に動いたときは、ページめくり（turnTouch）にまかせる
+  // 折った紙の上から右へ引くと、めくれる。左へ引いたときと、折り目より右から引いたときは、ページめくり（turnTouch）にまかせる
+  const grab = x => S && !S.lost && mode !== 'go' && mode !== 'wait' && x < vw.getBoundingClientRect().left + fold;
+  vw._grab = grab;
   const start = (t, no) => {
-      g = no || !S || S.lost || mode === 'go' || mode === 'wait' ? null : { x: t.clientX, y: t.clientY };
+      g = !no && grab(t.clientX) ? { x: t.clientX, y: t.clientY } : null;
     },
     move = (e, t) => {
       if (!g) return;
@@ -1353,9 +1355,8 @@ function foldPage(vw, key, done) {
         dy = t.clientY - g.y,
         now = performance.now();
       if (!g.on) {
-        if (dy > 0 && dy > Math.abs(dx) && e.cancelable) e.preventDefault(); // 画面が下へ引っぱられないように
         if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
-        if (dy < Math.abs(dx)) return (g = null);
+        if (dx < Math.abs(dy)) return (g = null);
         clearTimeout(tm);
         g = { x: t.clientX, y: t.clientY, on: true, tip: S.tip(p), v: 0, lp: p, lt: now };
         goal = p;
@@ -1367,7 +1368,7 @@ function foldPage(vw, key, done) {
         return;
       }
       if (e.cancelable) e.preventDefault();
-      goal = S.inv(g.tip - dy * 1.12);
+      goal = S.inv(g.tip - dx * 1.12);
       if (now > g.lt) {
         g.v = 0.6 * g.v + (0.4 * (goal - g.lp) * 1000) / (now - g.lt);
         g.lp = goal;

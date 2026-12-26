@@ -5609,7 +5609,7 @@ main > :is(.nav, .warn):has(+ .nb) {
   font-size: 17px;
   border-radius: 11px;
 }
-/* 届いたページ：下の半分が折り返されている（2026-12-26 ユーザー決定「折ったページ」）。--f＝折り目の高さ、--h＝紙の高さ。3D（js/fxfold.js）の閉じた形と同じ見た目 */
+/* 届いたページ：右のはしが、とじた側と平行に左へ折ってある（2026-12-26 ユーザー決定「折ったページ」）。--f＝左から折り目まで、--w＝紙の幅。3D（js/fxfold.js）の閉じた形と同じ見た目 */
 .paper .shut .rx {
   opacity: 0;
 }
@@ -5628,55 +5628,56 @@ main > :is(.nav, .warn):has(+ .nb) {
 }
 .fold > i {
   position: absolute;
-  left: 0;
-  right: 0;
+  top: 0;
+  bottom: 0;
   overflow: hidden;
   font-style: normal;
 }
 .fold .nx {
-  top: var(--f);
-  bottom: 0;
+  left: var(--f);
+  right: 0;
 }
 .fold .fp {
-  top: calc(2 * var(--f) - var(--h));
-  height: calc(var(--h) - var(--f));
+  left: calc(2 * var(--f) - var(--w));
+  width: calc(var(--w) - var(--f));
   overflow: visible;
   display: grid;
   place-items: center;
-  border-radius: 4px 4px 0 0;
+  border-radius: 4px 0 0 4px;
   box-shadow:
-    0 -1px 2px rgba(90, 62, 36, 0.32),
-    0 -4px 14px rgba(90, 62, 36, 0.12);
-  clip-path: inset(-30px 0 0);
+    -1px 0 2px rgba(90, 62, 36, 0.32),
+    -4px 0 14px rgba(90, 62, 36, 0.12);
+  clip-path: inset(0 0 0 -30px);
 }
 .fold b {
   position: absolute;
-  left: 0;
-  right: 0;
+  top: 0;
   bottom: 0;
-  height: var(--h);
+  right: 0;
+  width: var(--w);
   background:
     var(--lpg),
     var(--lp) var(--lpn);
 }
-/* 折り目のすぐ下の影 */
+/* 折り目のすぐ右の影 */
 .fold .nx::after {
   content: '';
   position: absolute;
   inset: 0;
   background: linear-gradient(
+    90deg,
     rgba(70, 40, 16, 0.34),
     rgba(80, 48, 22, 0.16) 5px,
     rgba(80, 48, 22, 0.08) 26px,
     transparent 84px
   );
 }
-/* 折り返した紙は、紙の下の部分がさかさに出ている */
+/* 折った紙は、紙の右の部分がさかさに出ている */
 .fold .fp b {
-  bottom: auto;
-  top: 0;
-  transform: scaleY(-1);
-  clip-path: inset(var(--f) 0 0 round 0 0 4px 4px);
+  right: auto;
+  left: 0;
+  transform: scaleX(-1);
+  clip-path: inset(0 0 0 var(--f) round 0 4px 4px 0);
 }
 .fold span {
   position: relative;

@@ -365,9 +365,9 @@ function tuck(nb, old, delay = 0) {
   if (!a || !b || a.dataset.d !== b.dataset.d) slip(nb, a, b, delay);
 }
 // 折ったまま届いているページ。.nx＝下にある次のページ、.fp＝折り返した紙。形と高さは js/fx.js の foldPage が決める
-function foldHtml(e, d) {
-  const to = d.mode === 'group' ? 'みんな' : nameOf(me, d);
-  return `<button class="fold" aria-label="${esc(nameOf(e.author, d))}さんから届いたページをひらく"><i class="nx"><b></b></i><i class="fp"><b></b><span>${esc(to)}へ</span></i></button>`;
+function foldHtml(es, d) {
+  const who = [...new Set(es.map(e => nameOf(e.author, d)))].join('さん、');
+  return `<button class="fold" aria-label="${esc(who)}さんから届いたページをひらく"><i class="nx"><b></b></i><i class="fp"><b></b><span>${esc(d.mode === 'group' ? 'みんな' : nameOf(me, d))}へ</span></i></button>`;
 }
 // day＝紙のうしろに大きく出ている日。その日に書いた日記は、時刻だけにする
 function entryHtml(p, d, day) {
@@ -490,8 +490,7 @@ function fitJoined(pp, H, L, es) {
   // あまった高さは1行ずつ、低い日記から分ける（みんなが同じくらいの高さになるまで）。最後の日記が残りをぜんぶ使う
   for (;;) {
     const i = hs.indexOf(Math.min(...hs.slice(0, -1)));
-    // 最後の日記には、名前の下で紙を折れる高さ（js/fx.js の foldPage の170px）を残す
-    if (free() < lh || hs[i] + lh / 2 > inner / m || hs[m - 1] + free() < 175 + 2 * lh) break;
+    if (free() < lh || hs[i] + lh / 2 > inner / m) break;
     hs[i] += lh;
   }
   es.forEach((e, i) => (e.style.cssText = i < m - 1 ? `height:${hs[i]}px` : ''));
@@ -712,6 +711,8 @@ function turnTouch(vw, pi, len) {
         if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         const n = pi + (dx < 0 ? 1 : -1);
+        // 折って届いた紙を右へめくるとき（js/fx.js の foldPage）は、ページをめくらない
+        if (dx > 0 && vw._grab?.(x0)) return (st = 'no');
         if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || n >= len || cur.pi !== pi) {
           st = 'no';
           return;
@@ -953,7 +954,7 @@ function drawDiary() {
   const blank =
     cs && !cs.es.length ? '<div class="ent bl" role="img" aria-label="この日は誰も書いていません"></div>' : '';
   const page = cs
-    ? `<article class="page paper">${blank}${cs.es.map(e => entryHtml(e, d, dateOfDay(cs.g))).join('')}</article>${cu ? foldHtml(cu, d) : ''}`
+    ? `<article class="page paper">${blank}${cs.es.map(e => entryHtml(e, d, dateOfDay(cs.g))).join('')}</article>${cu ? foldHtml(cs.es.filter(unread), d) : ''}`
     : '';
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="戻る">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
     [
