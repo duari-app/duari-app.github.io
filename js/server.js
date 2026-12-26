@@ -269,10 +269,11 @@ async function putPhoto(dir, blob, kind = '') {
   return path;
 }
 const src = p => urls[p] || '';
-// 端末に残した写真（sw.js）を消す。ログアウトのとき
+// 端末に残した写真（sw.js）と、ひらいた場所の街の絵（map.js）を消す。ログアウトのとき
 const forgetPhotos = async () => {
   try {
     await caches.delete('duari-photos');
+    await caches.delete('duari-city');
   } catch (e) {}
 };
 async function upload(dir, blob, kind) {

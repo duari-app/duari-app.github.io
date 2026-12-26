@@ -1,4 +1,4 @@
-// 写真の保存と受け取り（2026-12-24）と、場所の検索。/p/ で始まるアドレスと /geo だけがここを通り、ほかの画面のファイルはそのまま配られる
+// 写真の保存と受け取り（2026-12-24）と、場所の検索。/p/ で始まるアドレスと /geo・/dem/ だけがここを通り、ほかの画面のファイルはそのまま配られる
 // だれが見てよいか・置いてよいかは Supabase（photo_links・photo_put）が決めて、期限つきの印を出す。ここは印が本物かだけを確かめる
 // 写真は D1 の PH1, PH2 … に入れる。ファイル名の .c1.jpg の数字が、どの箱かを表す
 const NAME = /^(avatars|pages|daily)\/[0-9a-f-]{36}\/(?:[0-9a-f-]{36}\/)?[a-z0-9-]{1,60}\.c(\d{1,2})\.(jpg|png)$/;
@@ -41,7 +41,8 @@ const APP = 'capacitor://localhost';
 
 export default {
   async fetch(req, env) {
-    const go = new URL(req.url).pathname === '/geo' ? geo : photo;
+    const p = new URL(req.url).pathname,
+      go = p === '/geo' ? geo : p.startsWith('/dem/') ? dem : photo;
     if (req.headers.get('origin') !== APP) return go(req, env);
     const cors = { 'access-control-allow-origin': APP, 'access-control-allow-methods': 'GET, PUT', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -82,6 +83,22 @@ async function geo(req, env) {
       db.prepare("delete from geo where q<>'' and (at<? or q in (select q from geo where q<>'' order by at desc limit -1 offset ?))").bind(Date.now() - GEO_KEEP, GEO_MAX)
     ]);
     return say(body);
+  } catch (err) {
+    console.error(String(err));
+    return none(503);
+  }
+}
+
+// 山の高さ（2026-12-26）。場所の街の絵（js/city.js）が使う。AWS の Terrain Tiles を、使う人の代わりに取ってくる（使う人のことは相手に伝わらない）
+async function dem(req) {
+  if (req.method !== 'GET') return none(405);
+  if (req.headers.get('sec-fetch-site') === 'cross-site' && req.headers.get('origin') !== APP) return none(403);
+  const m = /^\/dem\/(\d{1,2})\/(\d{1,4})\/(\d{1,4})\.png$/.exec(new URL(req.url).pathname);
+  if (!m || +m[1] > 12 || +m[2] >= 2 ** m[1] || +m[3] >= 2 ** m[1]) return none(400);
+  try {
+    const r = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${+m[1]}/${+m[2]}/${+m[3]}.png`, { cf: { cacheTtl: 2592000, cacheEverything: true } });
+    if (!r.ok) { console.error('dem ' + r.status); return none(502); }
+    return new Response(r.body, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=2592000, immutable' } });
   } catch (err) {
     console.error(String(err));
     return none(503);
