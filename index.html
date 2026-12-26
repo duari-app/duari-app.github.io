@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
 <link rel="icon" href="mark.png">
-<link rel="stylesheet" href="css/app.css?v=1798254327">
+<link rel="stylesheet" href="css/app.css?v=1798255254">
 </head>
 <body>
 <div id="edge" aria-hidden="true"></div>
@@ -155,7 +155,8 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
     // 動きが終わるまで待つ。どんなに遅い端末でも3.6秒で先へ進む
     const p=t0?performance.now()-t0:-1,min=short?600:el.classList.contains('still')?1100:0;
     if(t0&&p>=min&&(rest||short||p>3600))leave();else setTimeout(go,30)};go()};
-  setTimeout(window.hideSplash,7000);
+  // 7秒たっても用意が終わらないときは、先に幕を上げる。ログインする前は、うしろに見せるものがないので20秒まで待つ
+  setTimeout(()=>{if(typeof me==='string'&&me)hideSplash();else setTimeout(window.hideSplash,13000)},7000);
 })();
 </script>
 <main id="app"><p class="empty">読み込んでいます…</p></main>
@@ -164,25 +165,25 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box"><div class="msg" id="dlgMsg"></div><div class="opts" id="dlgOpts"></div><p class="dlgsay" id="dlgSay" hidden></p><div class="bt"><button id="dlgNo">やめる</button><button id="dlgYes">はい</button></div></div></div>
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
-<script src="config.js?v=1798254327"></script>
+<script src="config.js?v=1798255254"></script>
 <!-- 上から順に読みこむ。中身を変えたら node tools/release.mjs で ?v= を上げる -->
-<script src="js/base.js?v=1798254327"></script>
-<script src="js/server.js?v=1798254327"></script>
-<script src="js/motion.js?v=1798254327"></script>
-<script src="js/ui.js?v=1798254327"></script>
-<script src="js/signup.js?v=1798254327"></script>
-<script src="js/photo.js?v=1798254327"></script>
-<script src="js/letterfx.js?v=1798254327"></script>
-<script src="js/letter.js?v=1798254327"></script>
-<script src="js/shelf.js?v=1798254327"></script>
-<script src="js/map.js?v=1798254327"></script>
-<script src="js/profile.js?v=1798254327"></script>
-<script src="js/settings.js?v=1798254327"></script>
-<script src="js/note.js?v=1798254327"></script>
-<script src="js/fx.js?v=1798254327"></script>
-<script src="js/admin.js?v=1798254327"></script>
-<script src="js/app.js?v=1798254327"></script>
-<script src="js/tiny.js?v=1798254327"></script>
+<script src="js/base.js?v=1798255254"></script>
+<script src="js/server.js?v=1798255254"></script>
+<script src="js/motion.js?v=1798255254"></script>
+<script src="js/ui.js?v=1798255254"></script>
+<script src="js/signup.js?v=1798255254"></script>
+<script src="js/photo.js?v=1798255254"></script>
+<script src="js/letterfx.js?v=1798255254"></script>
+<script src="js/letter.js?v=1798255254"></script>
+<script src="js/shelf.js?v=1798255254"></script>
+<script src="js/map.js?v=1798255254"></script>
+<script src="js/profile.js?v=1798255254"></script>
+<script src="js/settings.js?v=1798255254"></script>
+<script src="js/note.js?v=1798255254"></script>
+<script src="js/fx.js?v=1798255254"></script>
+<script src="js/admin.js?v=1798255254"></script>
+<script src="js/app.js?v=1798255254"></script>
+<script src="js/tiny.js?v=1798255254"></script>
 <script src="vendor/budoux.js?v=4" defer></script>
 </body>
 </html>
