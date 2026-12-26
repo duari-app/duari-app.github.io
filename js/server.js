@@ -40,7 +40,7 @@ async function pushOff() {
   }
 }
 // ログアウト：書きかけを端末に残さない。通知も止める。同じ人がまたログインしたら、通知は元にもどす（2026-12-24 総点検86）
-const DRAFT = /^duari:(tdraft|draft|wx|lmd)-/,
+const DRAFT = /^duari:(tdraft|draft|wx|lmd|cdraft|psdraft)-/,
   lsKeys = re => {
     try {
       return Object.keys(localStorage).filter(k => re.test(k));
@@ -48,7 +48,7 @@ const DRAFT = /^duari:(tdraft|draft|wx|lmd)-/,
       return [];
     }
   };
-const hasDraft = () => lsKeys(/^duari:(tdraft|draft|lmd)-/).some(k => ls.get(k.slice(6), ''));
+const hasDraft = () => lsKeys(/^duari:(tdraft|draft|lmd|cdraft|psdraft)-/).some(k => ls.get(k.slice(6), ''));
 async function leaveDev() {
   lsKeys(DRAFT).forEach(k => localStorage.removeItem(k));
   if (readsOK) lsKeys(/^duari:(opened-|ltRead$)/).forEach(k => localStorage.removeItem(k));
