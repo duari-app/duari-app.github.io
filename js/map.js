@@ -964,7 +964,7 @@ async function openLandmark(id, bk = null) {
     // 前の画面といっしょに動くので、街の絵は写しを使う（2人のノートと同じ、横から重なる動き）
     lmCity = cityBox({ id, ...lmShelf?.l }, lmCity);
     const c = lmShelf?.id === id ? lmShelf : null;
-    if (c && !bk) drawShelf(c, was);
+    if (c && !bk) drawLmShelf(c, was);
     else if (!wrote) {
       const t = c && (bk === '0' ? `${c.l.name}の日記` : c.sh.books.find(x => x.id === bk)?.title);
       app.innerHTML = `${c ? c.head(t || '', '<span class="nbtn"></span>', bk === '0' ? '' : c.l.name, bk) : ''}<div class="lmk">${lmPage(LM_BLANK)}</div><div class="lmf"></div>`;
@@ -1062,7 +1062,7 @@ async function openLandmark(id, bk = null) {
         app.prepend(lmCity);
       };
     if (!bk) {
-      drawShelf({ id, l, sh, now, until, open, fav, full, limit, d, enter, head, scene, load });
+      drawLmShelf({ id, l, sh, now, until, open, fav, full, limit, d, enter, head, scene, load });
       return;
     }
     // 1つの日記。名前を押すと友だち・交換日記、文か「…」を押すとリアクションと通報
@@ -1527,7 +1527,7 @@ const favOn = l => e =>
     hush(on ? 'お気に入りに入れました' : 'お気に入りから外しました');
   }, e.currentTarget);
 // 1画面に6冊（大きい画面はもっと）。多いときは横にめくる。back は、いま読んでいた本
-function drawShelf(c, back) {
+function drawLmShelf(c, back) {
   const { id, l, sh, now, until, open, full, limit, d, enter, head, scene, load } = c,
     fav = favSet.has(id),
     B = [{ id: '0', title: `${l.name}の日記` }, ...sh.books],
