@@ -5347,8 +5347,7 @@ main > :is(.nav, .warn):has(+ .nb) {
   mask: none;
 }
 .paper .ptx,
-.paper .ta,
-.paper .rl {
+.paper .ta {
   --rule: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% var(--lh, 28px);
 }
 .ptx.sys {
@@ -8024,9 +8023,32 @@ main.lm > .nav .fav.on {
   position: absolute;
   inset: 0;
 }
-.lmz > i {
+.lmz > .nb.cvd {
+  box-shadow: none; /* 影は .up（浮いているとき）と .dn・.dl（ひらいて置いたとき）が受け持つ */
+}
+.lmz > .up {
+  inset: -9px -9px -9px -4px;
+  border-radius: 7px;
+  box-shadow: 0 46px 60px #000;
+}
+.lmz > .dn {
+  box-shadow: var(--bs);
+}
+.lmz > .dl {
+  box-shadow: var(--bl);
+}
+.lmz.laid > :is(.dn, .dl) {
+  visibility: hidden;
+}
+.nb.laid.cvd,
+.laid > .nb.cvd {
+  box-shadow: none;
+}
+.lmz > .sd {
   border-radius: 4px;
   background: linear-gradient(90deg, #000d, #0004);
+}
+.lmz i {
   will-change: opacity;
 }
 .lmz .cvd::after {
@@ -8044,13 +8066,26 @@ main.lm > .nav .fav.on {
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
-.lmz > .ov > .cvr {
-  aspect-ratio: auto;
-}
-.lmz > .ov > b {
-  z-index: auto;
-  inset: 0;
+.lmz > .ov > .b {
   transform: rotateY(180deg);
+}
+.lmz > .ov .cvr {
+  height: 100%;
+  aspect-ratio: auto;
+  box-shadow: none;
+}
+.lmz > .ov > * > i:last-child {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: #000;
+}
+/* 表紙の裏にのったページ。ひらききると .cvd > .lp と同じ所に重なる */
+.lmz > .ov .lp {
+  box-shadow: inset -5px 0 5px -5px #0007; /* 右の紙が落とす影 */
+  z-index: auto;
+  inset: 9px -4px 9px auto;
+  width: var(--w);
 }
 /* 1冊をひらいた画面。紙・名前の枠・めくりは、2人のノートと同じ物を使う（2026-12-26 ユーザー「ノート、2人のノートのやつとかと同じでいいよ？」） */
 .lmk {
@@ -8083,26 +8118,44 @@ main.lm:has(> .lmk) {
 }
 /* ひらいた本。紙の下に裏表紙、左にひらいた表紙が、読むときも書くときも見えている（2026-12-26 ユーザー「開いた時に表紙が消えてるよ？」）。
    寸法は map.js の bookZoom と同じ：とじ目の側へ4px、ほかの3つのふちへ9px */
+.cvd,
+.lmz {
+  --w: calc(min(100vw, 600px) - 32px);
+  --bs: 0 4px 12px 9px #000;
+  --bl: calc(-8px - var(--w)) 4px 12px 9px #000;
+}
+.nb.cvd {
+  box-shadow: var(--bs), var(--bl);
+}
 .cvd::before,
 .cvd::after,
-.lmz > .ov > b {
+.lmz > .ov > .b {
   content: '';
   position: absolute;
-  z-index: -1;
+  z-index: -2;
   inset: -9px -9px -9px -4px;
   border-radius: 2px 7px 7px 2px;
   background: linear-gradient(90deg, #0b0b0b, #0b0b0b00 6px), linear-gradient(#5a585a, #474547 30%, #3c3a3c);
   box-shadow:
     inset 0 0.5px 0 #ffffff47,
-    inset -0.5px -0.5px 0 #ffffff1f,
-    0 18px 34px #000;
+    inset -0.5px -0.5px 0 #ffffff1f;
+}
+.cvd::after,
+.lmz > .ov > .b {
+  box-shadow:
+    inset 0 0.5px 0 #ffffff47,
+    inset 0.5px -0.5px 0 #ffffff1f;
+  border-radius: 7px 2px 2px 7px;
+  background: linear-gradient(270deg, #0b0b0b, #0b0b0b00 6px), linear-gradient(#5a585a, #474547 30%, #3c3a3c);
 }
 .cvd::after {
   left: auto;
   right: calc(100% + 4px);
   width: calc(100% + 13px);
-  border-radius: 7px 2px 2px 7px;
-  background: linear-gradient(270deg, #0b0b0b, #0b0b0b00 6px), linear-gradient(#5a585a, #474547 30%, #3c3a3c);
+}
+.lmz > .ov > .b {
+  z-index: auto;
+  inset: 0;
 }
 .lme {
   text-align: left;
@@ -8123,27 +8176,64 @@ main.lm:has(> .lmk) {
 .paper.one .ent::after {
   content: none;
 }
-.paper.one .ent:last-child .ptx::before {
-  height: 200vh;
-  -webkit-mask: none;
-  mask: none;
+.paper.one .ptx::before {
+  content: none;
 }
-/* 白紙の罫線は、書く画面の罫線と同じ高さ */
-.paper.one .bk0 {
-  padding-top: 15px;
+/* 罫線は、上から下まで34pxおき。名前も1行分に入れて、読むときも書くときも線の位置が動かないようにする */
+.paper.one {
+  padding-top: 14px;
 }
-.bk0 .ptx {
+.paper.one .ent {
   --lh: 34px;
+  padding: 0 16px 0 20px;
+  background: linear-gradient(transparent calc(100% - 1px), rgba(142, 36, 48, 0.24) 0) 0 0/100% 34px content-box
+    content-box;
 }
-.paper.one .rl {
-  flex: 1;
-  background: var(--rule);
+.paper.one .far {
+  background: none;
+}
+.paper.one .ph {
+  height: 34px;
+  margin: 0;
+}
+.paper.one .pn {
+  height: 26px;
+}
+.paper.one .ta {
+  background: none;
+  margin: 0;
 }
 .nb.cvd {
   padding-bottom: 0;
 }
 .cvd > * {
   box-shadow: 0 0 5px #0007;
+}
+/* めくったページ。左に残り、画面のはしで切れて見える */
+.lp {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: 100%;
+  border-radius: 4px;
+  background: linear-gradient(270deg, #0003, #0000 40%) #e9dfcc;
+}
+.nb > .lp {
+  box-shadow: none;
+}
+/* いまめくっている紙が、左にねるまでは出さない */
+body:has(> .pgt.fw) .lp.new {
+  visibility: hidden;
+}
+/* めくる紙のふちの影は、下にある本物の紙の影だけにする（めくる前後で影が変わらないように） */
+.pgt.stay :is(.un, .fr) {
+  will-change: auto;
+}
+.pgt.stay > .ed,
+.pgt.stay > .ov > .fr {
+  box-shadow: none;
 }
 .lme .pn {
   border: 0;
@@ -8332,12 +8422,12 @@ main.lm:has(> .lmk) {
 }
 .old {
   flex: none;
+}
+/* 罫線は薄くしない */
+.old .lme > * {
   opacity: 0.6;
 }
-.lmw .rl {
-  --lh: 34px;
-}
-.lmw .ta {
+.lme .ta {
   --lh: 34px;
   width: 100%;
   min-height: 0;
@@ -8351,12 +8441,11 @@ main.lm:has(> .lmk) {
   line-height: var(--lh);
   font-weight: 500;
 }
-.lmw .ta::placeholder {
+.lme .ta::placeholder {
   color: var(--ps);
   opacity: 0.8;
 }
 #lmN {
-  align-self: flex-end;
   font-size: 12px;
   color: var(--ps);
 }
@@ -8369,13 +8458,14 @@ main.lm:has(> .lmk) {
 }
 .old.up {
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: 0;
+  right: 0;
 }
 .lmr {
   margin: 2px 0 0;
   text-align: center;
   font-size: 12px;
+  line-height: 18px; /* 紙の位置が半端にならないように */
   color: var(--sub);
 }
 /* 日記を押したときのシートの、リアクションの列 */

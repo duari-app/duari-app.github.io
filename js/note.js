@@ -541,7 +541,7 @@ function turnPage(n, drag, o = NOTE) {
     vw.scrollTop = st;
   }
   const L = document.createElement('div');
-  L.className = 'pgt';
+  L.className = 'pgt' + (o.stay ? ' stay' : '') + (fwd ? ' fw' : '');
   L.setAttribute('aria-hidden', 'true');
   Object.assign(L.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   L.innerHTML =
@@ -573,10 +573,10 @@ function turnPage(n, drag, o = NOTE) {
       [upDay, low(ramp(k, 0, 0.5))],
       [dnDay, low(1 - ramp(k, 0.38, 1))],
       [dnPic, low(1 - ramp(k, 0.15, 0.9))],
-      [upBack, { opacity: k > 0.86 ? Math.max(0, (1 - k) / 0.14) : 1 }],
+      [upBack, { opacity: !o.stay && k > 0.86 ? Math.max(0, (1 - k) / 0.14) : 1 }],
       [ed, { opacity: Math.min(1, k * 3) }],
       [ov, { transform: `rotateY(${-180 * k}deg)` }],
-      [bk, { opacity: k > 0.86 ? Math.max(0, (1 - k) / 0.14) : 1 }],
+      [bk, { opacity: !o.stay && k > 0.86 ? Math.max(0, (1 - k) / 0.14) : 1 }],
       [fs, { opacity: 0.34 * Math.min(1, k * 2) }],
       [us, { opacity: 0.42 * (1 - k) * (k > 0 ? 1 : 0) + 0.12 * Math.sin(Math.PI * k) }],
       ...(short ? [[un, { opacity: Math.min(1, k / 0.2) }]] : [])
@@ -623,7 +623,7 @@ function turnPage(n, drag, o = NOTE) {
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       if (o.pi === n && o.root.firstChild === was[0]) o.root.replaceChildren(...next);
     }
-    if (await done) L.remove();
+    if (await done) o.stay ? (fade(L, 1, 0, { duration: 120, fill: 'both' }).onfinish = () => L.remove()) : L.remove();
   };
   set(0);
   if (!drag) {
