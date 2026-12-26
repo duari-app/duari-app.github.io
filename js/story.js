@@ -805,6 +805,14 @@ for (let i = 0; cur < 2 * Math.PI * R - 500; i++) {
   o.a = sS / R;
   back.push(o);
 }
+{
+  // 旅先の場面：富士山の前は湖と木だけにする
+  const c0 = myS(18.3);
+  for (let i = back.length - 1; i >= 0; i--) {
+    const o = back[i];
+    if (o.type != 'school' && Math.abs(o.a * R - c0) < (o.w * BS) / 2 + 190) back.splice(i, 1);
+  }
+}
 const trees = [];
 const TT_ = ['round', 'cypress', 'pine', 'cherry'];
 for (let x = -500; x < 2 * Math.PI * R - 400; x += 70 + rnd() * 120) {
@@ -817,6 +825,8 @@ const props = [];
   const PT = ['bench', 'post', 'vend', 'bike', 'bench', 'vend', 'post'];
   for (let x = -300, i = 0; x < 2 * Math.PI * R; x += 480, i++) props.push({ a: (x + 150) / R, t: PT[i % PT.length] });
 }
+for (const L of [lamps, props])
+  for (let i = L.length - 1; i >= 0; i--) if (Math.abs(L[i].a * R - myS(18.3)) < 200) L.splice(i, 1);
 const stars = [];
 for (let i = 0; i < 170; i++) stars.push([rnd() * W, rnd() * H * 0.7, rnd() * 1.3 + 0.3, rnd()]);
 // townsfolk: s0 px along ground, v px/s along ground (negative = walking left toward us), stand=true idle
@@ -1438,6 +1448,12 @@ function drawItem(o, d) {
     finishBld(o);
   });
 }
+const TRS = [
+  [-205, 'cherry', 2.9, 1],
+  [-150, 'pine', 2.2, 2],
+  [158, 'cherry', 2.7, 3],
+  [222, 'pine', 2.8, 0]
+];
 const TSPR = {};
 for (const k of ['round', 'cypress', 'pine', 'cherry']) {
   TSPR[k] = [];
@@ -1446,17 +1462,23 @@ for (const k of ['round', 'cypress', 'pine', 'cherry']) {
 for (let i = trees.length - 1; i >= 0; i--) if (i % 3 === 1) trees.splice(i, 1);
 trees.forEach((tr, i) => {
   tr.v = i % 5;
+  tr.i = i;
 });
+{
+  const c0 = myS(18.3);
+  for (let i = trees.length - 1; i >= 0; i--) if (Math.abs(trees[i].a * R - c0) < 270) trees.splice(i, 1);
+  for (const [dx, t, s, v] of TRS) trees.push({ a: (c0 + dx) / R, t, s, v, spot: 1 });
+}
 function drawTree(tr, d) {
   if (!window.SSC) {
     window.SSC = [...STOPS.map(([a, b]) => myS((a + b) / 2)), myS(5.0)];
-    trees.forEach((x, i) => {
+    trees.forEach(x => {
       const dd = Math.min(...SSC.map(c => Math.abs(x.a * R - c)));
-      x.front = dd > 340 && i % 3 === 0;
+      x.front = !x.spot && dd > 340 && x.i % 3 === 0;
     });
   }
   const ts = tr.a * R;
-  if (!tr.front && SSC.some(c => Math.abs(ts - c) < 120)) return;
+  if (!tr.front && !tr.spot && SSC.some(c => Math.abs(ts - c) < 120)) return;
   DK = d;
   at(tr.a, () => {
     const s = tr.s * (tr.front ? 1.15 : 1);
@@ -4227,6 +4249,144 @@ function glow(x, y, r, c, a) {
   g.arc(x, y, r, 0, 7);
   g.fill();
 }
+// 旅先の富士山と湖（みんなの日記の場面）。絵は img/fuji.webp、夜の色は一度だけ作って重ねる
+const FUJI = new Image();
+FUJI.src = 'img/fuji.webp';
+let FUJIN = null;
+const FJ = { w: 1240, h: 560, top: 330 };
+function drawFuji(t, dark) {
+  if (!FUJI.naturalWidth) return;
+  const [x, y, q] = onRim(myS(18.3) / R, 0);
+  if (Math.abs(q) > (FJ.w / 2 + W / 2) / R + 0.12 && SC > 0.99) return;
+  if (!FUJIN) {
+    FUJIN = document.createElement('canvas');
+    FUJIN.width = FJ.w;
+    FUJIN.height = FJ.h;
+    const c = FUJIN.getContext('2d');
+    c.drawImage(FUJI, 0, 0, FJ.w, FJ.h);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = 'rgba(20,20,56,.8)';
+    c.fillRect(0, 0, FJ.w, FJ.h);
+  }
+  const n = cl(ss(19.5, 25, t) * 0.62 + dark * 0.45);
+  g.save();
+  g.translate(x, y);
+  g.rotate(q);
+  g.drawImage(FUJI, -FJ.w / 2, -FJ.top, FJ.w, FJ.h);
+  if (n > 0) {
+    g.globalAlpha = n;
+    g.drawImage(FUJIN, -FJ.w / 2, -FJ.top, FJ.w, FJ.h);
+    g.globalAlpha = 1;
+  }
+  // 湖：空の色と、さかさ富士
+  const LH = 44,
+    LW = 330;
+  g.beginPath();
+  g.moveTo(-LW, 60);
+  g.quadraticCurveTo(-LW * 0.8, -LH + 34, -LW * 0.5, -LH + 9);
+  g.quadraticCurveTo(0, -LH - 7, LW * 0.5, -LH + 9);
+  g.quadraticCurveTo(LW * 0.8, -LH + 34, LW, 60);
+  g.closePath();
+  const lg = g.createLinearGradient(0, -LH, 0, 14);
+  lg.addColorStop(0, rgb(lc(SKYB, '#ffffff', 0.12 * (1 - n))));
+  lg.addColorStop(1, rgb(lc(SKYB, '#35406e', 0.62)));
+  g.fillStyle = lg;
+  g.fill();
+  g.save();
+  g.clip();
+  g.globalAlpha = 0.34;
+  g.save();
+  g.translate(0, -LH);
+  g.scale(1, -0.3);
+  g.drawImage(n > 0.5 ? FUJIN : FUJI, -FJ.w / 2, -FJ.top - 34, FJ.w, FJ.h);
+  g.restore();
+  g.globalAlpha = 1;
+  g.lineCap = 'round';
+  for (let i = 0; i < 46; i++) {
+    const u = (i * 0.618) % 1,
+      yy = -LH + 3 + Math.pow(u, 1.3) * 44,
+      xx = ((i * 97.3) % 560) - 280 + Math.sin(TT * 0.5 + i) * 5,
+      w = 7 + u * 20;
+    g.strokeStyle = `rgba(255,236,220,${(0.16 + 0.2 * Math.sin(TT * 1.3 + i * 2.1)) * (1 - n * 0.7)})`;
+    g.lineWidth = 0.7 + u * 0.7;
+    g.beginPath();
+    g.moveTo(xx - w, yy);
+    g.lineTo(xx + w, yy);
+    g.stroke();
+  }
+  g.restore();
+  g.restore();
+}
+// 湖の前の木のさく
+function drawFence(d) {
+  DK = d * 0.9;
+  const c0 = myS(18.3);
+  for (let i = -6; i <= 6; i++)
+    at((c0 + i * 46) / R, () => {
+      const gr = g.createLinearGradient(-4, 0, 4, 0);
+      gr.addColorStop(LD < 0 ? 0 : 1, C('#9a7a5c', DK));
+      gr.addColorStop(LD < 0 ? 1 : 0, C('#4c382b', DK));
+      contact(9, 0.2);
+      g.fillStyle = gr;
+      rr(-3.6, -42, 7.2, 43, 2);
+      g.fillStyle = C('#b3957a', DK);
+      rr(-3.6, -42, 7.2, 2.6, 1.3);
+    });
+  const x0 = (c0 - 276) / R - TH - Math.PI / 2,
+    x1 = (c0 + 276) / R - TH - Math.PI / 2;
+  if (Math.abs(c0 / R - TH) > VIS + 0.26) return;
+  for (const [h, w] of [[33, 5], [17, 5]]) {
+    g.lineCap = 'butt';
+    for (const [dh, lw, col] of [[0, w, '#7d6048'], [1.6, 1.2, '#b39678'], [-1.9, 1.2, '#49362a']]) {
+      g.strokeStyle = C(col, DK);
+      g.lineWidth = lw;
+      g.beginPath();
+      g.arc(CX, CY, R + h + dh, x0, x1);
+      g.stroke();
+    }
+  }
+}
+function drawPin(x, y, q, t) {
+  const k = ss(17.15, 17.55, t),
+    hit = t > 18.3 ? Math.exp(-(t - 18.3) * 5) * Math.sin((t - 18.3) * 16) * 0.09 : 0;
+  g.save();
+  g.translate(x, y);
+  g.rotate(q);
+  contact(15 * k, 0.32);
+  g.translate(0, -4);
+  g.scale(k * (1 + hit), k * (1 - hit));
+  if (t > 18.2) glow(0, -76, 62, [255, 232, 196], 0.42 * ss(18.2, 18.7, t));
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.bezierCurveTo(-5, -20, -27, -40, -27, -65);
+  g.arc(0, -65, 27, Math.PI, 0);
+  g.bezierCurveTo(27, -40, 5, -20, 0, 0);
+  g.closePath();
+  const gr = g.createLinearGradient(-27, -90, 27, -20);
+  gr.addColorStop(LD < 0 ? 0 : 1, '#3a3a40');
+  gr.addColorStop(0.5, '#17171a');
+  gr.addColorStop(LD < 0 ? 1 : 0, '#0a0a0c');
+  g.fillStyle = gr;
+  g.fill();
+  g.fillStyle = '#fbf7ef';
+  g.beginPath();
+  g.arc(0, -65, 18, 0, 7);
+  g.fill();
+  // 中に残った日記
+  const w = ss(18.25, 18.6, t);
+  if (w > 0) {
+    g.strokeStyle = `rgba(40,34,40,${0.8 * w})`;
+    g.lineWidth = 2;
+    g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      g.moveTo(-9, -71 + i * 6);
+      g.lineTo(-9 + (i == 2 ? 10 : 18) * w, -71 + i * 6);
+      g.stroke();
+    }
+  }
+  g.restore();
+}
 function paper(x, y, rot, s) {
   g.save();
   g.translate(x, y);
@@ -4592,6 +4752,7 @@ window.render = function (t) {
   const pg = g.createRadialGradient(CX, CY - R * 0.6, R * 0.2, CX, CY, R);
   pg.addColorStop(0, rgb(shade(hex('#ddd5c4'), NIGHT)));
   pg.addColorStop(1, rgb(shade(hex('#b9ae99'), NIGHT)));
+  drawFuji(t, dark);
   back.forEach(o => TALL[o.type] && drawItem(o, dark));
   drawRail(dark, t);
   back.forEach(o => !TALL[o.type] && drawItem(o, dark));
@@ -4764,6 +4925,7 @@ window.render = function (t) {
     g.arc(CX, CY, R - 24, 0, 7);
     g.fill();
   }
+  drawFence(dark);
   if (!window.SSC) drawTree(trees[0], dark);
   trees.filter(x => !x.front).forEach(x => drawTree(x, dark));
   lamps.forEach(l => drawLamp(l, dark));
@@ -4791,30 +4953,24 @@ window.render = function (t) {
               : T_;
     let sx = f.s + f.v * Math.min(t, TEND),
       walk = f.v ? 1 : 0,
-      ph = Math.abs(f.v) * t * GA + i,
+      ph = Math.abs(f.v || 0) * t * GA + i,
       face = f.v > 0 ? 1 : -1,
       turn = 0;
     const opt = {};
     if (f.role == 'pal') {
-      const sS = myS(18.3) - 80;
-      let tr;
-      if (t < 3.4) {
-        sx = sS + 44 * (3.4 - t);
-        tr = t * 44;
-      } else if (t < 7.5) {
-        sx = sS;
-        tr = 3.4 * 44;
-      } else {
-        sx = sS - 44 * Math.max(0, t - 7.5);
-        tr = 3.4 * 44 + 44 * Math.max(0, t - 7.5);
-      }
-      ph = tr * GA;
-      walk = 1 - ss(3.2, 3.5, t) * (1 - ss(7.4, 7.7, t));
-      turn = ss(3.45, 3.8, t) * (1 - ss(7.2, 7.5, t));
-      opt.phone = !(t > 3.9 && t < 7.2);
-      opt.hold = t > 3.9 && t < 6.5;
-      opt.wave = t > 6.5 && t < 7.2;
-      face = -Math.cos(turn * Math.PI);
+      // 旅先であとから来た人：左から来て、ピンの前で読み、もどっていく
+      const sS = myS(18.3) - 126;
+      const t0 = 5.0;
+      if (t < 3.6 && W < 460) return;
+      const go = Math.max(0, t - 8.0);
+      const tr = sS - 66 * Math.max(0, t0 - t) - 50 * go;
+      sx = tr;
+      ph = (t < t0 ? tr : 2 * sS - tr) * GA;
+      walk = t < t0 + 0.1 ? 1 - ss(t0 - 0.25, t0 + 0.05, t) : ss(8.0, 8.3, t);
+      turn = ss(7.75, 8.1, t);
+      opt.hold = t > 5.1 && t < 6.2;
+      opt.phone = t >= 6.2 && t < 7.7;
+      face = Math.cos(turn * Math.PI);
     }
     if (f.role == 'g1' || f.role == 'g2' || f.role == 'g3') {
       const off = { g1: 82, g2: 150, g3: -78 }[f.role];
@@ -4880,9 +5036,9 @@ window.render = function (t) {
   const meTurn = Math.max(ss(16.85, 17.2, t) * (1 - ss(20.5, 20.8, t)), ss(6.75, 7.05, t) * (1 - ss(8.05, 8.35, t)));
   let mf = Math.cos(meTurn * Math.PI);
   if (Math.abs(mf) < 0.08) mf = 0.08 * Math.sign(mf || 1);
-  const holdMe = (t > 17.2 && t < 19.8) || (t > 10.4 && t < 12.8) || (t > 6.9 && t < 7.45);
-  const waveMe = (t > 19.8 && t < 20.5) || (t > 12.8 && t < 13.6) || (t > 7.45 && t < 8.1);
-  const optMe = { phone: !holdMe && !waveMe, hold: holdMe || waveMe, wave: waveMe };
+  const holdMe = (t > 17.2 && t < 18.5) || (t > 10.4 && t < 12.8) || (t > 6.9 && t < 7.45);
+  const waveMe = (t > 12.8 && t < 13.6) || (t > 7.45 && t < 8.1);
+  const optMe = { phone: !holdMe && !waveMe && !(t > 18.4 && t < 20.7), hold: holdMe || waveMe, wave: waveMe };
   g.save();
   g.translate(CX, CY - R);
   g.scale(mf * PS, PS);
@@ -4894,6 +5050,12 @@ window.render = function (t) {
     optMe
   );
   g.restore();
+  // みんなの日記のピン（地図のピンと同じ黒）
+  if (t > 17.1 && t < 24) {
+    const [x, y, q] = onRim((myS(18.3) - 62) / R, 0);
+    fp.pin = [x + Math.sin(q) * 92, y - Math.cos(q) * 92, q];
+    if (Math.abs(q) < VIS) drawPin(x, y, q, t);
+  }
   trees.filter(x => x.front).forEach(x => drawTree(x, dark));
   {
     cars.filter(c => c.lane).forEach(c => drawCar(c, AT, dark));
@@ -4916,8 +5078,8 @@ window.render = function (t) {
       );
     }
   };
-  fly(17.2, 1.4, 'me', 'pal', 70);
-  fly(18.5, 1.4, 'pal', 'me', 70);
+  fly(17.2, 1.2, 'me', 'pin', 46);
+  fly(18.55, 1.0, 'pin', 'pal', 40);
   fly(10.5, 1.0, 'me', 'g1', 60);
   fly(10.95, 1.0, 'g2', 'g3', 50);
   fly(11.4, 1.1, 'g3', 'me', 90);
@@ -5333,7 +5495,7 @@ function loop1(now) {
   render(T);
 }
 Promise.race([
-  Promise.all([document.fonts.ready, WAXI.decode().catch(() => {})]),
+  Promise.all([document.fonts.ready, FUJI.decode().catch(() => {}), WAXI.decode().catch(() => {})]),
   new Promise(r => setTimeout(r, 2500))
 ]).then(() => {
   render(0);

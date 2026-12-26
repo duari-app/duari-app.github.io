@@ -316,6 +316,18 @@ function ask(html, yes = 'はい', o = {}) {
   });
 }
 const explain = html => ask(html, 'OK', { single: true });
+// 字数をこえた分は、いま打った所（カーソルの前）から削る。うしろの文は消さず、カーソルも動かさない
+function cap(t, max) {
+  const at = t.selectionStart,
+    a = [...t.value.slice(0, at)],
+    b = [...t.value.slice(at)],
+    over = a.length + b.length - max;
+  if (over <= 0) return;
+  a.splice(Math.max(0, a.length - over));
+  const head = a.join('');
+  t.value = head + b.slice(0, max - a.length).join('');
+  if (document.activeElement === t) t.setSelectionRange(head.length, head.length);
+}
 function sheet(items) {
   $('#sheetBox').innerHTML =
     `<div class="grp">${items.map((x, i) => (x.html ? `<div class="shd">${x.html}</div>` : x.hint ? `<div class="hint">${esc(x.hint)}</div>` : `<button data-i="${i}" class="${x.red ? 'red' : ''}">${esc(x.label)}</button>`)).join('')}</div><button id="shNo">閉じる</button>`;
@@ -379,6 +391,17 @@ function layerGone() {
   }
 }
 new MutationObserver(layerGone).observe(document.body, { childList: true });
+// パソコンの Esc は、いちばん上の画面だけを閉じる。日本語の変換を取り消す Esc では閉じない
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.isComposing) return;
+  for (let i = LAYERS.length - 1; i >= 0; i--) {
+    const L = LAYERS[i];
+    if (!(L.on ? L.on() : L.el.isConnected)) continue;
+    e.preventDefault();
+    L.close();
+    return;
+  }
+});
 window.addEventListener('popstate', e => {
   if (layerSelfBack) {
     layerSelfBack--;
@@ -466,7 +489,10 @@ function pickEmoji(done) {
     cells = L => L.map(e => `<button>${esc(e)}</button>`).join(''),
     draw = () => {
       ek.textContent = toned('✋', skin);
-      if (!G) return;
+      if (!G) {
+        box.innerHTML = '<p class="empty ld">読み込んでいます…</p>';
+        return;
+      }
       const q = yomi(inp.value.trim());
       if (q) {
         const L = G.flat().filter(x => x.w.includes(q) || x.e === inp.value.trim());
@@ -694,7 +720,9 @@ const markShut = async (L, k = 'id') => {
   return L;
 };
 function nameOf(id, d) {
-  return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : '誰か');
+  // ノートから抜けた人は、名前の記録がないことがある
+  const out = d?.members?.length && !d.members.includes(id);
+  return prof[id]?.name || d?.nick?.[id] || (id === me ? 'あなた' : out ? '前のメンバー' : '誰か');
 }
 // グループの名前。付けていなければ、メンバーの名前を並べる
 const gName = d =>
