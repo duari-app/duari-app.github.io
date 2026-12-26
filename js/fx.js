@@ -212,7 +212,7 @@ async function sealFx3d(M, text, o = {}) {
   const LW = rc ? rc.width : Math.min(W * 0.68, 280);
   const d = fxLayer(
     `<div class="lmv"><div class="stg3"></div><div class="wxb3"><img class="wxm" src="mark.png" alt=""><img class="wx2" src="img/wax-b.webp" alt=""><div class="stp2"><img src="img/stamp-g2.webp" alt=""></div>${SEAL_FX}</div></div>
-   <p class="lhint">手紙は送りました。長押しで封をしてください</p>
+   <p class="lhint">手紙は送りました。長押しで、スタンプを押す</p>
    <p class="fxt"><b>封をしました</b><span>${sealNote()}</span></p>`,
     'fxseal fx3' + (rc ? ' inpl' : '')
   );

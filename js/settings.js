@@ -67,12 +67,10 @@ const sayMail = () => {
   const dev = IS_IOS ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'パソコン',
     how = NATIVE ? 'アプリ' : STANDALONE ? 'ホーム画面から' : 'ブラウザから';
   const body = [
-    'いつもご利用いただき、ありがとうございます。',
-    'こちらは、Duariの',
-    'ご意見フォームとなっております。',
+    'いつもDuariを使っていただき、ありがとうございます。',
+    'このメールで、Duariへのご意見を送れます。',
     '',
-    '下記の空欄をご記入のうえ、',
-    'このまま送信してください。',
+    '【 】の下に書いて、このまま送ってください。',
     'わかる所だけでかまいません。',
     '',
     '【どの画面についてですか】',
@@ -90,12 +88,12 @@ const sayMail = () => {
     '【ご利用の端末】',
     `${dev}（${how}）`,
     '',
-    'お寄せいただいたご意見は、',
-    '今後の改善の参考にいたします。',
+    'いただいたご意見は、',
+    'これからのDuariづくりに役立てます。',
     '',
     'Duari 運営'
   ].join('\r\n');
-  return `mailto:${MAILTO}?subject=${encodeURIComponent('Duari ご意見フォーム')}&body=${encodeURIComponent(body)}`;
+  return `mailto:${MAILTO}?subject=${encodeURIComponent('Duariへのご意見')}&body=${encodeURIComponent(body)}`;
 };
 const sndOn = () => !!ls.get('snd', 1);
 function openSettings() {

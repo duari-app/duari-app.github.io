@@ -7,7 +7,7 @@ const TERMS_C =
 // 書いた文を機械で確かめることへの同意。規約とは別に、自分でチェックを入れてもらう（2026-12-24 ユーザー決定「2つとも直す」）
 // くわしい中身はポリシー第5条に任せ、画面は短くする。何に同意するか（確かめる・記録する）は、ここに残す
 const WORDS_C =
-  '<label class="gck"><input type="checkbox" id="gCk"><span>書いた文を機械で確かめ、危ない文を止めた回数を記録することに同意します（<a href="privacy.html#a5">詳しく</a>）</span></label>';
+  '<label class="gck"><input type="checkbox" id="gCk"><span>書いた文に禁止された言葉がないかを機械で確かめ、止めた回数を記録することに同意します（<a href="privacy.html#a5">詳しく</a>）</span></label>';
 // 18歳未満の年と月をえらんだときだけ、保護者の同意のらんを出す（2026-12-24）
 const PAR_C =
   '<label class="gck" id="gParL" hidden><input type="checkbox" id="gPar"><span>保護者の同意をもらっています</span></label>';
