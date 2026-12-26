@@ -3312,6 +3312,14 @@ language plpgsql security definer set search_path = public as $$
 begin
   delete from kept where at < now() - interval '1 year'; delete from watch_hits where at < now() - interval '30 days'; update reports set context = null where context is not null and at < now() - interval '1 year'; delete from push_daily where day < current_date - 7;
   delete from push_daily_k where day < current_date - 7;
+  -- 通報と対応の記録は1年まで（プライバシーポリシー第8条）。まだ対応していない通報と、続いている利用停止は残す
+  if now() >= timestamptz '2027-01-03 00:00+09' then
+    delete from reports where handled and at < now() - interval '1 year';
+    delete from hidden_pages where at < now() - interval '1 year';
+    delete from admin_log where at < now() - interval '1 year';
+    delete from bans where until < now() - interval '1 year';
+    delete from ban_mails m where not is_banned(m.user_id);
+  end if;
   delete from daily_bits b where b.day < current_date - 4 and not exists(select 1 from daily_posts x where x.author = b.author and x.day = b.day);
   begin execute 'delete from cron.job_run_details where start_time < now() - interval ''2 days'''; exception when others then null; end;
   begin perform public._photo_gc(); exception when others then null; end;
@@ -3658,6 +3666,7 @@ begin
   if not found then raise exception 'その日記は見つかりませんでした'; end if;
   if pg.hidden then
     select * into h from hidden_pages where page_id = pg.id;
+    if not found then raise exception '1年を過ぎて消えたので、元に戻せません'; end if;
     update pages set hidden = false, body = coalesce(h.body, ''), photo = h.photo where id = pg.id;
     delete from hidden_pages where page_id = pg.id;
     perform _alog('show', pg.author, p_diary, p_n::text || '番目の日記');
