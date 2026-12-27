@@ -327,7 +327,7 @@ function openStart() {
   if (ready && !approved) {
     app.innerHTML = `<div class="nav"><span class="t">はじめる</span></div>
    <div class="warn">${INVITE_ONLY}</div>
-   <div class="card"><h3>合言葉をもらった人</h3><p>届いた6文字の合言葉を入れてください。</p>
+   <div class="card"><h3>合言葉をもらった人</h3><p>届いた6文字の合言葉を入力してください。</p>
      <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
      <button class="btn" id="bJoin">参加する</button></div>`;
     tabs('shelf');
