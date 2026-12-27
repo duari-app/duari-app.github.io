@@ -382,6 +382,12 @@ async function cropLand(o, c, A, b, to) {
 function viewPhoto(f) {
   const im = f.querySelector('img.bk');
   if (!im) return;
+  // 手に取っているあいだは、元の場所の写真を消し、はさんでいた台（.duo の色と影）も消す。
+  // css の :has() で写真の style を見て消す形は、iPhoneで消えずに白い跡が残った（2026-12-27）
+  const away = on => {
+    im.style.visibility = on ? 'hidden' : '';
+    f.classList.toggle('away', on);
+  };
   $('#pview')?.remove();
   const v = document.createElement('div');
   v.id = 'pview';
@@ -419,7 +425,7 @@ function viewPhoto(f) {
           fill: 'both',
           direction: open ? 'normal' : 'reverse'
         };
-      im.style.visibility = 'hidden';
+      away(true);
       // 引いて閉じるときは、引いて薄くなったところから消す
       [bg, bx].forEach(e => fade(e, 0, getComputedStyle(e).opacity, o));
       // 切り抜きは、外の枠を縮めて中の写真を同じだけ広げて作る（clip-path は1コマごとに描き直しになる）
@@ -471,7 +477,7 @@ function viewPhoto(f) {
   const close = () => {
     if (v._bye) return;
     if (RM || swiped || !im.isConnected) {
-      im.style.visibility = '';
+      away(false);
       bye(v);
       return;
     }
@@ -481,7 +487,7 @@ function viewPhoto(f) {
     mv(false)
       .catch(() => {})
       .then(() => {
-        im.style.visibility = '';
+        away(false);
         v.remove();
       });
   };
