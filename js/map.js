@@ -743,7 +743,7 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
   const lk = 'lmd-' + l.id + (fresh ? '-new' : book === '0' ? '' : '-' + book),
     e = document.createElement('div');
   e.className = 'lmw';
-  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="nb cvd">${from?.querySelector(':scope > .lp') ? LEFT : ''}<div class="page paper many one lmg"><div class="old" aria-hidden="true" inert></div><div class="ent me lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div></div></div>`;
+  e.innerHTML = `<div class="nav"><button class="nbtn l" id="lmX" aria-label="閉じる">${IC.close}</button><span class="t">${esc(l.name)}</span><button class="send" id="lmGo">ここに置く</button></div><p class="lmr"></p>${fresh ? `<div class="lmt">${COVER}<input id="lmB" maxlength="20" placeholder="本の題" aria-label="本の題" autocomplete="off" enterkeyhint="next"></div>` : ''}<div class="nb cvd">${from?.querySelector(':scope > .lp') ? LEFT : ''}<div class="page paper one lmg"><div class="old" aria-hidden="true" inert></div><div class="ent me lme"><div class="ph">${lmTag(me, nameOf(me))}<span class="pt" id="lmN"></span></div><textarea class="ta" id="lmT" maxlength="200" rows="1" placeholder="${before.length ? 'つづきを、ひとこと' : '最初の、ひとこと'}" aria-label="日記"></textarea></div></div></div>`;
   before.forEach(x => e.querySelector('.old').append(x.cloneNode(true)));
   document.body.append(e);
   const t = $('#lmT'),
@@ -940,7 +940,7 @@ const paperH = () =>
 const LM_BLANK = '<div class="ent"></div>'; // まだ何も書いていない紙
 const LEFT = '<i class="lp"></i>'; // めくったページ。表紙の上、左側に残る
 const lmPage = (h, dots = '', left) =>
-  `<div class="lms"><div class="nb cvd">${left ? LEFT : ''}<div id="vw"><article class="page paper many one">${h}</article></div></div></div><div class="lmd">${dots}</div>`;
+  `<div class="lms"><div class="nb cvd">${left ? LEFT : ''}<div id="vw"><article class="page paper one">${h}</article></div></div></div><div class="lmd">${dots}</div>`;
 let lmId = '',
   lmTurn = null, // ひらいている本のページ（めくるときに使う）
   lmBk = null, // ひらいている本。null は本が並ぶ画面、'0' は場所の名前の本
