@@ -395,7 +395,7 @@ create table public.landmarks(
   name text not null,
   lat float8 not null,
   lng float8 not null,
-  radius_m int not null default 200,
+  radius_m int not null default 30000200, -- 3千万を足した数は、距離の制限なし（2026-12-27。戻すと200）
   created_by uuid,
   created_at timestamptz not null default now()
 );
