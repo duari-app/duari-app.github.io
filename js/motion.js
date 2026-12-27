@@ -168,6 +168,58 @@ function pull(root, sel, close) {
   root.addEventListener('touchend', end);
   root.addEventListener('touchcancel', end);
 }
+// 真ん中に開いた物（思い出の本・写真）は、上か下に引くと指についてきて、離すと閉じる
+// can(e)=引いてよい向き {up, down}（だめなら null）／hold(y, tr)=y だけずらす（tr=もとの場所へ戻す）／close=引いた場所から閉じる
+function tug(el, { can, hold, close }) {
+  let g = null;
+  el.addEventListener(
+    'touchstart',
+    e => {
+      if (g?.on) hold(0, true);
+      g = null;
+      const c = e.touches.length === 1 && can(e),
+        t = e.touches[0];
+      if (c) g = { ...c, x: t.clientX, y: t.clientY, v: 0, P: [] };
+    },
+    { passive: true }
+  );
+  el.addEventListener(
+    'touchmove',
+    e => {
+      if (!g) return;
+      const x = e.touches[0].clientX - g.x,
+        y = e.touches[0].clientY - g.y;
+      if (!g.on) {
+        if (Math.abs(x) >= Math.abs(y) || !(y < 0 ? g.up : g.down)) {
+          if (Math.hypot(x, y) > 8) g = null;
+          return;
+        }
+        if (e.cancelable) e.preventDefault();
+        if (Math.abs(y) < 6) return;
+        g.on = true;
+        g.y += Math.sign(y) * 6;
+      }
+      if (e.cancelable) e.preventDefault();
+      g.v = e.touches[0].clientY - g.y;
+      g.P.push([performance.now(), g.v]);
+      while (g.P.length > 2 && g.P.at(-1)[0] - g.P[0][0] > 90) g.P.shift();
+      hold(g.v);
+    },
+    { passive: false }
+  );
+  const drop = go => {
+    const t = g;
+    g = null;
+    if (!t?.on) return;
+    const [t1, y1] = t.P[0],
+      far = Math.abs(t.v),
+      v = ((t.v - y1) * (Math.sign(t.v) || 1)) / Math.max(1, performance.now() - t1);
+    if (go && v > -0.2 && far > 24 && (far > 80 || v > 0.4)) close();
+    else hold(0, true);
+  };
+  el.addEventListener('touchend', () => drop(true));
+  el.addEventListener('touchcancel', () => drop(false));
+}
 /* 画面の移動。draw() が中身を入れかえたあと、前の中身を1枚の紙として残し、2枚をいっしょに動かす
    push=右から重なる／pop=右へどいて戻る／up・down=書く画面が下から出る・しまう／paper=ノートの紙がそのまま形を変える／fade=同じ階の移動
    zoom=場所に並ぶ本が、手前に大きくなってひらく・閉じて帰る（bk がその本。js/map.js の bookZoom） */
