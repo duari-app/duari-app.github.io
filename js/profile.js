@@ -719,6 +719,8 @@ async function openPerson(uid, o = {}) {
    <div id="pfL"></div></div>`;
   const av0 = el.querySelector('.mav'),
     from = o.from && o.from.isConnected ? o.from : null,
+    pfb = el.querySelector('.pfb'),
+    pfc = el.querySelector('.pfc'),
     rest = () => [...el.querySelectorAll('.pfc>.nav,.pfc>#pfL,.shero>:not(.mav)')];
   let f = null,
     bio = '',
@@ -730,9 +732,14 @@ async function openPerson(uid, o = {}) {
       opt = { duration: open ? 420 : 340, easing: EASE, fill: 'both', direction: open ? 'normal' : 'reverse' };
     from.style.visibility = 'hidden';
     const t = `translate(${q.left + q.width / 2 - B.left - B.width / 2}px,${q.top + q.height / 2 - B.top - B.height / 2}px) scale(${q.width / B.width})`;
-    fade(el.querySelector('.pfb'), 0, 1, { ...opt, duration: open ? 300 : 340 });
-    rest().forEach(e => fade(e, 0, 1, { ...opt, duration: open ? 300 : 200, delay: open ? 120 : 0 }));
-    return av0.animate([{ transform: t }, { transform: 'none' }], opt).finished;
+    // 引いて閉じるときは、引いて薄くなったところから消す
+    const op = e => getComputedStyle(e).opacity;
+    const A = [
+      fade(pfb, 0, op(pfb), { ...opt, duration: open ? 300 : 340 }),
+      ...rest().map(e => fade(e, 0, op(e), { ...opt, duration: open ? 300 : 200, delay: open ? 120 : 0 })),
+      av0.animate([{ transform: t }, { transform: 'none' }], opt)
+    ];
+    return A.at(-1).finished.then(() => open && A.forEach(a => a.cancel())); // 残すと、引いても薄くならない
   };
   const near = () => {
     if (!from || !from.isConnected) return false;
@@ -763,15 +770,46 @@ async function openPerson(uid, o = {}) {
   layer(el, close);
   document.body.append(el);
   el.querySelector('#pfX').onclick = close;
+  // 上か下に引くと、アイコンが指についてきて、離すと元の場所に帰る（2026-12-27 ユーザー「ほかのところも同じように」）
+  let ready = true,
+    back = 0;
+  tug(el, {
+    can: e => (!ready || el._bye || e.touches[0].clientX <= 24 ? null : tugRoom(e, el)),
+    hold: (y, tr) => {
+      if (el._bye) return;
+      const tn = t => (tr ? t : 'none');
+      clearTimeout(back);
+      pfc.style.marginBottom = '100vh'; // 上へずらしても、読んでいた所が動かないように
+      pfc.style.transition = tn(`translate .3s ${SMOOTH}`);
+      pfc.style.translate = `0 ${y}px`;
+      pfb.style.transition = tn('opacity .3s');
+      pfb.style.opacity = 1 - 0.55 * Math.min(1, Math.abs(y) / 320);
+      rest().forEach(e => {
+        e.style.transition = tn('opacity .3s');
+        e.style.opacity = Math.max(0, 1 - Math.abs(y) / 140);
+      });
+      if (tr)
+        back = setTimeout(() => {
+          pfc.style.marginBottom = pfc.style.transition = pfc.style.translate = '';
+          [pfb, ...rest()].forEach(e => (e.style.transition = e.style.opacity = ''));
+        }, 320);
+    },
+    close: () => {
+      el.classList.add('flung');
+      close();
+    }
+  });
   if (!RM) {
-    if (near())
+    if (near()) {
+      ready = false;
       fly(true).then(
         () => {
+          ready = true;
           if (!el._bye) from.style.visibility = '';
         },
         () => {}
       );
-    else el.classList.add('in');
+    } else el.classList.add('in');
   }
   // 友だちでないときだけ、主役のボタンが1つ出る
   const act = () => {
