@@ -76,7 +76,7 @@ function openDiary(code) {
         app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf">${IC.back}</a></div>${RETRY}`;
         retry(app, () => openDiary(code));
       }
-      return;
+      return false; // 読めなかった
     }
     if (view !== 'diary' || cur.code !== code) return;
     if (!r) {
@@ -1564,8 +1564,9 @@ function drawWriting() {
     else clearInterval(window._wrI);
   }, 2000);
   const send = async e => {
+    const btn = e?.currentTarget; // 確認の小窓を待つと currentTarget は消えるので、先に取っておく
     if (over()) {
-      guard(move, e?.currentTarget);
+      guard(move, btn);
       return;
     }
     sync();
@@ -1578,7 +1579,7 @@ function drawWriting() {
       ))
     )
       return;
-    guard(async () => {
+    const deliver = async () => {
       // 送っている途中で別のノートへ移っても、書いたノートに届ける（2026-12-24 総点検74）
       const T = TEST && d.test,
         as = T ? $('#asw')?.value || null : null,
@@ -1588,6 +1589,7 @@ function drawWriting() {
         tell('写真を送っています', { wait: 1 });
         photo = await upload(`pages/${d.id}/${me}`, c.ph.back);
       }
+      tell('届けています', { wait: 1 });
       await sure(
         'pg:' + d.id,
         () =>
@@ -1610,7 +1612,23 @@ function drawWriting() {
         }
       );
       // 次の番の人はサーバーに聞く。届けたあと、ノートの一覧とホームも新しくする（2026-12-27 点検80・86）
-      const holder = await rpc('note_holder', { p_diary: d.id }).catch(() => null);
+      const mine = {
+        n: (pages.length ? pages[pages.length - 1].n : 0) + 1,
+        day: today,
+        author: as || me,
+        text: body,
+        date: day,
+        at: Date.now(),
+        deliverAt: Date.now() + (d.delivery === 'slow' && !d.test ? 288e5 : 0),
+        weather: wx || null,
+        tz: myTz || null,
+        cc: myCc || null,
+        photo: photo ? { back: photo } : null,
+        full: true
+      };
+      wroteInfo(d, mine);
+      const holder = await within(rpc('note_holder', { p_diary: d.id }), 3e3).catch(() => null);
+      waited();
       refreshInfo().catch(() => {});
       if (cur !== c || !c.writing || view !== 'diary') {
         ls.set(key, '');
@@ -1628,10 +1646,43 @@ function drawWriting() {
       $('#cnt').textContent = tzTime(Date.now(), baseTz(d));
       // 演出の幕がかかっているあいだに、下の画面を新しいページにしておく（幕が上がったとき、書く画面に戻って見えないように）
       let under = null;
-      const next = () => under || ((cur.writing = false), (cur.pi = null), (cur.pj = -1), (under = cur.reload()));
+      const next = () =>
+        under ||
+        ((cur.writing = false),
+        (cur.pi = null),
+        (cur.pj = -1),
+        (under = within(cur.reload(), 8e3)
+          .catch(() => false)
+          .then(ok => {
+            // 届いたあとの読み直しだけが失敗したとき、書く画面に残ると届いていないように見える。いま届けたページを足して見せる
+            if (ok !== false || cur !== c || view !== 'diary' || !$('.wpaper')) return;
+            if (!cur.pages.some(p => p.n >= mine.n)) cur.pages = [...cur.pages, mine];
+            drawDiary();
+          })));
       await noteFx(text, { d: cur.d, writer: as || me, holder, pages: cur.pages, under: next });
       await next();
-    }, e?.currentTarget);
+    };
+    guard(async () => {
+      ta.readOnly = true;
+      try {
+        await deliver();
+      } catch (x) {
+        console.error(x);
+        waited();
+        const why = String(x).replace(/。$/, ''),
+          turn = /ほかの人の番|まだ日記が届いていません/.test(x);
+        // 届かなかったことは、押して閉じるまで残す（見出しの字は数秒で消えて見のがす）
+        await explain(
+          `<b>届けられませんでした</b>${x === NETERR || typeof x !== 'string' ? '' : `${esc(why)}。`}書いた日記は残っています。${x === NETERR || typeof x !== 'string' ? 'もう一度「届ける」を押してください。' : ''}`
+        );
+        if (turn && cur === c && c.writing && view === 'diary') {
+          shut();
+          cur.reload();
+        }
+      } finally {
+        ta.readOnly = false;
+      }
+    }, btn);
   };
   $('#ws').onclick = send;
 }
