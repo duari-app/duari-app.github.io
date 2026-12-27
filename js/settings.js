@@ -481,7 +481,7 @@ function openAccount() {
       await Promise.race([leaveDev(), wait(4000)]);
       await forgetPhotos();
       try {
-        await sb.auth.signOut();
+        await sb.auth.signOut({ scope: 'local' }); // この端末だけ。何も書かないと、同じ人のほかの端末までログアウトする
       } catch (e) {}
       location.replace(location.pathname);
     };

@@ -293,6 +293,10 @@ if (location.hash === '#storydone') {
     let {
       data: { session }
     } = await sb.auth.getSession();
+    if (session && !seatOK(session.user?.email)) {
+      await sb.auth.signOut({ scope: 'local' });
+      session = null;
+    }
     // 前のアドレス：まだメールのない人は、ここで先にアカウントをつくる（記録がこの端末のログインにしか結びついていないため）。それから新しいほうへ
     if (MOVED) {
       const anon = !!session?.user?.is_anonymous;
@@ -312,6 +316,7 @@ if (location.hash === '#storydone') {
       if (
         !session &&
         !guest &&
+        !SEAT &&
         !['stSeen', 'tourSeen', 'hadAcct'].some(k => ls.get(k, 0)) &&
         !FL.test(ls.get('after', ''))
       ) {
