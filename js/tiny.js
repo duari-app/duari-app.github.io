@@ -13,7 +13,6 @@
       ['.ops', 'button', 'hv'],
       ['.ltr', 'button', 'hv'],
       ['span.wx[role=group]', 'button', 'hv'],
-      ['.dots', 'i[data-go]', 'hv'],
       ['#emo .eg', 'button', 'live'],
       ['#sheetBox .grp:not(.long)', '[data-i]', 'hv'],
       ['#dlg .bt', 'button:not([hidden])', 'hv'],

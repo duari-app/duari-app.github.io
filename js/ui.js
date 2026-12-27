@@ -1262,6 +1262,7 @@ function tzPicker() {
   const close = () => bye(o, 340);
   layer(o, close);
   document.body.appendChild(o);
+  tugPage(o, close);
   const draw = () => {
     const q = ($('#tzq').value || '').trim().toLowerCase();
     const hit = x => !q || x.name.toLowerCase().includes(q) || x.tz.toLowerCase().replace(/_/g, ' ').includes(q);
