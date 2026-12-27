@@ -255,6 +255,7 @@ function rxTap(b, reload) {
     rxOn = true;
     if (!note) {
       try {
+        if (lmFree(lmShelf?.l)) await lmPass(lmShelf.l); // 30分より長くひらいたままでも押せるように
         await rpc('react_lm', { p_note: id, p_kind: k });
         await reload();
       } finally {

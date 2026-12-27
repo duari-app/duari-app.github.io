@@ -400,7 +400,7 @@ function drawNear() {
     .sort((a, b) => distM(base, a) - distM(base, b))
     .slice(0, 3);
   box.innerHTML = near.length
-    ? `<div class="grp">${near.map((x, i) => `<button class="nr" data-poi="${i}" data-pl="${esc(x.lm ? x.id : x.key)}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm ? '#00734a' : 'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm ? `<span class="md">日記 ${x.n}件</span>` : ''}</div><p>${here ? (distM(here, x) <= 200 ? 'ここでひらけます' : '約' + distTxt(distM(here, x))) : ''}</p></div>${IC.chev}</button>`).join('')}</div>`
+    ? `<div class="grp">${near.map((x, i) => `<button class="nr" data-poi="${i}" data-pl="${esc(x.lm ? x.id : x.key)}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm ? '#00734a' : 'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm ? `<span class="md">日記 ${x.n}件</span>` : ''}</div><p>${nearTxt(x)}</p></div>${IC.chev}</button>`).join('')}</div>`
     : '';
   box.querySelectorAll('[data-poi]').forEach(
     b =>
@@ -417,7 +417,11 @@ function drawNear() {
 async function openPoi(key, name, lat, lng) {
   const d = here ? distM(here, { lat, lng }) : null;
   const why =
-    d == null ? '' : d <= 200 ? 'ここでひらけます。' : `ここから約${distTxt(d)}。200m以内に近づくとひらけます。`;
+    d == null || lmFar
+      ? ''
+      : d <= 200
+        ? 'ここでひらけます。'
+        : `ここから約${distTxt(d)}。200m以内に近づくとひらけます。`;
   if (!(await ask(`<b>${esc(name)}</b>まだ日記はありません。${why}`, 'ひらく'))) return;
   guard(async () => {
     if (!approved) throw INVITE_ONLY;
@@ -508,7 +512,15 @@ const distM = (a, b) => {
   const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dg / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 };
-let lms = [],
+// 距離の制限をなくした場所か（2026-12-27）。半径（landmarks.radius_m）が地球の半周より大きければ、どこからでもひらける
+// なくすのも戻すのも、本番の半径を変えるだけ（supabase/2026-12-27-kyori-nashi.sql・2026-12-27-kyori-modosu.sql）
+const lmFree = l => l?.radius_m >= 3e7;
+// 制限のない場所にいることにする（30分）。今いる場所は使わず、送らない
+const lmPass = l => rpc('enter_landmark', { p_id: l.id, p_lat: l.lat, p_lng: l.lng });
+const nearTxt = x =>
+  !here ? '' : !lmFree(x) && distM(here, x) <= 200 ? 'ここでひらけます' : '約' + distTxt(distM(here, x));
+let lmFar = false, // 距離の制限がないか（まだ日記のない場所の案内に使う）
+  lms = [],
   favLms = [],
   favSet = new Set();
 async function loadFavs() {
@@ -519,7 +531,7 @@ async function loadFavs() {
       ? await q(
           sb
             .from('landmarks')
-            .select('id,name,lat,lng')
+            .select('id,name,lat,lng,radius_m')
             .in(
               'id',
               r.map(x => x.landmark_id)
@@ -540,6 +552,7 @@ async function loadLandmarks() {
     ]);
     const cn = {};
     (cs || []).forEach(c => (cn[c.landmark_id] = c));
+    lmFar = (ls2 || []).some(lmFree);
     lms = (ls2 || [])
       .map(l => ({ ...l, n: cn[l.id]?.n || 0, last: cn[l.id] ? Date.parse(cn[l.id].last_at) : 0 }))
       .filter(l => l.n > 0);
@@ -558,7 +571,7 @@ async function openPlaces() {
           .sort((a, b) => (here ? distM(here, a) - distM(here, b) : 0))
           .map(
             l =>
-              `<a class="nr" href="#lm-${esc(l.id)}" data-fav="${esc(l.id)}" data-pl="${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${here ? (distM(here, l) <= 200 ? 'ここでひらけます' : '約' + distTxt(distM(here, l))) : ''}</p></div>${IC.chev}</a>`
+              `<a class="nr" href="#lm-${esc(l.id)}" data-fav="${esc(l.id)}" data-pl="${esc(l.id)}"><span class="av pav" style="--c:#f2a900">${IC.starOn}</span><div class="nm"><div><b>${esc(l.name)}</b></div><p>${nearTxt(l)}</p></div>${IC.chev}</a>`
           )
           .join('')}</div>`
       : '';
@@ -919,6 +932,7 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
       if (e.classList.contains('ttl')) return next();
       const b = t.value.trim();
       if (!b) throw '何か書いてから置いてください';
+      if (lmFree(l)) await lmPass(l); // 30分より長くひらいたままでも置けるように
       const k = await sure(
         'lm:' + lk,
         () =>
@@ -988,7 +1002,8 @@ async function openLandmark(id, bk = null) {
   lmLand = null;
   if (!same) lmCity = null;
   let wrote = land && land.was, // いま書いた紙と日記のあった高さ
-    seen = false; // 1回目は、いちばん新しいページをひらく
+    seen = false, // 1回目は、いちばん新しいページをひらく
+    came = 0; // 制限のない場所に入った時刻
   stopSubs();
   const gone = () => view !== 'lm' || lmId !== id || lmBk !== bk; // gone：読んでいるあいだに別の所をひらいた（2026-12-24 総点検84）
   if (same) {
@@ -1055,6 +1070,13 @@ async function openLandmark(id, bk = null) {
       app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;
       return;
     }
+    // 制限のない場所は、ボタンを押さなくても、ひらいたときに入る
+    if (lmFree(l) && !(pr && Date.parse(pr.until) > Date.now() + 6e5) && Date.now() - came > 6e5) {
+      came = Date.now();
+      const r = await lmPass(l).catch(() => null);
+      if (gone()) return;
+      if (r?.ok) return load();
+    }
     if (!favLms.length && !favSet.size) {
       await loadFavs();
       if (gone()) return;
@@ -1084,7 +1106,7 @@ async function openLandmark(id, bk = null) {
     const limit = full
         ? `1日に5つまで。あと${roughly(Date.parse(day[day.length - 5].at) + 864e5 - Date.now())}で書けます・`
         : '',
-      enter = '<button class="btn" id="lmIn">今いる場所でひらく</button>',
+      enter = `<button class="btn" id="lmIn">${lmFree(l) ? 'ひらく' : '今いる場所でひらく'}</button>`,
       head = (h, right, sub = '', b = bk) =>
         `<div class="nav"><a class="nbtn l" href="${b ? '#lm-' + esc(id) : '#places'}" aria-label="戻る">${IC.back}</a><span class="t">${esc(sub)}</span>${right}</div><h1 class="lmn" style="--n:${Math.max(4, [...h].length)}">${esc(h)}</h1>${cityPin(has)}`,
       scene = () => {
@@ -1105,14 +1127,14 @@ async function openLandmark(id, bk = null) {
         .slice(0, 2);
       return `<div class="ent lme${n.author === me ? ' me' : ''}"><div class="ph">${lmTag(n.author, n.author_name, keyB(n.shut) + admB(n.author), n.author !== me && approved && !n.hidden && open ? ` data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}"` : '')}<span class="pt">${c.map(([v, x]) => `<span>${v} ${x}</span>`).join('')}${isOwner ? dt(Date.parse(n.at)) : n.author === me ? dday(Date.parse(n.at)) : dago(Date.parse(n.at))}${n.hidden ? '・非表示' : ''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記にリアクション・その他の操作">${IC.more}</button></div><p class="ptx" data-lo="${esc(n.id)}">${esc(n.body)}</p></div>`;
     };
-    const far = `<div class="ent far">${d ? `<b>${distTxt(d).replace(/k?m$/, '<small>$&</small>')}</b>` : ''}<p>${l.radius_m}m以内に近づくとひらけます</p></div>`,
+    const far = `<div class="ent far">${d ? `<b>${distTxt(d).replace(/k?m$/, '<small>$&</small>')}</b>` : ''}<p>${lmFree(l) ? 'まだひらいていません' : `${l.radius_m}m以内に近づくとひらけます`}</p></div>`,
       foot = canWrite
         ? `<button class="btn" id="lmW">${ns.length ? 'つづきを書く' : '最初の1行を書く'}</button>`
         : now
           ? ''
           : enter,
       note = now
-        ? `${mine.some(n => n.day === ymd()) ? '' : limit}${hm(new Date(until))}まで`
+        ? tillTxt(l, mine.some(n => n.day === ymd()) ? '' : limit, until)
         : open
           ? '管理人として読んでいます'
           : '';
@@ -1525,9 +1547,15 @@ function bookZoom(g, m, bk, go) {
     f.end();
   };
 }
+// ボタンの下の案内。制限のない場所には、ひらいていられる時刻を出さない
+const tillTxt = (l, s, until) => (lmFree(l) ? s.replace(/・$/, '') : `${s}${hm(new Date(until))}まで`);
 // 場所に来たことを確かめる（30分ひらける）
 const comeIn = (l, load, b) =>
   guard(async () => {
+    if (lmFree(l)) {
+      await lmPass(l);
+      return load();
+    }
     tell('今いる場所を確かめています', { wait: 1 });
     const c = await whereAmI();
     setHere(c);
@@ -1547,7 +1575,7 @@ const favOn = l => e =>
     if (!b) return;
     if (on) {
       favSet.add(l.id);
-      favLms.unshift({ id: l.id, name: l.name, lat: l.lat, lng: l.lng });
+      favLms.unshift({ id: l.id, name: l.name, lat: l.lat, lng: l.lng, radius_m: l.radius_m });
     } else {
       favSet.delete(l.id);
       favLms = favLms.filter(x => x.id !== l.id);
@@ -1571,10 +1599,12 @@ function drawLmShelf(c, back) {
   // 題を見られない本は、表紙だけを並べる
   for (let i = Math.min(60, sh.total - sh.books.length); i > 0; i--) B.push({});
   const note = now
-      ? `${limit || (sh.made ? '本を作れるのは1日1冊・' : '')}${hm(new Date(until))}まで`
+      ? tillTxt(l, limit || (sh.made ? '本を作れるのは1日1冊・' : ''), until)
       : open
         ? '管理人として読んでいます'
-        : `${d ? `約${distTxt(d)}。` : ''}${l.radius_m}m以内に近づくとひらけます`,
+        : lmFree(l)
+          ? ''
+          : `${d ? `約${distTxt(d)}。` : ''}${l.radius_m}m以内に近づくとひらけます`,
     foot = !now ? enter : full || sh.made ? '' : '<button class="btn" id="lmA">新しい本を作る</button>';
   app.innerHTML = `${head(l.name, `<button class="nbtn r fav${fav ? ' on' : ''}" id="bFav" aria-pressed="${fav}" aria-label="${fav ? 'お気に入りから外す' : 'お気に入りに入れる'}">${fav ? IC.starOn : IC.star}</button>`)}<div class="lmb"></div><div class="lmd"></div><div class="lmf">${foot}<p>${note}</p></div>`;
   scene();
@@ -1621,9 +1651,11 @@ function drawLmShelf(c, back) {
     if (!b) return;
     const k = b.dataset.b;
     if (!k)
-      return explain(
-        `<b>まだひらけない本</b>「${esc(l.name)}」の${l.radius_m}m以内に近づくと、題が見えて、ひらけるようになります。`
-      );
+      return lmFree(l)
+        ? $('#lmIn')?.click()
+        : explain(
+            `<b>まだひらけない本</b>「${esc(l.name)}」の${l.radius_m}m以内に近づくと、題が見えて、ひらけるようになります。`
+          );
     location.hash = `lm-${id}-${k}`;
   };
   $('#bFav').onclick = favOn(l);
