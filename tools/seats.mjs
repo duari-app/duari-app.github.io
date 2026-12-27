@@ -1,4 +1,4 @@
-// テスト係の入口（test1〜test7.duari.workers.dev）を Cloudflare に置く。中身は worker/seat.js
+// テスト係の入口（test1〜test7・zagros.duari.workers.dev）を Cloudflare に置く。中身は worker/seat.js
 // main を公開するとき、wrangler.jsonc の build から動く。ほかの枝や手元では何もしない。失敗しても、本番の公開は止めない
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -27,9 +27,9 @@ async function seat(name) {
 }
 
 if (process.env.WORKERS_CI_BRANCH === 'main')
-  for (let n = 1; n <= 7; n++)
+  for (const n of ['test1', 'test2', 'test3', 'test4', 'test5', 'test6', 'test7', 'zagros'])
     try {
-      console.log(`test${n}: ` + (await seat('test' + n)));
+      console.log(`${n}: ` + (await seat(n)));
     } catch (e) {
-      console.error(`test${n}: 置けませんでした。`, e.message);
+      console.error(`${n}: 置けませんでした。`, e.message);
     }

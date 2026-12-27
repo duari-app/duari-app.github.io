@@ -231,9 +231,9 @@ const hideSplash = () => window.hideSplash && window.hideSplash(); // 起動画�
 const logo = `<span class="logo"><img class="lgm" src="mark.png" alt=""><span class="lgt">Duari</span></span>`;
 
 const CFG = window.DUARI_CONFIG || {};
-// テスト係の入口（test1〜test7.duari.workers.dev。worker/seat.js）。中身は本番と同じで、その番号のアカウントだけがログインできる
-const SEAT = (location.hostname.match(/^test([1-7])\.duari\.workers\.dev$/) || [])[1] || '';
-const seatOK = em => !SEAT || String(em || '').includes(`+test${SEAT}@`);
+// テスト係の入口（test1〜test7・zagros.duari.workers.dev。worker/seat.js）。中身は本番と同じで、その名前のアカウントだけがログインできる
+const SEAT = (location.hostname.match(/^(test[1-7]|zagros)\.duari\.workers\.dev$/) || [])[1] || '';
+const seatOK = em => !SEAT || String(em || '').includes(`+${SEAT}@`);
 // テスト係の入口から送る招待も、本番のアドレスにする
 const APP_URL = CFG.appUrl || (SEAT ? 'https://app.duari.workers.dev/' : location.origin + location.pathname);
 const NOSETUP = 'まだ準備ができていません（config.js に Supabase の情報が入っていません）。';

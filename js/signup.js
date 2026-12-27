@@ -336,7 +336,7 @@ async function newPassword() {
 }
 /* ---------- アカウントをつくるまで使えない（2026-12-20 ユーザー決定） ---------- */
 // さそうリンク（2026-12-24）：#f-〜 をひらいた人に、だれからかを見せる。guest＝さそった人
-const SEAT_NG = `ここは test${SEAT} だけの入口です`;
+const SEAT_NG = `ここは ${SEAT} だけの入口です`;
 const FL = /^f-[a-z0-9]{16}$/;
 let guest = null;
 async function guestPeek() {
@@ -500,7 +500,7 @@ function authGate(sess) {
           codeGo
         ],
         pw: [
-          SEAT ? `test${SEAT} のログイン` : 'ログイン',
+          SEAT ? `${SEAT} のログイン` : 'ログイン',
           `${emIn()}<input type="password" autocomplete="current-password" id="gPw" placeholder="パスワード" aria-label="パスワード">`,
           'ログイン',
           link('gMail', 'メールに届く数字でログイン'),
