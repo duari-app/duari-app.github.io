@@ -46,7 +46,7 @@ function rowOf(code) {
         }[st.k];
   const done = st.k === 'full' || st.k === 'closed';
   const pinned = ls.get('pins', []).includes(code);
-  return `<a class="nr ${st.k === 'mine' ? 'go' : ''} ${done ? 'done' : ''}" href="#d-${esc(code)}">${icon}<div class="nm"><div${grp ? ' class="one"' : ''}><b>${esc(name)}</b>${d.test || d.vol > 1 || d.mode === 'random' ? `<span class="md">${[d.test ? 'テスト' : '', d.mode === 'random' ? MODE.random : '', d.vol > 1 ? `${d.vol}冊目` : ''].filter(Boolean).join('・')}</span>` : ''}</div><p>${esc(msg || '')}</p></div><span class="rt">${pinned ? `<span class="pin">${IC.pin}</span>` : ''}<small>${esc(when(l?.at || d.created))}</small>${i.go ? '<span class="dot"></span>' : ''}</span></a>`;
+  return `<a class="nr ${st.k === 'mine' ? 'go' : ''} ${done ? 'done' : ''}" href="#d-${esc(code)}">${icon}<div class="nm"><div${grp ? ' class="one"' : ''}><b>${esc(name)}</b>${d.test || d.vol > 1 || d.mode === 'random' ? `<span class="md">${[d.test ? 'テスト' : '', d.mode === 'random' ? MODE.random : '', d.vol > 1 ? `${d.vol}冊目` : ''].filter(Boolean).join('・')}</span>` : ''}</div><p>${esc(msg || '')}</p></div><span class="rt">${pinned ? `<span class="pin">${IC.pin}</span>` : ''}<small>${esc(whenIn(l?.at || d.created, baseTz(d)))}</small>${i.go ? '<span class="dot"></span>' : ''}</span></a>`;
 }
 function drawShelf() {
   if (view !== 'shelf') return;
@@ -406,7 +406,7 @@ async function openWrite() {
     await refreshInfo();
   } catch (e) {}
   if (view !== 'write') return;
-  const gos = Object.keys(info).filter(c => info[c].go);
+  const gos = Object.keys(info).filter(c => info[c].st.k === 'mine');
   location.replace(gos.length === 1 ? '#d-' + gos[0] : '#shelf');
 }
 function askText(msg, def) {

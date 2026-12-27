@@ -639,7 +639,7 @@ async function noteFx3d(M, card, o) {
   lp.style.height = r.height + 'px';
   const lc = await paintCard(lp);
   box.remove();
-  const next = holderOf(d, { author: o.writer }) || o.writer;
+  const next = o.holder || holderOf(d, { author: o.writer }) || o.writer;
   const mem = d.members || [];
   const f = fxLayer(
     `<div class="stg3"></div><div class="nfa${mem.length > 5 ? ' two' : ''}">${mem.map(id => `<span class="nfv${id === o.writer ? ' on' : ''}" data-id="${esc(id)}">${av(id, d)}<small>${esc(id === me ? 'あなた' : nameOf(id, d))}</small></span>`).join('')}</div>

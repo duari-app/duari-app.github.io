@@ -465,7 +465,9 @@ async function openHome() {
     }
     const tw = tn.some(x => x.mine);
     const codes = Object.keys(info);
-    const gos = codes.filter(c => info[c].go);
+    // あなたの番のノートだけを数える。まだ読んでいないページは別に出す（2026-12-27 点検79）
+    const gos = codes.filter(c => info[c].st.k === 'mine'),
+      unr = codes.filter(c => info[c].unread && info[c].st.k !== 'mine');
     const late = isOpen(),
       at = openH() + ':00',
       at2 = openH(nextDay()) + ':00';
@@ -501,7 +503,8 @@ async function openHome() {
       ${!pub && noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
       ${!pub && an.length ? `<div class="sec hd" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
       ${!pub && ln.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
-      ${!pub && gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}`;
+      ${!pub && gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}
+      ${!pub && unr.length ? `<a class="hmore" href="${unr.length === 1 ? '#d-' + esc(unr[0]) : '#shelf'}" style="display:block;margin-top:10px">まだ読んでいないページのノートが${unr.length}冊あります</a>` : ''}`;
     $('#cdP')?.replaceWith(clk.el);
     clk.fit();
     const k1 = $('.cdn .k');

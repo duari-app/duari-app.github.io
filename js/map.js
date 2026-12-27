@@ -1125,7 +1125,7 @@ async function openLandmark(id, bk = null) {
         .filter(x => x[1])
         .sort((a, b) => b[1] - a[1])
         .slice(0, 2);
-      return `<div class="ent lme${n.author === me ? ' me' : ''}"><div class="ph">${lmTag(n.author, n.author_name, keyB(n.shut) + admB(n.author), n.author !== me && approved && !n.hidden && open ? ` data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}"` : '')}<span class="pt">${c.map(([v, x]) => `<span>${v} ${x}</span>`).join('')}${isOwner ? dt(Date.parse(n.at)) : n.author === me ? dday(Date.parse(n.at)) : dago(Date.parse(n.at))}${n.hidden ? '・非表示' : ''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記にリアクション・その他の操作">${IC.more}</button></div><p class="ptx" data-lo="${esc(n.id)}">${esc(n.body)}</p></div>`;
+      return `<div class="ent lme${n.author === me ? ' me' : ''}"><div class="ph">${lmTag(n.author, n.author_name, admB(n.author), n.author !== me && approved && !n.hidden && open ? ` data-ex="${esc(n.id)}" data-exn="${esc(n.author_name)}"` : '')}<span class="pt">${c.map(([v, x]) => `<span>${v} ${x}</span>`).join('')}${isOwner ? dt(Date.parse(n.at)) : n.author === me ? dday(Date.parse(n.at)) : dago(Date.parse(n.at))}${n.hidden ? '・非表示' : ''}</span><button class="nbtn lmo" data-lo="${esc(n.id)}" aria-label="${esc(n.author_name)}さんの日記にリアクション・その他の操作">${IC.more}</button></div><p class="ptx" data-lo="${esc(n.id)}">${esc(n.body)}</p></div>`;
     };
     const far = `<div class="ent far">${d ? `<b>${distTxt(d).replace(/k?m$/, '<small>$&</small>')}</b>` : ''}<p>${lmFree(l) ? 'まだひらいていません' : `${l.radius_m}m以内に近づくとひらけます`}</p></div>`,
       foot = canWrite

@@ -1386,6 +1386,8 @@ async function nextVolume() {
 }
 
 /* ---------- 書く ---------- */
+// 書く画面の見出し。「○ページ目」は月の何日目で、ページの数とまぎらわしいので日付にする（2026-12-27 点検81）
+const dayHead = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
 function startWriting() {
   loadFxNote().catch(() => {});
   swap('paper', drawWriting);
@@ -1399,7 +1401,7 @@ function drawWriting() {
   let today = dayOf(d, pages, bymd(d));
   const key = 'draft-' + code;
   let wx = ls.get('wx-' + code + '-' + ymd(), '');
-  app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="閉じる">${IC.close}</button><span class="t">${today}ページ目</span><button class="send" id="ws">届ける</button></div>
+  app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="閉じる">${IC.close}</button><span class="t">${dayHead(day)}の日記</span><button class="send" id="ws">届ける</button></div>
    <div class="nb">${bigDay(bymd(d))}<div class="tk"></div><div class="page paper wpaper"><div class="ent me">
     <div class="ph">${nameTag(me, d)}<span class="pt" id="cnt"></span></div>
     ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
@@ -1554,7 +1556,7 @@ function drawWriting() {
     old.insertAdjacentHTML('afterend', bigDay(n));
     old.remove();
     slip($('.nb'), old, $('.nb > .dn'));
-    app.querySelector('.nav .t').textContent = today + 'ページ目';
+    app.querySelector('.nav .t').textContent = dayHead(n) + 'の日記';
   };
   clearInterval(window._wrI);
   window._wrI = setInterval(() => {
@@ -1607,6 +1609,9 @@ function drawWriting() {
           );
         }
       );
+      // 次の番の人はサーバーに聞く。届けたあと、ノートの一覧とホームも新しくする（2026-12-27 点検80・86）
+      const holder = await rpc('note_holder', { p_diary: d.id }).catch(() => null);
+      refreshInfo().catch(() => {});
       if (cur !== c || !c.writing || view !== 'diary') {
         ls.set(key, '');
         c.ph = null;
@@ -1624,7 +1629,7 @@ function drawWriting() {
       // 演出の幕がかかっているあいだに、下の画面を新しいページにしておく（幕が上がったとき、書く画面に戻って見えないように）
       let under = null;
       const next = () => under || ((cur.writing = false), (cur.pi = null), (cur.pj = -1), (under = cur.reload()));
-      await noteFx(text, { d: cur.d, writer: as || me, pages: cur.pages, under: next });
+      await noteFx(text, { d: cur.d, writer: as || me, holder, pages: cur.pages, under: next });
       await next();
     }, e?.currentTarget);
   };

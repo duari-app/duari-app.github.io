@@ -182,7 +182,8 @@ const ACT_L = {
   admin_remove: '管理人から外した',
   bio_clear: 'ひとこと紹介を消した',
   unwatch: '注視をやめた',
-  letter_act: '手紙・コメントの表示を変えた'
+  letter_act: '手紙・コメントの表示を変えた',
+  name_refused: 'ペンネームの保存を断った'
 };
 let admSec = '';
 function admShell(title, inner) {

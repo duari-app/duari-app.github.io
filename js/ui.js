@@ -393,7 +393,8 @@ function placeMenu() {
     r = menuAt?.el.isConnected && menuAt.el.offsetWidth ? menuAt.el.getBoundingClientRect() : menuAt?.r,
     W = innerWidth,
     top = Math.max(12, $('.nav')?.getBoundingClientRect().top || 0),
-    end = (visualViewport?.height || innerHeight) - 20,
+    tb = $('#tabbar'),
+    end = Math.min((visualViewport?.height || innerHeight) - 20, tb && !tb.classList.contains('off') && tb.offsetHeight ? tb.getBoundingClientRect().top - 8 : Infinity),
     w = b.offsetWidth,
     h = b.offsetHeight,
     q = r || { left: W - 60, right: W - 16, top, bottom: top + 44 },
@@ -1041,6 +1042,16 @@ async function syncTz() {
 }
 const flag = cc =>
   /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(c => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
+// ノートの国の時刻で「5:02／昨日／12/26」を出す。一覧とノートの中で時刻がそろうように（2026-12-27 点検85）
+const whenIn = (t, tz) => {
+  if (!t) return '';
+  const day = ymdIn(tz, t),
+    now = ymdIn(tz);
+  if (day === now) return tzTime(t, tz);
+  if (day === ymdIn(tz, Date.now() - 864e5)) return '昨日';
+  const [y, m, d] = day.split('-').map(Number);
+  return `${y === +now.slice(0, 4) ? '' : y + '/'}${m}/${d}`;
+};
 const tzTime = (t, tz, withDate) => {
   try {
     const o = { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz || undefined };
