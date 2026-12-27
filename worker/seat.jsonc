@@ -1,9 +1,0 @@
-{
-  // テスト係の入口の設定。名前（test1〜test7）と VER は tools/seats.mjs が付ける
-  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
-  "name": "test1",
-  "compatibility_date": "2026-12-01",
-  "main": "seat.js",
-  "workers_dev": true,
-  "services": [{ "binding": "APP", "service": "app" }]
-}
