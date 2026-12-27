@@ -33,7 +33,7 @@
 | `vendor/` | ほかの人が作った部品 |
 | `app/` | iPhoneアプリ版の入れ物。画面は同じファイルを `app/build.mjs` が集めて使う |
 | `worker/`・`wrangler.jsonc` | Cloudflare の設定と、写真の出し入れ・場所の検索（`/geo`）・山の高さ（`/dem/`） |
-| `worker/seat.js`・`worker/seat.jsonc` | テスト係（test1〜test7・zagros）の入口（下の「テスト係の入口」） |
+| `worker/seat.js` | テスト係（test1〜test7・zagros）の入口（下の「テスト係の入口」） |
 | `supabase/schema.sql` | データベースの設計書（本番と同じ内容） |
 | `supabase/history/` | 本番に流した SQL の記録 |
 | `tools/` | 公開のときに使う道具 |
@@ -72,10 +72,10 @@
 
 ## テスト係の入口
 
-- `https://test1.duari.workers.dev/` 〜 `https://test7.duari.workers.dev/` と、まとめ役の `https://zagros.duari.workers.dev/`。保存したログインはアドレスごとに1つしか残らないため、1人に1つのアドレスを分けている。
+- `https://duari-test1.pages.dev/` 〜 `https://duari-test7.pages.dev/` と、まとめ役の `https://duari-zagros.pages.dev/`。保存したログインはサイトごとに1つしか残らないため、1人に1つのサイトを分けている（`〜.duari.workers.dev` は全部で1つのサイトと数えられるので使えない）。
 - 中身とデータは本番と同じ（本番の `app` にそのまま渡す）。その名前のアカウントだけがログインできる。確かめているのは画面（`js/base.js` の `SEAT`）で、サーバーの権限はふつうの利用者と同じ。
-- 招待リンクは本番のアドレスで作られる。受け取った招待をひらくときは、リンクの `#` から後ろを自分の入口につける（例：`https://test1.duari.workers.dev/#d-ABC234`）。
-- 置くのは `tools/seats.mjs`。`main` の公開のときに動き、`worker/seat.js`・`worker/seat.jsonc` が変わったときだけ置き直す。
+- 招待リンクは本番のアドレスで作られる。受け取った招待をひらくときは、リンクの `#` から後ろを自分の入口につける（例：`https://duari-test1.pages.dev/#d-ABC234`）。
+- 置くのは `tools/seats.mjs`。`main` の公開のときに動き、`worker/seat.js` が変わったときだけ置き直す。公開に使う Cloudflare の API トークンに「Cloudflare Pages：編集」の権限が要る。
 
 ## データベースを直すとき
 
