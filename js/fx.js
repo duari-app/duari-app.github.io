@@ -1565,74 +1565,33 @@ async function openBook(btn, items, label, md) {
   // 上か下に引くと、本が指についてきて、離すと棚へ戻る（2026-12-26 ユーザー「上にスワイプしたら閉じれるように」）
   const dim = a => d.style.setProperty('--pull', a),
     hold = (y, tr) => {
+      if (closing) return;
+      if (!tr) sx = null; // 引いたあと元の場所で離しても、めくらない
       oy = y;
       rd.style.transition = tr ? '' : 'none';
       rd.style.transform = `translate(${X - X0}px,${y}px)`;
       d.classList.toggle('held', !tr);
       dim(1 - Math.min(1, Math.abs(y) / 220));
     };
-  let g = null;
-  d.addEventListener(
-    'touchstart',
-    e => {
-      if (g?.on) hold(0, true);
-      g = null;
-      if (e.touches.length > 1 || closing || !d.matches('.flat') || e.target.closest('.bkx')) return;
-      const t = e.touches[0],
-        b = [...(e.target.closest('.pgx')?.querySelectorAll(':scope > p, :scope > .bts') || [])].find(
-          x => x.contains(e.target) && x.scrollHeight > x.clientHeight + 1
-        );
-      g = {
-        x: t.clientX,
-        y: t.clientY,
-        // 長い手紙は、読み終わりより下・読みはじめより上へ引いたときだけ、本を動かす
+  tug(d, {
+    can: e => {
+      if (closing || !d.matches('.flat') || e.target.closest('.bkx')) return null;
+      const b = [...(e.target.closest('.pgx')?.querySelectorAll(':scope > p, :scope > .bts') || [])].find(
+        x => x.contains(e.target) && x.scrollHeight > x.clientHeight + 1
+      );
+      // 長い手紙は、読み終わりより下・読みはじめより上へ引いたときだけ、本を動かす
+      return {
         up: !b || b.scrollTop + b.clientHeight >= b.scrollHeight - 1,
-        down: !b || b.scrollTop <= 0,
-        P: []
+        down: !b || b.scrollTop <= 0
       };
     },
-    { passive: true }
-  );
-  d.addEventListener(
-    'touchmove',
-    e => {
-      if (!g || closing) return;
-      const x = e.touches[0].clientX - g.x,
-        y = e.touches[0].clientY - g.y;
-      if (!g.on) {
-        if (Math.abs(x) >= Math.abs(y) || !(y < 0 ? g.up : g.down)) {
-          if (Math.hypot(x, y) > 8) g = null;
-          return;
-        }
-        if (e.cancelable) e.preventDefault();
-        if (Math.abs(y) < 6) return;
-        g.on = true;
-        sx = null; // 引いたあと元の場所で離しても、めくらない
-        g.y += Math.sign(y) * 6;
-      }
-      if (e.cancelable) e.preventDefault();
-      const v = e.touches[0].clientY - g.y;
-      g.P.push([performance.now(), v]);
-      while (g.P.length > 2 && g.P.at(-1)[0] - g.P[0][0] > 90) g.P.shift();
-      hold(v);
-    },
-    { passive: false }
-  );
-  const drop = go => {
-    const t = g;
-    g = null;
-    if (!t?.on || closing) return;
-    const [t1, y1] = t.P[0],
-      s = Math.sign(oy) || 1,
-      v = ((oy - y1) * s) / Math.max(1, performance.now() - t1);
-    if (go && v > -0.2 && Math.abs(oy) > 24 && (Math.abs(oy) > 80 || v > 0.4)) {
+    hold,
+    close: () => {
       rd.style.transition = '';
       d.classList.remove('held');
       close();
-    } else hold(0, true);
-  };
-  d.addEventListener('touchend', () => drop(true));
-  d.addEventListener('touchcancel', () => drop(false));
+    }
+  });
   const close = async () => {
     if (closing) return;
     closing = true;
