@@ -2666,7 +2666,7 @@ span.wx.drg button.hv {
   background: var(--fill);
   color: var(--ink);
 }
-/* そっと知らせる：知らせたあとは地の色が引いて、字だけが残る */
+/* 通知を送る：送ったあとは地の色が引いて、字だけが残る */
 .btn.nud {
   position: relative;
   background: none;
