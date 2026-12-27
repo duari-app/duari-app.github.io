@@ -591,9 +591,6 @@ async function noteFx3d(M, card, o) {
     d = o.d;
   const cover = card.closest('.nb');
   // 紙のうしろの写真を先にしまい、使わない天気が紙から消えるのも待つ
-  const clips = CLIP.all(cover);
-  CLIP.off(cover, clips);
-  clips.forEach(e => e.remove());
   cover.querySelector('.tk')?.animate([{ transform: 'none' }, { transform: 'translateY(92px)' }], {
     duration: 220,
     easing: 'ease-in',
@@ -1255,7 +1252,6 @@ async function flipPages(vw, P, done) {
     nb = vw.parentElement,
     day = nb.querySelector(':scope > .dn'),
     tk = nb.querySelector(':scope > .tk'),
-    pins = CLIP.all(nb),
     // 端数まで合わせる（丸めると、3Dに入れかわるときに字が少しずれる）
     { width: W, height: H } = vw.getBoundingClientRect(),
     here = cur.pi,
@@ -1278,7 +1274,6 @@ async function flipPages(vw, P, done) {
   fitPaper(top.querySelector('.paper'), H);
   low(day, 1);
   low(tk, 1);
-  pins.forEach(e => (e.style.visibility = 'hidden')); // 届いた日のクリップは、写真が出てから留まる
   WHEEL.show(P[0].i);
   let S = null,
     rate = 1,
@@ -1344,11 +1339,8 @@ async function flipPages(vw, P, done) {
       cv.height = Math.round((H + FLIP_UP) * k);
       x.scale(k, k);
       x.translate(0, FLIP_UP);
-      const pin = q => (i ? sets[i]?.querySelector(q) : old.find(e => e.matches(q)));
-      CLIP.paint(x, pin('.ckb'));
       if (backs[i]) paintTucked(x, backs[i], pics[i]);
       x.drawImage(s, 0, 0, s.width / k, s.height / k);
-      CLIP.paint(x, pin('.ck'));
       S.page(i, cv);
       await new Promise(r => requestAnimationFrame(r));
       if (!vw.isConnected) return;
@@ -1360,9 +1352,8 @@ async function flipPages(vw, P, done) {
     S.draw(0);
     nb.append(S.canvas);
     top.classList.add('on'); // 部品の紙は消し、押す所としてだけ残す
-    const day0 = old.find(e => e.matches('.dn'));
-    // 写真とクリップは、紙といっしょにめくれる
-    old.forEach(e => e.matches('.tk, .ck, .ckb') && (e.style.visibility = 'hidden'));
+    const [day0, tk0] = ['dn', 'tk'].map(k => old.find(e => e.matches('.' + k)));
+    if (tk0) tk0.style.visibility = 'hidden'; // 写真は、紙といっしょにめくれる
     let t = 0,
       last = performance.now(),
       at = 0;
@@ -1399,8 +1390,6 @@ async function flipPages(vw, P, done) {
     low(tk, 0);
     dot(here);
     old.forEach(e => e.remove());
-    pins.forEach(e => (e.style.visibility = ''));
-    CLIP.drop(nb);
     // 3Dが使えなかったときは、前のページがうすれて届いたページになる
     const last = S?.canvas.isConnected && !S.lost ? S.canvas : top;
     if (last !== top) top.remove();
