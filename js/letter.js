@@ -1120,9 +1120,17 @@ function ltRead(id, set) {
 const ltAv = (id, name, ph, c = '') =>
   `<span class="ltca ${c}" style="background:${COLORS[hue(id) % COLORS.length]}">${ph && src(ph) ? `<img src="${esc(src(ph))}" alt="">` : esc(ch1(name || '?'))}</span>`;
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
+// 大きい紙で、行ごとに時刻がある手紙は、見出しの時刻を出さない（2026-12-27 ユーザー「見出しの時刻を消して」）
 const letterIn = (x, ph, card) => {
-  const nw = ltNew(x);
-  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b><small>${x.via ? esc(x.via) + 'の友だち' : x.open ? '友だちの友だち' : when(Date.parse(x.at) + (x.bits ? 1000 : 0))}</small></div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
+  const nw = ltNew(x),
+    sub = x.via
+      ? esc(x.via) + 'の友だち'
+      : x.open
+        ? '友だちの友だち'
+        : !card && x.bits
+          ? ''
+          : when(Date.parse(x.at) + (x.bits ? 1000 : 0));
+  return `<i class="lpc"></i><div class="lph">${ltAv(x.author, x.name, x.photo_av)}<b>${x.mine ? 'あなた' : esc(x.name)}</b>${sub ? `<small>${sub}</small>` : ''}</div>${ph ? `<img class="lpp" src="${esc(ph)}" alt="">` : ''}<div class="lpt"><i class="lpr"></i>${x.bits ? bitRows(card ? cardRows(x.bits, card) : x.bits, nw) + (!card && psOpen(x) ? psNow() : '') : `<p>${esc(x.body || '')}</p>`}</div>${x.bits ? bitTk(x.bits, '', nw) : ''}`;
 }; // 自動で出た手紙の時刻は開封の1秒前（20:59:59）なので、1秒足して21:00と出す
 // つづきを書く行。便せんのつづきの、次の罫線
 const psNow = () =>
@@ -1785,8 +1793,14 @@ async function letterMorph(el, card, open) {
     });
   // アイコン・名前・時刻・罫線・折り目は、それぞれ同じ1つの物として、カードの場所から紙の場所へ動く
   for (const k of ['.ltca', '.lph b', '.lph small']) {
-    const [m, n] = q1(k),
-      a = at(m),
+    const [m, n] = q1(k);
+    if (!m) continue;
+    // 大きい紙に見出しの時刻がないときは、カードの時刻を薄くして消す
+    if (!n) {
+      go(m, fd(0, 0.4, 1, 0));
+      continue;
+    }
+    const a = at(m),
       b = at(n);
     move(n, a, b, a.h / b.h);
     if (k === '.lph b' && m.scrollWidth > m.clientWidth + 1) {
