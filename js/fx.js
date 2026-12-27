@@ -52,12 +52,23 @@ function hankoPic(ch) {
     c = document.createElement('canvas'),
     x = c.getContext('2d', { willReadFrequently: true });
   c.width = c.height = N;
-  x.font = `92px ${getComputedStyle(document.body).fontFamily}`;
   x.textAlign = 'center';
-  const m = x.measureText(ch);
-  x.fillText(ch, N / 2, N / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-  const im = x.getImageData(0, 0, N, N),
-    d = im.data,
+  // 絵文字の大きさは端末でちがう。ふちに少しでもかかったら、おさまるまで小さくして描き直す
+  const cut = d => {
+    for (let i = 0; i < N; i++)
+      for (const p of [i, (N - 1) * N + i, i * N, i * N + N - 1]) if (d[p * 4 + 3]) return true;
+    return false;
+  };
+  let im;
+  for (let z = 92; z > 40; z -= 6) {
+    x.clearRect(0, 0, N, N);
+    x.font = `${z}px ${getComputedStyle(document.body).fontFamily}`;
+    const m = x.measureText(ch);
+    x.fillText(ch, N / 2, N / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    im = x.getImageData(0, 0, N, N);
+    if (!cut(im.data)) break;
+  }
+  const d = im.data,
     // かすれ：粗い目と細かい目の、いつも同じ乱れ
     rnd = (i, j, s) => {
       const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453;
