@@ -52,10 +52,37 @@ function hankoPic(ch) {
     c = document.createElement('canvas'),
     x = c.getContext('2d', { willReadFrequently: true });
   c.width = c.height = N;
-  x.font = `92px ${getComputedStyle(document.body).fontFamily}`;
-  x.textAlign = 'center';
-  const m = x.measureText(ch);
-  x.fillText(ch, N / 2, N / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  // いったん大きな台に描いて、絵のある所を測ってから、まん中に置く。iPhoneは絵文字の幅を実際より小さく測るので、
+  // 測った幅で中央に寄せると右がはみ出して、ハンコの右がまっすぐ切れていた（2026-12-27）
+  {
+    const S = N * 2,
+      w = document.createElement('canvas'),
+      y = w.getContext('2d', { willReadFrequently: true });
+    w.width = w.height = S;
+    y.font = `92px ${getComputedStyle(document.body).fontFamily}`;
+    y.textAlign = 'center';
+    y.textBaseline = 'middle';
+    y.fillText(ch, S / 2, S / 2);
+    const a = y.getImageData(0, 0, S, S).data;
+    let l = S,
+      t = S,
+      r = -1,
+      b = -1;
+    for (let j = 0; j < S; j++)
+      for (let i = 0; i < S; i++)
+        if (a[(j * S + i) * 4 + 3] > 8) {
+          if (i < l) l = i;
+          if (i > r) r = i;
+          if (j < t) t = j;
+          if (j > b) b = j;
+        }
+    if (r >= 0) {
+      const bw = r - l + 1,
+        bh = b - t + 1,
+        k = Math.min(1, (N - 8) / Math.max(bw, bh));
+      x.drawImage(w, l, t, bw, bh, (N - bw * k) / 2, (N - bh * k) / 2, bw * k, bh * k);
+    }
+  }
   const im = x.getImageData(0, 0, N, N),
     d = im.data,
     // かすれ：粗い目と細かい目の、いつも同じ乱れ
