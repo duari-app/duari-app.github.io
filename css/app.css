@@ -5403,11 +5403,45 @@ main > :is(.nav, .warn):has(+ .nb) {
 .tk .duo:nth-child(even) {
   transform: rotate(-2.5deg);
 }
-.tk3 .duo {
-  right: calc(14px + 58px / (var(--n) - 1) * var(--i, 0));
+/* 3枚からは、2枚のときと同じ幅の中に重ねる（下の手紙の .tk .duo より優先させる） */
+.nb > .tk3 .duo {
+  right: calc(16px + 68px / (var(--n) - 1) * var(--i, 0));
 }
 .tk .duo .bk {
   border-radius: 3px;
+}
+/* 写真を紙に留めるクリップ（js/photo.js の CLIP） */
+.nb > :is(.ck, .ckb) {
+  position: absolute;
+  z-index: 2;
+  top: -62px;
+  right: 61px;
+  flex: none;
+  width: 26px;
+  height: 90px;
+  border-radius: 0;
+  box-shadow: none;
+  background: url('../img/clip-front.webp') 0 0/100% 100%;
+  transform: rotate(4deg);
+  pointer-events: none;
+}
+.nb > .ckb {
+  z-index: -1;
+  background-image: url('../img/clip-back.webp');
+}
+.nb > .two:is(.ck, .ckb) {
+  right: 70px;
+  transform: rotate(1deg);
+}
+/* 写真を引き出すあいだ、写真にのったまま動くクリップ */
+#pview > .rk {
+  position: fixed;
+  display: block;
+  padding: 0;
+  box-shadow: none;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 /* 写真を手に取っているあいだは、はさんだ跡を残さない */
 .tk .duo:has(.bk[style*='hidden']) {
@@ -5786,6 +5820,12 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 .rif .ff {
   isolation: isolate;
   box-shadow: 0 -3px 9px #0009;
+}
+.rif > .ckp {
+  z-index: 999;
+}
+.rif .ckb {
+  opacity: var(--ck, 1);
 }
 .rif .ff > .pgv {
   position: relative;
@@ -7097,7 +7137,7 @@ main:has(#list .dmk2) .plusb {
 }
 /* 紙のうしろの日付と写真（.bh）。めくるあいだは、下の画面の物を隠してこちらを見せる。
    めくれる紙の中は、表の紙→写真→台紙→裏の紙 の順に、ごくわずかに奥へずらして重ねる */
-body:has(> .pgt) #app .nb > :is(.dn, .tk) {
+body:has(> .pgt) #app .nb > :is(.dn, .tk, .ck, .ckb) {
   visibility: hidden;
 }
 .pgt .bh {
@@ -7119,6 +7159,19 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   transform: translateZ(-0.6px);
   -webkit-backface-visibility: visible;
   backface-visibility: visible;
+}
+/* 同じ日の続きの紙：クリップは、めくれる紙より前で抜けて留まる */
+.pgt.same > .ckf {
+  z-index: 2;
+}
+/* めくれる紙のクリップ：手前のほうは表の紙より前、うしろのほうは台紙より奥 */
+.pgt > .ov > .ckf {
+  transform: translateZ(0.6px);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.pgt > .ov > .ckr {
+  transform: translateZ(-0.8px);
 }
 /* 紙の上のふちの影 */
 .pgt > .ed,
@@ -7521,6 +7574,9 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   }
   .tk .duo {
     --w: 92px;
+  }
+  .nb > .two:is(.ck, .ckb) {
+    right: 51px;
   }
   .tk .duo:not(:only-child) {
     --w: 64px;

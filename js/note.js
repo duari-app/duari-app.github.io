@@ -349,14 +349,15 @@ const tucked = L =>
       .replace('class="duo"', `class="duo" style="--i:${L.length - 1 - i}"`)
       // 動きの途中で出てくるので、出る前に読みこみ、出たそのコマから写真が見えるようにする
       .replaceAll('loading="lazy"', 'decoding="sync"')
-  ).join('')}</div>`;
+  ).join('')}</div>${CLIP.html(L.length)}`;
 // 紙のうしろからのぞく、大きな日付。手紙の画面の「開封まで」と同じ太い数字（2026-12-25 ユーザー決定「大きな日付だけ」）
 const bigDay = s => {
   const [y, m, d] = s.split('-').map(Number);
   return `<div class="dn" data-d="${s}">${d}<small>${y === new Date().getFullYear() ? `${m}月` : `${y}/${m}`}<i>${WD[new Date(y, m - 1, d).getDay()]}曜日</i></small></div>`;
 };
 // 紙のうしろの物（日付・写真）の入れかえ：前の物（was）を紙のうしろに沈め、今の物（now）を下から出す
-function slip(nb, was, now, delay = 0) {
+// hold＝前の物を沈めるまでの間（クリップが抜けるのを待つ）
+function slip(nb, was, now, delay = 0, hold = 0) {
   if (RM || !nb) return;
   const down = { transform: 'translateY(92px)' },
     up = { transform: 'none' },
@@ -366,10 +367,10 @@ function slip(nb, was, now, delay = 0) {
       rm = () => c.remove();
     c.classList.add('go');
     nb.append(c);
-    c.animate([up, down], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(rm, rm);
+    c.animate([up, down], { duration: 220, delay: hold, easing: 'ease-in', fill: 'both' }).finished.then(rm, rm);
   }
   if (now && now.childNodes.length)
-    now.animate([down, up], { duration: 380, delay: delay + (had ? 200 : 0), easing: EASE, fill: 'backwards' });
+    now.animate([down, up], { duration: 380, delay: delay + (had ? 200 + hold : 0), easing: EASE, fill: 'backwards' });
 }
 // ページが変わったとき。old＝前の .nb。同じ日なら、日付は動かさない
 function tuck(nb, old, delay = 0) {
@@ -377,7 +378,9 @@ function tuck(nb, old, delay = 0) {
   const of = (e, c) => e && e.querySelector(`:scope > ${c}:not(.go)`),
     a = of(old, '.dn'),
     b = of(nb, '.dn');
-  slip(nb, of(old, '.tk'), of(nb, '.tk'), delay);
+  const clips = CLIP.all(old);
+  slip(nb, of(old, '.tk'), of(nb, '.tk'), delay, clips.length && 120);
+  CLIP.swap(nb, clips, delay);
   if (!a || !b || a.dataset.d !== b.dataset.d) slip(nb, a, b, delay);
 }
 // day＝紙のうしろに大きく出ている日。その日に書いた日記は、時刻だけにする
@@ -577,9 +580,12 @@ function turnPage(n, drag, o = NOTE) {
     return b;
   };
   const parts = v => [behind(v, '.dn', 'day'), behind(v, '.tk', 'pic'), behind(v, '.tk', 'pic')];
+  // クリップ：[写真のうしろのほう, 紙の手前のほう]
+  const clip = v => (v.parentElement.querySelector(':scope > .ck') ? [behind(v, '.ckb', 'ckr'), behind(v, '.ck', 'ckf')] : []);
   const pj = o.pj,
     old = pageCopy(vw, r.height),
     oldB = parts(vw),
+    oldC = clip(vw),
     was = [...o.root.childNodes];
   o.pi = n;
   o.draw();
@@ -588,7 +594,8 @@ function turnPage(n, drag, o = NOTE) {
   if (!v2) return null;
   const pj2 = o.pj,
     neu = pageCopy(v2, v2.getBoundingClientRect().height),
-    neuB = parts(v2);
+    neuB = parts(v2),
+    neuC = clip(v2);
   // 指でめくるあいだは前のページの画面に戻しておき、決まったら次のページの画面を出す（作り直さず、同じ部品を入れかえる）
   let next = null;
   if (drag) {
@@ -621,6 +628,17 @@ function turnPage(n, drag, o = NOTE) {
   upBack.querySelectorAll('img').forEach(i => i.remove());
   L.prepend(dnPic, upDay, dnDay);
   ov.prepend(upBack, upPic);
+  // めくれる紙のクリップは紙といっしょに回る。下のページのクリップは、写真が出たあとに留まる
+  // 同じ日の続きの紙では、写真は動かないので、クリップは抜けて、めくり終わりに同じ所へ留まる
+  const [upC, dnC] = fwd ? [oldC, neuC] : [neuC, oldC];
+  if (upC[0] && !o.same) {
+    ov.prepend(upC[0]);
+    ov.append(upC[1]);
+  }
+  if (dnC[0]) {
+    L.prepend(dnC[0]);
+    ov.before(dnC[1]);
+  }
   document.body.append(L);
   old.scrollTop = st;
   const short = !fwd && parseFloat(neu.style.height) < r.height - 1; // 前のページのほうが背が低いとき、下に残る紙のふちを、閉じぎわに消す
@@ -636,6 +654,10 @@ function turnPage(n, drag, o = NOTE) {
             [dnDay, low(1 - ramp(k, 0.38, 1))],
             [dnPic, low(1 - ramp(k, 0.15, 0.9))]
           ]),
+      ...dnC.map(e => {
+        const u = o.same ? Math.max(ramp(k, 0, 0.14), 1 - ramp(k, 0.84, 1)) : 1 - ramp(k, 0.62, 1);
+        return [e, { transform: `translateY(${-44 * u}px)`, opacity: o.same ? 1 - u : ramp(k, 0.6, 0.78) }];
+      }),
       [upBack, { opacity: !o.stay && k > 0.86 ? Math.max(0, (1 - k) / 0.14) : 1 }],
       [ed, { opacity: Math.min(1, k * 3) }],
       [ov, { transform: `rotateY(${-180 * k}deg)` }],
@@ -1428,17 +1450,26 @@ function drawWriting() {
       y = $('#phb');
     if (!x || !y) return;
     const ph = cur.ph,
-      old = x.cloneNode(true);
+      nb = x.parentElement,
+      old = x.cloneNode(true),
+      clips = CLIP.all(nb);
+    // 写真とクリップを、今の物に入れかえる
+    const put = html => {
+      x.innerHTML = html;
+      clips.forEach(e => e.remove());
+      x.insertAdjacentHTML('afterend', CLIP.html(html ? 1 : 0));
+      if (first) return;
+      slip(nb, old, x, 0, clips.length && 120);
+      CLIP.swap(nb, clips);
+    };
     if (d.mode === 'random' || noPh) {
       cur.ph.back = null;
-      x.innerHTML = '';
-      if (!first) slip(x.parentElement, old, x);
+      put('');
       y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真をつけられません。</p>`;
       return;
     }
-    x.innerHTML = ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '';
+    put(ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '');
     x.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
-    if (!first) slip(x.parentElement, old, x);
     first = false;
     y.innerHTML = ph.back
       ? '<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>'

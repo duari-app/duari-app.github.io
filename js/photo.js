@@ -68,6 +68,137 @@ function pickFile() {
     i.click();
   });
 }
+/* 日記の写真を紙に留めるクリップ（2026-12-27 ユーザー決定：細いシルバー）
+   針金は2枚の絵に分ける。.ckb＝写真のうしろを通るほう、.ck＝紙の手前に出るほう。写真が何枚の日も、重なった所を1つで留める */
+const CLIP = (() => {
+  const Q = ':scope > :is(.ck, .ckb):not(.go)',
+    UP = 25, // クリップの足が、紙のふちの上まで出る高さ
+    all = nb => [...(nb?.querySelectorAll(Q) || [])],
+    y = v => `0 ${v}px`,
+    imgs = ['back', 'front'].map(n => {
+      const i = new Image();
+      i.src = `img/clip-${n}.webp`;
+      return i;
+    });
+  // 上から入って、少し行きすぎてから留まる
+  const drop = (nb, delay = 0) =>
+    RM ||
+    all(nb).forEach(e =>
+      e.animate(
+        [
+          { translate: y(-62), opacity: 0, easing: 'cubic-bezier(.4,0,.35,1)' },
+          { translate: y(-34), opacity: 1, offset: 0.34, easing: 'cubic-bezier(.4,0,.3,1)' },
+          { translate: y(2.5), offset: 0.8, easing: 'ease-out' },
+          { translate: y(0) }
+        ],
+        { duration: 520, delay, fill: 'backwards' }
+      )
+    );
+  // 上へ抜ける。old＝前の画面のクリップ（写しを nb の中で動かす）
+  const off = (nb, old) =>
+    old.forEach(o => {
+      const e = o.cloneNode(true),
+        rm = () => e.remove();
+      e.classList.add('go');
+      nb.append(e);
+      e.animate(
+        [
+          { translate: y(0), opacity: 1 },
+          { translate: y(-30), opacity: 1, offset: 0.6 },
+          { translate: y(-54), opacity: 0 }
+        ],
+        { duration: 260, easing: 'ease-in', fill: 'forwards' }
+      ).finished.then(rm, rm);
+    });
+  return {
+    html: n => (n ? ['ckb', 'ck'].map(c => `<i class="${c}${n > 1 ? ' two' : ''}"></i>`).join('') : ''),
+    all,
+    drop,
+    off,
+    // 画面や写真が変わったとき。前のクリップが抜け、写真が出たあとに、今のクリップが留まる
+    swap(nb, old, delay = 0) {
+      if (RM || !nb) return;
+      off(nb, old);
+      drop(nb, delay + 300 + (old.length ? 320 : 0));
+    },
+    // 写真を押したとき：少し持ち上がって、紙からはずれる
+    up(f) {
+      const E = all(f.closest('.nb'));
+      if (RM || !E.length) return;
+      return Promise.all(
+        E.map(
+          e =>
+            e.animate([{ translate: y(0) }, { translate: y(-UP) }], {
+              duration: 190,
+              easing: 'cubic-bezier(.4,0,.3,1)',
+              fill: 'forwards'
+            }).finished
+        )
+      ).catch(() => {});
+    },
+    // 写真が戻ったとき：もう一度留まる
+    down(f) {
+      all(f.closest('.nb')).forEach(e => {
+        e.style.visibility = '';
+        e.getAnimations().forEach(a => a.cancel());
+        if (RM) return;
+        e.animate(
+          [
+            { translate: y(-UP), easing: 'cubic-bezier(.45,0,.4,1)' },
+            { translate: y(2.5), offset: 0.68, easing: 'ease-out' },
+            { translate: y(0) }
+          ],
+          { duration: 270 }
+        );
+      });
+    },
+    // 引き出すあいだは写真にのったまま動き、写真が大きくなるときに抜ける。2枚からは、残る写真のほうで待つ
+    // 返すのは、写真と同じ時計で動かす関数（lift＝引き出す高さ、cut＝引き出し終わる所、o＝animate の設定）
+    ride(v, f) {
+      const nb = f.closest('.nb'),
+        E = f.matches(':only-child') ? all(nb) : [];
+      v.querySelectorAll('.rk').forEach(e => e.remove());
+      const r = nb?.getBoundingClientRect(),
+        L = E.map(e => {
+          const c = document.createElement('span'),
+            k = e.cloneNode(true),
+            top = e.matches('.ck');
+          c.className = 'rk nb' + (top ? ' f' : '');
+          Object.assign(c.style, { left: r.left + 'px', top: r.top - UP + 'px', width: r.width + 'px' });
+          k.style.visibility = '';
+          c.append(k);
+          e.style.visibility = 'hidden';
+          v.querySelector('.pvo')[top ? 'after' : 'before'](c);
+          return c;
+        });
+      return (lift, cut, o) =>
+        L.forEach(c =>
+          c.animate(
+            [
+              { transform: 'none', opacity: 1, offset: 0, easing: 'cubic-bezier(.5,0,.3,1)' },
+              { transform: `translateY(${-lift}px)`, opacity: 1, offset: cut, easing: 'ease-in' },
+              { transform: `translateY(${-lift - 26}px)`, opacity: 0, offset: cut + (1 - cut) * 0.42 },
+              { transform: `translateY(${-lift - 26}px)`, opacity: 0, offset: 1 }
+            ],
+            o
+          )
+        );
+    },
+    // 3Dの紙の絵に、クリップ e を描く。x は紙の左上が原点
+    paint(x, e) {
+      const im = imgs[e?.matches('.ck') ? 1 : 0];
+      if (!e || !im.naturalWidth) return;
+      const w = e.offsetWidth,
+        h = e.offsetHeight,
+        m = new DOMMatrix(getComputedStyle(e).transform);
+      x.save();
+      x.translate(e.offsetLeft + w / 2, e.offsetTop + h / 2);
+      x.transform(m.a, m.b, m.c, m.d, 0, 0);
+      x.drawImage(im, -w / 2, -h / 2, w, h);
+      x.restore();
+    }
+  };
+})();
 /* 写真を丸に合わせる画面（2026-12-24 ユーザー「アイコンにする時にズームしたりできないのが残念」）
    1本の指で動かす・2本の指で大きさ・2回たたくと寄る／もどる。丸の外は暗くするだけで、線は付けない。
    「この写真にする」を押すと、丸の中がそのまま縮んで、アイコンの場所（at が返す要素）におさまる。やめたら null */
@@ -420,6 +551,7 @@ function viewPhoto(f) {
           direction: open ? 'normal' : 'reverse'
         };
       im.style.visibility = 'hidden';
+      const ride = CLIP.ride(v, f);
       // 引いて閉じるときは、引いて薄くなったところから消す
       [bg, bx].forEach(e => fade(e, 0, getComputedStyle(e).opacity, o));
       // 切り抜きは、外の枠を縮めて中の写真を同じだけ広げて作る（clip-path は1コマごとに描き直しになる）
@@ -459,6 +591,7 @@ function viewPhoto(f) {
         ],
         { ...o, delay: 0, duration: all, easing: 'linear' }
       );
+      ride(lift, cut, { ...o, delay: 0, duration: all, easing: 'linear' });
       return po.animate(
         [
           { transform: at(0, 0), offset: 0, easing: 'cubic-bezier(.5,0,.3,1)' },
@@ -472,6 +605,7 @@ function viewPhoto(f) {
     if (v._bye) return;
     if (RM || swiped || !im.isConnected) {
       im.style.visibility = '';
+      CLIP.down(f);
       bye(v);
       return;
     }
@@ -483,6 +617,7 @@ function viewPhoto(f) {
       .then(() => {
         im.style.visibility = '';
         v.remove();
+        CLIP.down(f);
       });
   };
   layer(v, close);
@@ -506,9 +641,11 @@ function viewPhoto(f) {
   });
   if (!RM) {
     v.style.opacity = 0;
-    Promise.race([b.decode().catch(() => {}), wait(400)]).then(() => {
-      v.style.opacity = '';
+    Promise.race([b.decode().catch(() => {}), wait(400)]).then(async () => {
       if (v._bye) return;
+      await CLIP.up(f);
+      if (v._bye) return;
+      v.style.opacity = '';
       mv(true)
         .then(() => {
           if (v._bye) return;
