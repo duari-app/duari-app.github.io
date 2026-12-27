@@ -605,7 +605,8 @@ async function noteFx3d(M, card, o) {
     .slice(-1)[0];
   const box = document.createElement('div');
   box.style.cssText = `position:fixed;left:-9999px;top:0;width:${r.width}px;height:${r.height}px`;
-  box.innerHTML = `<article class="paper">${prev ? entryHtml(prev, d) : ''}</article>`;
+  const cuts = prev ? cutEntry(prev, d, undefined, Math.round(r.width), Math.round(r.height)) : []; // 長い日記は、はじめの1枚
+  box.innerHTML = paperHtml(prev ? entryHtml(prev, d, undefined, cuts[0]) : '', cuts.length > 1);
   document.body.append(box);
   const lp = box.firstChild;
   fitPaper(lp, r.height);
@@ -792,15 +793,14 @@ async function paintCard(card, o = {}) {
     };
   x.scale(S, S);
   paintPaper(x, 0, 0, r.width, r.height);
-  if (!card.matches('.join'))
-    card.querySelectorAll('.ent').forEach(e => {
-      const q = at(e);
-      paintPaper(x, q.x, q.y, q.w, q.h);
-      // だれも書かなかった日の罫線（css の .ent.bl::before と同じ）
-      if (!e.matches('.bl')) return;
-      x.fillStyle = 'rgba(142,36,48,.28)';
-      for (let y = q.y + 18 + 44; y < q.y + q.h - 14; y += 45) x.fillRect(q.x + 22, y, q.w - 42, 1);
-    });
+  card.querySelectorAll('.ent').forEach(e => {
+    const q = at(e);
+    paintPaper(x, q.x, q.y, q.w, q.h);
+    // だれも書かなかった日の罫線（css の .ent.bl::before と同じ）
+    if (!e.matches('.bl')) return;
+    x.fillStyle = 'rgba(142,36,48,.28)';
+    for (let y = q.y + 18 + 44; y < q.y + q.h - 14; y += 45) x.fillRect(q.x + 22, y, q.w - 42, 1);
+  });
   // かすれをかける物（css の mask）は、別の絵に描いてから、かすれの分だけ抜いて紙に重ねる
   await Promise.all([inkImg, hanImg].map(i => i.decode().catch(() => {})));
   const inks = new Map(),
@@ -939,24 +939,6 @@ async function paintCard(card, o = {}) {
     x.restore();
   });
   x.globalAlpha = 1;
-  // 「続きを読む」（css の .ptx.more::after）
-  card.querySelectorAll('.ptx.more').forEach(e => {
-    const q = at(e),
-      st = getComputedStyle(e, '::after'),
-      h = parseFloat(st.height),
-      w = parseFloat(st.width),
-      l = q.x + q.w - w - parseFloat(st.paddingLeft),
-      y = ink(e),
-      gr = y.createLinearGradient(l, 0, l + 36, 0);
-    gr.addColorStop(0, 'rgba(247,240,226,0)');
-    gr.addColorStop(1, '#f7f0e2');
-    y.fillStyle = gr;
-    y.fillRect(l, q.y + q.h - h, q.x + q.w - l, h);
-    y.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-    y.fillStyle = st.color;
-    y.textAlign = 'left';
-    y.fillText('続きを読む', q.x + q.w - w, q.y + q.h - h / 2 + mid());
-  });
   inks.forEach(({ c, x: y, q }, e) => {
     const nm = e.matches('b'),
       im = nm ? hanImg : inkImg;
@@ -1263,7 +1245,7 @@ function paintTucked(x, tk, pics) {
   x.fillRect(0, -13, tk.offsetWidth, 13);
   x.restore();
 }
-// vw＝届いたページの窓（#vw）、P＝その前のページ {html, back（日付と写真）, i（点の番号）} を古い順に、done＝止まったとき。
+// vw＝届いたページの窓（#vw）、P＝その前のページ {html, back（日付と写真）, i（何日目か）} を古い順に、done＝止まったとき。
 // 途中で画面を離れたら done は呼ばない。押すと、残りを早くめくる
 async function flipPages(vw, P, done) {
   const c = cur,
@@ -1272,9 +1254,8 @@ async function flipPages(vw, P, done) {
     tk = nb.querySelector(':scope > .tk'),
     // 端数まで合わせる（丸めると、3Dに入れかわるときに字が少しずれる）
     { width: W, height: H } = vw.getBoundingClientRect(),
-    dots = [...document.querySelectorAll('.dots i')],
-    here = dots.findIndex(e => e.matches('.on')),
-    dot = i => dots.forEach((e, k) => e.classList.toggle('on', k === i)),
+    here = cur.pi,
+    dot = i => WHEEL.to(i),
     low = (e, k) => (e.style.transform = k ? `translateY(${92 * k}px)` : ''),
     el = (cls, html = '') => {
       const e = document.createElement('div');
@@ -1293,7 +1274,7 @@ async function flipPages(vw, P, done) {
   fitPaper(top.querySelector('.paper'), H);
   low(day, 1);
   low(tk, 1);
-  dot(P[0].i);
+  WHEEL.show(P[0].i);
   let S = null,
     rate = 1,
     fast = 1;

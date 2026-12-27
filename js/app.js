@@ -38,7 +38,6 @@ function route() {
   shown = b;
   const draw = () => {
     app.classList.remove('fit', 'sent', 'lm');
-    $('#full')?.remove();
     route0(a === b);
   };
   swap(kind, draw, bk);
