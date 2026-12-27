@@ -5562,6 +5562,7 @@ main > :is(.nav, .warn):has(+ .nb) {
   height: 34px;
   font-size: 28px;
   background: center/contain no-repeat;
+  mix-blend-mode: normal;
   filter: none;
 }
 /* 届いたページまで、前のページがめくれていくあいだ（js/fx.js の flipPages）。.flp＝いちばん前のページ、.flh＝絵にするページを置く、画面の外の台 */
