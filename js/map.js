@@ -600,7 +600,7 @@ async function openPlaces() {
       guard(async () => {
         if (!approved) throw INVITE_ONLY;
         const name = $('#lmQ').value.trim();
-        if (!name) throw '場所の名前を入れてください';
+        if (!name) throw '場所の名前を入力してください';
         const c = await choosePlace(name, true);
         if (!c) return;
         if (!c.key && !c.lmid) throw 'ここには置けません';

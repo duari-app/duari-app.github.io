@@ -6158,6 +6158,43 @@ textarea.bio {
 .uid > input[type='text'] {
   padding-left: 32px;
 }
+/* IDの決まり：守れたら ✓、だめなら ✕ */
+.uidr {
+  margin: 10px 16px 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--sub);
+}
+.uidr li {
+  position: relative;
+  padding-left: 20px;
+}
+.uidr li::before {
+  content: '・';
+  position: absolute;
+  left: 0;
+  width: 14px;
+  text-align: center;
+}
+.uidr .ok {
+  color: var(--ink);
+}
+.uidr .ok::before {
+  content: '✓';
+}
+.uidr .ng,
+.foot.bad {
+  color: var(--red);
+}
+.fld + .foot.bad {
+  margin-bottom: 0;
+}
+.uidr .ng::before {
+  content: '✕';
+}
 #idF {
   margin-bottom: 12px;
 }
