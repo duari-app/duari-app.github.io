@@ -5411,7 +5411,9 @@ main > :is(.nav, .warn):has(+ .nb) {
   border-radius: 3px;
 }
 /* 写真を手に取っているあいだは、はさんだ跡を残さない */
-.tk .duo:has(.bk[style*='hidden']) {
+.duo.away,
+.tk .duo.away,
+.ltl > .duo.away {
   background: none;
   box-shadow: none;
 }
