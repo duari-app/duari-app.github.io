@@ -37,10 +37,11 @@ addEventListener(
   e => {
     swiped = !!e.hasUAVisualTransition || Date.now() - edgeT < 1500;
     edgeT = 0;
+    // 読みこみを待ってから描く画面もあるので、少し長めに覚えておく（2026-12-27 点検89）
     if (swiped)
       setTimeout(() => {
         swiped = false;
-      }, 120);
+      }, 600);
   },
   true
 );
@@ -337,9 +338,10 @@ function swap(kind, draw, bk) {
       const n = root.querySelector(':scope>.nav');
       if (!n) return;
       go(n, [x(-a), x(-b)], o);
+      // 前の題が消えきってから次の題を出す。重なると「設定アカウント」のようにくっついて見える（2026-12-27 点検89）
       go(n, inn ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
-        duration: inn ? 260 : 180,
-        delay: inn ? 60 : 0,
+        duration: inn ? 240 : 140,
+        delay: inn ? 150 : 0,
         easing: 'ease-out'
       });
       const t = n.querySelector('.t');
