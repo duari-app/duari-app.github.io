@@ -5190,8 +5190,14 @@ html.spfly #gate h1 {
   position: relative;
 }
 /* 紙の上に、日付と写真がのぞく場所をいつも空けておく */
-main > :is(.nav, .warn):has(+ .nb) {
+main > :is(.nav, .warn, .card):has(+ .nb) {
   margin-bottom: 82px;
+}
+/* 相手を待っているノートの合言葉の枠：背の低い画面では、日記の紙が小さくなりすぎないように、合言葉とボタンだけにする */
+@media (max-height: 620px) {
+  main.fit > .card:has(+ .nb) > :is(h3, p) {
+    display: none;
+  }
 }
 .nb > .dn {
   position: absolute;
