@@ -247,7 +247,7 @@ async function openSetPrivacy() {
     `<button class="srw" role="radio" aria-checked="${to.open === v}" data-to="${v ? 1 : ''}"><b>${n}${keyB(!v)}</b>${SI('<path d="m5 12.500 4.500 4.500L19 7.500"/>', 22)}</button>`;
   const toNote = () =>
     to.open
-      ? 'プロフィールと手紙を、友だちの友だちも見られます。手紙を読めるのは、その日に書いた人だけです。公開のあいだの手紙は、次の日からもプロフィールの本に残ります。'
+      ? 'プロフィールと手紙の文を、友だちの友だち（18歳以上）も見られます。手紙を読めるのは、その日に書いた人だけです。手紙の写真とコメントは、友だちだけが見られます。公開のあいだの手紙は、次の日からもプロフィールの本に残ります。'
       : 'プロフィールと手紙は、友だちだけが見られます。';
   const draw = () => {
     const o = $('#pv');
@@ -276,7 +276,7 @@ async function openSetPrivacy() {
           if (
             v &&
             !(await ask(
-              '<b>アカウントを公開にしますか？</b>プロフィールと、次に書く手紙から、友だちの友だちも見られるようになります。手紙は、次の日からもプロフィールの本に残ります。',
+              '<b>アカウントを公開にしますか？</b>プロフィールと、これから書く手紙の文を、友だちの友だち（18歳以上）も見られるようになります。手紙の写真とコメントは、友だちだけが見られます。手紙は、次の日からもプロフィールの本に残ります。',
               '公開にする'
             ))
           )
@@ -414,7 +414,7 @@ function openSetAbout() {
   const c = (n, w, u) =>
     `<a class="srw" href="${u}" target="_blank" rel="noopener"><b>${n}</b><span class="sv">${w}</span>${IC.chev}</a>`;
   app.innerHTML = `${sNav('このアプリについて', '#settings')}<div class="abt"><img src="mark.png" alt=""><b>Duari</b>${d ? `<small>${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 更新</small>` : ''}</div>
-   <div class="sec">使っている地図と技術</div><div class="grp">${c('OpenStreetMap', '地図', 'https://www.openstreetmap.org/copyright')}${c('Wikidata', '駅と名所', 'https://www.wikidata.org/')}${c('OpenFreeMap', '地図の絵', 'https://openfreemap.org/')}${c('Terrain Tiles', '山の高さ', 'https://registry.opendata.aws/terrain-tiles/')}${c('Leaflet', '地図の表示', 'https://leafletjs.com/')}${c('three.js', '3Dの動き', 'https://threejs.org/')}${c('BudouX', '文章の改行', 'https://github.com/google/budoux')}</div><div class="sec">誰が読めるか</div><div class="card abtx"><p>ノートの日記は、そのノートのメンバーが読めます。デイリーレターは、その日に自分も書いた友だちが21時から読めます。${NATIVE ? '' : 'アカウントを公開にした人の手紙は、友だちの友だちも読めます。'}みんなの日記は、Duariを使っている人みんなが、どこからでも読めます。</p><p>管理人が読めるのは、通報されたもの、みんなの日記、プロフィールです。</p></div><div class="sec">規約</div><div class="grp">${sRow('', '利用規約', { href: 'terms.html' })}${sRow('', 'プライバシーポリシー', { href: 'privacy.html' })}</div>`;
+   <div class="sec">使っている地図と技術</div><div class="grp">${c('OpenStreetMap', '地図', 'https://www.openstreetmap.org/copyright')}${c('Wikidata', '駅と名所', 'https://www.wikidata.org/')}${c('OpenFreeMap', '地図の絵', 'https://openfreemap.org/')}${c('Terrain Tiles', '山の高さ', 'https://registry.opendata.aws/terrain-tiles/')}${c('Leaflet', '地図の表示', 'https://leafletjs.com/')}${c('three.js', '3Dの動き', 'https://threejs.org/')}${c('BudouX', '文章の改行', 'https://github.com/google/budoux')}</div><div class="sec">誰が読めるか</div><div class="card abtx"><p>ノートの日記は、そのノートのメンバーが読めます。デイリーレターは、その日に自分も書いた友だちが21時から読めます。${NATIVE ? '' : 'アカウントを公開にした人の手紙の文は、友だちの友だち（18歳以上）も、その日に自分も書いていれば読めます。'}みんなの日記は、Duariを使っている人みんなが、どこからでも読めます。</p><p>管理人が読めるのは、通報されたもの、みんなの日記、プロフィールです。ノートのページが通報されると、前後4ページずつの文も読めます。通報がなくても、ノートの名前とメンバー、書いた日時などの記録は見られます。</p><p>故障を直すとき、法律で必要なとき、命や体に関わる急ぎのときは、ほかの文や写真も見ることがあります。</p></div><div class="sec">規約</div><div class="grp">${sRow('', '利用規約', { href: 'terms.html' })}${sRow('', 'プライバシーポリシー', { href: 'privacy.html' })}</div>`;
   tabs('me');
 }
 function openAccount() {
