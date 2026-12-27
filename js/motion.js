@@ -168,8 +168,22 @@ function pull(root, sel, close) {
   root.addEventListener('touchend', end);
   root.addEventListener('touchcancel', end);
 }
-// 真ん中に開いた物（思い出の本・写真）は、上か下に引くと指についてきて、離すと閉じる
-// can(e)=引いてよい向き {up, down}（だめなら null）／hold(y, tr)=y だけずらす（tr=もとの場所へ戻す）／close=引いた場所から閉じる
+// 中を上下に動かせる所では、読みはじめより上・読み終わりより下へ引いたときだけ、画面を動かす
+const tugRoom = (e, el) => {
+  const r = { up: true, down: true, stop: !e.target.closest('input,textarea') };
+  for (let x = e.target; x; x = x === el ? null : x.parentElement) {
+    if (x.scrollWidth > x.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(x).overflowX)) r.stop = false;
+    if (x.scrollHeight <= x.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(x).overflowY)) continue;
+    r.long = true;
+    r.stop = false;
+    if (x.scrollTop > 0) r.down = false;
+    if (x.scrollTop + x.clientHeight < x.scrollHeight - 1) r.up = false;
+  }
+  return r;
+};
+// 重ねてひらいた画面は、上か下に引くと指についてきて、離すと閉じる
+// can(e)=引いてよい向き {up, down}（だめなら null）／hold(y, tr)=y だけずらす（tr=もとの場所へ戻す）／close(y)=引いた場所から閉じる
+// 文字を打っているあいだは閉じない。1回目に下へ引いたときは、キーボードだけをしまう
 function tug(el, { can, hold, close }) {
   let g = null;
   el.addEventListener(
@@ -178,8 +192,14 @@ function tug(el, { can, hold, close }) {
       if (g?.on) hold(0, true);
       g = null;
       const c = e.touches.length === 1 && can(e),
-        t = e.touches[0];
-      if (c) g = { ...c, x: t.clientX, y: t.clientY, v: 0, P: [] };
+        t = e.touches[0],
+        a = document.activeElement,
+        typing = el.contains(a) && a.matches('input,textarea') && a;
+      if (!c) return;
+      // 打っている文の上から引いたときは、すばやく下へ引いたときだけしまう（ゆっくりは、カーソルを動かす操作）
+      const till = !typing ? 0 : !e.target.closest('input,textarea') ? Infinity : c.down ? performance.now() + 350 : 0;
+      if (typing) c.up = c.down = false;
+      g = { ...c, x: t.clientX, y: t.clientY, v: 0, P: [], key: typing, till };
     },
     { passive: true }
   );
@@ -190,8 +210,14 @@ function tug(el, { can, hold, close }) {
       const x = e.touches[0].clientX - g.x,
         y = e.touches[0].clientY - g.y;
       if (!g.on) {
-        if (Math.abs(x) >= Math.abs(y) || !(y < 0 ? g.up : g.down)) {
-          if (Math.hypot(x, y) > 8) g = null;
+        if (g.no || Math.abs(x) >= Math.abs(y) || !(y < 0 ? g.up : g.down)) {
+          if (Math.hypot(x, y) > 8) g.no = true;
+          if (g.key && performance.now() < g.till && y > 24 && y > Math.abs(x)) {
+            g.key.blur();
+            g.key = null;
+          }
+          // 中に動かす物がないときは、うしろの画面が動かないように止める
+          if (g.stop && e.cancelable) e.preventDefault();
           return;
         }
         if (e.cancelable) e.preventDefault();
@@ -214,11 +240,29 @@ function tug(el, { can, hold, close }) {
     const [t1, y1] = t.P[0],
       far = Math.abs(t.v),
       v = ((t.v - y1) * (Math.sign(t.v) || 1)) / Math.max(1, performance.now() - t1);
-    if (go && v > -0.2 && far > 24 && (far > 80 || v > 0.4)) close();
+    // 長い文を読み終えた勢いで閉じてしまわないように、下のはしから上へは、しっかり引いたときだけ閉じる
+    const ok = t.long && t.v < 0 ? far > 110 : far > 24 && (far > 80 || v > 0.4);
+    if (go && v > -0.2 && ok) close(t.v);
     else hold(0, true);
   };
   el.addEventListener('touchend', () => drop(true));
   el.addEventListener('touchcancel', () => drop(false));
+}
+// 横から入ってくる画面は、画面ごと指についてきて、引いた向きへ出ていく
+function tugPage(el, close) {
+  el.classList.add('tug');
+  tug(el, {
+    can: e => (el._bye || e.touches[0].clientX <= 24 ? null : tugRoom(e, el)),
+    hold: (y, tr) => {
+      el.classList.toggle('held', !tr);
+      el.style.translate = `0 ${y}px`;
+    },
+    close: y => {
+      el.style.setProperty('--out', y < 0 ? '-100%' : '100%');
+      el.classList.add('flung');
+      close();
+    }
+  });
 }
 /* 画面の移動。draw() が中身を入れかえたあと、前の中身を1枚の紙として残し、2枚をいっしょに動かす
    push=右から重なる／pop=右へどいて戻る／up・down=書く画面が下から出る・しまう／paper=ノートの紙がそのまま形を変える／fade=同じ階の移動
