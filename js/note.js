@@ -815,6 +815,27 @@ addEventListener('keydown', e => {
   if (!(n >= 0 && n < o.len) || cur?.writing || LAYERS.length || $('.pgt,#sheet.on,#dlg.on')) return;
   if (!e.target.closest?.('input,textarea,select')) turnPage(n, false, o);
 });
+// 交代までの時間と次の人。分まで出すので、30秒ごとに書き直し、交代の時刻が来たら画面を組み直す
+const turnText = t => {
+  const ms = t.at - Date.now(),
+    who = t.who === me ? 'あなた' : `${nameOf(t.who, cur.d)}さん`;
+  return `${ms < 864e5 ? `あと${left(Math.max(ms, 6e4))}で` : `${byWhen(ms)}に`}、${who}の番になります`;
+};
+function turnHtml(d, last) {
+  const t = turnNext(d, last);
+  if (!t || !t.who) return '';
+  clearInterval(window._tnI);
+  window._tnI = setInterval(() => {
+    const p = $('.dn[data-turn]');
+    if (view !== 'diary' || !p || cur?.d?.id !== d.id) return clearInterval(window._tnI);
+    if (Date.now() < t.at) p.textContent = turnText(t);
+    else if (!cur.writing && !LAYERS.length) {
+      clearInterval(window._tnI);
+      drawDiary();
+    }
+  }, 3e4);
+  return `<p class="dn" data-turn>${esc(turnText(t))}</p>`;
+}
 // 通知を送る：相手の番のとき、1日1回。送ったあとは、同じボタンの字が「通知を送りました」に変わって、その日はそのまま残る
 const nudgeHtml = (d, last) => {
   const v = ls.get('nudged-' + d.id, null);
@@ -979,10 +1000,8 @@ function drawDiary() {
     dock = d.next
       ? `<a class="btn" href="#d-${esc(d.next)}">次の月のノートをひらく</a>`
       : `<button class="btn" id="dk" data-a="next">次の月のノートへ</button>`;
-  // いつまでに書けば番が回らないか
-  const due = st.k === 'mine' && fj < 0 && turnLeft(d, last);
-  if (due)
-    dock += `<p class="dn">${due < 864e5 ? `あと${roughly(due)}で、` : `${byWhen(due)}までに書かないと、`}${grp ? '次の人' : '相手'}の番になります</p>`;
+  // いつ、だれの番に代わるか（自分の番でも、人の番でも。2026-12-27 ユーザー「何時間で誰の番に交代するかはわかるように」）
+  if ((st.k === 'mine' || (st.k === 'theirs' && !cur.admin)) && fj < 0) dock += turnHtml(d, last);
   if (fuE) cur.autoNext = true; // 読んでいないページがあれば、先に読めるように次の月へ進まない（2026-12-24 総点検106）
   if (st.k === 'full' && !cur.admin && !d.next && !cur.autoNext && !(TEST && TOFF && !d.test)) {
     cur.autoNext = true;
