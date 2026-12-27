@@ -39,6 +39,58 @@ async function sealFx(text, o = {}) {
 // 画面の紙（css の --lp・--lpn・--lpg）と同じ紙を canvas に描く。3Dの紙と入れかわる瞬間に、目や色が変わらないように
 const paperImg = new Image();
 paperImg.src = 'img/paper.webp';
+// 字のかすれ（css の --ink・--han と同じ絵と大きさ）
+const inkImg = new Image(),
+  hanImg = new Image();
+inkImg.src = 'img/ink.webp';
+hanImg.src = 'img/hanko.webp';
+// 絵文字を、朱のハンコの跡にする。暗い所ほど濃く、ところどころかすれる。画面にも canvas にも同じ絵を使う
+const hankos = new Map();
+function hankoPic(ch) {
+  if (hankos.has(ch)) return hankos.get(ch);
+  const N = 120,
+    c = document.createElement('canvas'),
+    x = c.getContext('2d', { willReadFrequently: true });
+  c.width = c.height = N;
+  x.font = `92px ${getComputedStyle(document.body).fontFamily}`;
+  x.textAlign = 'center';
+  const m = x.measureText(ch);
+  x.fillText(ch, N / 2, N / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  const im = x.getImageData(0, 0, N, N),
+    d = im.data,
+    // かすれ：粗い目と細かい目の、いつも同じ乱れ
+    rnd = (i, j, s) => {
+      const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453;
+      return v - Math.floor(v);
+    },
+    noise = (i, j, q, s) => {
+      const a = i / q,
+        b = j / q,
+        u = Math.floor(a),
+        v = Math.floor(b),
+        f = a - u,
+        g = b - v;
+      return (
+        (rnd(u, v, s) * (1 - f) + rnd(u + 1, v, s) * f) * (1 - g) +
+        (rnd(u, v + 1, s) * (1 - f) + rnd(u + 1, v + 1, s) * f) * g
+      );
+    };
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const p = (j * N + i) * 4;
+      if (!d[p + 3]) continue;
+      const l = (0.3 * d[p] + 0.59 * d[p + 1] + 0.11 * d[p + 2]) / 255,
+        n = noise(i, j, 9, 1) * 0.45 + noise(i, j, 3.2, 2) * 0.55;
+      d[p + 3] *= Math.min(1, 0.36 + 0.95 * (1 - l)) * (1 - 0.8 * Math.max(0, Math.min(1, (n - 0.66) * 7)));
+      d[p] = 163;
+      d[p + 1] = 38;
+      d[p + 2] = 54;
+    }
+  x.putImageData(im, 0, 0);
+  const r = { c, url: c.toDataURL() };
+  hankos.set(ch, r);
+  return r;
+}
 function paintPaper(x, l, t, w, h) {
   const fill = s => {
       x.fillStyle = s;
@@ -740,46 +792,66 @@ async function paintCard(card, o = {}) {
     };
   x.scale(S, S);
   paintPaper(x, 0, 0, r.width, r.height);
-  const join = card.matches('.join'),
-    cs = getComputedStyle(card);
-  card.querySelectorAll('.ent').forEach(e => {
-    const q = at(e);
-    if (join) {
-      // 何人も書いた紙（css の .paper.join）：1枚の紙に、同じ間かくの罫線を通す
-      const l = parseFloat(cs.getPropertyValue('--lh')),
-        tb = e.matches(':last-child') ? parseFloat(cs.getPropertyValue('--tb')) : Infinity;
-      for (let y = l; y <= q.h + 0.5; y += l) {
-        const a = Math.max(0, Math.min(1, 1 - (y - 0.5 - tb) / (l * 3)));
-        x.fillStyle = `rgba(142,36,48,${0.24 * a})`;
-        x.fillRect(q.x + 22, q.y + y - 1, q.w - 42, 1);
-      }
-      return;
-    }
-    paintPaper(x, q.x, q.y, q.w, q.h);
-    // だれも書かなかった日の罫線（css の .ent.bl::before と同じ）
-    if (e.matches('.bl')) {
+  if (!card.matches('.join'))
+    card.querySelectorAll('.ent').forEach(e => {
+      const q = at(e);
+      paintPaper(x, q.x, q.y, q.w, q.h);
+      // だれも書かなかった日の罫線（css の .ent.bl::before と同じ）
+      if (!e.matches('.bl')) return;
       x.fillStyle = 'rgba(142,36,48,.28)';
       for (let y = q.y + 18 + 44; y < q.y + q.h - 14; y += 45) x.fillRect(q.x + 22, y, q.w - 42, 1);
-    }
-    // 罫線（css の .ptx::before・.ta と同じ）：文のうしろに引き、文の下の3行で消えていく
-    const t = e.querySelector('.ptx:not(.sys),.ta');
-    if (!t) return;
-    const tq = at(t),
+    });
+  // かすれをかける物（css の mask）は、別の絵に描いてから、かすれの分だけ抜いて紙に重ねる
+  await Promise.all([inkImg, hanImg].map(i => i.decode().catch(() => {})));
+  const inks = new Map(),
+    ink = e => {
+      if (inks.has(e)) return inks.get(e).x;
+      const q = at(e),
+        c = document.createElement('canvas'),
+        y = c.getContext('2d');
+      c.width = Math.ceil(q.w * S) || 1;
+      c.height = Math.ceil(q.h * S) || 1;
+      y.scale(S, S);
+      y.translate(-q.x, -q.y);
+      inks.set(e, { c, x: y, q });
+      return y;
+    };
+  // 名前のハンコは傾いているので、まっすぐにして場所を読み、描くときに傾ける
+  const names = [...card.querySelectorAll('.pn b')];
+  names.forEach(e => (e.style.transform = 'none'));
+  names.forEach(e => {
+    const y = ink(e),
+      q = at(e),
+      st = getComputedStyle(e),
+      w = parseFloat(st.borderTopWidth);
+    y.strokeStyle = st.borderTopColor;
+    y.lineWidth = w;
+    y.beginPath();
+    y.roundRect(q.x + w / 2, q.y + w / 2, q.w - w, q.h - w, parseFloat(st.borderRadius) - w / 2);
+    y.stroke();
+  });
+  // 罫線（css の --rule と同じ）は、文の行だけに引く
+  card.querySelectorAll('.ptx:not(.sys),.ta').forEach(t => {
+    const q = at(t),
       l = parseFloat(getComputedStyle(t).lineHeight),
-      ta = t.matches('.ta'),
-      fade = !ta && !t.matches('.clamp') ? l * 3 : 0;
+      y = t.matches('.ta') ? x : ink(t);
+    y.fillStyle = 'rgba(142,36,48,.24)';
+    for (let k = l; k <= q.h + 0.5; k += l) y.fillRect(q.x, q.y + k - 1, q.w, 1);
+  });
+  // 顔の丸の、白いふち（css の .pn .av）
+  card.querySelectorAll('.pn .av').forEach(e => {
+    const q = at(e);
     x.save();
+    x.shadowColor = 'rgba(60,40,20,.35)';
+    x.shadowBlur = 3 * S;
+    x.shadowOffsetY = S;
+    x.fillStyle = '#fffaf0';
     x.beginPath();
-    x.rect(q.x, q.y, q.w, ta ? tq.y + tq.h - q.y : q.h);
-    x.clip();
-    for (let y = l; y <= tq.h + fade + 1; y += l) {
-      const a = fade ? Math.min(1, (tq.h + fade - y) / fade) : 1;
-      x.fillStyle = `rgba(142,36,48,${0.24 * a})`;
-      x.fillRect(tq.x, tq.y + y - 1, tq.w, 1);
-    }
+    x.arc(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 + 2, 0, 7);
+    x.fill();
     x.restore();
   });
-  card.querySelectorAll('.pn,.av,.ltr button,svg').forEach(e => {
+  card.querySelectorAll('.av,.ltr button,svg').forEach(e => {
     const q = at(e),
       st = getComputedStyle(e),
       o = alpha(e);
@@ -832,9 +904,11 @@ async function paintCard(card, o = {}) {
       o = alpha(pe);
     if (st.visibility === 'hidden' || st.display === 'none' || !o) continue;
     const clip = pe.closest('.ptx,.ph b')?.getBoundingClientRect();
-    x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-    x.fillStyle = st.color;
-    x.globalAlpha = o;
+    const m = pe.closest('.ptx:not(.sys),.pn b'),
+      y = m ? ink(m) : x;
+    x.font = y.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    y.fillStyle = st.color;
+    y.globalAlpha = o;
     const dy = mid();
     let i = 0;
     for (const ch of chars(nd.nodeValue)) {
@@ -846,21 +920,22 @@ async function paintCard(card, o = {}) {
       const q = rg.getClientRects()[0];
       if (!q || !q.width) continue;
       if (clip && (q.bottom > clip.bottom + 4 || q.right > clip.right + 1)) continue;
-      x.fillText(ch, q.left - r.left, q.top - r.top + q.height / 2 + dy);
+      y.fillText(ch, q.left - r.left, q.top - r.top + q.height / 2 + dy);
     }
   }
+  names.forEach(e => (e.style.transform = ''));
   // リアクションのハンコは、かたむけて押す
-  card.querySelectorAll('.rkm').forEach(e => {
+  card.querySelectorAll('.rkm,.hk').forEach(e => {
     const q = at(e),
-      st = getComputedStyle(e);
+      my = e.matches('.rkm'),
+      z = my ? e.offsetWidth : q.w;
+    if (!z) return;
     x.save();
-    x.globalAlpha = +st.opacity;
+    x.globalAlpha = +getComputedStyle(e).opacity;
     x.globalCompositeOperation = 'multiply';
-    x.font = `${st.fontSize} ${st.fontFamily}`;
-    x.textAlign = 'center';
     x.translate(q.x + q.w / 2, q.y + q.h / 2);
-    x.rotate((-11 * Math.PI) / 180);
-    x.fillText(e.textContent, 0, mid());
+    if (my) x.rotate((-11 * Math.PI) / 180);
+    x.drawImage(hankoPic(my ? rxE(e.dataset.k) : e.dataset.e).c, -z / 2, -z / 2, z, z);
     x.restore();
   });
   x.globalAlpha = 1;
@@ -871,15 +946,35 @@ async function paintCard(card, o = {}) {
       h = parseFloat(st.height),
       w = parseFloat(st.width),
       l = q.x + q.w - w - parseFloat(st.paddingLeft),
-      gr = x.createLinearGradient(l, 0, l + 36, 0);
+      y = ink(e),
+      gr = y.createLinearGradient(l, 0, l + 36, 0);
     gr.addColorStop(0, 'rgba(247,240,226,0)');
     gr.addColorStop(1, '#f7f0e2');
-    x.fillStyle = gr;
-    x.fillRect(l, q.y + q.h - h, q.x + q.w - l, h);
-    x.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-    x.fillStyle = st.color;
-    x.textAlign = 'left';
-    x.fillText('続きを読む', q.x + q.w - w, q.y + q.h - h / 2 + mid());
+    y.fillStyle = gr;
+    y.fillRect(l, q.y + q.h - h, q.x + q.w - l, h);
+    y.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    y.fillStyle = st.color;
+    y.textAlign = 'left';
+    y.fillText('続きを読む', q.x + q.w - w, q.y + q.h - h / 2 + mid());
+  });
+  inks.forEach(({ c, x: y, q }, e) => {
+    const nm = e.matches('b'),
+      im = nm ? hanImg : inkImg;
+    if (im.naturalWidth) {
+      const p = y.createPattern(im, 'repeat'),
+        k = ((nm ? 128 : 170) * S) / im.naturalWidth;
+      p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
+      y.setTransform(1, 0, 0, 1, 0, 0);
+      y.globalAlpha = 1;
+      y.globalCompositeOperation = 'destination-in';
+      y.fillStyle = p;
+      y.fillRect(0, 0, c.width, c.height);
+    }
+    x.save();
+    x.translate(q.x + q.w / 2, q.y + q.h / 2);
+    if (nm) x.rotate((-1.6 * Math.PI) / 180);
+    x.drawImage(c, -q.w / 2, -q.h / 2, c.width / S, c.height / S);
+    x.restore();
   });
   // 書いている途中の紙は、入力らんの字も同じ行の分け方で描く
   const ta = card.querySelector('textarea');
