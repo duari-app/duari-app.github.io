@@ -3,6 +3,7 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "app",
   "compatibility_date": "2026-12-01",
+  "build": { "command": "node tools/seats.mjs" }, // テスト係の入口を用意する（本番の公開のときだけ。変わっていなければ何もしない）
   "main": "worker/index.js", // 写真の保存と受け取り（/p/）と場所の検索（/geo）と山の高さ（/dem/）。ほかは、これまでどおりファイルをそのまま配る
   "assets": {
     "directory": "./",

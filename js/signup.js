@@ -336,6 +336,7 @@ async function newPassword() {
 }
 /* ---------- アカウントをつくるまで使えない（2026-12-20 ユーザー決定） ---------- */
 // さそうリンク（2026-12-24）：#f-〜 をひらいた人に、だれからかを見せる。guest＝さそった人
+const SEAT_NG = `ここは test${SEAT} だけの入口です`;
 const FL = /^f-[a-z0-9]{16}$/;
 let guest = null;
 async function guestPeek() {
@@ -356,8 +357,8 @@ function authGate(sess) {
     const by = !sess && guest,
       su = ls.get('su', null),
       on = su && Date.now() - su.at < 36e5 ? su : null;
-    let login = on ? !!on.login : !sess && !!ls.get('hadAcct', 0),
-      step = on ? 'code' : login ? 'mail' : 'age',
+    let login = on ? !!on.login : !sess && (!!SEAT || !!ls.get('hadAcct', 0)),
+      step = on ? 'code' : SEAT ? 'pw' : login ? 'mail' : 'age', // テスト係の入口は、保存したパスワードで入る
       em = on?.em || '',
       bv = on?.bv || null,
       type = on?.type || '';
@@ -413,6 +414,7 @@ function authGate(sess) {
     const mailGo = async () => {
       const v = $('#gEm').value.trim();
       if (!EM_RE.test(v)) throw 'メールアドレスの形が正しくありません';
+      if (!seatOK(v)) throw SEAT_NG;
       const sent = v === em && type;
       em = v;
       const [t, e] = await sendCode();
@@ -455,6 +457,7 @@ function authGate(sess) {
       em = $('#gEm').value.trim();
       const pw = $('#gPw').value;
       if (!EM_RE.test(em)) throw 'メールアドレスの形が正しくありません';
+      if (!seatOK(em)) throw SEAT_NG;
       if (!pw) throw 'パスワードを入力してください';
       const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
       if (error)
@@ -486,7 +489,7 @@ function authGate(sess) {
           login ? 'ログイン' : 'メールアドレスを入力してください',
           emIn(),
           '次へ',
-          login ? link('gPwd', 'パスワードでログイン') + link('gNew', 'はじめての人はこちら') : '',
+          login ? link('gPwd', 'パスワードでログイン') + (SEAT ? '' : link('gNew', 'はじめての人はこちら')) : '',
           mailGo
         ],
         code: [
@@ -497,7 +500,7 @@ function authGate(sess) {
           codeGo
         ],
         pw: [
-          'ログイン',
+          SEAT ? `test${SEAT} のログイン` : 'ログイン',
           `${emIn()}<input type="password" autocomplete="current-password" id="gPw" placeholder="パスワード" aria-label="パスワード">`,
           'ログイン',
           link('gMail', 'メールに届く数字でログイン'),
