@@ -1496,10 +1496,31 @@ function drawWriting() {
         app.querySelectorAll('[data-wx]').forEach(x => x.setAttribute('aria-pressed', x.dataset.wx === wx));
       })
   );
-  $('#wc').onclick = () => {
+  const shut = () => {
     cur.writing = false;
     swap('paper', drawDiary);
   };
+  $('#wc').onclick = shut;
+  // 紙を上か下に引いても閉じる。書きかけの文・天気・写真は、×で閉じたときと同じように残る
+  const nb = $('.nb');
+  nb.classList.add('tug');
+  tug(nb, {
+    can: e =>
+      !cur.writing || e.touches[0].clientX <= 24 || document.documentElement.scrollHeight > innerHeight + 1
+        ? null
+        : tugRoom(e, nb),
+    hold: (y, tr) => {
+      nb.classList.toggle('held', !tr);
+      nb.style.translate = y ? `0 ${y}px` : '';
+      // 紙のほかは薄くして、上を紙が通れるようにする
+      [...app.children].forEach(x => {
+        if (x === nb) return;
+        x.style.transition = tr ? 'opacity .3s' : 'none';
+        x.style.opacity = y ? Math.max(0, 1 - Math.abs(y) / 140) : '';
+      });
+    },
+    close: shut
+  });
   // 書いている途中で0時をすぎたら、紙の日づけ・何ページ目かを今に合わせる（2026-12-24 総点検76）
   const over = () => !(TEST && d.test) && !!startOf(d, pages) && dayOf(d, pages, bymd(d)) > totalOf(d, pages);
   let mv = null;

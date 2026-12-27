@@ -857,12 +857,26 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
       o = { duration: 420, easing: EASE, fill: 'both', direction: back ? 'reverse' : 'normal' },
       move = (x, d) => x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], o);
     [...g.children].forEach(x => g.scrollTop && move(x, g.scrollTop));
-    [...e.children, ...g.querySelectorAll(':scope > .lme > *')].forEach(x => x !== p && fade(x, 0, 1, o)); // 紙と罫線は、読んでいたときのまま
+    // 紙と罫線は、読んでいたときのまま。引いて閉じるときは、引いて薄くなったところから消す
+    [...e.children, ...g.querySelectorAll(':scope > .lme > *')].forEach(
+      x => x !== p && fade(x, 0, getComputedStyle(x).opacity, o)
+    );
     g.querySelectorAll('.old .lme > *').forEach(x => fade(x, 1, 0.6, o));
     e.animate([{ backgroundColor: 'transparent' }, {}], o);
     return move(p, y);
   };
-  if (!RM) from ? slide() : fade(e, 0, 1);
+  let still = RM || !from;
+  if (!RM)
+    from
+      ? slide().finished.then(
+          () => {
+            if (e._bye) return;
+            e.getAnimations({ subtree: true }).forEach(x => x.cancel()); // 残すと、引いても薄くならない
+            still = true;
+          },
+          () => 0
+        )
+      : fade(e, 0, 1);
   const off = () => {
     vv?.removeEventListener('resize', fit);
     vv?.removeEventListener('scroll', fit);
@@ -883,6 +897,23 @@ function write(l, before, from, done, { book = '0', fresh, h, taken = [] } = {})
   };
   layer(e, shut);
   $('#lmX').onclick = shut;
+  // 紙を上か下に引いても閉じる。書きかけの文と題は残る（2026-12-27 ユーザー「ほかのところも同じように」）
+  tug(e, {
+    can: ev => (!still || e._bye || e.style.pointerEvents || ev.touches[0].clientX <= 24 ? null : tugRoom(ev, e)),
+    hold: (y, tr) => {
+      if (e._bye) return;
+      const box = e.querySelector('.lmt');
+      e.style.transition = tr ? 'background-color .3s' : 'none';
+      e.style.backgroundColor = y ? `rgb(10 9 9 / ${1 - 0.55 * Math.min(1, Math.abs(y) / 320)})` : '';
+      [...e.children].forEach(x => {
+        const m = x === p || x === box;
+        x.style.transition = tr ? `translate .3s ${SMOOTH}, opacity .3s` : 'none';
+        if (m) x.style.translate = y ? `0 ${y}px` : '';
+        else x.style.opacity = y ? Math.max(0, 1 - Math.abs(y) / 140) : '';
+      });
+    },
+    close: shut
+  });
   $('#lmGo').onclick = ev =>
     guard(async () => {
       if (e.classList.contains('ttl')) return next();

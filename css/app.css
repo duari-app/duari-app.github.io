@@ -6954,6 +6954,24 @@ main:has(#list .dmk2) .plusb {
 #tzp.bye {
   animation: sideOut 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
+/* 上下に引いて閉じる画面（motion.js の tug）。引いた向きへ、そのまま出ていく */
+.tug {
+  transition: translate 0.3s var(--smooth);
+}
+.tug.held {
+  transition: none;
+}
+#tzp.flung.bye {
+  animation: tugOut 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+#pf.flung.bye {
+  animation: fadeOut 0.24s ease both;
+}
+@keyframes tugOut {
+  to {
+    translate: 0 var(--out);
+  }
+}
 #pview.bye {
   pointer-events: none;
 }
