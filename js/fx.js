@@ -631,8 +631,8 @@ async function noteFx3d(M, card, o) {
     .slice(-1)[0];
   const box = document.createElement('div');
   box.style.cssText = `position:fixed;left:-9999px;top:0;width:${r.width}px;height:${r.height}px`;
-  const cuts = prev ? cutEntry(prev, d, undefined, Math.round(r.width), Math.round(r.height)) : []; // 長い日記は、はじめの1枚
-  box.innerHTML = paperHtml(prev ? entryHtml(prev, d, undefined, cuts[0]) : '', cuts.length > 1);
+  const cut = cutDay(prev ? [prev] : [], d, undefined, Math.round(r.width), Math.round(r.height)); // 長い日記は、はじめの1枚
+  box.innerHTML = prev ? dayPaper(cut[0], d, undefined, cut.length > 1) : paperHtml('');
   document.body.append(box);
   const lp = box.firstChild;
   fitPaper(lp, r.height);
@@ -820,6 +820,7 @@ async function paintCard(card, o = {}) {
   x.scale(S, S);
   paintPaper(x, 0, 0, r.width, r.height);
   card.querySelectorAll('.ent').forEach(e => {
+    if (e.closest('.jn')) return; // 何人書いても、紙の目と光は1枚に1回だけ
     const q = at(e);
     paintPaper(x, q.x, q.y, q.w, q.h);
     // だれも書かなかった日の罫線（css の .ent.bl::before と同じ）
@@ -862,7 +863,7 @@ async function paintCard(card, o = {}) {
       l = parseFloat(getComputedStyle(t).lineHeight),
       y = t.matches('.ta') ? x : ink(t);
     y.fillStyle = 'rgba(142,36,48,.24)';
-    for (let k = l; k <= q.h + 0.5; k += l) y.fillRect(q.x, q.y + k - 1, q.w, 1);
+    for (let k = l - (t.scrollTop % l); k <= q.h + 0.5; k += l) y.fillRect(q.x, q.y + k - 1, q.w, 1);
   });
   // 顔の丸の、白いふち（css の .pn .av）
   card.querySelectorAll('.pn .av').forEach(e => {

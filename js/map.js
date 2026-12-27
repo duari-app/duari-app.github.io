@@ -1154,7 +1154,7 @@ async function openLandmark(id, bk = null) {
         const e = g.lastElementChild,
           x = e.lastElementChild;
         phrase(e);
-        setText(x, 4);
+        setText(x, 0);
         if (!over()) continue;
         if (e.previousElementSibling) {
           e.remove();

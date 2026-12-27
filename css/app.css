@@ -5164,7 +5164,7 @@ html.spfly #gate h1 {
 }
 
 /* ノート（2026-12-25 ユーザー決定「大きな日付だけ」）：手紙の便せんと同じ紙のうしろから、「開封まで」と同じ太い数字で日付がのぞく。まずスタイリッシュに、でも手紙と世界観を離さない。
-   だれの日記かは、名前の小さい枠の色で分かる（相手＝黒、自分＝ワイン）。短い文ほど字が大きく（js/note.js の fitPaper）、罫線の間隔も字に合わせる。
+   だれの日記かは、名前の小さい枠の色で分かる（相手＝黒、自分＝ワイン）。字の大きさは文の長さで変えず（js/note.js の TXT）、罫線の間隔も字に合わせる。
    写真のまわりに線は付けない。読む・書く・3Dの動きで同じ紙を使う */
 .nb {
   position: relative;
@@ -5707,8 +5707,35 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 .nb:has(> .flp) ~ .whl .sc {
   pointer-events: none;
 }
+/* 同じ日の日記は、1枚の紙に続けてのせる。紙の目・光・ふちの焼けは紙ぜんたいに1回だけ付け、日記ごとの影や境目は付けない */
+.paper.jn {
+  isolation: isolate;
+  padding: 14px 0 12px;
+  background:
+    var(--lpg),
+    var(--pp) var(--lpn);
+}
+.paper.jn .ent {
+  flex: none;
+  isolation: auto;
+  overflow: visible;
+  padding: 4px 20px 0 22px;
+  background: none;
+}
+.paper.jn .ent + .ent {
+  margin-top: 10px;
+}
+.paper.jn .ent::after {
+  content: none;
+}
+.paper:is(.jn, .wpaper) .ph {
+  margin-bottom: 4px;
+}
+.paper.jn .rx {
+  margin-top: 4px;
+}
 /* 同じ日に続きの紙がある日（右下のかどは js/wheel.js の CORNER） */
-.paper.mny .ent {
+.paper.mny {
   padding-bottom: 60px;
 }
 .pgn {

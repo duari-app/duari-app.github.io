@@ -382,7 +382,7 @@ function tuck(nb, old, delay = 0) {
   if (!a || !b || a.dataset.d !== b.dataset.d) slip(nb, a, b, delay);
 }
 // day＝紙のうしろに大きく出ている日。その日に書いた日記は、時刻だけにする
-// part＝長い日記を分けた1枚分 {text, last}。リアクションは最後の紙に付ける
+// part＝次の紙へ続く日記の、1枚分 {text, last}。リアクションは最後の紙に付ける
 function entryHtml(p, d, day, part) {
   const mine = p.author === me,
     hid = p.hidden && !cur.admin,
@@ -398,105 +398,106 @@ function entryHtml(p, d, day, part) {
   }
   return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
    <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
-   ${hid ? '<div class="ptx sys">管理人が、この日記を非表示にしました。</div>' : `<div class="ptx"${part ? ` data-k="${TXT.length - 1}"` : ''}>${esc(part ? part.text : p.text)}</div>`}
+   ${hid ? '<div class="ptx sys">管理人が、この日記を非表示にしました。</div>' : `<div class="ptx">${esc(part ? part.text : p.text)}</div>`}
    ${note && (!part || part.last) ? `<p class="pnote">${note}</p>` : ''}
    ${p.id && !hid && (!part || part.last) ? rxHtml('p', p.id, p.reacts, !mine && !cur.admin && !p.hidden, d) : ''}</div>`;
 }
-// 字の大きさ：短い文ほど大きく。[文字の大きさ, 行の高さ, 太さ]
+// 字の大きさ [文字の大きさ, 行の高さ, 太さ]。0＝みんなの日記、1＝ノート（2026-12-27 ユーザー決定。文の長さで変えない）。2は、みんなの日記の長い文だけ
 const TXT = [
-  [44, 60, 600],
-  [37, 53, 600],
-  [30, 45, 600],
-  [25, 39, 600],
   [21, 34, 500],
   [18, 31, 500],
   [16, 28, 500]
 ];
-const setText = (el, k, wide = Infinity) => {
-  const [f, l, w] = TXT[k],
-    z = Math.min(f, wide);
-  el.style.fontSize = z + 'px';
-  el.style.lineHeight = Math.round((l * z) / f) + 'px';
-  el.style.setProperty('--lh', el.style.lineHeight); // 罫線の間隔も字に合わせる
+const setText = (el, k) => {
+  const [f, l, w] = TXT[k];
+  el.style.fontSize = f + 'px';
+  el.style.lineHeight = l + 'px';
+  el.style.setProperty('--lh', l + 'px'); // 罫線の間隔も字に合わせる
   el.style.fontWeight = w;
   el._k = k;
 };
-// はじめの大きさと、いちばん長い言葉が1行に入る大きさ。言葉が途中で切れない所まで下げる
-function textStep(text, w, down = 0, typing = false) {
-  const n = [...text].length;
-  let k = [12, 24, 48, 90, 150, Infinity].findIndex(x => n <= x) + down,
-    long = 0;
-  if (window.phraseSplit && n <= 90)
-    for (const line of text.split('\n'))
-      // 書いているあいだは文節で折り返せないので、短い1行はまるごと1行に入れる
-      for (const s of typing && [...line].length < 9 ? [line] : phraseSplit(line)) {
-        long = Math.max(
-          long,
-          [...s].reduce((a, c) => a + (c < '\x7f' ? 0.62 : 1), 0)
-        );
-      }
-  const wide = long ? Math.floor(w / long) : Infinity;
-  while (k < TXT.length - 1 && wide < TXT[k ? k : 1][0]) k++;
-  return [Math.min(k, TXT.length - 1), Math.max(wide, TXT[TXT.length - 1][0])];
-}
-// 1枚の紙におさめる：あふれるあいだ、字を1段ずつ小さくする。長い日記の一部（data-k）は、決めた大きさのまま
+// 紙の上の日記を、文節で折り返せるように分けて、字の大きさをつける。返すのは、高さ H に入ったか
 function fitPaper(pp, H) {
   phrase(pp);
-  const x = pp.querySelector('.ent[data-en] .ptx:not(.sys)');
-  if (!x) return true;
-  if (x.dataset.k) setText(x, +x.dataset.k);
-  else setText(x, ...textStep(x.textContent.replace(/\u200b/g, ''), x.clientWidth));
-  const over = () => pp.offsetHeight - H > 1;
-  while (over() && x._k < TXT.length - 1) setText(x, x._k + 1);
-  return !over();
+  pp.querySelectorAll('.ent[data-en] .ptx:not(.sys)').forEach(x => setText(x, 1));
+  return pp.offsetHeight - H <= 1;
 }
-/* 日記は1人1枚。いちばん小さい字でも入らない長い文は、次の紙へ続ける（2026-12-27 ユーザー決定。前は同じ日の全員を1枚に並べ、長い文は「続きを読む」だった）
-   返すのは、紙ごとの文。1枚に入るときは [null]。more＝同じ日にほかの紙もある（右下のかどとページ数の分、下をあけておく） */
+/* 同じ日の日記は、書いた順に1枚の紙へ続けてのせる。入りきらないときだけ、次の紙へ続ける（2026-12-27 ユーザー決定「一ページに一人じゃなくてもいい」）
+   返すのは、紙ごとの日記 [{es: [{e, part}]}]。紙が2枚以上になる日は、右下のかどとページ数の分、下をあけておく */
 const cuts = new Map();
-function cutEntry(e, d, day, W, H, more) {
-  if (!e || (e.hidden && !cur.admin)) return [null];
-  const key = [d.id, e.n, W, H, more, !!e.reacts?.length, !!e.hidden, e.text].join('|');
-  if (cuts.has(key)) return cuts.get(key);
+function cutDay(es, d, day, W, H) {
+  if (!es.length) return [{ es: [] }];
+  const key = [
+    d.id,
+    W,
+    H,
+    !!window.phraseSplit,
+    ...es.map(e =>
+      [e.n, !!e.hidden, !!e.ai, (e.reacts || []).filter(r => r.kind || r.photo).length > 0, e.text].join('|')
+    )
+  ].join('|');
+  if (cuts.has(key)) return cuts.get(key).map(L => ({ es: L.map(([i, part]) => ({ e: es[i], part })) }));
   const box = document.createElement('div');
   box.className = 'flh';
   box.style.width = W + 'px';
   document.body.append(box);
-  const fits = (part, many) => {
-    box.innerHTML = `<div class="pgv" style="height:${H}px">${paperHtml(entryHtml(e, d, day, part), many)}</div>`;
+  const fits = (L, many) => {
+    box.innerHTML = `<div class="pgv" style="height:${H}px">${dayPaper({ es: L.map(([i, part]) => ({ e: es[i], part })) }, d, day, many)}</div>`;
     return fitPaper(box.querySelector('.paper'), H);
   };
-  let out = [null];
-  if (!fits(null, more)) {
-    out = [];
-    let rest = chars(e.text);
-    const part = (n, last) => ({ text: rest.slice(0, n).join('').trim(), last });
-    while (!fits(part(rest.length, true), true) && rest.length > 1) {
-      // 入るいちばん長い所をさがし、文の切れ目まで戻る
-      let a = 1,
-        b = rest.length;
-      while (b - a > 1) {
-        const m = (a + b) >> 1;
-        if (fits(part(m, false), true)) a = m;
-        else b = m;
+  let out = [es.map((_, i) => [i])];
+  if (!fits(out[0], false)) {
+    out = [[]];
+    es.forEach((e, i) => {
+      const shut = e.hidden && !cur.admin;
+      let rest = chars((e.text || '').trimEnd()),
+        part;
+      for (;;) {
+        const L = out[out.length - 1];
+        if (fits([...L, [i, part]], true) || rest.length < 2 || (shut && !L.length)) {
+          L.push([i, part]);
+          return;
+        }
+        let n = 0;
+        if (!shut) {
+          // 入るいちばん長い所をさがし、文の切れ目まで戻る
+          const some = n => ({ text: rest.slice(0, n).join('').trim(), last: false });
+          let a = 1,
+            b = rest.length;
+          while (b - a > 1) {
+            const m = (a + b) >> 1;
+            if (fits([...L, [i, some(m)]], true)) a = m;
+            else b = m;
+          }
+          const cutAt = re => {
+            for (let i = a; i > Math.max(1, a * 0.6); i--) if (re.test(rest[i - 1])) return i;
+            return 0;
+          };
+          n = cutAt(/[\n。！？!?]/) || cutAt(/[、,\s]/) || a;
+          // 紙の下のほうに1、2行だけ残るなら、まるごと次の紙へ
+          if (L.length && n < 36) n = 0;
+          if (n) {
+            L.push([i, some(n)]);
+            rest = rest.slice(n);
+            while (/^\s$/.test(rest[0])) rest.shift();
+            part = { text: rest.join(''), last: true };
+          }
+        }
+        out.push([]);
       }
-      const cutAt = re => {
-        for (let i = a; i > Math.max(1, a * 0.6); i--) if (re.test(rest[i - 1])) return i;
-        return 0;
-      };
-      const n = cutAt(/[\n。！？!?]/) || cutAt(/[、,\s]/) || a;
-      out.push(part(n, false));
-      rest = rest.slice(n);
-      while (rest.length && /^\s$/.test(rest[0])) rest.shift();
-      if (!rest.length) break;
-    }
-    if (rest.length) out.push(part(rest.length, true));
+    });
   }
   box.remove();
   if (cuts.size > 200) cuts.clear();
   cuts.set(key, out);
-  return out;
+  return out.map(L => ({ es: L.map(([i, part]) => ({ e: es[i], part })) }));
 }
-const paperHtml = (inner, many) => `<article class="page paper${many ? ' mny' : ''}">${inner}</article>`;
+const paperHtml = (inner, cls = '') => `<article class="page paper${cls}">${inner}</article>`;
+// 紙1枚分（cutDay の1つ）。だれも書かなかった日は、罫線だけ
+const dayPaper = (x, d, day, many) =>
+  x.es.length
+    ? paperHtml(x.es.map(({ e, part }) => entryHtml(e, d, day, part)).join(''), ' jn' + (many ? ' mny' : ''))
+    : paperHtml('<div class="ent bl" role="img" aria-label="この日は誰も書いていません"></div>');
 /* ページめくり（2026-12-23）：左の背を軸に、紙が1枚めくれる。指で横に動かすと、紙が指についてくる。途中で離せば元に戻る
    写真は、はさんである紙といっしょにめくれる。下のページの写真と日付も、紙の開き具合だけで位置が決まる（2026-12-25 別々の時計で動かすと、紙と合わずに飛んで見えたため） */
 const ramp = (k, a, b) => {
@@ -511,7 +512,9 @@ const NOTE = {
     return cur?.pi;
   },
   set pi(v) {
-    if (v !== cur.pi) cur.pj = null; // ほかの日へ移ったら、その日のはじめの紙から
+    // ほかの日へ移ったら、その日のはじめの紙から。前の日へ1枚ずつ戻ってきたとき（end）は、最後の紙から
+    if (v !== cur.pi) cur.pj = cur.end ? -2 : null;
+    cur.end = false;
     cur.pi = v;
   },
   // その日の何枚目か
@@ -521,7 +524,6 @@ const NOTE = {
   set pj(v) {
     cur.pj = v;
     cur.leaves = cur.book.leaves(cur.pi);
-    cur.pe = cur.leaves[v]?.e?.n;
   },
   get len() {
     return cur.len;
@@ -540,9 +542,9 @@ const SAMEDAY = {
   },
   set pi(v) {
     cur.pj = v;
-    cur.pe = cur.leaves[v]?.e?.n;
   },
-  draw: () => drawDiary()
+  draw: () => drawDiary(),
+  swap: () => WHEEL.sync()
 };
 // 紙を、今見えているとおりに写す
 function pageCopy(v, h) {
@@ -556,6 +558,8 @@ function pageCopy(v, h) {
   c.querySelectorAll('canvas').forEach((e, i) => a[i].width && e.getContext('2d').drawImage(a[i], 0, 0));
   return c;
 }
+// 指をはなしたあとの、めくれ終わるまでの動きを、すぐに終わらせる（続けて何枚もめくれるように）
+let turnEnd = null;
 function turnPage(n, drag, o = NOTE) {
   const vw = $('#vw');
   if (!vw || RM) {
@@ -681,17 +685,24 @@ function turnPage(n, drag, o = NOTE) {
     set(Math.abs(goal - p) < 0.002 ? goal : p + (goal - p) * 0.5);
     raf = p === goal || !L.isConnected ? 0 : requestAnimationFrame(chase);
   };
+  // 指でめくったときは、下の画面を次のページに入れかえる
+  const change = () => {
+    if (!next || o.pi !== n || o.root.firstChild !== was[0]) return;
+    o.root.replaceChildren(...next);
+    o.swap?.();
+  };
   const commit = async (ms, ease) => {
     const done = run(1, ms, ease);
+    turnEnd = () => {
+      change();
+      L.remove();
+    };
     if (drag) {
       o.pi = n;
       if (pj2 != null) o.pj = pj2;
       // 紙が動きだしてから、下の画面を入れかえる（先に入れかえると、その重さのぶん出だしのコマが飛ぶ）
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-      if (o.pi === n && o.root.firstChild === was[0]) {
-        o.root.replaceChildren(...next);
-        o.swap?.();
-      }
+      if (L.isConnected) change();
     }
     if (await done) o.stay ? (fade(L, 1, 0, { duration: 120, fill: 'both' }).onfinish = () => L.remove()) : L.remove();
   };
@@ -717,6 +728,7 @@ function turnPage(n, drag, o = NOTE) {
     cancel: async () => {
       stop();
       const ms = 200 + 200 * p;
+      turnEnd = () => L.remove();
       if (await run(0, ms, glide(p, ms, 0))) L.remove();
     }
   };
@@ -729,6 +741,11 @@ function turnTouch(vw, pi, len, o = NOTE) {
     T = null,
     d = 0;
   const start = (t, no) => {
+      T?.cancel();
+      if (!no && turnEnd && $('.pgt:not(.rif)')) turnEnd();
+      turnEnd = null;
+      // 入れかわったあとの、今のページから数える
+      pi = o.pi;
       st = no || $('.pgt') ? 'no' : null;
       x0 = t.clientX;
       y0 = t.clientY;
@@ -744,35 +761,39 @@ function turnTouch(vw, pi, len, o = NOTE) {
         // 横へ動きそうなら、画面が縦にゆれはじめる前に止める（ゆれると、めくれる紙と下の画面がずれる）
         if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-        const n = pi + (dx < 0 ? 1 : -1);
-        if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || n >= len || o.pi !== pi) {
+        const by = dx < 0 ? 1 : -1,
+          same = o === NOTE && !!cur.leaves?.[cur.pj + by], // ノートは、同じ日の続きの紙から。なくなったら、となりの日へ（2026-12-27 ユーザー決定）
+          b = same ? SAMEDAY : o,
+          n = (same ? cur.pj : pi) + by;
+        if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || (!same && n >= len)) {
           st = 'no';
           return;
         }
+        if (b === NOTE) cur.end = by < 0;
         st = 'on';
         d = dx < 0 ? -1 : 1;
         x0 = t.clientX;
         t0 = performance.now();
         if (RM) {
-          turnPage(n, false, o);
+          turnPage(n, false, b);
           st = 'no';
           return;
         }
-        T = turnPage(n, true, o);
+        T = turnPage(n, true, b);
         if (!T) st = 'no';
         return;
       }
       if (e.cancelable) e.preventDefault();
       const now = performance.now();
-      T.set(Math.min(0.98, Math.max(0, (dx * d) / (innerWidth * 0.8))));
-      T.sp = 0.5 * (T.sp || 0) + (0.5 * (dx * d - (T.v || 0))) / (innerWidth * 0.8) / Math.max(4, now - (T.at || t0));
+      T.set(Math.min(0.98, Math.max(0, (dx * d) / (innerWidth * 0.7))));
+      T.sp = 0.5 * (T.sp || 0) + (0.5 * (dx * d - (T.v || 0))) / (innerWidth * 0.7) / Math.max(4, now - (T.at || t0));
       T.at = now;
       T.v = dx * d;
     };
   const end = ok => () => {
     if (st !== 'on' || !T) return;
     const v = T.v || 0;
-    ok && (v > innerWidth * 0.28 || (v > 16 && v / (performance.now() - t0) > 0.35)) ? T.commit(T.sp || 0) : T.cancel();
+    ok && (v > innerWidth * 0.15 || (v > 16 && v / (performance.now() - t0) > 0.35)) ? T.commit(T.sp || 0) : T.cancel();
     T = null;
     st = 'no';
   };
@@ -895,7 +916,8 @@ function nudge(b, d, last) {
     b._busy = false;
   });
 }
-function drawDiary() {
+// again＝紙に分けてみて、見えている日記が思っていたのと違ったので、描き直すとき
+function drawDiary(again) {
   if (cur.writing || view !== 'diary' || !cur.d) return;
   const { d, pages, code } = cur;
   const ms = d.members || [];
@@ -944,19 +966,14 @@ function drawDiary() {
   const pi = Math.max(0, Math.min(cur.pi, sheets.length - 1));
   cur.len = sheets.length;
   const cs = sheets[pi];
-  // 紙の大きさは画面を組むまで決まらないので、日記を紙に分けるのはあと（leaves）
-  // いま見せる日記：まだ読んでいない日記があればそこから。なければ、その日のはじめの日記（書いたあとは、書いた日記）
+  // いま見せる紙の日記。紙の大きさは画面を組むまで決まらないので、はじめて見る日は1枚に入ると思っておき、違ったら描き直す
+  // はじめに見える紙は、まだ読んでいない日記があればそこから。なければ、その日のはじめ（書いたあとは、書いた日記の紙）
   const first = s => s.es.find(unread) || s.es[0],
-    at = !cs
-      ? null
-      : cur.pj == null
-        ? first(cs)
-        : cur.pj < 0
-          ? cs.es[cs.es.length - 1]
-          : cs.es.find(e => e.n === cur.pe) || first(cs),
-    cu = at && unread(at) ? at : null; // この日記が出たら、読んだことにする
-  const later = p => unread(p) && p !== at; // ほかの、まだ読んでいない日記
-  const flip = cu && !RM && cur.from != null && cur.from < pi;
+    on = cur.pj >= 0 && cur.leaves?.[cur.pj]?.es.map(x => x.e.n),
+    here = !cs ? [] : on && on.length ? cs.es.filter(e => on.includes(e.n)) : cs.es,
+    cu = here.filter(unread); // この紙が出たら、読んだことにする
+  const later = p => unread(p) && !here.includes(p); // ほかの、まだ読んでいない日記
+  const flip = cu.length && !RM && cur.from != null && cur.from < pi;
   const head = {
     mine: 'あなたの番',
     tomorrow: '今日はもう書きました',
@@ -995,18 +1012,18 @@ function drawDiary() {
     leavesOf = s => {
       const vw = $('#vw'),
         day = dateOfDay(s.g);
-      if (!s.es.length) return [{ e: null }];
-      return s.es.flatMap(e =>
-        cutEntry(e, d, day, vw.clientWidth, vw.clientHeight, s.es.length > 1).map(part => ({ e, part }))
-      );
+      return cutDay(s.es, d, day, vw.clientWidth, vw.clientHeight);
     };
-  const blank = '<div class="ent bl" role="img" aria-label="この日は誰も書いていません"></div>',
+  const holds = (L, e) =>
+      Math.max(
+        0,
+        L.findIndex(x => x.es.some(v => v.e === e))
+      ),
     // j枚目の紙。同じ日に続きがあるときは、何枚目かと、前へ・次への押す所も付ける
     leafOf = (s, L, j) => {
-      const { e, part } = L[j],
-        many = L.length > 1;
+      const many = L.length > 1;
       return (
-        paperHtml(e ? entryHtml(e, d, dateOfDay(s.g), part) : blank, many) +
+        dayPaper(L[j], d, dateOfDay(s.g), many) +
         (many ? `<span class="pgn">${j + 1} / ${L.length}</span>` : '') +
         (j ? `<button class="cnr pv" aria-label="この日の前のページ">${IC.back}</button>` : '') +
         (j < L.length - 1
@@ -1016,16 +1033,9 @@ function drawDiary() {
     },
     // その日へ移ったときに、はじめに見える紙
     pageOf = s => {
-      if (!s) return paperHtml(blank);
+      if (!s) return dayPaper({ es: [] });
       const L = leavesOf(s);
-      return leafOf(
-        s,
-        L,
-        Math.max(
-          0,
-          L.findIndex(x => x.e === first(s))
-        )
-      );
+      return leafOf(s, L, holds(L, first(s)));
     },
     backOf = s =>
       bigDay(dateOfDay(s.g)) +
@@ -1073,28 +1083,30 @@ function drawDiary() {
   if (cs) {
     const L = (cur.leaves = leavesOf(cs));
     if (!(cur.pj >= 0))
-      cur.pj = Math.max(
-        0,
-        L.findIndex(x => x.e === at)
-      );
+      cur.pj = cur.pj === -2 ? L.length - 1 : holds(L, cur.pj === -1 ? cs.es[cs.es.length - 1] : first(cs));
     cur.pj = Math.min(cur.pj, L.length - 1);
-    cur.pe = L[cur.pj].e?.n;
+    // 紙に入りきらず、まだ読んでいない日記が次の紙へ回ったら、下のボタンも変わる
+    const now = L[cur.pj].es.map(x => x.e);
+    if (again !== true && now.filter(unread).length !== cu.length) return drawDiary(true);
     $('#vw').innerHTML = leafOf(cs, L, cur.pj);
   }
   const goP = i => {
     const n = Math.max(0, Math.min(i, sheets.length - 1));
     if (n !== cur.pi) WHEEL.go(n);
     else {
-      const j = cur.leaves.findIndex(x => x.e && later(x.e));
+      const j = cur.leaves.findIndex(x => x.es.some(v => later(v.e)));
       if (j >= 0) goL(j);
     }
   };
-  const goL = j => !$('.pgt') && !cur.hold && turnPage(j, false, SAMEDAY);
+  const goL = j => {
+    if ($('.pgt') || cur.hold) return;
+    turnPage(j, false, SAMEDAY);
+  };
   const seen = () => {
     const o = ls.get('opened-' + code, {});
-    o[cu.n] = opened[cu.n] = 1;
+    cu.forEach(e => (o[e.n] = opened[e.n] = 1));
     ls.set('opened-' + code, o);
-    markRead([code + ':' + cu.n]);
+    markRead(cu.map(e => code + ':' + e.n));
     if (info[code] && !vis.some(unread)) info[code].unread = false;
     if (!cs.es.some(unread)) WHEEL.read(pi);
   };
@@ -1160,11 +1172,11 @@ function drawDiary() {
     });
   } else {
     // 見ているページに届いたときは、その場で字があらわれる
-    if (cu && cur.from === pi)
-      vw.querySelectorAll(`[data-en="${cu.n}"] > *`).forEach(x => fade(x, 0, 1, { duration: 700 }));
+    if (cur.from === pi)
+      cu.forEach(e => vw.querySelectorAll(`[data-en="${e.n}"] > *`).forEach(x => fade(x, 0, 1, { duration: 700 })));
     cur.from = null;
     // 指でめくっているあいだは待ち、このページに決まってから読んだことにする
-    if (cu)
+    if (cu.length)
       (async () => {
         const c = cur;
         do await wait(100);
@@ -1174,10 +1186,10 @@ function drawDiary() {
   }
   $('#more') &&
     ($('#more').onclick = () =>
-      // 通報は、いま見えている日記から選ぶ
+      // 通報は、いま見えている紙の日記から選ぶ
       moreMenu(
         st,
-        at && at.author !== me ? at : cs ? cs.es.filter(e => !unread(e) && e.author !== me).slice(-1)[0] : null
+        (cur.leaves?.[cur.pj]?.es || []).map(x => x.e).filter(e => e.author !== me)
       ));
   clearTimeout(tick);
   const nt = pages
@@ -1211,7 +1223,7 @@ async function sendLink(code, el) {
     explain(esc(t).replace(/\n/g, '<br>'));
   }
 }
-function moreMenu(st, cp) {
+function moreMenu(st, cps) {
   const { d, code, pages } = cur;
   const grp = d.mode === 'group';
   const pid = (d.members || []).find(v => v !== me);
@@ -1241,7 +1253,22 @@ function moreMenu(st, cp) {
       go: sub(others.map(v => ({ label: `${nameOf(v, d)}`, go: () => setTimeout(() => openPerson(v, { d }), 260) })))
     });
   const help = [];
-  if (cp && cp.author !== me) help.push({ label: '通報', go: () => report(cp.n) });
+  if (cps.length)
+    help.push({
+      label: '通報',
+      go:
+        cps.length < 2
+          ? () => report(cps[0].n)
+          : sub(
+              cps.map(e => ({
+                label: `${nameOf(e.author, d)}さんの日記`,
+                sub: chars(e.text || '')
+                  .slice(0, 20)
+                  .join(''),
+                go: () => report(e.n)
+              }))
+            )
+    });
   if (d.mode === 'random' && pid && !d.closed)
     help.push({ label: `${nameOf(pid, d)}さんをブロック`, red: true, go: () => blockPartner(pid) });
   if (!d.closed && st.k !== 'full' && (d.members || []).length > 1)
@@ -1416,14 +1443,6 @@ function drawWriting() {
   // 写真のボタンは紙の外に置く（紙の上は字と写真だけ）。つけた写真だけ紙のうしろにはさむ
   let noPh = false,
     first = true;
-  // 書いている字も、届いたときと同じ大きさにする
-  const fitTa = () => {
-    // 入力らんは iPhone で左右に3pxずつ勝手な余白がつくので、そのぶん狭く見る
-    let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, 0, true);
-    if (!ta.value) k = Math.max(k, 4);
-    setText(ta, k, wide);
-    while (k < TXT.length - 1 && ta.scrollHeight > ta.clientHeight + 2) setText(ta, ++k);
-  };
   const drawPh = () => {
     const x = $('.nb > .tk'),
       y = $('#phb');
@@ -1484,8 +1503,8 @@ function drawWriting() {
     cap(ta, LIMIT);
     $('#cnt').textContent = `${[...ta.value].length}/${LIMIT}`;
     ls.set(key, ta.value);
-    fitTa();
   };
+  setText(ta, 1); // 届いたときと同じ字の大きさ
   upd();
   ta.addEventListener('input', upd);
   ta.focus();
