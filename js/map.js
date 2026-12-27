@@ -185,7 +185,52 @@ function loadBase() {
 }
 async function addBase(map) {
   const st = await loadBase();
-  if (map === lmap) map.base = L.maplibreGL({ style: structuredClone(st), padding: 0.3 }).addTo(map);
+  if (map !== lmap) return;
+  const base = L.maplibreGL({ style: structuredClone(st), padding: 0.3 }),
+    bad = on => {
+      if (map !== lmap || map.base !== base || mapBad.has('base') === on) return;
+      mapBad[on ? 'add' : 'delete']('base');
+      mapHint('');
+    };
+  try {
+    base.addTo(map);
+  } catch (e) {
+    // 絵を描けない端末。作りかけの絵が残ると、次に地図を片づけるときにエラーになる
+    base.onRemove = () => base._container?.remove();
+    map.removeLayer(base);
+    throw e;
+  }
+  map.base = base;
+  const gl = base.getMaplibreMap();
+  let drawn = false,
+    lost = false;
+  gl.on('data', e => {
+    if (!e.tile) return;
+    drawn = true;
+    if (!lost) bad(false);
+  });
+  // 道路などの絵が1枚も届かないままなら、知らせる
+  gl.on('error', () => setTimeout(() => !drawn && bad(true), 3000));
+  // 端末が絵の描き場所を取り上げると、水色とピンだけになる。もどらなければ、絵だけ作り直す（1回だけ。2026-12-27 点検）
+  gl.on('webglcontextlost', () => {
+    lost = true;
+    setTimeout(() => {
+      if (!lost || map !== lmap || map.base !== base) return;
+      if (map.again) return bad(true);
+      map.again = true;
+      map.removeLayer(base);
+      map.base = null;
+      addBase(map).catch(e => {
+        console.warn(e);
+        mapBad.add('base');
+        mapHint('');
+      });
+    }, 1500);
+  });
+  gl.on('webglcontextrestored', () => {
+    lost = false;
+    bad(false);
+  });
 }
 // 絵は地図より先に外す（逆だと、部品の中でエラーになって地図が片づかない）
 function killMap(map) {
@@ -210,7 +255,10 @@ function loadLeaflet() {
     j.onload = () => {
       const k = document.createElement('script');
       k.src = MC + 'leaflet.markercluster.js';
-      k.onload = ok;
+      k.onload = () => {
+        pinClusters();
+        ok();
+      };
       k.onerror = () => {
         leafP = null;
         ng('地図を読み込めませんでした');
@@ -224,6 +272,21 @@ function loadLeaflet() {
     document.head.appendChild(j);
   });
   return leafP;
+}
+// まとまりの数字は、まん中ではなく、日記がいちばん多い場所に出す（日記のない駅の上に「1」が出ないように。2026-12-27 点検）
+function pinClusters() {
+  const P = L.MarkerCluster?.prototype;
+  if (!P || P.byDiary) return;
+  P.byDiary = true;
+  const old = P._recalculateBounds;
+  P._recalculateBounds = function () {
+    old.call(this);
+    const top = [...this._markers, ...this._childClusters.map(c => c._top)]
+      .filter(m => m?.options.w)
+      .sort((a, b) => b.options.w - a.options.w)[0];
+    this._top = top;
+    if (top) this._latlng = top.getLatLng();
+  };
 }
 const normLm = t =>
   String(t || '')
