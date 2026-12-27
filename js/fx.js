@@ -44,7 +44,34 @@ const inkImg = new Image(),
   hanImg = new Image();
 inkImg.src = 'img/ink.webp';
 hanImg.src = 'img/hanko.webp';
-// 絵文字を、朱のハンコの跡にする。暗い所ほど濃く、ところどころかすれる。画面にも canvas にも同じ絵を使う
+// 絵文字を、1色のハンコの跡にする。暗い所ほど濃く、ところどころかすれる。画面にも canvas にも同じ絵を使う
+// 色は絵文字ごと（2026-12-27 ユーザー「ピンクしかないのを直す」）。並びの5つは決めた色、ほかは絵文字の色にいちばん近いインク、色のない物は墨
+const INKS = [
+    [5, [178, 34, 42]], // 朱（はじめの数は、近さを比べる色相）
+    [40, [192, 100, 14]], // 橙
+    [95, [42, 108, 66]], // 緑
+    [210, [32, 92, 146]], // 青
+    [290, [112, 58, 134]] // 紫
+  ],
+  SUMI = [58, 48, 51],
+  INK5 = { '❤️': 0, '😂': 1, '👍': 2, '😢': 3, '😮': 4 };
+function hankoInk(ch, d) {
+  if (ch in INK5) return INKS[INK5[ch]][1];
+  let x = 0,
+    y = 0,
+    n = 0;
+  for (let p = 0; p < d.length; p += 4) {
+    if (d[p + 3] < 128) continue;
+    // 色みを向きと強さにして足す（赤が0度、緑が120度、青が240度）
+    x += d[p] - (d[p + 1] + d[p + 2]) / 2;
+    y += (d[p + 1] - d[p + 2]) * 0.866;
+    n++;
+  }
+  if (!n || Math.hypot(x, y) / n < 22) return SUMI;
+  const h = (Math.atan2(y, x) * 180) / Math.PI,
+    far = a => Math.abs(((h - a + 540) % 360) - 180);
+  return INKS.reduce((a, b) => (far(b[0]) < far(a[0]) ? b : a))[1];
+}
 const hankos = new Map();
 function hankoPic(ch) {
   if (hankos.has(ch)) return hankos.get(ch);
@@ -58,6 +85,7 @@ function hankoPic(ch) {
   x.fillText(ch, N / 2, N / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   const im = x.getImageData(0, 0, N, N),
     d = im.data,
+    ink = hankoInk(ch, d),
     // かすれ：粗い目と細かい目の、いつも同じ乱れ
     rnd = (i, j, s) => {
       const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453;
@@ -81,10 +109,8 @@ function hankoPic(ch) {
       if (!d[p + 3]) continue;
       const l = (0.3 * d[p] + 0.59 * d[p + 1] + 0.11 * d[p + 2]) / 255,
         n = noise(i, j, 9, 1) * 0.45 + noise(i, j, 3.2, 2) * 0.55;
-      d[p + 3] *= Math.min(1, 0.36 + 0.95 * (1 - l)) * (1 - 0.8 * Math.max(0, Math.min(1, (n - 0.66) * 7)));
-      d[p] = 163;
-      d[p + 1] = 38;
-      d[p + 2] = 54;
+      d[p + 3] *= Math.min(1, 0.5 + 0.95 * (1 - l)) * (1 - 0.8 * Math.max(0, Math.min(1, (n - 0.66) * 7)));
+      [d[p], d[p + 1], d[p + 2]] = ink;
     }
   x.putImageData(im, 0, 0);
   const r = { c, url: c.toDataURL() };

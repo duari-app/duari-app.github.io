@@ -199,7 +199,7 @@ const rxPick = (row, tap) =>
     }
     tap(b);
   });
-// 紙に押すハンコ。絵文字の濃淡を1色の朱にした絵（hankoPic）を使う。押す動きは js/letterfx.js
+// 紙に押すハンコ。絵文字の濃淡を1色のインクにした絵（hankoPic）を使う。押す動きは js/letterfx.js
 function rkMark(kind) {
   const m = LFX.mark(kind, '');
   m.style.backgroundImage = `url(${hankoPic(rxE(kind)).url})`;
