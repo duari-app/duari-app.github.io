@@ -790,11 +790,11 @@ addEventListener('keydown', e => {
   if (!(n >= 0 && n < o.len) || cur?.writing || LAYERS.length || $('.pgt,#sheet.on,#dlg.on')) return;
   if (!e.target.closest?.('input,textarea,select')) turnPage(n, false, o);
 });
-// そっと知らせる：1日1回。知らせたあとは、同じボタンの字が「知らせました」に変わって、その日はそのまま残る
+// 返事を待ってると知らせる：1日1回。知らせたあとは、同じボタンの字が「知らせました」に変わって、その日はそのまま残る
 const nudgeHtml = (d, last) => {
   const v = ls.get('nudged-' + d.id, null);
   if (!v || v.day !== bymd(d))
-    return `<button class="btn sub nud" id="dk" data-a="nudge"><span class="nl"><i>そっと</i><b>知らせ</b><i>る</i></span></button>`;
+    return `<button class="btn sub nud" id="dk" data-a="nudge"><span class="nl"><i>返事を待ってると</i><b>知らせ</b><i>る</i></span></button>`;
   return `<p class="btn sub nud done"><span class="nl">${v.n === last.n ? '<b>知らせ</b><i>ました</i>' : '今日はもう知らせました'}</span></p>`;
 };
 function nudge(b, d, last) {
@@ -822,7 +822,7 @@ function nudge(b, d, last) {
     b.replaceWith(p);
     const to = p.querySelector('b');
     if (RM) return;
-    // 「知らせ」の3文字はそのまま横へずれ、「そっと」「る」が引いて「ました」が続く
+    // 「知らせ」の3文字はそのまま横へずれ、「返事を待ってると」「る」が引いて「ました」が続く
     const go = (e, k, o) => e.animate(k, { easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards', ...o });
     const g = document.createElement('span');
     g.className = 'nl was';
