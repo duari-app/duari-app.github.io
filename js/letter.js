@@ -1272,7 +1272,7 @@ async function openLetter(x, onClose, card) {
           on = mine?.kind !== k;
         let s = null;
         try {
-          if (on && !RM && window.LFX) s = LFX.stamp(el.querySelector('.ltl'), b, k, rxE(k));
+          if (on && !RM && window.LFX) s = LFX.stamp(el.querySelector('.ltl'), b, k, rxE(k), undefined, rkMark(k));
           await Promise.all([rpc('daily_react', { p_post: x.id, p_kind: on ? k : null }), s?.hit]);
           changed = true;
           await load();
