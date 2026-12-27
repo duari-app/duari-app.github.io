@@ -5403,8 +5403,9 @@ main > :is(.nav, .warn):has(+ .nb) {
 .tk .duo:nth-child(even) {
   transform: rotate(-2.5deg);
 }
-.tk3 .duo {
-  right: calc(14px + 58px / (var(--n) - 1) * var(--i, 0));
+/* 3枚からは、2枚のときと同じ幅の中に重ねる（下の手紙の .tk .duo より優先させる） */
+.nb > .tk3 .duo {
+  right: calc(16px + 68px / (var(--n) - 1) * var(--i, 0));
 }
 .tk .duo .bk {
   border-radius: 3px;
