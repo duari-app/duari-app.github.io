@@ -866,25 +866,13 @@ async function loadGPhoto(d, force) {
   gPhAsk[d.id] = 1;
   // 次の月のノートにまだ写真がなければ、前の月のノートの写真を使う（2026-12-24 総点検108）。写真を決めた人がぬけても残す（総点検113）
   const find = async id => {
-    const o = id === d.id ? d : Object.values(info).find(i => i.d.id === id)?.d || d;
-    const L = await Promise.all(
-      [...new Set([...(d.members || []), ...(o.members || []), ...(o.left || []).map(x => x.id)])]
-        .map(u =>
-          sb.storage
-            .from('photos')
-            .list(`pages/${id}/${u}`, { search: 'gicon-', limit: 100 })
-            .then(r => {
-              if (r.error) throw r.error;
-              return (r.data || []).filter(f => /^gicon-/.test(f.name)).map(f => `pages/${id}/${u}/${f.name}`);
-            })
-        )
-        .concat(
-          sb.rpc('photo_gicons', { p_diary: id }).then(r => {
-            if (r.error && r.error.code !== 'PGRST202') throw r.error;
-            return r.data || [];
-          })
-        )
-    );
+    // グループの写真は photo_gicons がまとめて返す（古い置き場の分も）。置き場の一覧をメンバーの数だけ呼ぶと、サーバー全体が遅くなる（2026-12-27 夜の点検N1）
+    const L = [
+      await sb.rpc('photo_gicons', { p_diary: id }).then(r => {
+        if (r.error && r.error.code !== 'PGRST202') throw r.error;
+        return r.data || [];
+      })
+    ];
     return L.flat()
       .map(path => {
         const n = path.split('/').pop();
