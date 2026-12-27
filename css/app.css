@@ -1315,35 +1315,6 @@ textarea {
   width: 20px;
   height: 20px;
 }
-#full {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
-  animation: sideIn 0.4s cubic-bezier(0.32, 0.72, 0, 1);
-}
-#full .fnav {
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-}
-#full .fnav .t {
-  flex: 1;
-  text-align: center;
-  font-weight: 600;
-}
-#full .fbody {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  background: var(--card);
-  border-radius: 14px;
-  padding: 12px 14px;
-  margin-bottom: 12px;
-}
 main.fit {
   height: 100dvh;
   display: flex;
@@ -2270,8 +2241,6 @@ main.fit > * {
 .ltr *,
 span.wx,
 span.wx *,
-.dots,
-.dots *,
 [role='switch'],
 [role='switch'] *,
 #emo .eg,
@@ -2294,7 +2263,6 @@ span.wx *,
 .ops,
 .ltr,
 span.wx,
-.dots,
 #emo .eg,
 .sheet .grp,
 .dlg .bt,
@@ -2347,12 +2315,6 @@ span.wx.drg button.hv {
   z-index: 1;
   transform: translateY(-10px) scale(1.32);
   opacity: 1;
-}
-.dots i {
-  transition: transform 0.25s var(--snap);
-}
-.dots.drg i.hv {
-  transform: scale(1.9);
 }
 #emo .eg button {
   transition:
@@ -5203,7 +5165,7 @@ html.spfly #gate h1 {
 
 /* ノート（2026-12-25 ユーザー決定「大きな日付だけ」）：手紙の便せんと同じ紙のうしろから、「開封まで」と同じ太い数字で日付がのぞく。まずスタイリッシュに、でも手紙と世界観を離さない。
    だれの日記かは、名前の小さい枠の色で分かる（相手＝黒、自分＝ワイン）。短い文ほど字が大きく（js/note.js の fitPaper）、罫線の間隔も字に合わせる。
-   写真のまわりに線は付けない。読む・書く・続きを読む・3Dの動きで同じ紙を使う */
+   写真のまわりに線は付けない。読む・書く・3Dの動きで同じ紙を使う */
 .nb {
   position: relative;
   isolation: isolate;
@@ -5329,26 +5291,6 @@ main > :is(.nav, .warn):has(+ .nb) {
   font-size: 15px;
   line-height: 24px;
   color: var(--ps);
-}
-.ptx.clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--cl, 4);
-  overflow: hidden;
-}
-.ptx.more {
-  cursor: pointer;
-  position: relative;
-}
-.ptx.more::after {
-  content: '続きを読む';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  padding-left: 44px;
-  font-size: 14px;
-  font-weight: 800;
-  background: linear-gradient(90deg, transparent, var(--pp) 36px);
 }
 .pnote {
   margin: 8px 0 0;
@@ -5588,34 +5530,6 @@ main > :is(.nav, .warn):has(+ .nb) {
   background: center/contain no-repeat;
   filter: none;
 }
-/* 何人書いても、1枚の紙。紙の目・光・ふちの焼けは紙ぜんたいに1回だけ付け、日記ごとの影や境目は付けない（2026-12-26 ユーザー「1枚のノートになってないやん」）。
-   高さは js/note.js の fitJoined が決める */
-.paper.join {
-  isolation: isolate;
-  padding-top: 10px;
-  background:
-    var(--lpg),
-    var(--pp) var(--lpn);
-}
-.paper.join .ent {
-  flex: none;
-  isolation: auto;
-  padding: 4px 20px 0 22px;
-  background: none;
-}
-.paper.join .ent:last-child {
-  flex: 1 0 auto;
-  padding-bottom: 12px;
-}
-.paper.join .ent::after {
-  content: none;
-}
-.paper.join .ph {
-  margin: 0 0 4px;
-}
-.paper.join .rx {
-  margin-top: 4px;
-}
 /* 届いたページまで、前のページがめくれていくあいだ（js/fx.js の flipPages）。.flp＝いちばん前のページ、.flh＝絵にするページを置く、画面の外の台 */
 .nb > .flp {
   position: absolute;
@@ -5706,13 +5620,6 @@ main.sent .wx {
   border-radius: 8px;
   font-size: 16px;
 }
-/* 続きを読む */
-#full .fbody.paper {
-  min-height: 0;
-  padding: 0;
-  overflow-y: auto;
-  border-radius: 4px;
-}
 /* 読む画面：紙は思い出の本のページと同じ形（2026-12-21 ユーザー決定）。大きな日付がいつも同じ高さに出るように上へ、ボタンは下に置く */
 main.fit > .nb {
   flex: 0 1 auto;
@@ -5722,45 +5629,182 @@ main.fit > .nb {
 }
 #vw {
   position: relative;
+  isolation: isolate; /* 中の重なりを、上でめくれる紙より前に出さない */
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.flip {
+/* 日にちのホイール（js/wheel.js）。1日分の幅48pxは、js の W と同じ */
+.whl {
+  position: relative;
+  height: 56px;
+  margin: 14px -16px auto;
+}
+.whl > i {
+  position: absolute;
+  left: calc(50% - 27px);
+  top: 5px;
+  width: 54px;
+  height: 46px;
+  border-radius: 14px;
+  background: #ffffff1f;
+}
+.whl .nm {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, #0000 4%, #000 32% 68%, #0000 96%);
+  mask: linear-gradient(90deg, #0000 4%, #000 32% 68%, #0000 96%);
+}
+.whl b {
+  position: absolute;
+  left: calc(50% - 24px);
+  top: -1px;
+  width: 48px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  visibility: hidden;
+  will-change: transform, opacity;
+}
+.whl b.new::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.whl .sc {
+  position: absolute;
+  inset: 0;
   display: flex;
-  justify-content: center;
-  margin: 30px 0 auto;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  padding: 0 calc(50% - 24px);
 }
-.dots {
+.whl .sc::-webkit-scrollbar {
+  display: none;
+}
+.whl u {
+  flex: none;
+  width: 48px;
+  scroll-snap-align: center;
+}
+/* 紙がめくれているあいだは回さない */
+body:has(> .pgt:not(.rif)) .whl .sc,
+.nb:has(> .flp) ~ .whl .sc {
+  pointer-events: none;
+}
+/* 同じ日に続きの紙がある日（右下のかどは js/wheel.js の CORNER） */
+.paper.mny .ent {
+  padding-bottom: 60px;
+}
+.pgn {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--lps);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+:is(#vw, .pgv) > .paper {
+  z-index: 1;
+}
+.nxp {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background:
+    var(--lpg),
+    var(--lp) var(--lpn);
+}
+.crl {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  width: 150px;
+  height: 150px;
+  pointer-events: none;
+}
+.cnr {
+  position: absolute;
+  z-index: 3;
+  bottom: 0;
+  width: 92px;
+  height: 58px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--lps);
+}
+.cnr.nx {
+  right: 0;
+}
+.cnr.pv {
+  left: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  max-width: 340px;
+  align-items: flex-end;
+  padding: 0 0 13px 16px;
 }
-.dots i {
-  width: 7px;
-  height: 7px;
-  border-radius: 9px;
-  box-shadow: inset 0 0 0 1.5px #8d888a;
-  cursor: pointer;
+.cnr.pv svg {
+  width: 22px;
+  height: 22px;
 }
-.dots i.me {
-  background: #8d888a;
+/* 回しているあいだの紙の束（js/wheel.js） */
+.pgt.rif {
+  perspective: none;
 }
-.dots i.b {
-  background: var(--line);
-  box-shadow: none;
-  cursor: default;
+.rif > .lf {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
 }
-.dots i.on {
-  width: 20px;
-  background: var(--ink);
-  box-shadow: none;
+.rif .ff,
+.rif .fb {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
-.dots i.new {
-  background: var(--acc);
-  box-shadow: none;
+.rif .ff {
+  isolation: isolate;
+  box-shadow: 0 -3px 9px #0009;
+}
+.rif .ff > .pgv {
+  position: relative;
+}
+.rif .ff > i {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: 4px;
+  opacity: 0;
+  background: linear-gradient(90deg, #000d, #0004);
+}
+.rif .fb {
+  transform: rotateY(180deg);
+  background: linear-gradient(270deg, #0003, #0000 40%) #e9dfcc;
+}
+/* ノートの紙は、めくれても下のホイールにかぶらないように、下のふちをそろえる */
+.pgt.nt {
+  perspective-origin: 50% 100%;
 }
 .dock {
   margin-top: 14px;
@@ -6307,10 +6351,6 @@ button.nm.who {
   font: inherit;
   padding: 6px 12px;
   margin: -6px 0;
-}
-body:has(#full) .dim,
-body:has(#full) .dlg {
-  z-index: 50;
 }
 .ai .abio {
   margin: 4px 0 2px;
@@ -6911,7 +6951,6 @@ main:has(#list .dmk2) .plusb {
 #lt.bye:has(.cgw) {
   animation: none;
 }
-#full.bye,
 #tzp.bye {
   animation: sideOut 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
@@ -6922,7 +6961,6 @@ main:has(#list .dmk2) .plusb {
 .tug.held {
   transition: none;
 }
-#full.flung.bye,
 #tzp.flung.bye {
   animation: tugOut 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
@@ -7147,7 +7185,6 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
   .bye,
   #crp,
   .ld,
-  #full,
   #tzp,
   #pf,
   #rxs,
