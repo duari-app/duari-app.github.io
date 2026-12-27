@@ -526,10 +526,9 @@ window.LFX = (() => {
     e.textContent = ch;
     return e;
   }
-  // ltl＝ハンコを置く所（大きさと場所は css の .rkm）、paper＝沈む紙
-  function stamp(ltl, b, k, ch, paper = ltl) {
+  // ltl＝ハンコを置く所（大きさと場所は css の .rkm）、paper＝沈む紙、mk＝紙に残る跡
+  function stamp(ltl, b, k, ch, paper = ltl, mk = mark(k, ch)) {
     const old = ltl.querySelector('.rkm'),
-      mk = mark(k, ch),
       tx = [...b.childNodes].find(n => n.nodeType === 3) || b,
       rg = document.createRange();
     rg.selectNodeContents(tx);
