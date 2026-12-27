@@ -388,6 +388,7 @@ function swap(kind, draw, bk) {
     // 紙のうしろの日付と写真は、しまってから、次の画面の物を出す
     tuck(pb, pa);
     pa.querySelectorAll('.tk,.dn').forEach(e => e.replaceChildren());
+    CLIP.all(pa).forEach(e => e.remove());
     pa.querySelectorAll('.ent').forEach(e =>
       go(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' })
     );
