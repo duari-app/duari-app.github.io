@@ -446,11 +446,12 @@ function openAccount() {
       let v = '';
       if (
         !(await ask('<b>ペンネーム</b>ノートの相手と、みんなの日記で見えます。', '保存する', {
-          opts: `<input type="text" id="pnE" maxlength="16" autocomplete="off" placeholder="例：なべ" aria-label="ペンネーム" value="${esc(myProf().name || '')}">`,
+          opts: `<input type="text" id="pnE" maxlength="16" autocomplete="off" placeholder="例：そら" aria-label="ペンネーム" value="${esc(myProf().name || '')}">`,
           check: () => {
             v = $('#pnE').value.trim().slice(0, 16);
-            if (!v) tell('ペンネームを書いてください');
-            return !!v;
+            const w = v ? badName(v) : 'ペンネームを入力してください';
+            if (w) tell(w);
+            return !w;
           }
         }))
       )
@@ -501,7 +502,7 @@ function openAccount() {
               opts: `<input type="text" id="adS" autocomplete="off" autocapitalize="characters" placeholder="${L}" aria-label="${L}">`,
               check: () => {
                 v = $('#adS').value.trim();
-                if (!v) tell('合言葉を入れてください');
+                if (!v) tell('合言葉を入力してください');
                 return !!v;
               }
             }

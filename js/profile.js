@@ -335,7 +335,7 @@ async function openFollows() {
     const b = e.submitter || e.target.querySelector('button');
     guardLite(async () => {
       const v = normId($('#idQ').value),
-        w = v ? badId(v) : 'IDを入れてください';
+        w = v ? badId(v) : 'ユーザーIDを入力してください';
       if (w) throw w;
       $('#idQ').blur();
       const x = ((await rpc('find_handle', { p_handle: v })) || [])[0],
@@ -611,12 +611,42 @@ const normId = v =>
     .normalize('NFKC')
     .replace(/^@/, '')
     .toLowerCase();
+const ID_CH = /[^a-z0-9_.]/,
+  ID_DOT = /^\.|\.$|\.\./;
 function badId(v) {
-  if (!v) return 'ユーザーIDを決めてください';
-  if (/[^a-z0-9_.]/.test(v)) return 'IDに使えるのは、半角の英字・数字・_ と . です';
+  if (!v) return 'ユーザーIDを入力してください';
+  if (ID_CH.test(v)) return 'IDに使えるのは、半角の英小文字・数字・_ と . です';
   if (v.length < 4 || v.length > 20) return 'IDは4〜20文字にしてください';
-  if (/^\.|\.$|\.\./.test(v)) return '「.」は、最初と最後には使えません。2つ続けても使えません';
+  if (ID_DOT.test(v)) return '「.」は、最初と最後には使えません。2つ続けても使えません';
   return '';
+}
+// 運営とまちがえる名前は使えない。サーバーの _safe_guard・save_handle と同じ決まりで、管理人だけは使える
+const OURS_ID = /duari|^(admin|administrator|official|support|staff|help|info|system|root|moderator)$/;
+function badName(v) {
+  if (isOwner) return '';
+  const m = String(v || '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s・.。、,_*/|-]/g, '')
+    .match(/管理人|管理者|運営|公式|事務局|duari|official|^admin/);
+  return m ? `ペンネームに「${m[0]}」は使えません` : '';
+}
+// IDの決まり：打つ前から見せ、打つたびに、守れた所は ✓、だめな所は ✕ にする。めったに当たらない決まりは、当たったときだけ出す
+const idRules = id => `<ul class="uidr" id="${id}R" aria-live="polite"></ul>`;
+function idLive(t, taken) {
+  const R = $('#' + t.id + 'R');
+  if (!R) return;
+  const v = normId(t.value),
+    row = (s, x) => `<li class="${s}">${x}</li>`,
+    ch = ID_CH.test(v);
+  R.innerHTML =
+    row(!v || v.length < 4 ? '' : v.length > 20 ? 'ng' : 'ok', '4〜20文字') +
+    row(!v ? '' : ch ? 'ng' : 'ok', '半角の英小文字と数字、「_」「.」だけ') +
+    (ID_DOT.test(v) ? row('ng', '「.」は、最初・最後・2つ続けては使えません') : '') +
+    (!isOwner && OURS_ID.test(v)
+      ? row('ng', /duari/.test(v) ? '「duari」は使えません' : `「${esc(v)}」は使えません`)
+      : '') +
+    (taken ? row('ng', `「${esc(v)}」は、もう使われています`) : '');
 }
 async function getIds(list, fresh) {
   const q = list.filter(x => fresh || !(x in ids));
@@ -631,16 +661,22 @@ async function saveId(v) {
   v = normId(v);
   const w = badId(v);
   if (w) throw w;
-  if (v !== ids[me]) ids[me] = await rpc('save_handle', { p_handle: v });
+  if (v !== ids[me])
+    try {
+      ids[me] = await rpc('save_handle', { p_handle: v });
+    } catch (e) {
+      if (/もう使われて/.test(e) && $('#uidA')) idLive($('#uidA'), true);
+      throw e;
+    }
   return ids[me];
 }
 function idField(id, v) {
-  return `<label class="uid"><span>@</span><input type="text" id="${id}" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例：nabe_1222" aria-label="ユーザーID" value="${esc(v || '')}" oninput="if(/^[@＠]/.test(this.value))this.value=this.value.slice(1)"></label>`;
+  return `<label class="uid"><span>@</span><input type="text" id="${id}" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例：sora_123" aria-label="ユーザーID" value="${esc(v || '')}" oninput="if(/^[@＠]/.test(this.value))this.value=this.value.slice(1);idLive(this)" onchange="this.value=normId(this.value)"></label>`;
 }
 async function editId(after) {
   let v = '';
   const p = ask('<b>ユーザーIDを決める</b>友だちは、このIDであなたを探せます。', '決める', {
-    opts: idField('uidE', ids[me]),
+    opts: idField('uidE', ids[me]) + idRules('uidE'),
     check: () => {
       v = normId($('#uidE').value);
       const w = badId(v);
@@ -651,6 +687,7 @@ async function editId(after) {
       return true;
     }
   });
+  idLive($('#uidE'));
   if (!(await p)) return;
   guardLite(async () => {
     const r = await saveId(v);

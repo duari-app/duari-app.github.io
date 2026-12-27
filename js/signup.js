@@ -7,7 +7,7 @@ const TERMS_C =
 // 書いた文を機械で確かめることへの同意。規約とは別に、自分でチェックを入れてもらう（2026-12-24 ユーザー決定「2つとも直す」）
 // くわしい中身はポリシー第5条に任せ、画面は短くする。何に同意するか（確かめる・記録する）は、ここに残す
 const WORDS_C =
-  '<label class="gck"><input type="checkbox" id="gCk"><span>書いた文に禁止された言葉がないかを機械で確かめ、止めた回数を記録することに同意します（<a href="privacy.html#a5">詳しく</a>）</span></label>';
+  '<label class="gck"><input type="checkbox" id="gCk"><span>安全のため、送る文章に不適切な言葉がないかを自動で確認し、止めた回数を記録することに同意します（<a href="privacy.html#a5">詳しく</a>）</span></label>';
 // 18歳未満の年と月をえらんだときだけ、保護者の同意のらんを出す（2026-12-24）
 const PAR_C =
   '<label class="gck" id="gParL" hidden><input type="checkbox" id="gPar"><span>保護者の同意をもらっています</span></label>';
@@ -36,7 +36,7 @@ const birthSel = () => {
     `<label class="srw"><b>${t}</b><span class="sv">選ぶ</span><svg viewBox="0 0 12 18" width="12" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 4-4 4 4M2 12l4 4 4-4"/></svg><select id="${id}" aria-label="${l}"><option value="">選ぶ</option>${L}</select></label>`;
   const ys = Array.from({ length: 91 }, (_, i) => now - 5 - i),
     ms = Array.from({ length: 12 }, (_, i) => i + 1);
-  return `<div class="bys">${row('byY', '年', '生まれた年', ys.map(y => `<option value="${y}">${y}年</option>`).join(''))}${row('byM', '月', '生まれた月', ms.map(m => `<option value="${m}">${m}月</option>`).join(''))}</div>`;
+  return `<div class="bys">${row('byY', '生まれた年', '生まれた年', ys.map(y => `<option value="${y}">${y}年</option>`).join(''))}${row('byM', '生まれた月', '生まれた月', ms.map(m => `<option value="${m}">${m}月</option>`).join(''))}</div>`;
 };
 // 13歳から使える。日本の今の年と月で数える（サーバーの agree_terms と同じ）
 function birthVal() {
@@ -165,9 +165,10 @@ function openFirst() {
     idV = null;
   const draw = () => {
     const n0 = $('#pn')?.value || '';
-    app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">はじめに、ペンネームとIDを決めましょう。</p>
+    app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">ペンネームとユーザーIDを入力してください。</p>
      <div class="prof">${approved ? `<button class="wrap" id="pick" aria-label="${photo ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">` : '<div class="wrap">'}${photo && src(photo) ? `<img class="av xl" src="${esc(src(photo))}" alt="">` : `<span class="av xl" style="--c:${COLORS[hue(me) % COLORS.length]}">${esc(ch1(n0) || '？')}</span>`}${approved ? `<span class="cam">${IC.cam}</span></button>` : '</div>'}</div>
      <div class="grp fld"><label class="srw"><b>ペンネーム</b><input type="text" id="pn" maxlength="16" placeholder="本名でなくてOK" aria-label="ペンネーム" value="${esc(n0)}"></label><div class="srw"><b>ユーザーID</b>${idField('uidA', idV ?? ids[me] ?? '')}</div></div>
+     <p class="foot bad" id="pnH" aria-live="polite" hidden></p>${idRules('uidA')}
      <p class="foot">友だちは、このIDであなたを探せます。</p>
      <button class="btn" id="save">次へ</button>`;
     $('#uidA').addEventListener('input', () => {
@@ -176,7 +177,15 @@ function openFirst() {
     $('#pn').oninput = () => {
       const v = document.querySelector('.prof span.av.xl');
       if (v) v.textContent = ch1($('#pn').value.trim()) || '？';
+      nameLive();
     };
+    const nameLive = () => {
+      const w = badName($('#pn').value);
+      $('#pnH').textContent = w;
+      $('#pnH').hidden = !w;
+    };
+    nameLive();
+    idLive($('#uidA'));
     const pick = () =>
       guardLite(async () => {
         try {
@@ -209,9 +218,9 @@ function openFirst() {
     $('#save').onclick = e =>
       guardLite(async () => {
         const name = $('#pn').value.trim().slice(0, 16);
-        if (!name) throw 'ペンネームを書いてください';
+        if (!name) throw 'ペンネームを入力してください';
         const nid = normId($('#uidA').value);
-        const w = badId(nid);
+        const w = badName(name) || badId(nid);
         if (w) throw w;
         await saveMe({ name, photo });
         await saveId(nid);
@@ -244,7 +253,10 @@ function openFirst() {
   if (!(me in ids))
     getIds([me]).then(() => {
       const t = $('#uidA');
-      if (t && idV == null) t.value = ids[me] || '';
+      if (t && idV == null) {
+        t.value = ids[me] || '';
+        idLive(t);
+      }
     });
 }
 const EM_RE = /^\S+@\S+\.\S+$/;
@@ -252,13 +264,13 @@ const EM_RE = /^\S+@\S+\.\S+$/;
 async function askCode(em, check) {
   for (let say = ''; ;) {
     const ok = await ask(
-      `<b>メールを送りました</b>${esc(em)} に届いた6桁の数字を入れてください。届かないときは、迷惑メールも見てください。`,
+      `<b>メールを送りました</b>${esc(em)} に届いた6桁の数字を入力してください。届かないときは、迷惑メールも見てください。`,
       '確かめる',
       {
         say,
         check: () => {
           const n = $('#otp').value.replace(/\D/g, '').length;
-          if (n < 6) tell('6桁の数字を入れてください');
+          if (n < 6) tell('6桁の数字を入力してください');
           return n >= 6;
         },
         opts: '<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="6桁の数字" aria-label="数字" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:.2em">'
@@ -278,13 +290,13 @@ async function askCode(em, check) {
 function pwWeak(pw) {
   if (pw.length < 10) return 'パスワードは10文字以上にしてください';
   if (!/[a-z]/.test(pw) || !/[A-Z]/.test(pw) || !/\d/.test(pw) || !/[^A-Za-z0-9]/.test(pw))
-    return '英小文字・英大文字・数字・記号（!や#など）を、すべて入れてください';
+    return '英小文字・英大文字・数字・記号（!や#など）を、すべて使ってください';
   return '';
 }
 async function newPassword() {
   for (let say = ''; ;) {
     const ok = await ask(
-      '<b>新しいパスワード</b>10文字以上で、英小文字・英大文字・数字・記号をすべて入れてください。',
+      '<b>新しいパスワード</b>10文字以上で、英小文字・英大文字・数字・記号をすべて使ってください。',
       '決める',
       {
         say,
@@ -400,7 +412,7 @@ function authGate(sess) {
     };
     const mailGo = async () => {
       const v = $('#gEm').value.trim();
-      if (!EM_RE.test(v)) throw 'メールアドレスを確かめてください';
+      if (!EM_RE.test(v)) throw 'メールアドレスの形が正しくありません';
       const sent = v === em && type;
       em = v;
       const [t, e] = await sendCode();
@@ -412,7 +424,7 @@ function authGate(sess) {
     };
     const codeGo = async () => {
       const token = $('#otp').value.replace(/\D/g, '');
-      if (token.length < 6) throw '6桁の数字を入れてください';
+      if (token.length < 6) throw '6桁の数字を入力してください';
       const { error } = await sb.auth.verifyOtp({ email: em, token, type });
       if (error)
         throw /fetch|network|load failed/i.test(error.message || '')
@@ -442,8 +454,8 @@ function authGate(sess) {
     const pwGo = async () => {
       em = $('#gEm').value.trim();
       const pw = $('#gPw').value;
-      if (!EM_RE.test(em)) throw 'メールアドレスを確かめてください';
-      if (!pw) throw 'パスワードを入れてください';
+      if (!EM_RE.test(em)) throw 'メールアドレスの形が正しくありません';
+      if (!pw) throw 'パスワードを入力してください';
       const { error } = await sb.auth.signInWithPassword({ email: em, password: pw });
       if (error)
         throw /invalid/i.test(error.message)
@@ -464,22 +476,22 @@ function authGate(sess) {
     const draw = () => {
       const S = {
         age: [
-          by ? `${esc(by.name)}さんから` : '生まれた年と月',
+          by ? `${esc(by.name)}さんから` : '生まれた年と月を選んでください',
           `${by ? '<p class="gl">毎晩21時に、手紙をひらきあうアプリです。</p>' : ''}${birthSel()}${agreeBox(true)}`,
           '次へ',
           link('gIn', 'アカウントがある人はログイン'),
           ageGo
         ],
         mail: [
-          login ? 'ログイン' : 'メールアドレス',
+          login ? 'ログイン' : 'メールアドレスを入力してください',
           emIn(),
           '次へ',
           login ? link('gPwd', 'パスワードでログイン') + link('gNew', 'はじめての人はこちら') : '',
           mailGo
         ],
         code: [
-          '届いた6桁の数字',
-          `<p class="gl">${esc(em)}</p><input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" aria-label="6桁の数字">`,
+          '6桁の数字を入力してください',
+          `<p class="gl">${esc(em)} に送りました</p><input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" aria-label="6桁の数字">`,
           '次へ',
           link('gNo', '届かないとき'),
           codeGo

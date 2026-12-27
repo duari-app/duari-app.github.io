@@ -1256,7 +1256,7 @@ function tzPicker() {
     `<button class="tzr${x.tz === now ? ' on' : ''}" data-tz="${esc(x.tz)}" data-cc="${esc(x.cc || '')}"><span class="fl">${esc(flag(x.cc)) || '🌐'}</span><span class="nm"><b>${esc(x.name)}</b>${x.who ? `<small>${esc(x.who)}</small>` : ''}</span><span class="tm">${esc(tzTime(Date.now(), x.tz))}<small>${esc(tzOff(x.tz))}</small></span>${x.tz === now ? '<span class="ck">✓</span>' : ''}</button>`;
   const o = document.createElement('div');
   o.id = 'tzp';
-  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付の基準</span><span class="nbtn"></span></div>
+  o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付を合わせる国</span><span class="nbtn"></span></div>
    <div class="tzs">${IC.search}<input type="search" id="tzq" placeholder="国や都市" aria-label="国や都市の名前で探す" autocomplete="off"></div>
    <div class="tzl" id="tzl"></div>`;
   const close = () => bye(o, 340);
@@ -1286,7 +1286,7 @@ function tzPicker() {
             guard(async () => {
               await rpc('set_diary_tz', { p_diary: d.id, p_tz: tz, p_cc: cc });
               close();
-              tell(`日付の基準を${flag(cc)}${tzName(tz)}に変えました`);
+              tell(`${flag(cc)}${tzName(tz)}の日付に変えました`);
               cur.reload();
             });
           })

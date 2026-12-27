@@ -1220,7 +1220,7 @@ function moreMenu(st, cp) {
   const pinned = pins.includes(code);
   const set = [];
   if (grp) set.push({ label: 'グループの名前と写真', go: () => setTimeout(groupSettings, 260) });
-  set.push({ label: '日付の基準', sub: `${flag(baseCc(d))} ${tzName(baseTz(d))}`, go: tzPicker });
+  set.push({ label: '日付を合わせる国', sub: `${flag(baseCc(d))} ${tzName(baseTz(d))}`, go: tzPicker });
   set.push({
     label: pinned ? '固定を外す' : '一番上に固定',
     go: () => {
