@@ -67,15 +67,6 @@ const WHEEL = (() => {
   const busy = () => cur.hold > (live ? 1 : 0) || !!$('.pgt:not(.rif)') || cur.writing;
 
   /* 紙の束 */
-  // 紙の手前に出るクリップは、紙の束より前の台に移す
-  const pin = b => {
-    const k = b.querySelector('.ck');
-    if (!k) return null;
-    const c = document.createElement('div');
-    c.className = 'nb bh ckp';
-    c.append(k);
-    return c;
-  };
   // i日目の紙を組む。画面の外で字の大きさまで決めておく
   function leaf(i, w, h) {
     const src = B.page(i),
@@ -85,7 +76,6 @@ const WHEEL = (() => {
     if (m?.key === key) return m;
     m?.e.remove();
     m?.b.remove();
-    m?.c?.remove();
     const e = document.createElement('div'),
       b = document.createElement('div');
     e.className = 'lf';
@@ -103,7 +93,7 @@ const WHEEL = (() => {
     host.append(e);
     fitPaper(e.querySelector('.paper'), h);
     e.remove();
-    m = { key, e, b, c: pin(b), s: e.querySelector('.ff > i'), k: e.querySelector('.fb') };
+    m = { key, e, b, s: e.querySelector('.ff > i'), k: e.querySelector('.fb') };
     made.set(i, m);
     return m;
   }
@@ -135,8 +125,8 @@ const WHEEL = (() => {
     e.innerHTML = '<div class="ff"><i></i></div><div class="fb"></div>';
     e.firstChild.prepend(pageCopy(vw, q.height));
     b.className = 'nb bh';
-    nb.querySelectorAll(':scope > :is(.dn, .tk, .ck, .ckb):not(.go)').forEach(x => b.append(x.cloneNode(true)));
-    const now = { e, b, c: pin(b), s: e.querySelector('.ff > i'), k: e.querySelector('.fb') };
+    nb.querySelectorAll(':scope > :is(.dn, .tk):not(.go)').forEach(x => b.append(x.cloneNode(true)));
+    const now = { e, b, s: e.querySelector('.ff > i'), k: e.querySelector('.fb') };
     document.body.append(L);
     c.hold = (c.hold || 0) + 1; // めくれているあいだは、画面を描き直さない
     cancelAnimationFrame(raf);
@@ -175,7 +165,6 @@ const WHEEL = (() => {
         on.set(i, m);
         L.prepend(m.b);
         L.append(m.e);
-        if (m.c) L.append(m.c);
       }
       m.e.style.zIndex = k < 0.5 ? 200 - i : 300 + i;
       m.e.style.transform = k ? `perspective(1900px) rotateY(${-180 * k}deg)` : 'none';
@@ -183,19 +172,11 @@ const WHEEL = (() => {
         k > 0 ? 0.34 * Math.min(1, k * 2) : pk < 1 ? 0.42 * (1 - pk) + 0.12 * Math.sin(Math.PI * pk) : 0;
       m.k.style.opacity = k > 0.86 ? (1 - k) / 0.14 : 1;
       m.b.style.transform = `translateY(${76 * Math.max(ramp(k, 0, 0.5), 1 - ramp(pk, 0.38, 1))}px)`;
-      if (m.c) {
-        // めくれはじめるとクリップが先に抜け、止まるときに留まる
-        const u = Math.max(ramp(k, 0, 0.14), 1 - ramp(pk, 0.84, 1));
-        m.c.style.transform = `translateY(${-44 * u}px)`;
-        m.c.style.opacity = 1 - u;
-        m.b.style.setProperty('--ck', 1 - u);
-      }
     }
     for (const [i, m] of on)
       if (!keep.has(i)) {
         m.e.remove();
         m.b.remove();
-        m.c?.remove();
         on.delete(i);
       }
   }
