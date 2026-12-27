@@ -390,6 +390,8 @@ function viewPhoto(f) {
   const b = v.querySelector('img'),
     pw = b.parentElement,
     po = pw.parentElement,
+    bg = v.querySelector('.pvb'),
+    bx = v.querySelector('#pvx'),
     mv = open => {
       const q = im.getBoundingClientRect(),
         A = {
@@ -418,8 +420,8 @@ function viewPhoto(f) {
           direction: open ? 'normal' : 'reverse'
         };
       im.style.visibility = 'hidden';
-      fade(v.querySelector('#pvx'), 0, 1, o);
-      fade(v.querySelector('.pvb'), 0, 1, o);
+      // 引いて閉じるときは、引いて薄くなったところから消す
+      [bg, bx].forEach(e => fade(e, 0, getComputedStyle(e).opacity, o));
       // 切り抜きは、外の枠を縮めて中の写真を同じだけ広げて作る（clip-path は1コマごとに描き直しになる）
       const x0 = 1 - (2 * ix) / B.width,
         y0 = 1 - (2 * iy) / B.height,
@@ -486,11 +488,34 @@ function viewPhoto(f) {
   layer(v, close);
   document.body.appendChild(v);
   v.onclick = close;
+  // 上か下に引くと、写真が指についてきて、離すと元の場所へ戻る（2026-12-27 ユーザー「日記の写真も指で上か下にスライドすれば」）
+  let ready = RM;
+  tug(v, {
+    // 2本の指で大きくして見ているあいだは、1本の指は見る場所を動かすのに使う
+    can: e =>
+      ready && !v._bye && !e.target.closest('#pvx') && !(window.visualViewport?.scale > 1.01)
+        ? { up: true, down: true }
+        : null,
+    hold: (y, tr) => {
+      if (v._bye) return;
+      v.classList.toggle('held', !tr);
+      po.style.translate = `0 ${y}px`;
+      v.style.setProperty('--pull', 1 - Math.min(1, Math.abs(y) / 220));
+    },
+    close
+  });
   if (!RM) {
     v.style.opacity = 0;
     Promise.race([b.decode().catch(() => {}), wait(400)]).then(() => {
       v.style.opacity = '';
-      if (!v._bye) mv(true).catch(() => {});
+      if (v._bye) return;
+      mv(true)
+        .then(() => {
+          if (v._bye) return;
+          v.getAnimations({ subtree: true }).forEach(x => x.cancel()); // 残すと、引いても薄くならない
+          ready = true;
+        })
+        .catch(() => {});
     });
   }
 }
