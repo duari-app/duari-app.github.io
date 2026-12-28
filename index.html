@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <title>Duari</title>
 <link rel="icon" href="mark.png">
-<link rel="stylesheet" href="css/app.css?v=1798436473">
+<link rel="stylesheet" href="css/app.css?v=1798436896">
 </head>
 <body>
 <div id="edge" aria-hidden="true"></div>
@@ -99,10 +99,10 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
     g.uniform1f(u.L,-4.6+13*(1-Math.pow(1-seg(t,0,.8),1.6)));g.uniform1f(u.G,sm(seg(t,T1,T1+.5)));
     g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.drawElements(g.TRIANGLES,ix.length,g.UNSIGNED_SHORT,0)}
   const raf=typeof requestAnimationFrame==='function'?requestAnimationFrame.bind(self):f=>setTimeout(()=>f(performance.now()),16);
-  let t=D.from,last=0,tn=-1,dead=false,step=1;
+  let t=D.from,last=0,tn=-1,dead=false,step=0;
   const loop=n=>{if(dead)return;const d=last?Math.min(.1,(n-last)/1000):0;last=n;t+=d;let r=0;if(tn>=0){tn=Math.min(1,tn+d/.6);r=Math.PI*2*(tn<.5?4*tn*tn*tn:1-Math.pow(2-2*tn,3)/2);D.idle=1-tn}draw(t,r);
-    // 文字を出すとき(2)・飛んでよいとき(3)を、輪の時計で知らせる（遅い端末でも順番がずれない）
-    if(step<2&&t>=1.05){step=2;post(2)}if(step<3&&t>=2.15){step=3;post(3)}raf(loop)};
+    // 動きだしたとき(4)・文字を出すとき(2)・飛んでよいとき(3)を、輪の時計で知らせる（遅い端末でも順番がずれない）
+    if(step<1&&t>D.from){step=1;post(4)}if(step<2&&t>=1.05){step=2;post(2)}if(step<3&&t>=2.15){step=3;post(3)}raf(loop)};
   draw(t,0);post(1);raf(loop);
   return {go(){tn=0},end(){dead=true;const x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()},draw};
 }
@@ -112,9 +112,11 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   // 物語や説明書から戻ったとき・新しい版の読みこみ直しでは、動きを省いて輪だけ見せる
   const short=/^#(storydone|guidedone)$/.test(location.hash)||/[?&]r=/.test(location.search);
-  let ctl=null,t0=0,rest=false,asked=false,left=false,cv=null;
+  let ctl=null,t0=0,rest=false,asked=false,left=false,lit=false,cv=null;
   const still=()=>{if(t0)return;t0=performance.now();rest=true;el.classList.add('still');if(cv)cv.remove();if(ctl)ctl.end();ctl=null};
-  const tell=n=>{if(n===1){if(!t0){t0=performance.now();if(short)el.classList.add('fin')}}else if(n===2){if(!short)el.classList.add('txt')}else if(n===3)rest=true};
+  // 描き直しが止まるブラウザ（裏のタブ・自動操作など）では輪が動きださず、真っ黒のまま待つことになる。1秒たっても動かなければ、輪と名前の絵に替える（2026-12-28 点検）
+  const stuck=()=>{if(!lit&&!left){t0=0;still()}};
+  const tell=n=>{if(n===4)lit=true;else if(n===1){if(!t0){t0=performance.now();if(short)el.classList.add('fin');else setTimeout(stuck,1000)}}else if(n===2){if(!short)el.classList.add('txt')}else if(n===3)rest=true};
   if(calm)still();
   else try{
     const w=Math.min(innerWidth,430),dpr=Math.min(3,devicePixelRatio||1);
@@ -163,26 +165,26 @@ void main(){vec3 n=normalize(N),v=normalize(vec3(0.,0.,Z)-P);if(dot(n,v)<0.)n=-n
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box"><div class="msg" id="dlgMsg"></div><div class="opts" id="dlgOpts"></div><p class="dlgsay" id="dlgSay" hidden></p><div class="bt"><button id="dlgNo">やめる</button><button id="dlgYes">はい</button></div></div></div>
 <div class="live" id="live" role="status"></div>
 <script src="vendor/supabase-js-2.120.0.js"></script>
-<script src="config.js?v=1798436473"></script>
+<script src="config.js?v=1798436896"></script>
 <!-- 上から順に読みこむ。中身を変えたら node tools/release.mjs で ?v= を上げる -->
-<script src="js/base.js?v=1798436473"></script>
-<script src="js/server.js?v=1798436473"></script>
-<script src="js/motion.js?v=1798436473"></script>
-<script src="js/ui.js?v=1798436473"></script>
-<script src="js/signup.js?v=1798436473"></script>
-<script src="js/photo.js?v=1798436473"></script>
-<script src="js/letterfx.js?v=1798436473"></script>
-<script src="js/letter.js?v=1798436473"></script>
-<script src="js/shelf.js?v=1798436473"></script>
-<script src="js/map.js?v=1798436473"></script>
-<script src="js/profile.js?v=1798436473"></script>
-<script src="js/settings.js?v=1798436473"></script>
-<script src="js/note.js?v=1798436473"></script>
-<script src="js/wheel.js?v=1798436473"></script>
-<script src="js/fx.js?v=1798436473"></script>
-<script src="js/admin.js?v=1798436473"></script>
-<script src="js/app.js?v=1798436473"></script>
-<script src="js/tiny.js?v=1798436473"></script>
+<script src="js/base.js?v=1798436896"></script>
+<script src="js/server.js?v=1798436896"></script>
+<script src="js/motion.js?v=1798436896"></script>
+<script src="js/ui.js?v=1798436896"></script>
+<script src="js/signup.js?v=1798436896"></script>
+<script src="js/photo.js?v=1798436896"></script>
+<script src="js/letterfx.js?v=1798436896"></script>
+<script src="js/letter.js?v=1798436896"></script>
+<script src="js/shelf.js?v=1798436896"></script>
+<script src="js/map.js?v=1798436896"></script>
+<script src="js/profile.js?v=1798436896"></script>
+<script src="js/settings.js?v=1798436896"></script>
+<script src="js/note.js?v=1798436896"></script>
+<script src="js/wheel.js?v=1798436896"></script>
+<script src="js/fx.js?v=1798436896"></script>
+<script src="js/admin.js?v=1798436896"></script>
+<script src="js/app.js?v=1798436896"></script>
+<script src="js/tiny.js?v=1798436896"></script>
 <script src="vendor/budoux.js?v=4" defer></script>
 </body>
 </html>
