@@ -122,7 +122,7 @@ function movedGate() {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', '引っ越しました');
-  el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>引っ越しました</h1><p class="gl">新しいDuariをひらいて、${IS_IOS ? '共有ボタン' : 'メニュー'}から「ホーム画面に追加」してください。同じメールアドレスでログインすると、続きから使えます。</p><a class="btn" id="mGo" href="${esc(MOVED + location.hash)}" target="_blank" rel="noopener">新しいDuariをひらく</a><p class="gh gt">前のアイコンは、消しても大丈夫です。</p></div>`;
+  el.innerHTML = `<div class="gw"><img class="gm" src="${LOGO_IMG}" alt=""><h1>引っ越しました</h1><p class="gl">新しいDuariをひらいて、${IS_IOS ? '共有ボタン' : 'メニュー'}から「ホーム画面に追加」してください。同じメールアドレスでログインすると、続きから使えます。</p><a class="btn" id="mGo" href="${esc(MOVED + location.hash)}" target="_blank" rel="noopener">新しいDuariをひらく</a><p class="gh gt">前のアイコンは、消しても大丈夫です。</p></div>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('on'));
   // 新しいほうで通知をオンにしたとき、二重に届かないように、前のほうは止める
@@ -142,7 +142,7 @@ function termsGate(hasBirth) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', '利用規約');
-    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><p class="gl">利用規約が新しくなりました。</p>${hasBirth ? '' : birthSel()}${agreeBox(!hasBirth)}<button class="btn" id="tGo">同意して続ける</button>${isOwner ? '' : '<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
+    el.innerHTML = `<div class="gw"><img class="gm" src="${LOGO_IMG}" alt=""><h1>Duari</h1><p class="gl">利用規約が新しくなりました。</p>${hasBirth ? '' : birthSel()}${agreeBox(!hasBirth)}<button class="btn" id="tGo">同意して続ける</button>${isOwner ? '' : '<button type="button" class="linkbtn gsw" id="tDel">アカウントを消す</button>'}</div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     const busy = async (b, fn) => {
@@ -561,7 +561,7 @@ function authGate(sess) {
       }[step];
       el.dataset.s = step;
       const back = step === 'code' ? 'mail' : step === 'mail' && !login ? 'age' : '';
-      el.innerHTML = `${back ? `<button type="button" class="gbk" id="gBk" aria-label="戻る">${IC.back}</button>` : ''}<form class="gw" novalidate><img class="gm" src="mark.png" alt=""><h1 tabindex="-1">${S[0]}</h1>${S[1]}<button class="btn" id="gGo">${S[2]}</button>${S[3]}</form>`;
+      el.innerHTML = `${back ? `<button type="button" class="gbk" id="gBk" aria-label="戻る">${IC.back}</button>` : ''}<form class="gw" novalidate><img class="gm" src="${LOGO_IMG}" alt=""><h1 tabindex="-1">${S[0]}</h1>${S[1]}<button class="btn" id="gGo">${S[2]}</button>${S[3]}</form>`;
       el.scrollTop = 0;
       if (step === 'age' && bv) {
         $('#byY').value = bv.p_y;
@@ -634,7 +634,7 @@ function addGate() {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', 'ホーム画面に追加');
-    el.innerHTML = `<div class="gw"><img class="gm" src="mark.png" alt=""><h1>Duari</h1><ol class="gadd">${rows.map(([i, t]) => `<li><span>${i}</span><b>${t}</b></li>`).join('')}</ol><button type="button" class="linkbtn gsw" id="gStay">このまま使う</button></div>`;
+    el.innerHTML = `<div class="gw"><img class="gm" src="${LOGO_IMG}" alt=""><h1>Duari</h1><ol class="gadd">${rows.map(([i, t]) => `<li><span>${i}</span><b>${t}</b></li>`).join('')}</ol><button type="button" class="linkbtn gsw" id="gStay">このまま使う</button></div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('on'));
     ls.set('addSeen', 1);
