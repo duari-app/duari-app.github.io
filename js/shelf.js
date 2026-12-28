@@ -30,9 +30,11 @@ function rowOf(code) {
       ? nameOf(others[0], d)
       : gone
         ? nameOf(gone, d)
-        : d.mode === 'random'
-          ? '相手を探しています'
-          : '相手を待っています';
+        : d.closed
+          ? '相手が来なかったノート'
+          : d.mode === 'random'
+            ? '相手を探しています'
+            : '相手を待っています';
   const icon = grp
     ? gIcon(d)
     : others.length || gone
@@ -164,7 +166,7 @@ function drawShelf() {
   $('#bWait') &&
     ($('#bWait').onclick = () =>
       sheet([
-        { hint: '相手がまだ参加していないノートです。合言葉を送ると、参加してもらえます' },
+        { hint: '相手がまだ参加していないノートです。合言葉を送ると、参加してもらえます。7日たっても誰も来なければ、自動で消えます' },
         ...waitC.map(c => {
           const d = info[c].d;
           return {
