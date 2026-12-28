@@ -2285,6 +2285,7 @@ async function openToday() {
       p.scrollTop = ed ? Math.max(0, ed.r.offsetTop + ed.r.offsetHeight - p.clientHeight) : p.scrollHeight;
     };
   const draw = () => {
+    ed?.done();
     const v = $('#tdB')?.value || ls.get(dk, '') || cur()?.t || '',
       L = past(),
       open = L.length < BITS,
