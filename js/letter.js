@@ -365,20 +365,23 @@ async function openHome() {
     me &&
     approved &&
     PUSH_OK &&
-    Notification.permission === 'default' &&
-    !ls.get('pushAsk', 0) &&
+    // 12/26 にアドレスが変わり、通知の登録が0台になった。オンになっていない人には、新しいアドレスでもう一度だけ聞く（2026-12-28 点検127）
+    // すでに許可していても登録が消えている人がいるので、「許可していない」ときだけでなく「オンになっていない」ときに出す。断られた（denied）ときは出さない
+    Notification.permission !== 'denied' &&
+    !pushIsOn() &&
+    !ls.get('pushAsk2', 0) &&
     (STANDALONE || !IS_IOS)
   ) {
     $('#pa').innerHTML =
       `<div class="card pa"><div class="row" style="flex-wrap:nowrap"><div style="flex:1"><h3>通知をオンにしますか？</h3><p>${PUSH_WHAT}</p></div><button class="btn sml" id="paY">オン</button><button class="nbtn" id="paN" aria-label="あとで" style="color:var(--sub)">${IC.close}</button></div></div>`;
     $('#paY').onclick = e =>
       guardLite(async () => {
-        ls.set('pushAsk', 1);
+        ls.set('pushAsk2', 1);
         await pushSave(true);
         paBye('通知をオンにしました');
       }, e.currentTarget);
     $('#paN').onclick = () => {
-      ls.set('pushAsk', 1);
+      ls.set('pushAsk2', 1);
       paBye('設定から、いつでもオンにできます');
     };
     const paBye = t => {
