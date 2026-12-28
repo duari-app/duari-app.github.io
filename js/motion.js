@@ -62,7 +62,7 @@ const fade = (el, a, b, o = {}) =>
 const arrive = els => {
   if (!RM)
     [...els].forEach(e => {
-      if (e.nodeType === 1 && !e.matches('.nav,.cdn,h1,.ld,#pmap')) fade(e, 0, 1, { duration: 260 });
+      if (e.nodeType === 1 && !e.matches('.nav,.cdn,h1,.ld,.plw')) fade(e, 0, 1, { duration: 260 });
     });
 };
 let swapping = false;

@@ -1278,35 +1278,45 @@ async function sendLink(code, el) {
     explain(esc(t).replace(/\n/g, '<br>'));
   }
 }
+/* ノートのメニューの項目。ノートの「…」と、一覧の行を長く押したとき（shelf.js の rowMenu）で同じ物を使う */
+// 一番上に固定する・外す
+function pinTog(code) {
+  const pins = ls.get('pins', []),
+    on = !pins.includes(code);
+  ls.set('pins', on ? [...pins, code] : pins.filter(x => x !== code));
+  return on;
+}
+const pinWord = code => (ls.get('pins', []).includes(code) ? '固定を外す' : '一番上に固定');
+// ノートの設定。c＝{ d, code, reload }
+function noteSet({ d, code, reload }, pin = true) {
+  const L = [];
+  if (d.mode === 'group')
+    L.push({ label: 'グループの名前と写真', go: () => setTimeout(() => groupSettings(d, reload), 260) });
+  L.push({
+    label: '日付を合わせる国',
+    sub: `${flag(baseCc(d))} ${tzName(baseTz(d))}`,
+    go: () => tzPicker(d, reload)
+  });
+  if (pin) L.push({ label: pinWord(code), go: () => tell(pinTog(code) ? '一番上に固定しました' : '固定を外しました') });
+  if (d.prev)
+    L.push({ label: `前のノート（${(d.vol || 2) - 1}冊目）を読む`, go: () => (location.hash = 'd-' + d.prev) });
+  return L;
+}
+const noteWho = d =>
+  (d.members || [])
+    .filter(v => v !== me)
+    .map(v => ({ label: `${nameOf(v, d)}`, go: () => setTimeout(() => openPerson(v, { d }), 260) }));
 function moreMenu(st, cp) {
   const { d, code, pages } = cur;
   const grp = d.mode === 'group';
   const pid = (d.members || []).find(v => v !== me);
   const items = [];
   const sub = xs => () => setTimeout(() => sheet(xs), 260);
-  const pins = ls.get('pins', []);
-  const pinned = pins.includes(code);
-  const set = [];
-  if (grp) set.push({ label: 'グループの名前と写真', go: () => setTimeout(groupSettings, 260) });
-  set.push({ label: '日付を合わせる国', sub: `${flag(baseCc(d))} ${tzName(baseTz(d))}`, go: tzPicker });
-  set.push({
-    label: pinned ? '固定を外す' : '一番上に固定',
-    go: () => {
-      ls.set('pins', pinned ? pins.filter(x => x !== code) : [...pins, code]);
-      tell(pinned ? '固定を外しました' : '一番上に固定しました');
-    }
-  });
-  if (d.prev)
-    set.push({ label: `前のノート（${(d.vol || 2) - 1}冊目）を読む`, go: () => (location.hash = 'd-' + d.prev) });
-  items.push({ label: 'ノートの設定', go: sub(set) });
+  items.push({ label: 'ノートの設定', go: sub(noteSet(cur)) });
   if ((d.mode === 'pair' || d.mode === 'group') && !d.closed && (d.members || []).length < (d.max || 2))
     items.push({ label: 'このノートに招待', go: () => setTimeout(() => inviteSheet(d), 260) });
-  const others = (d.members || []).filter(v => v !== me);
-  if (others.length)
-    items.push({
-      label: 'メンバー',
-      go: sub(others.map(v => ({ label: `${nameOf(v, d)}`, go: () => setTimeout(() => openPerson(v, { d }), 260) })))
-    });
+  const others = noteWho(d);
+  if (others.length) items.push({ label: 'メンバー', go: sub(others) });
   const help = [];
   if (cp && cp.author !== me) help.push({ label: '通報', go: () => report(cp.n) });
   if (d.mode === 'random' && pid && !d.closed)
@@ -1369,30 +1379,27 @@ async function blockPartner(pid) {
     cur.reload();
   });
 }
-async function groupSettings() {
-  const { d } = cur;
-  const has = !!gPh[d.id];
+// reload＝変えたあとに、いまの画面を描き直す
+async function groupSettings(d, reload) {
+  const has = !!gPh[d.id],
+    redraw = () => (view === 'diary' ? drawDiary() : drawShelf());
   sheet([
     {
       label: '名前を変える',
       sub: gName(d),
-      go: async () => {
-        await wait(250);
-        const ok = await ask('<b>グループの名前</b>', '保存', {
-          opts: `<input type="text" id="gsn" maxlength="16" value="${esc(d.gname === 'グループ' ? '' : d.gname || '')}" placeholder="グループの名前" aria-label="グループの名前">`
-        });
-        if (!ok) return;
-        const name = ($('#gsn')?.value || '').trim() || 'グループ';
-        guard(async () => {
-          await rpc('set_group', {
-            p_diary: d.id,
-            p_gname: name,
-            p_gcolor: /^#[0-9a-fA-F]{6}$/.test(d.gcolor || '') ? d.gcolor : null
-          });
-          hush('名前を変えました');
-          cur.reload();
-        });
-      }
+      go: () =>
+        askPage('グループの名前', {
+          opts: `<input type="text" id="gsn" maxlength="16" enterkeyhint="done" value="${esc(d.gname === 'グループ' ? '' : d.gname || '')}" placeholder="グループの名前" aria-label="グループの名前">`,
+          save: async () => {
+            await rpc('set_group', {
+              p_diary: d.id,
+              p_gname: $('#gsn').value.trim() || 'グループ',
+              p_gcolor: /^#[0-9a-fA-F]{6}$/.test(d.gcolor || '') ? d.gcolor : null
+            });
+            hush('名前を変えました');
+            reload();
+          }
+        })
     },
     {
       label: has ? '写真を変える' : '写真を選ぶ',
@@ -1409,12 +1416,12 @@ async function groupSettings() {
           try {
             await upload(`pages/${d.id}/${me}`, b, 'gicon');
           } catch (e) {
-            drawDiary();
+            redraw();
             throw e;
           }
           await loadGPhoto(d, true);
           tell('グループの写真を変えました');
-          drawDiary();
+          redraw();
         })
     },
     ...(has
@@ -1434,7 +1441,7 @@ async function groupSettings() {
                 }
                 await loadGPhoto(d, true);
                 tell('写真を外しました');
-                drawDiary();
+                redraw();
               })
           }
         ]
@@ -1471,63 +1478,87 @@ function drawWriting() {
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="閉じる">${IC.close}</button><span class="t">${dayHead(day)}の日記</span><button class="send" id="ws">届ける</button></div>
    <div class="nb">${bigDay(bymd(d))}<div class="tk"></div><div class="page paper wpaper"><div class="ent me">
     <div class="ph">${nameTag(me, d)}<span class="pt" id="cnt"></span></div>
-    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
-    <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
-      .map(
-        ([k, v]) =>
-          `<button type="button" data-wx="${k}" aria-pressed="${wx === k}" aria-label="${v[0]}">${v[1]}</button>`
-      )
-      .join('')}</span></div></div></div>
-   <div class="phb" id="phb"></div>`;
+    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea></div></div></div>
+   <div class="phb" id="phb"><button type="button" class="wbc" id="ph1" aria-label="写真をつける">${IC.cam}</button><span class="wx" role="group" aria-label="今日の天気">${Object.entries(
+     WX
+   )
+     .map(
+       ([k, v]) =>
+         `<button type="button" data-wx="${k}" aria-pressed="${wx === k}" aria-label="${v[0]}">${v[1]}</button>`
+     )
+     .join(
+       ''
+     )}</span><button type="button" class="wbk" id="kbX" aria-label="キーボードをしまう">${IC.kbd}</button></div>`;
   const ta = $('#ta');
   ta.value = ls.get(key, '');
   cur.ph = cur.ph && cur.ph.code === code ? cur.ph : { code, back: null };
-  // 写真のボタンは紙の外に置く（紙の上は字と写真だけ）。つけた写真だけ紙のうしろにはさむ
+  // 写真と天気は、紙の外の1本の帯に置く（紙の上は字だけ）。打っているあいだは、帯がキーボードのすぐ上に来る（2026-12-28 ユーザー決定）。つけた写真は紙のうしろにはさむ
   let noPh = false,
-    first = true;
+    first = true,
+    under = 0; // 帯とキーボードにかくれる、紙の下のほうの高さ
   // 書いている字も、届いたときと同じ大きさにする
   const fitTa = () => {
+    ta.style.marginBottom = ''; // 帯にかくれる分をのぞいた広さではなく、紙ぜんたいの広さで決める
     // 入力らんは iPhone で左右に3pxずつ勝手な余白がつくので、そのぶん狭く見る
     let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, 0, true);
     if (!ta.value) k = Math.max(k, 4);
     setText(ta, k, wide);
     while (k < TXT.length - 1 && ta.scrollHeight > ta.clientHeight + 2) setText(ta, ++k);
+    if (under) {
+      // 見えている行が、半分で切れないように、行の高さでそろえる
+      const lh = parseFloat(getComputedStyle(ta).lineHeight) || 34,
+        h = ta.clientHeight;
+      ta.style.marginBottom = h - Math.max(1, Math.floor((h - under) / lh)) * lh + 'px';
+    }
+    // 途中を直しているときは動かさない
+    if (under && ta.selectionEnd === ta.value.length) ta.scrollTop = ta.scrollHeight;
   };
   const drawPh = () => {
     const x = $('.nb > .tk'),
-      y = $('#phb');
-    if (!x || !y) return;
+      b = $('#ph1');
+    if (!x || !b) return;
     const ph = cur.ph,
       old = x.cloneNode(true);
     if (d.mode === 'random' || noPh) {
       cur.ph.back = null;
       x.innerHTML = '';
       if (!first) slip(x.parentElement, old, x);
-      y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真をつけられません。</p>`;
+      b.hidden = true;
       return;
     }
     x.innerHTML = ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '';
     x.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
     if (!first) slip(x.parentElement, old, x);
     first = false;
-    y.innerHTML = ph.back
-      ? '<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>'
-      : `<button type="button" class="btn sub" id="ph1">${IC.cam}写真をつける</button>`;
-    $('#ph1').onclick = async () => {
-      try {
-        const f = await shoot('environment');
-        if (!f) return;
-        cur.ph.back = await shrink(f);
-        drawPh();
-      } catch (e) {
-        tell(String(e));
-      }
-    };
-    $('#ph0') &&
-      ($('#ph0').onclick = () => {
-        cur.ph = { code, back: null };
-        drawPh();
-      });
+    b.classList.toggle('on', !!ph.back);
+    b.setAttribute('aria-label', ph.back ? '写真を変える' : '写真をつける');
+  };
+  const take = async () => {
+    try {
+      const f = await shoot('environment');
+      if (!f) return;
+      cur.ph.back = await shrink(f);
+      drawPh();
+    } catch (e) {
+      tell(String(e));
+    }
+  };
+  $('#ph1').onclick = () => {
+    if (!cur.ph.back) return take();
+    const open = () =>
+      sheet([
+        { label: '写真を撮り直す', go: take },
+        {
+          label: '写真を外す',
+          go: () => {
+            cur.ph = { code, back: null };
+            drawPh();
+          }
+        }
+      ]);
+    if (!under) return open();
+    ta.blur();
+    setTimeout(open, 320); // キーボードと帯が下がってから、ボタンのそばにひらく
   };
   drawPh();
   if (d.mode !== 'random')
@@ -1557,6 +1588,32 @@ function drawWriting() {
   };
   upd();
   ta.addEventListener('input', upd);
+  {
+    // キーボードが出たら、帯をそのすぐ上まで持ち上げる。紙の大きさは変えない
+    const bar = $('#phb'),
+      vv = window.visualViewport;
+    const lift = () => {
+      if (!bar.isConnected) {
+        vv.removeEventListener('resize', lift);
+        vv.removeEventListener('scroll', lift);
+        return;
+      }
+      const up = innerHeight - vv.height > 120 && document.activeElement === ta,
+        end = app.getBoundingClientRect().top + bar.offsetTop + bar.offsetHeight,
+        y = up ? Math.max(0, end - (vv.offsetTop + vv.height - 8)) : 0,
+        q = ta.getBoundingClientRect(),
+        full = q.bottom + (parseFloat(ta.style.marginBottom) || 0);
+      bar.style.transform = y ? `translateY(${-y}px)` : '';
+      bar.classList.toggle('up', up);
+      under = up ? Math.max(0, Math.min(full - q.top - 60, full - (end - y - bar.offsetHeight - 6))) : 0;
+      fitTa();
+    };
+    if (vv) {
+      vv.addEventListener('resize', lift);
+      vv.addEventListener('scroll', lift);
+    }
+    $('#kbX').onclick = () => ta.blur();
+  }
   ta.focus();
   app.querySelectorAll('[data-wx]').forEach(
     b =>
