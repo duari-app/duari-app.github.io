@@ -1351,7 +1351,7 @@ async function openLetter(x, onClose, card) {
           ))
     );
     tapNow = tap;
-    rkSync(el.querySelector('.ltl'), mine?.kind);
+    rkSync(el.querySelector('.ltl'), mine?.kind, k => LFX.mark(k, rxE(k)));
     el.querySelectorAll('[data-rv]').forEach(
       b =>
         (b.onclick = () => {
