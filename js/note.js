@@ -138,7 +138,7 @@ function openDiary(code) {
 }
 // ノートの相手がまだ友だちでなければ、フレンドリクエストを1回だけ聞く（2026-12-20、2026-12-23 リクエストに変更）
 async function askFollow(d) {
-  if (d.mode === 'random' || d.is_test) return;
+  if (d.mode === 'random' || d.test) return;
   const others = (d.members || []).filter(x => x !== me);
   if (!others.length) return;
   const key = 'askF:' + d.id + ':' + others.length;
@@ -442,9 +442,11 @@ function entryHtml(p, d, day, part) {
     const bt = baseTz(d),
       bd = ymdIn(bt, p.at),
       ad = p.tz ? ymdIn(p.tz, p.at) : bd;
-    // 書いた人の国の日付が違うときだけ、旗をつけて添える
-    const lo = ad !== bd ? `<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5, 7)}/${+ad.slice(8, 10)}</span>` : '';
-    when = `${lo}<span class="pt">${bd === day ? '' : mdw(bd) + ' '}${esc(tzTime(p.at, bt))}</span>`;
+    // 書いた人の国の日付が違うときだけ、旗をつけて、その国の日付と時刻で出す
+    const far = ad !== bd,
+      lo = far ? `<span class="lo">${esc(flag(p.cc))} ${+ad.slice(5, 7)}/${+ad.slice(8, 10)}</span>` : '';
+    const w = Object.hasOwn(WX, p.weather || '') && WX[p.weather]; // 書いた日の天気
+    when = `${lo}${w ? `<span class="wxi" role="img" aria-label="${w[0]}">${w[1]}</span>` : ''}<span class="pt">${far || bd === day ? '' : mdw(bd) + ' '}${esc(tzTime(p.at, far ? p.tz : bt))}</span>`;
   }
   return `<div class="ent${mine ? ' me' : ''}" data-en="${p.n}">
    <div class="ph" data-pu="${esc(p.author)}">${nameTag(p.author, d)}${when}</div>
@@ -871,7 +873,7 @@ addEventListener('keydown', e => {
 const turnText = t => {
   const ms = t.at - Date.now(),
     who = t.who === me ? 'あなた' : `${nameOf(t.who, cur.d)}さん`;
-  return `${ms < 864e5 ? `あと${left(Math.max(ms, 6e4))}で` : `${byWhen(ms)}に`}、${who}の番になります`;
+  return `${ms < 864e5 ? `あと${left(Math.max(ms, 6e4))}で` : `${byWhen(t.at)}に`}、${who}の番になります`;
 };
 function turnHtml(d, last) {
   const t = turnNext(d, last);
@@ -992,8 +994,7 @@ function drawDiary() {
   const fu = fuE ? sheets.findIndex(sh => sh.es.includes(fuE)) : -1;
   const stt = startOf(d, pages);
   const dateOfDay = g => {
-    if (!stt) return bymd(d);
-    const [y, m, dd] = stt.split('-').map(Number);
+    const [y, m, dd] = (stt || bymd(d)).split('-').map(Number);
     const t = new Date(Date.UTC(y, m - 1, dd + g - 1));
     return (
       t.getUTCFullYear() +
@@ -1003,8 +1004,9 @@ function drawDiary() {
       String(t.getUTCDate()).padStart(2, '0')
     );
   };
-  if (cur.pi == null || cur.piLen !== vis.length) {
-    const was = cur.pi;
+  // 相手を待っていた白紙のノート（-1）は、相手が来て紙ができたら選び直す
+  if (!(cur.pi >= 0) || cur.piLen !== vis.length) {
+    const was = cur.pi >= 0 ? cur.pi : null;
     cur.piLen = vis.length;
     cur.pi = fu >= 0 ? fu : sheets.length - 1;
     // 読んでいる日に続きが届いたときは、今の紙のまま、かどがなびきだす

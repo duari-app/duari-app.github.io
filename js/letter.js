@@ -1108,14 +1108,13 @@ async function openHome() {
         .catch(() => {})
     ]);
   } catch (e) {}
-  if (ok0 && !ls.get('hasFr', 0) && !noFr)
+  if (ok0 && !ls.get('hasFr', 0))
     rpc('my_friends')
       .then(L => {
-        if ((L || []).some(x => x.friend)) {
-          ls.set('hasFr', 1);
-          return;
-        }
-        noFr = true;
+        const has = (L || []).some(x => x.friend);
+        if (has) ls.set('hasFr', 1);
+        if (noFr === !has) return;
+        noFr = !has;
         if (view === 'home') draw();
       })
       .catch(() => {});
@@ -2383,6 +2382,7 @@ async function openToday() {
           async () => ((await rpc('tonight', { p_tz: myTz || null })) || []).some(x => x.mine)
         );
         ls.set(dk, '');
+        bitKeep = null; // 封をしたあとに、もどる動きでもう一度ためようとしない（「もう書きました」と出てしまう）
         homeC = null;
         const card = $('#tdCard');
         // 送っている途中で画面を離れていたら、動きは見せずに終える（2026-12-24 総点検73）

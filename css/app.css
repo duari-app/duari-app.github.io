@@ -5778,8 +5778,14 @@ html.spfly #gate h1 {
   position: relative;
 }
 /* 紙の上に、日付と写真がのぞく場所をいつも空けておく */
-main > :is(.nav, .warn):has(+ .nb) {
+main > :is(.nav, .warn, .card):has(+ .nb) {
   margin-bottom: 82px;
+}
+/* 相手を待っているノートの合言葉の枠：背の低い画面では、日記の紙が小さくなりすぎないように、合言葉とボタンだけにする */
+@media (max-height: 620px) {
+  main.fit > .card:has(+ .nb) > :is(h3, p) {
+    display: none;
+  }
 }
 .nb > .dn {
   position: absolute;
@@ -5933,6 +5939,7 @@ main > :is(.nav, .warn):has(+ .nb) {
   height: 14px;
 }
 .paper .ph .pt,
+.paper .ph .wxi,
 .paper .ph .lo {
   flex: none;
   margin-left: auto;
@@ -5940,7 +5947,9 @@ main > :is(.nav, .warn):has(+ .nb) {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.paper .ph .lo + .pt {
+.paper .ph .lo + .wxi,
+.paper .ph .lo + .pt,
+.paper .ph .wxi + .pt {
   margin-left: 0;
 }
 .duo {
