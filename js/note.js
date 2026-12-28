@@ -150,7 +150,7 @@ async function askFollow(d) {
   ).filter(Boolean);
   if (view !== 'diary' || cur.d?.id !== d.id) return;
   ls.set(key, 1);
-  const todo = st.filter(([u, f]) => !f.friend && !f.sent);
+  const todo = st.filter(([, f]) => !f.friend && !f.sent);
   if (!todo.length) return;
   const fo = list =>
     guardLite(async () => {
@@ -1308,7 +1308,7 @@ const noteWho = d =>
     .filter(v => v !== me)
     .map(v => ({ label: `${nameOf(v, d)}`, face: av(v, d), go: () => setTimeout(() => openPerson(v, { d }), 260) }));
 function moreMenu(st, cp) {
-  const { d, code, pages } = cur;
+  const { d } = cur;
   const grp = d.mode === 'group';
   const pid = (d.members || []).find(v => v !== me);
   const items = [];
@@ -1539,7 +1539,7 @@ function drawWriting() {
   };
   const take = async () => {
     try {
-      const f = await shoot('environment');
+      const f = await pickFile(true);
       if (!f) return;
       cur.ph.back = await shrink(f);
       drawPh();

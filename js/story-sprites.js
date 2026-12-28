@@ -78,11 +78,11 @@
         let f = 0.45 + (nx * lx + ny * ly) * 0.45 + (1 - (y - (base - H)) / H) * 0.25 + gauss() * 0.12; // light + height
         const edge = rr / r;
         f -= (1 - edge) * 0.12;
-        all.push([y + -f * 6, x, y, f, edge]);
+        all.push([y + -f * 6, x, y, f]);
       }
     }
     all.sort((a, b) => a[3] - b[3]);
-    for (const [, x, y, f, edge] of all) {
+    for (const [, x, y, f] of all) {
       const s = (1.6 + R_() * 2.0) * K;
       leafDab(q, x, y, s, R_() * 6.283, ramp(cols, f), 0.9);
     }
@@ -131,11 +131,7 @@
         );
       const clusters = tips
         .filter(t => t[1] < topy + 10 * K)
-        .map(([x, y, d]) => [
-          x + gauss() * 4 * K,
-          y - 8 * K,
-          (kind == 'cherry' ? 20 : 24) * sz * K * (0.8 + R_() * 0.5)
-        ]);
+        .map(([x, y]) => [x + gauss() * 4 * K, y - 8 * K, (kind == 'cherry' ? 20 : 24) * sz * K * (0.8 + R_() * 0.5)]);
       // add crown fill
       const cy0 = topy - 52 * sz * K;
       for (let i = 0; i < 9; i++)

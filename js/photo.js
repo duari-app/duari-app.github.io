@@ -35,33 +35,20 @@ function shrink(file, max = 800, cap = Infinity) {
     im.src = u;
   });
 }
-function shoot(face) {
-  return new Promise(ok => {
-    const i = document.createElement('input');
-    i.type = 'file';
-    i.accept = 'image/*';
-    i.setAttribute('capture', face);
-    i.style.display = 'none';
-    document.body.appendChild(i);
-    i.onchange = () => {
-      ok(i.files?.[0] || null);
-      i.remove();
-    };
-    i.click();
-  });
-}
 const duo = (ph, s = src, ns = false) =>
   ph && ph.back && s(ph.back)
     ? `<figure class="duo"><img class="bk${ns ? ' ns' : ''}" src="${esc(s(ph.back))}" alt="写真" loading="lazy">${ph.front && s(ph.front) ? `<img class="fr" src="${esc(s(ph.front))}" alt="内カメラの写真" loading="lazy">` : ''}</figure>`
     : '';
-function pickFile() {
+// 写真をえらぶ。cam＝カメラをひらいて撮る。やめたら null
+function pickFile(cam) {
   return new Promise(ok => {
     const i = document.createElement('input');
     i.type = 'file';
     i.accept = 'image/*';
+    if (cam) i.setAttribute('capture', 'environment');
     i.style.display = 'none';
     document.body.appendChild(i);
-    i.onchange = () => {
+    i.onchange = i.oncancel = () => {
       ok(i.files?.[0] || null);
       i.remove();
     };

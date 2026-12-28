@@ -229,15 +229,6 @@ function paperFly(l, S, L, grow, to, text) {
           };
         });
       },
-      box = (m, b) => {
-        const A = at(m),
-          B = at(b);
-        b.style.transformOrigin = '0 0';
-        go(b, q => ({
-          transform: `translate(${(A.x - B.x) * (1 - q)}px,${(A.y - B.y) * (1 - q)}px) scale(${mix(A.w / B.w, 1, q)},${mix(A.h / B.h, 1, q)})`
-        }));
-        m.style.visibility = 'hidden';
-      },
       late = e => go(e, (q, u) => ({ opacity: sg(u, 0.78, 1) }));
     text(small.querySelector('b'), big.querySelector('.tdd'));
     {
@@ -592,10 +583,8 @@ async function openHome() {
             late0 = false;
             draw();
           } else if (!tn.some(sealed)) {
-            const d = $('#cdD'),
-              f = $('#tnF');
+            const d = $('#cdD');
             if (d && tn.some(y => y.mine) && isOpen()) d.textContent = '今日の手紙は、全部ひらきました';
-            if (f && tn[0]?.opened) f.textContent = '今日の手紙は、全部ひらきました';
           }
         }
       };
@@ -798,6 +787,11 @@ async function openHome() {
     await Promise.all([kinds(L), sign(L.map(x => x.photo_av))]);
     return psTop(L);
   };
+  // 今日の分と、21時までは昨日の分（eve）に分ける
+  const putOpens = L => {
+    pn = L.filter(x => !x.eve);
+    pl = L.filter(x => x.eve);
+  };
   const ahead = async () => {
     const L = (await rpc('ahead_letters', { p_tz: myTz || null })) || [];
     await sign(L.map(x => x.photo_av));
@@ -822,7 +816,10 @@ async function openHome() {
     if (renewing) return;
     renewing = true;
     await wait(1000 + Math.random() * 2500); // 全員が同じ瞬間に読みに行かないよう、少しずらす（2026-12-22）
-    const L = here() && !busy() && (await Promise.all([tonight(), lastNight(), ahead()]).catch(() => 0));
+    const L =
+      here() &&
+      !busy() &&
+      (await Promise.all([tonight(), lastNight(), ahead(), opens().catch(() => null)]).catch(() => 0));
     renewing = false;
     if (!here() || L === false || busy() || document.querySelector('.tne.op')) return; // 重ねた画面を閉じたら、次の1秒でもう一度
     if (!L) {
@@ -832,6 +829,7 @@ async function openHome() {
     if (!RM) await Promise.all(under().map(e => fade(e, 1, 0, { fill: 'forwards' }).finished.catch(() => {})));
     if (!here()) return;
     [tn, ln, an] = L;
+    if (L[3]) putOpens(L[3]);
     got = true;
     bad = show = late1 = false;
     gone = null;
@@ -861,6 +859,16 @@ async function openHome() {
         L = await tonight().catch(() => null);
         if (L && (!tw || L.every(x => x.mine) || L.some(x => !x.mine && x.opened))) break;
       }
+      // 友だちの友だちの手紙も、今のものにする。おそいときは待たず、届いてから描く
+      if (L)
+        opens()
+          .then(x => {
+            putOpens(x);
+            if (zero || !here()) return;
+            if (show) late1 = true;
+            else draw();
+          })
+          .catch(() => {});
       await Promise.all([f0, gone, wait(Math.max(0, t0 + 1250 - Date.now()))]);
       if (!here()) return;
       if (L) tw = L.some(x => x.mine);
@@ -1081,10 +1089,7 @@ async function openHome() {
         .then(L => (an = L))
         .catch(() => {}),
       opens()
-        .then(L => {
-          pn = L.filter(x => !x.eve);
-          pl = L.filter(x => x.eve);
-        })
+        .then(putOpens)
         .catch(() => {}),
       NATIVE
         ? null
@@ -1760,7 +1765,6 @@ async function playBits(el, x) {
       t = a + all - 120;
     } else t += Math.max(tw, 700) + 350;
   });
-  const end = t + 200;
   let done;
   const fin = new Promise(r => (done = r));
   pl.onclick = () => A.forEach(a => a.finish());
@@ -1941,8 +1945,8 @@ async function letterMorph(el, card, open) {
       });
     }
   });
-  c.querySelectorAll('.bt').forEach((o, i) => {
-    if (i >= 0 && o.querySelector('time').style.visibility !== 'hidden') o.style.visibility = 'hidden';
+  c.querySelectorAll('.bt').forEach(o => {
+    if (o.querySelector('time').style.visibility !== 'hidden') o.style.visibility = 'hidden';
   });
   // 文は、1行目の頭がずっと同じ場所にいるまま、行が長くなる。2行目からは、消えてから書きなおされる
   const [t0, t1] = q1('.lpt > p'),
@@ -2340,7 +2344,7 @@ async function openToday() {
               { label: '写真を外す', red: true, go: () => shot(null) }
             ])
           : guardLite(async () => {
-              const f = await shoot('environment');
+              const f = await pickFile(true);
               if (f) shot(await shrink(f, 640, 50000)); // 1枚50KBまで（2026-12-26 ユーザー決定）
             });
     if ($('#tdK')) $('#tdK').onclick = e => guardLite(leaveBit, e.currentTarget);
@@ -2566,9 +2570,10 @@ async function openToday() {
   };
   const drop = b =>
     guardLite(async () => {
+      await busy?.catch(() => {}); // 書き直しを送っている途中なら、終わってから消す（あとから届くと、消した行がもどる）
       await rpc('drop_bit', { p_id: b.id });
       if (b.p) dropPhoto(b.p);
-      const r = [...app.querySelectorAll('.bts .bt')][past().indexOf(b)];
+      const r = [...app.querySelectorAll('.bts .bt')][past().findIndex(x => x.id === b.id)];
       if (r) await new Promise(k => shrinkOut(r, k));
       await loadBits();
       if (view === 'today') draw();
