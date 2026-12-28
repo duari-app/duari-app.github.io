@@ -1328,8 +1328,8 @@ async function openLandmark(id, bk = null) {
     let l,
       pr,
       sh, // 並ぶ本
-      ns = [],
-      day = []; // この24時間に、全部の場所で書いた時刻（サーバーの上限は1日5つ）
+      ns,
+      day; // この24時間に、全部の場所で書いた時刻（サーバーの上限は1日5つ）
     try {
       const nq = sb.from('landmark_notes').select('*').eq('landmark_id', id);
       [l, pr, sh, day, ns] = await Promise.all([
@@ -1760,7 +1760,7 @@ function bookFly(cv, nb, fwd, go) {
     op = (e, L, t) =>
       go(
         e,
-        turn(L.map(x => (Array.isArray(x) ? { opacity: x[0], offset: x[1] } : { opacity: x }))).map((k, n, a) =>
+        turn(L.map(x => (Array.isArray(x) ? { opacity: x[0], offset: x[1] } : { opacity: x }))).map(k =>
           k.offset == null || fwd ? k : { ...k, offset: 1 - k.offset }
         ),
         t

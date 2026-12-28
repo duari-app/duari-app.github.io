@@ -933,16 +933,12 @@ async function loadDays() {
     myDays = new Set(r.map(x => (typeof x === 'string' ? x : x.my_days)));
   } catch (e) {}
 }
-function ymdOf(d) {
-  const t = new Date(d);
-  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
-}
 function streakN() {
   if (!myDays) return 0;
   let d = new Date(),
     n = 0;
-  if (!myDays.has(ymdOf(d))) d.setDate(d.getDate() - 1);
-  while (myDays.has(ymdOf(d))) {
+  if (!myDays.has(ymd(d))) d.setDate(d.getDate() - 1);
+  while (myDays.has(ymd(d))) {
     n++;
     d.setDate(d.getDate() - 1);
   }
@@ -1075,13 +1071,9 @@ async function loadGPhoto(d, force) {
   // 次の月のノートにまだ写真がなければ、前の月のノートの写真を使う（2026-12-24 総点検108）。写真を決めた人がぬけても残す（総点検113）
   const find = async id => {
     // グループの写真は photo_gicons がまとめて返す（古い置き場の分も）。置き場の一覧をメンバーの数だけ呼ぶと、サーバー全体が遅くなる（2026-12-27 夜の点検N1）
-    const L = [
-      await sb.rpc('photo_gicons', { p_diary: id }).then(r => {
-        if (r.error && r.error.code !== 'PGRST202') throw r.error;
-        return r.data || [];
-      })
-    ];
-    return L.flat()
+    const { data, error } = await sb.rpc('photo_gicons', { p_diary: id });
+    if (error && error.code !== 'PGRST202') throw error;
+    return (data || [])
       .map(path => {
         const n = path.split('/').pop();
         return { path, t: +((n.match(/^gicon-(?:off-)?(\d+)/) || [])[1] || 0), off: /^gicon-off-/.test(n) };

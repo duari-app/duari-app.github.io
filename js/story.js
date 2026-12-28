@@ -1959,7 +1959,6 @@ function person(o, ph, walk, dark, opt = {}) {
     g.fill();
     g.restore();
   }
-  g.fillStyle = g.fillStyle;
   {
     const cg = g.createLinearGradient(-12, 0, 12, 0);
     cg.addColorStop(0, rgb(lc(shade(hex(o.coat), dark * 0.7), [0, 0, 10], 0.18)));
@@ -2683,7 +2682,6 @@ const FACE = (() => {
   );
   const cars = [];
   {
-    const TT = new Map(cells.map(c => [c.k + ':' + c.i + ':' + c.j, c.t]));
     const TALL = new Set([
       'tower',
       'office',
@@ -2885,8 +2883,7 @@ function faceCars() {
     g.save();
     g.globalCompositeOperation = 'lighter';
     const h1 = Q(11.5, 2.8, 2),
-      h2 = Q(11.5, -2.8, 2),
-      bm = Q(34, 0, 0);
+      h2 = Q(11.5, -2.8, 2);
     g.fillStyle = 'rgba(255,240,200,.16)';
     g.beginPath();
     g.moveTo(...h1);
@@ -3258,7 +3255,7 @@ function drawFace0() {
           : [p[0] + (p[0] - f[k ^ 1][0]) * 0.08, p[1] + (p[1] - f[k ^ 1][1]) * 0.08]
       );
     };
-    fa.forEach((f0, i) => {
+    fa.forEach(f0 => {
       const f = ex(f0);
       const nx = (f[0][0] + f[1][0]) / 2 - (r1[0] + r2[0]) / 2,
         ny = (f[0][1] + f[1][1]) / 2 - (r1[1] + r2[1]) / 2;
@@ -3423,8 +3420,6 @@ function drawFace0() {
       g.beginPath();
       rv.P.filter(p => Math.hypot(p[0], p[1]) * KK < RF * 1.565).forEach((p, i) => {
         const q = pr(p[0], p[1]);
-        const rho = Math.hypot(p[0], p[1]);
-        const sc = Math.max(0.3, Math.cos(rho / RF));
         i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]);
       });
       g.lineWidth = w * KK;
@@ -3851,14 +3846,11 @@ function drawFace0() {
           const h1 = 42 + r() * 20,
             h2 = h1 + 14 + r() * 18;
           const w = hs * 0.44;
-          const t1 = box(
-            rect(TX, TY, w, w),
-            0,
-            h1,
-            ['#a9b8c8', '#8fa3b8', '#c2ccd6', '#9aa6b2'][(r() * 4) | 0],
-            '#6c7886',
-            { lit: 0.42, fl: 15, wd: 11 }
-          );
+          box(rect(TX, TY, w, w), 0, h1, ['#a9b8c8', '#8fa3b8', '#c2ccd6', '#9aa6b2'][(r() * 4) | 0], '#6c7886', {
+            lit: 0.42,
+            fl: 15,
+            wd: 11
+          });
           const w2 = w * 0.68;
           box(rect(TX, TY, w2, w2), h1, h2, ['#b9c6d4', '#a2b3c6'][(r() * 2) | 0], '#7c8896', {
             lit: 0.45,
@@ -4044,7 +4036,7 @@ function drawFace0() {
             continue;
           }
           const B = rect(x, y, hs * 0.47, hs * 0.4, 0);
-          const t = box(
+          box(
             B,
             0,
             20,
@@ -4077,7 +4069,6 @@ function drawFace0() {
         g.stroke();
         const ctr = pr(c.x, c.y, 15);
         glw(ctr[0], ctr[1], 110, [240, 250, 255], 0.7);
-        const P = pr(c.x, c.y, 0);
         for (let k = -1; k <= 1; k += 2) {
           const q = pr(c.x + k * hs * 0.3 * ca, c.y + k * hs * 0.3 * sa, 0);
           g.fillStyle = '#d8432f';
@@ -4171,7 +4162,6 @@ function drawFace0() {
         break;
       }
       case 'field': {
-        const B = rect(c.x, c.y, hs, hs);
         for (let k = 0; k < 6; k++) {
           const v = (k / 6 - 0.5 + 1 / 12) * hs * 2;
           poly(
@@ -4210,8 +4200,6 @@ function drawFace0() {
               y = c.y + dy * k * hs * 0.62 + dx * off;
             const ga = Math.atan2(dy, dx);
             const h = r() < 0.5 ? 28 + r() * 20 : 20;
-            const cc = Math.cos(ga - GA0),
-              ss = Math.sin(ga - GA0);
             if (h > 22)
               box(
                 rect(x, y, hs * 0.28, 8, ga - GA0),
@@ -4335,9 +4323,16 @@ function drawFence(d) {
   const x0 = (c0 - 276) / R - TH - Math.PI / 2,
     x1 = (c0 + 276) / R - TH - Math.PI / 2;
   if (Math.abs(c0 / R - TH) > VIS + 0.26) return;
-  for (const [h, w] of [[33, 5], [17, 5]]) {
+  for (const [h, w] of [
+    [33, 5],
+    [17, 5]
+  ]) {
     g.lineCap = 'butt';
-    for (const [dh, lw, col] of [[0, w, '#7d6048'], [1.6, 1.2, '#b39678'], [-1.9, 1.2, '#49362a']]) {
+    for (const [dh, lw, col] of [
+      [0, w, '#7d6048'],
+      [1.6, 1.2, '#b39678'],
+      [-1.9, 1.2, '#49362a']
+    ]) {
       g.strokeStyle = C(col, DK);
       g.lineWidth = lw;
       g.beginPath();

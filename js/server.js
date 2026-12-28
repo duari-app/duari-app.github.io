@@ -203,7 +203,7 @@ async function sure(key, fn, chk) {
     if (e !== NETERR) throw e;
     unsure[key] = 1;
     await wait(600);
-    let r = null;
+    let r;
     try {
       r = await within(chk(), 15e3);
       delete unsure[key];
@@ -283,10 +283,8 @@ const CFP = (NATIVE ? CFG.appUrl : '/') + 'p/',
   onCf = p => /\.c\d+\.(jpg|png)$/.test(p || '');
 // 写真を置いて、その名前を返す。サーバーが Cloudflare に置くと決めたときは印をもらって送り、そうでなければ Supabase に置く
 async function putPhoto(dir, blob, kind = '') {
-  let t = null;
-  const { data, error } = await sb.rpc('photo_put', { p_dir: dir, p_size: blob.size, p_kind: kind || null });
+  const { data: t, error } = await sb.rpc('photo_put', { p_dir: dir, p_size: blob.size, p_kind: kind || null });
   if (error && error.code !== 'PGRST202') throw error;
-  t = data;
   if (t) {
     for (let k = 0; ; k++) {
       let r = null;
