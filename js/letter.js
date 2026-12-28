@@ -596,7 +596,14 @@ async function openHome() {
       };
     };
     $('#hm').querySelectorAll('[data-lt]').forEach(bind);
-    const shut = root => root.querySelectorAll('.tne:not(.go)').forEach(shutTap);
+    // 封筒の下のアイコンと名前は、その人のプロフィール（2026-12-28 ユーザー要望）
+    const shut = root => {
+      root.querySelectorAll('.tne:not(.go)').forEach(shutTap);
+      root.querySelectorAll('.tne').forEach(e => {
+        const x = [...tn, ...an, ...ln, ...pn, ...pl].find(y => y.id === e.dataset.id);
+        if (x) who(e.querySelector('.cap'), x.author, { name: x.name, photo: x.photo_av });
+      });
+    };
     $('#hm')
       .querySelectorAll('[data-more]')
       .forEach(
@@ -1143,6 +1150,22 @@ function ltRead(id, set) {
 // デイリーレターをひらいた画面：リアクション（絵文字）とコメント（2026-12-20）。自撮りは2026-12-24にやめた（送るボタンだけ外し、前に送られた写真は見える）
 const ltAv = (id, name, ph, c = '') =>
   `<span class="ltca ${c}" style="background:${COLORS[hue(id) % COLORS.length]}">${ph && src(ph) ? `<img src="${esc(src(ph))}" alt="">` : esc(ch1(name || '?'))}</span>`;
+// 名前やアイコンを押すと、その人のプロフィール。封筒の中にあっても、封筒は押したことにしない
+const who = (b, uid, o) => {
+  if (!b || !uid || uid === me) return;
+  b.classList.add('who');
+  b.setAttribute('role', 'button');
+  b.tabIndex = 0;
+  b.onclick = e => {
+    e?.stopPropagation();
+    openPerson(uid, { ...o, from: b.querySelector('.ltca') || b });
+  };
+  b.onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    e.stopPropagation();
+    b.onclick();
+  };
+};
 // 便せんの中身。小さいカードと大きい紙で同じものを使う
 // 大きい紙で、行ごとに時刻がある手紙は、見出しの時刻を出さない（2026-12-27 ユーザー「見出しの時刻を消して」）
 const letterIn = (x, ph, card) => {
@@ -1275,17 +1298,6 @@ async function openLetter(x, onClose, card) {
         })
     );
     el.querySelector('#ltX').onclick = close;
-    // 名前やアイコンを押すと、その人のプロフィール
-    const who = (b, uid, o) => {
-      if (!b || uid === me) return;
-      b.classList.add('who');
-      b.setAttribute('role', 'button');
-      b.tabIndex = 0;
-      b.onclick = () => openPerson(uid, { ...o, from: b.querySelector('.ltca') || b });
-      b.onkeydown = e => {
-        if (e.key === 'Enter') b.onclick();
-      };
-    };
     who(el.querySelector('.ltl .lph'), x.author, { name: x.name, photo: x.photo_av });
     el.querySelectorAll('.ltc').forEach((r, i) => {
       const c = th.comments[i],

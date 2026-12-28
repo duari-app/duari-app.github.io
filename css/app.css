@@ -4909,6 +4909,23 @@ html.spfly #gate h1 {
   gap: 8px;
   padding: 0 2px;
 }
+/* 押せる高さを44pxに */
+.tne .cap.who {
+  position: relative;
+  transition: opacity 0.3s;
+}
+.tne .cap.who::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+.tne .cap.who:active {
+  opacity: 0.55;
+  transition: none;
+}
+.tne.op .cap {
+  pointer-events: none;
+}
 .tne .cap > div {
   min-width: 0;
 }
