@@ -90,7 +90,7 @@ function grow(el) {
         overflow: 'hidden'
       }
     ],
-    { duration: 320, easing: EASE }
+    { duration: 400, easing: SMOOTH }
   );
 }
 function shrinkOut(el, done) {
@@ -111,7 +111,7 @@ function shrinkOut(el, done) {
       },
       { height: 0, minHeight: 0, opacity: 0, paddingTop: 0, paddingBottom: 0, marginBottom: 0, overflow: 'hidden' }
     ],
-    { duration: 280, easing: EASE, fill: 'forwards' }
+    { duration: 360, easing: SMOOTH, fill: 'forwards' }
   ).finished.then(() => {
     el.getAnimations().forEach(x => x.cancel());
     el.style.pointerEvents = '';
@@ -306,7 +306,7 @@ function swap(kind, draw, bk) {
   if (vw) vw.scrollTop = vs;
   if (sh) sh.scrollLeft = sx;
   const an = [],
-    go = (e, k, o) => an.push(e.animate(k, { duration: 400, easing: EASE, fill: 'both', ...o }));
+    go = (e, k, o) => an.push(e.animate(k, { duration: 400, easing: SMOOTH, fill: 'both', ...o }));
   const pb = pa && app.querySelector('.nb');
   if (kind === 'paper' && !pb) kind = 'fade';
   // パソコンやiPadの広い画面では、中身は真ん中の600pxだけなので、横へ動かすと前と次の画面が並んで見える。その場で、前の画面を消してから次を出す

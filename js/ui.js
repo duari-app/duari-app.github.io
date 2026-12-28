@@ -340,7 +340,7 @@ function askPage(title, o) {
       done = v => {
         if (el._bye) return;
         document.activeElement?.blur();
-        bye(el, 320);
+        bye(el, 400);
         r(v);
       },
       same = () => fs().every((f, i) => f.value === was[i]);
@@ -661,7 +661,7 @@ function pickEmoji(done) {
     close = () => {
       vv?.removeEventListener('resize', fit);
       vv?.removeEventListener('scroll', fit);
-      bye(o);
+      bye(o, 400);
     };
   vv?.addEventListener('resize', fit);
   vv?.addEventListener('scroll', fit);
@@ -1376,7 +1376,7 @@ function tzPicker(d, reload) {
   o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付を合わせる国</span><span class="nbtn"></span></div>
    <div class="tzs">${IC.search}<input type="search" id="tzq" placeholder="国や都市" aria-label="国や都市の名前で探す" autocomplete="off">${CLR}</div>
    <div class="tzl" id="tzl"></div>`;
-  const close = () => bye(o, 340);
+  const close = () => bye(o, 400);
   layer(o, close);
   document.body.appendChild(o);
   tugPage(o, close);

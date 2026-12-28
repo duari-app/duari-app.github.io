@@ -278,7 +278,7 @@ async function cropPhoto(file, size, at) {
     };
     const close = () => {
       if (o._bye) return;
-      bye(o, 340);
+      bye(o, 400);
       end(null);
     };
     o.querySelector('#crx').onclick = close;
@@ -331,7 +331,7 @@ async function cropLand(o, c, A, b, to) {
   const q = to && to.isConnected && to.getBoundingClientRect(),
     see = q && q.width && q.bottom > 0 && q.top < innerHeight;
   if (!see) {
-    bye(o, 340);
+    bye(o, 400);
     return;
   }
   const im = new Image();
