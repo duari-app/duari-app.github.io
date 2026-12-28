@@ -233,7 +233,7 @@ function openFirst() {
     const n0 = $('#pn')?.value || '';
     app.innerHTML = `<div class="nav"></div><h1 class="big">ようこそ</h1><p class="lead">ペンネームとユーザーIDを入力してください。</p>
      <div class="prof">${approved ? `<button class="wrap" id="pick" aria-label="${photo ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">` : '<div class="wrap">'}${photo && src(photo) ? `<img class="av xl" src="${esc(src(photo))}" alt="">` : `<span class="av xl" style="--c:${COLORS[hue(me) % COLORS.length]}">${esc(ch1(n0) || '？')}</span>`}${approved ? `<span class="cam">${IC.cam}</span></button>` : '</div>'}</div>
-     <div class="grp fld"><label class="srw"><b>ペンネーム</b><input type="text" id="pn" maxlength="16" placeholder="本名でなくてOK" aria-label="ペンネーム" value="${esc(n0)}"></label><div class="srw"><b>ユーザーID</b>${idField('uidA', idV ?? ids[me] ?? '')}</div></div>
+     <div class="grp fld"><label class="srw"><b>ペンネーム</b><input type="text" id="pn" maxlength="16" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="本名でなくてOK" aria-label="ペンネーム" value="${esc(n0)}"></label><div class="srw"><b>ユーザーID</b>${idField('uidA', idV ?? ids[me] ?? '')}</div></div>
      <p class="foot bad" id="pnH" aria-live="polite" hidden></p>${idRules('uidA')}
      <p class="foot">友だちは、このIDであなたを探せます。</p>
      <button class="btn" id="save">次へ</button>`;
@@ -541,7 +541,7 @@ function authGate(sess) {
       go('mail');
     };
     const emIn = () =>
-      `<input type="text" inputmode="email" autocomplete="${login ? 'username' : 'email'}" autocapitalize="off" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em)}">`;
+      `<input type="text" inputmode="email" autocomplete="${login ? 'username' : 'email'}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="${step === 'pw' ? 'next' : 'go'}" id="gEm" placeholder="メールアドレス" aria-label="メールアドレス" value="${esc(em)}">`;
     const link = (id, t) => `<button type="button" class="linkbtn gsw" id="${id}">${t}</button>`;
     const draw = () => {
       const S = {
@@ -568,7 +568,7 @@ function authGate(sess) {
         ],
         pw: [
           SEAT ? `${SEAT} のログイン` : 'ログイン',
-          `${emIn()}<input type="password" autocomplete="current-password" id="gPw" placeholder="パスワード" aria-label="パスワード">`,
+          `${emIn()}<input type="password" autocomplete="current-password" enterkeyhint="go" id="gPw" placeholder="パスワード" aria-label="パスワード">`,
           'ログイン',
           link('gMail', 'メールに届く数字でログイン'),
           pwGo

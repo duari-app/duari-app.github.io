@@ -424,13 +424,13 @@ async function openAsks() {
   });
   if (invs.length) app.querySelector('.nav .t').textContent = a.length ? '申し込みと招待' : 'ノートへの招待';
   const iv = invs.length
-    ? `${a.length ? '<div class="sec">ノートへの招待</div>' : ''}<div class="grp">${invs.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div><span class="sub1">${x.mode === 'group' ? (x.gname && x.gname !== 'グループ' ? `グループ「${esc(x.gname)}」` : 'グループ') : '2人の交換日記'}・${esc((x.members || []).join('、'))}</span><div class="row"><button class="btn sml sub" data-in="${esc(x.id)}">断る</button><button class="btn sml" data-iy="${esc(x.id)}">参加する</button></div></div>`).join('')}</div>`
+    ? `${a.length ? '<div class="sec">ノートへの招待</div>' : ''}<div class="grp">${invs.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}さんから</b><span style="color:var(--sub)">${dtWhen(Date.parse(x.at))}</span></div><span class="sub1">${x.mode === 'group' ? (x.gname && x.gname !== 'グループ' ? `グループ「${esc(x.gname)}」` : 'グループ') : '2人の交換日記'}・${esc((x.members || []).join('、'))}</span><div class="row"><button class="btn sml sub" data-in="${esc(x.id)}">断る</button><button class="btn sml" data-iy="${esc(x.id)}">参加する</button></div></div>`).join('')}</div>`
     : '';
   box.innerHTML =
     iv +
     (a.length && invs.length ? '<div class="sec">交換日記の申し込み</div>' : '') +
     (a.length
-      ? `<div class="grp">${a.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dt(Date.parse(x.at))}</span></div>${bm[x.id] ? `<p class="abio">${esc(bm[x.id])}</p>` : ''}${x.my_note ? `<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length >= 40 ? '…' : ''}」を読んで</span>` : ''}<div class="row"><button class="btn sml sub" data-an="${esc(x.id)}">断る</button><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button></div></div>`).join('')}</div>`
+      ? `<div class="grp">${a.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dtWhen(Date.parse(x.at))}</span></div>${bm[x.id] ? `<p class="abio">${esc(bm[x.id])}</p>` : ''}${x.my_note ? `<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length >= 40 ? '…' : ''}」を読んで</span>` : ''}<div class="row"><button class="btn sml sub" data-an="${esc(x.id)}">断る</button><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button></div></div>`).join('')}</div>`
       : invs.length || asksBad
         ? ''
         : '<p class="empty">申し込みはありません</p>') +
@@ -488,7 +488,7 @@ async function openShelf() {
   app.innerHTML = `${topNav()}
    <div class="hd2"><h1 class="big">ノート</h1><a class="plusb" href="#start" aria-label="ノートを作る">${IC.add}</a></div>
    ${ready ? '' : failMsg ? `<div class="warn">${esc(failMsg)}</div>` : LOAD}
-   ${Object.keys(info).length > 5 ? '<input type="text" class="search" id="q" placeholder="名前で探す" aria-label="名前で探す">' : ''}
+   ${Object.keys(info).length > 5 ? '<input type="text" class="search" id="q" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="名前で探す" aria-label="名前で探す">' : ''}
    <div id="list">${ready ? LOAD : ''}</div>`;
   const qi = $('#q');
   if (qi) {
@@ -582,7 +582,7 @@ async function openNews() {
   const seen = newsSeen();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div>
    ${frN || asksN ? `<div class="grp">${frN ? sRow(SD.ppl, 'フレンドリクエスト', { href: '#follows', v: frN }) : ''}${asksN ? sRow(SD.book, asksWord(), { href: '#asks', v: asksN }) : ''}</div>` : ''}
-   ${news.length ? `<div class="grp">${news.map(n => `<div class="ai"><div class="h"><b>${esc(n.title)}</b>${Date.parse(n.at) > seen ? '<span class="pill open">新着</span>' : ''}</div><span style="color:var(--sub)">${dt(Date.parse(n.at))}</span><span style="white-space:pre-wrap">${esc(n.body)}</span>${isOwner ? `<div class="row"><button data-nd="${esc(n.id)}" style="color:var(--act)">消す</button></div>` : ''}</div>`).join('')}</div>` : newsBad || asksBad || frN || asksN ? '' : '<p class="empty">まだお知らせはありません</p>'}${newsBad || asksBad ? RETRY : ''}`;
+   ${news.length ? `<div class="grp">${news.map(n => `<div class="ai"><div class="h"><b>${esc(n.title)}</b>${Date.parse(n.at) > seen ? '<span class="pill open">新着</span>' : ''}</div><span style="color:var(--sub)">${dtWhen(Date.parse(n.at))}</span><span style="white-space:pre-wrap">${esc(n.body)}</span>${isOwner ? `<div class="row"><button data-nd="${esc(n.id)}" style="color:var(--act)">消す</button></div>` : ''}</div>`).join('')}</div>` : newsBad || asksBad || frN || asksN ? '' : '<p class="empty">まだお知らせはありません</p>'}${newsBad || asksBad ? RETRY : ''}`;
   app.querySelectorAll('[data-re]').forEach(b => (b.onclick = openNews));
   if (news.length) ls.set('newsSeen', Date.parse(news[0].at));
   app.querySelectorAll('[data-nd]').forEach(
@@ -610,7 +610,7 @@ function openStart() {
     app.innerHTML = `<div class="nav"><span class="t">はじめる</span></div>
    <div class="warn">${INVITE_ONLY}</div>
    <div class="card"><h3>合言葉をもらった人</h3><p>届いた6文字の合言葉を入力してください。</p>
-     <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
+     <input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="例：K7Q2MP" aria-label="合言葉" style="font-family:ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase">
      <button class="btn" id="bJoin">参加する</button></div>`;
     tabs('shelf');
     $('#bJoin').onclick = e => joinByCode($('#jc').value, e.currentTarget);
@@ -620,7 +620,7 @@ function openStart() {
    ${STRANGERS ? `<div class="grp"><div class="srw" aria-current="true">${SI(SD.ppl, 24)}<b>友だちと</b><span class="sv">2〜10人</span>${SI(SD.chk, 22)}</div>${sRow(SD.mail, '知らない誰かと', { href: '#stranger' })}</div>` : ''}
    <div class="seg" id="dlw" role="radiogroup" aria-label="届くまで"><label><input type="radio" name="dl" value="now" checked>すぐ届く</label><label><input type="radio" name="dl" value="slow">8時間後に届く</label></div>
    <button class="btn" id="bMk">ノートを作る</button>
-   <div class="grp"><div class="srw">${SI(SD.link, 24)}<input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="6文字の合言葉" aria-label="合言葉"><button class="btn sub" id="bJoin">参加</button></div></div>`;
+   <div class="grp"><div class="srw">${SI(SD.link, 24)}<input type="text" id="jc" maxlength="6" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="6文字の合言葉" aria-label="合言葉"><button class="btn sub" id="bJoin">参加</button></div></div>`;
   tabs('shelf');
   $('#bMk').onclick = e =>
     guard(async () => {
