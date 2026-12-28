@@ -253,13 +253,7 @@ function rowTouch(list) {
       }
       // 長く押したまま動かすと、そのまま項目を選べる
       if (Math.hypot(dx, dy) < 12 && !S.hit) return;
-      const b = document.elementFromPoint(p.clientX, p.clientY)?.closest('#sheetBox [data-i]') || null;
-      S.moved = true;
-      if (b === S.hit) return;
-      S.hit?.classList.remove('hv');
-      b?.classList.add('hv');
-      if (b) hap();
-      S.hit = b;
+      menuSlide(S, p);
     },
     { passive: false }
   );
@@ -270,8 +264,7 @@ function rowTouch(list) {
     if (e.cancelable) e.preventDefault(); // このあとの「押した」で、ノートをひらかない
     if (s.how === 'menu') {
       rowOn = null;
-      s.hit?.classList.remove('hv');
-      if (ok && s.hit) s.hit.click();
+      menuDrop(s, ok);
       if (rowWait) drawShelf();
       return;
     }
@@ -406,6 +399,7 @@ async function loadAsks() {
   if (f != null) frN = f;
   if (a) asksN0 = a.length;
   asksN = asksN0 + invs.length;
+  iconN();
   return a || [];
 }
 let asksN0 = 0;
@@ -433,7 +427,7 @@ async function openAsks() {
       ? `<div class="grp">${a.map(x => `<div class="ai ask"><div class="h"><b>${esc(x.from_name)}</b><span style="color:var(--sub)">${dtWhen(Date.parse(x.at))}</span></div>${bm[x.id] ? `<p class="abio">${esc(bm[x.id])}</p>` : ''}${x.my_note ? `<span class="sub1">あなたの日記「${esc(x.my_note)}${x.my_note.length >= 40 ? '…' : ''}」を読んで</span>` : ''}<div class="row"><button class="btn sml sub" data-an="${esc(x.id)}">断る</button><button class="btn sml" data-ay="${esc(x.id)}">はじめる</button></div></div>`).join('')}</div>`
       : invs.length || asksBad
         ? ''
-        : '<p class="empty">申し込みはありません</p>') +
+        : nil(SD.mail, '申し込みはありません')) +
     (asksBad ? RETRY : '');
   box.querySelectorAll('[data-re]').forEach(b => (b.onclick = openAsks));
   box.querySelectorAll('[data-iy]').forEach(
@@ -544,6 +538,7 @@ async function loadNews() {
     newsBad = true;
     console.warn(e);
   }
+  iconN();
 }
 async function showNews() {
   if (introOn() || intro.ring) return;
@@ -582,7 +577,7 @@ async function openNews() {
   const seen = newsSeen();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div>
    ${frN || asksN ? `<div class="grp">${frN ? sRow(SD.ppl, 'フレンドリクエスト', { href: '#follows', v: frN }) : ''}${asksN ? sRow(SD.book, asksWord(), { href: '#asks', v: asksN }) : ''}</div>` : ''}
-   ${news.length ? `<div class="grp">${news.map(n => `<div class="ai"><div class="h"><b>${esc(n.title)}</b>${Date.parse(n.at) > seen ? '<span class="pill open">新着</span>' : ''}</div><span style="color:var(--sub)">${dtWhen(Date.parse(n.at))}</span><span style="white-space:pre-wrap">${esc(n.body)}</span>${isOwner ? `<div class="row"><button data-nd="${esc(n.id)}" style="color:var(--act)">消す</button></div>` : ''}</div>`).join('')}</div>` : newsBad || asksBad || frN || asksN ? '' : '<p class="empty">まだお知らせはありません</p>'}${newsBad || asksBad ? RETRY : ''}`;
+   ${news.length ? `<div class="grp">${news.map(n => `<div class="ai"><div class="h"><b>${esc(n.title)}</b>${Date.parse(n.at) > seen ? '<span class="pill open">新着</span>' : ''}</div><span style="color:var(--sub)">${dtWhen(Date.parse(n.at))}</span><span style="white-space:pre-wrap">${esc(n.body)}</span>${isOwner ? `<div class="row"><button data-nd="${esc(n.id)}" style="color:var(--act)">消す</button></div>` : ''}</div>`).join('')}</div>` : newsBad || asksBad || frN || asksN ? '' : nil(SD.ring, 'お知らせはありません')}${newsBad || asksBad ? RETRY : ''}`;
   app.querySelectorAll('[data-re]').forEach(b => (b.onclick = openNews));
   if (news.length) ls.set('newsSeen', Date.parse(news[0].at));
   app.querySelectorAll('[data-nd]').forEach(

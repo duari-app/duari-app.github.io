@@ -187,7 +187,7 @@ async function saveMe(o) {
   await rpc('save_profile', { p_name: p.name, p_photo: p.photo || null, p_tz: myTz || null, p_cc: myCc || null });
   prof[me] = { ...prof[me], ...p, tz: myTz, cc: myCc };
 }
-async function followSheet(uid, name, extra = []) {
+async function followSheet(uid, name, extra = [], lift) {
   let f;
   try {
     f = await rpc('friend_state', { p_user: uid });
@@ -261,7 +261,10 @@ async function followSheet(uid, name, extra = []) {
         })
     });
   }
-  sheet([...items, ...extra, { label: '通報', go: () => setTimeout(() => reportPerson(uid), 260) }]);
+  sheet(
+    [...items, ...extra, { label: '通報', go: () => setTimeout(() => reportPerson(uid), 260) }],
+    lift?.isConnected && lift
+  );
 }
 // 友だち：届いたリクエスト・おすすめ・友だち・送ったリクエスト（2026-12-23 フォローをやめて、リクエストに）
 async function openFollows() {
@@ -269,6 +272,10 @@ async function openFollows() {
   stopSubs();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#me" aria-label="戻る">${IC.back}</a><span class="t">友だち</span><span class="nbtn"></span></div>
    <form class="grp" id="idF"><div class="srw"><button class="scb" type="submit" aria-label="探す">${SI(SD.mag, 22)}</button><input type="text" id="idQ" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ユーザーID" aria-label="ユーザーID" enterkeyhint="search">${CLR}</div></form><div id="idR"></div><div class="grp">${sRow(SD.link, '友だちを誘う', { id: 'fInv' })}</div><div id="fl">${LOAD}</div>`;
+  holdRow($('#fl'), '.nr[data-row]', r => {
+    const b = r.querySelector('[data-fu]');
+    if (!b.disabled) followSheet(b.dataset.fu, b.dataset.fn, [], r);
+  });
   tabs('me');
   const pics = {};
   const face = x =>

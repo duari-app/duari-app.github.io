@@ -1370,7 +1370,7 @@ async function openLandmark(id, bk = null) {
     if (gone()) return;
     if (!l) {
       app.classList.remove('lm');
-      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a></div><p class="empty">この場所は見つかりませんでした</p>`;
+      app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a></div>${nil('<path d="M12 21.500s-7-6.300-7-11.500a7 7 0 0 1 14 0c0 5.200-7 11.500-7 11.500z"/><circle cx="12" cy="10" r="2.500"/>', 'この場所は見つかりませんでした')}`;
       return;
     }
     // 制限のない場所は、ボタンを押さなくても、ひらいたときに入る

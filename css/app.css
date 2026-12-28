@@ -115,6 +115,9 @@ body {
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
+::selection {
+  background: rgb(196 40 63 / 0.4);
+}
 button,
 input,
 select,
@@ -796,6 +799,19 @@ main:has(> .plw) {
   transform: scale(1.025);
   animation: lft 0.45s var(--snap);
 }
+/* コメントは、文のまわりに少し余白を付けて浮かせる */
+.lft:has(> .ltc) {
+  padding: 0 10px;
+  margin-left: -10px;
+  box-sizing: content-box;
+}
+.lft > .ltc {
+  border: 0;
+}
+/* 浮かせた行のボタンは押せないので、出さない（同じ物がメニューに並ぶ） */
+.lft :is(.btn, .nbtn) {
+  visibility: hidden;
+}
 @keyframes lft {
   from {
     transform: scale(0.97);
@@ -1177,6 +1193,17 @@ textarea {
   margin: 0 0 18px;
   color: var(--sub);
   font-size: 15px;
+}
+/* 出す物が1つもない画面（ui.js の nil） */
+.none.nil {
+  padding-top: 26vh;
+}
+.none.nil svg {
+  color: var(--sub);
+}
+.none.nil h3 {
+  margin-top: 4px;
+  font-size: 20px;
 }
 .none .btn {
   width: auto;
@@ -4929,12 +4956,19 @@ html.spfly #gate h1 {
 #lt .ltr {
   margin-top: 14px;
 }
-#lt .ltc {
+:is(#lt, #sheet) .ltc {
   display: flex;
   gap: 10px;
   align-items: flex-start;
   padding: 10px 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+/* 長く押すとメニューが出る（ui.js の holdRow） */
+.ltc,
+.nr[data-row] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .ltca {
   flex: none;
@@ -4953,19 +4987,19 @@ html.spfly #gate h1 {
   height: 100%;
   object-fit: cover;
 }
-#lt .ltc > div {
+:is(#lt, #sheet) .ltc > div {
   flex: 1;
   min-width: 0;
 }
-#lt .ltc b {
+:is(#lt, #sheet) .ltc b {
   font-size: 14px;
 }
-#lt .ltc small {
+:is(#lt, #sheet) .ltc small {
   margin-left: 6px;
   opacity: 0.55;
   font-size: 11px;
 }
-#lt .ltc p {
+:is(#lt, #sheet) .ltc p {
   margin: 3px 0 0;
   font-size: 15px;
   line-height: 1.55;

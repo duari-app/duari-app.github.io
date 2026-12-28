@@ -52,6 +52,8 @@ const hasDraft = () => lsKeys(/^duari:(tdraft|draft|lmd|cdraft|psdraft)-/).some(
 async function leaveDev() {
   lsKeys(DRAFT).forEach(k => localStorage.removeItem(k));
   if (readsOK) lsKeys(/^duari:(opened-|ltRead$)/).forEach(k => localStorage.removeItem(k));
+  navigator.clearAppBadge?.().catch(() => {});
+  caches.delete('duari-badge').catch(() => {});
   if (!pushIsOn()) return;
   ls.set('pushWas', me);
   ls.set('push', 0);
@@ -102,7 +104,10 @@ const SOFT = [
   [/^この名前は使えません$/, '名前に「管理人」「運営」「公式」「duari」などは使えません'],
   [/^たくさんさがしました。.*/, '検索の回数が多すぎます。1時間ほど待ってから試してください'],
   [/^多すぎます$/, '回数が多すぎます。少し待ってから試してください'],
-  [/^(写真の場所|リアクション|モード|色|場所|通知の設定)が正しくありません$/, 'できませんでした。もう一度試してください'],
+  [
+    /^(写真の場所|リアクション|モード|色|場所|通知の設定)が正しくありません$/,
+    'できませんでした。もう一度試してください'
+  ],
   [/また明日どうぞ/, '明日また試してください'],
   [/もう一度どうぞ/, 'もう一度試してください'],
   [/1時間ほどおいてからどうぞ/, '1時間ほど待ってから試してください'],
@@ -390,7 +395,9 @@ function holderOf(d, last, ahead = 0) {
     base = i < 0 ? 0 : i;
   }
   const steps =
-    d.skipDays > 0 && last.date ? Math.max(0, Math.floor((dnum(bymd(d)) + ahead - dnum(last.date) - 1) / d.skipDays)) : 0;
+    d.skipDays > 0 && last.date
+      ? Math.max(0, Math.floor((dnum(bymd(d)) + ahead - dnum(last.date) - 1) / d.skipDays))
+      : 0;
   return m[(base + steps) % m.length];
 }
 // 書かないまま番が次の人へ回るまでの時間（holderOf と同じ数え方）。回らないノートは null
@@ -504,4 +511,5 @@ async function refreshInfo() {
     i.unread = unread;
     i.go = i.st.k === 'mine' || !!unread;
   }
+  iconN();
 }
