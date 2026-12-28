@@ -417,27 +417,11 @@
     })
   ).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['disabled'], attributeOldValue: true });
 
-  /* 8. 「読みこんでいます…」の「…」が、ひとつずつ順に浮かぶ */
-  function dots() {
-    document.querySelectorAll('.ld:not([data-tnd])').forEach(e => {
-      e.dataset.tnd = 1;
-      const t = e.lastChild;
-      if (!t || t.nodeType !== 3 || !t.data.endsWith('…')) return;
-      t.data = t.data.slice(0, -1);
-      const d = document.createElement('span');
-      d.className = 'ldd';
-      d.setAttribute('aria-hidden', 'true');
-      d.innerHTML = '<i></i><i></i><i></i>';
-      e.append(d);
-    });
-  }
-
   let tm = 0;
   const look = () => {
     tm = 0;
     bellCheck();
     rxCheck();
-    dots();
   };
   const app = document.getElementById('app');
   if (app)

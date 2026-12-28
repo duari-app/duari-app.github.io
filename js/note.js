@@ -65,7 +65,7 @@ function openDiary(code) {
   view = 'diary';
   stopSubs();
   cur = { code, d: null, pages: [], writing: false, pi: null };
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf" aria-label="ノートへ">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ノートをひらいています…</p>`;
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf" aria-label="ノートへ">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div>${LOAD}`;
   tabs('');
   const load = async first => {
     let r;

@@ -187,7 +187,7 @@ const ACT_L = {
 };
 let admSec = '';
 function admShell(title, inner) {
-  app.innerHTML = `<div class="nav">${admSec ? `<a class="nbtn l" href="#admin" aria-label="戻る">${IC.back}</a>` : ''}<span class="t">${esc(title)}</span>${admSec ? '<span class="nbtn"></span>' : ''}</div><div id="adm">${inner || '<p class="empty ld">読み込んでいます…</p>'}</div>`;
+  app.innerHTML = `<div class="nav">${admSec ? `<a class="nbtn l" href="#admin" aria-label="戻る">${IC.back}</a>` : ''}<span class="t">${esc(title)}</span>${admSec ? '<span class="nbtn"></span>' : ''}</div><div id="adm">${inner || LOAD}</div>`;
 }
 const maintRow = () => sb.from('app_settings').select('value').eq('key', 'maintenance').maybeSingle();
 const loadAdmins = async () => {

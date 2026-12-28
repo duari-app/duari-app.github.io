@@ -190,7 +190,10 @@ async function sure(key, fn, chk) {
     throw e;
   }
 }
-const RETRY = '<button class="tnn tnr" data-re>もう一度読み込む</button>';
+// 読みこみ中のしるしと、つながらなかったときの案内は、どの画面もこの2つを使う
+const LOAD = `<div class="ld" role="status" aria-label="読み込んでいます"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">${[...Array(8)].map((_, i) => `<path d="M12 3.2v4.6" transform="rotate(${i * 45} 12 12)" opacity="${((i + 2) / 9).toFixed(2)}"/>`).join('')}</svg></div>`;
+const failBox = t => `<div class="ngb"><b>${t}</b><button class="btn" data-re>もう一度読み込む</button></div>`;
+const RETRY = failBox('つながりませんでした');
 const retry = (o, fn) => {
   const b = o && o.querySelector('[data-re]');
   if (b)

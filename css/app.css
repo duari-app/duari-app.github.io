@@ -1138,6 +1138,15 @@ textarea {
 .frg {
   margin-bottom: 4px;
 }
+.frl {
+  margin-top: 20px;
+}
+/* 確認の小窓の赤い輪は、キーボードで動かすときの目じるし。指で使う端末では出さない */
+@media (hover: none) and (pointer: coarse) {
+  .dlg button:focus-visible {
+    outline: none;
+  }
+}
 /* まだ何もないとき：板に入れず、画面のまん中に置く */
 .none {
   display: flex;
@@ -1150,6 +1159,11 @@ textarea {
 .none h3 {
   margin: 14px 0 0;
   font-size: 22px;
+}
+@media (max-height: 640px) {
+  .none {
+    padding-top: 7vh;
+  }
 }
 .none p {
   margin: 0 0 18px;
@@ -1828,7 +1842,8 @@ main.fit > * {
   justify-content: space-between;
   flex-direction: row-reverse;
   min-height: 42px;
-  padding: 0 14px;
+  padding: 5px 14px;
+  line-height: 1.35;
   background: var(--fill);
   font-size: 16px;
 }
@@ -2076,6 +2091,10 @@ main.fit > * {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+}
+.ai .h > :not(b) {
+  flex: none;
+  white-space: nowrap;
 }
 .ai q {
   display: block;
@@ -2460,8 +2479,60 @@ main.fit > * {
   will-change: transform;
 }
 /* 読みこみの文字は、待たせたときだけ出す（一瞬だけ出て消えるのを防ぐ） */
+/* 読みこみ中のしるしと、つながらなかったときの案内（server.js の LOAD・RETRY）。画面にほかの物がないときは、まん中に置く */
+.ld,
+.ngb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 16px;
+  text-align: center;
+}
 .ld {
+  color: var(--sub);
   animation: fadeIn 0.3s 0.4s both;
+}
+.ld svg {
+  animation: ldTurn 0.9s steps(8) infinite;
+}
+@keyframes ldTurn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.ngb b {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--sub);
+}
+.ngb .btn {
+  width: auto;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 16px;
+  font-size: 15px;
+  background: var(--fill);
+  color: var(--ink);
+}
+.nav + :is(.ld, .ngb),
+#app > :is(.ld, .ngb):first-child,
+#maint .ngb {
+  min-height: calc(100dvh - 240px);
+  box-sizing: border-box;
+}
+:is(.nav + .ngb, #app > .ngb:first-child, #maint .ngb) b {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+}
+:is(.nav + .ngb, #app > .ngb:first-child, #maint .ngb) .btn {
+  height: 50px;
+  padding: 0 24px;
+  font-size: 17px;
+  background: var(--ink);
+  color: #000;
 }
 .btn,
 .nbtn,
@@ -2696,44 +2767,11 @@ span.wx.drg button.hv {
     opacity: 0.22;
   }
 }
-/* 読みこみ中の「…」（tiny.js が3つの点に分ける） */
-.ldd {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: 3px;
-  vertical-align: middle;
-}
-.ldd i {
-  width: 3.5px;
-  height: 3.5px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: ldd 1.2s ease-in-out infinite both;
-}
-.ldd i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.ldd i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes ldd {
-  0%,
-  60%,
-  100% {
-    opacity: 0.3;
-    transform: none;
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-2px);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .segp {
     display: none;
   }
-  .tnyw,
-  .ldd i {
+  .tnyw {
     animation: none;
   }
   .tgl::after {
@@ -3656,7 +3694,7 @@ h1.big {
   overflow-x: auto;
   scroll-snap-type: x mandatory;
 }
-.books .empty {
+.books :is(.empty, .ld, .ngb) {
   flex: 1;
 }
 .book {
@@ -6351,7 +6389,7 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 #askp .uid {
   padding: 0;
 }
-#askp :is(.bioc, .uidr) {
+#askp .bioc {
   padding-inline: 16px;
 }
 #askp .say:empty {
@@ -6639,8 +6677,9 @@ textarea.bio {
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
+  line-height: 1.5;
   color: var(--sub);
-  margin-top: 4px;
+  margin-top: 8px;
 }
 .bioc span:last-child {
   flex: none;

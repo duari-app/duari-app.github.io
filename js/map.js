@@ -307,7 +307,7 @@ const mapHint = t => {
     h.textContent = t;
     return;
   }
-  h.innerHTML = `${[...mapBad].map(k => MAP_PARTS[k]).join('・')}を読み込めませんでした。 <a href="#" data-re style="color:var(--act)">もう一度読み込む</a>`;
+  h.innerHTML = `${[...mapBad].map(k => MAP_PARTS[k]).join('・')}を読み込めませんでした。 <a href="#" data-re style="color:var(--ink);font-weight:600;text-decoration:none">もう一度読み込む</a>`;
   h.querySelector('a').onclick = async ev => {
     ev.preventDefault();
     const l = mapBad.has('lms');
@@ -772,7 +772,7 @@ function drawMap() {
       schedulePois();
     })
     .catch(e => {
-      el.innerHTML = `<p class="empty">${esc(String(e))}</p>${RETRY}`;
+      el.innerHTML = failBox(esc(String(e)));
       retry(el, () => {
         el.innerHTML = '';
         drawMap();
@@ -1318,7 +1318,7 @@ async function openLandmark(id, bk = null) {
     app.classList.add('lm');
     app.prepend(lmCity);
   } else {
-    app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div><p class="empty ld">ひらいています…</p>`;
+    app.innerHTML = `<div class="nav"><a class="nbtn l" href="#places" aria-label="戻る">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div>${LOAD}`;
     tabs('');
   }
   const load = async () => {

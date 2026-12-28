@@ -226,7 +226,7 @@ function openSetPush() {
         const o = $('#pk');
         if (o && view === 'set-push') {
           o.innerHTML = RETRY;
-          o.firstChild.onclick = ld;
+          retry(o, ld);
         }
       });
   ld();
@@ -235,7 +235,7 @@ function openSetPush() {
 async function openSetPrivacy() {
   view = 'set-privacy';
   stopSubs();
-  app.innerHTML = `${sNav('プライバシー', '#settings')}<div id="pv"><p class="empty ld">読み込んでいます…</p></div>`;
+  app.innerHTML = `${sNav('プライバシー', '#settings')}<div id="pv">${LOAD}</div>`;
   tabs('me');
   let L = null,
     to = null; // アカウントが公開か。can は公開を選べるか（18歳から）

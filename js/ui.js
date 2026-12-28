@@ -650,7 +650,7 @@ function pickEmoji(done) {
   const MARK = ['😀', '👋', '🐻', '🍔', '🚗', '⚽', '💡', '🏁'],
     NAME = ['顔', '人と体', '動物と自然', '食べ物', '旅行と場所', '遊び', '物と記号', '旗'];
   o.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-label="絵文字を選ぶ"><i class="grab"></i>
-    <div class="et"><label>${IC.search}<input type="search" placeholder="さがす" aria-label="絵文字をさがす" autocomplete="off" enterkeyhint="search">${CLR}</label><button class="ek" aria-label="肌の色を変える"></button></div>
+    <div class="et"><label>${IC.search}<input type="search" placeholder="探す" aria-label="絵文字を探す" autocomplete="off" enterkeyhint="search">${CLR}</label><button class="ek" aria-label="肌の色を変える"></button></div>
     <div class="el"></div>
     <div class="eg" role="group" aria-label="種類">${MARK.map((m, i) => `<button data-g="${i}" aria-label="${NAME[i]}">${m}</button>`).join('')}</div></div>`;
   const vv = window.visualViewport,
@@ -677,7 +677,7 @@ function pickEmoji(done) {
     draw = () => {
       ek.textContent = toned('✋', skin);
       if (!G) {
-        box.innerHTML = '<p class="empty ld">読み込んでいます…</p>';
+        box.innerHTML = LOAD;
         return;
       }
       const q = yomi(inp.value.trim());
