@@ -589,7 +589,8 @@ const SAMEDAY = {
     cur.pj = v;
     cur.pe = cur.leaves[v]?.e?.n;
   },
-  draw: () => drawDiary()
+  draw: () => drawDiary(),
+  rest: v => PAGES.paint(v)
 };
 // 紙を、今見えているとおりに写す
 function pageCopy(v, h) {
@@ -1073,8 +1074,8 @@ function drawDiary() {
         many = L.length > 1;
       return (
         paperHtml(e ? entryHtml(e, d, dateOfDay(s.g), part) : blank, many) +
-        (many ? `<span class="pgn">${j + 1} / ${L.length}</span>` : '') +
-        (j ? `<button class="cnr pv" aria-label="この日の前のページ">${IC.back}</button>` : '') +
+        (many && PV === 'c' ? `<span class="pgn">${j + 1} / ${L.length}</span>` : '') +
+        (j && PV !== 'b' ? `<button class="cnr pv" aria-label="この日の前のページ">${IC.back}</button>` : '') +
         (j < L.length - 1
           ? '<i class="nxp"></i><canvas class="crl" width="450" height="450"></canvas><button class="cnr nx" aria-label="この日の次のページ"></button>'
           : '')
@@ -1105,7 +1106,8 @@ function drawDiary() {
     from: flip ? Math.max(0, cur.from) : null,
     page: i => pageOf(sheets[i]),
     back: i => backOf(sheets[i]),
-    leaves: i => leavesOf(sheets[i])
+    leaves: i => leavesOf(sheets[i]),
+    sheet: j => leafOf(cs, cur.leaves, j)
   };
   cur.book = book;
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="戻る">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
@@ -1146,6 +1148,7 @@ function drawDiary() {
     cur.pj = Math.min(cur.pj, L.length - 1);
     cur.pe = L[cur.pj].e?.n;
     $('#vw').innerHTML = leafOf(cs, L, cur.pj);
+    app.querySelector('.nb').insertAdjacentHTML('afterend', PAGES.html(L));
   }
   const goP = i => {
     const n = Math.max(0, Math.min(i, sheets.length - 1));
@@ -1202,6 +1205,7 @@ function drawDiary() {
   if (pp) {
     fitPaper(pp, vw.clientHeight);
     WHEEL.mount(book);
+    PAGES.mount(vw);
     CORNER();
     // 起動してすぐは、文節で分ける部品がまだ届いていない。届いたら字の大きさを決め直す
     if (!window.phraseSplit)

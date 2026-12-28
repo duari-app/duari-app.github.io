@@ -5843,6 +5843,103 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   width: 22px;
   height: 22px;
 }
+/* 同じ日のページを選ぶ帯。めくれる紙より手前に浮かせる（js/wheel.js の PAGES） */
+.pgs {
+  position: relative;
+  z-index: 6;
+  height: 0;
+  transition: opacity 0.18s;
+}
+body:has(> .pgt:not(.same)) .pgs,
+.nb:has(> .flp) + .pgs {
+  opacity: 0;
+  pointer-events: none;
+}
+.pgs .cap {
+  position: absolute;
+  left: 50%;
+  bottom: 13px;
+  width: 188px;
+  height: 44px;
+  margin-left: -94px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #e6dac5;
+  box-shadow:
+    0 0 0 0.5px #5a3d1e2e,
+    0 3px 9px #3a240f33;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.pgs .nm {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: linear-gradient(90deg, #0000 2%, #000 24% 76%, #0000 98%);
+  mask: linear-gradient(90deg, #0000 2%, #000 24% 76%, #0000 98%);
+}
+.pgs b {
+  position: absolute;
+  left: calc(50% - 17px);
+  top: 5px;
+  width: 34px;
+  height: 34px;
+  will-change: transform, opacity;
+}
+.pgs b .av {
+  width: 34px;
+  height: 34px;
+  margin: 0;
+}
+.pgs .sc {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  padding: 0 calc(50% - 18px);
+}
+.pgs .sc::-webkit-scrollbar {
+  display: none;
+}
+.pgs u {
+  flex: none;
+  width: 36px;
+  scroll-snap-align: center;
+}
+.pgs.dt .cap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: max-content;
+  max-width: 214px;
+  height: 30px;
+  margin: 0;
+  padding: 0 13px;
+  transform: translateX(-50%);
+  touch-action: none;
+  transition: transform 0.25s var(--smooth);
+}
+.pgs.dt .cap.on {
+  transform: translateX(-50%) scale(1.12);
+}
+.pgs.dt i {
+  flex: none;
+  width: min(6px, 170px / var(--n) - 4px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #3a2c22;
+}
+.cnr {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 /* 回しているあいだの紙の束（js/wheel.js） */
 .pgt.rif {
   perspective: none;
@@ -7176,7 +7273,7 @@ main:has(#list .dmk2) .plusb {
 }
 /* 紙のうしろの日付と写真（.bh）。めくるあいだは、下の画面の物を隠してこちらを見せる。
    めくれる紙の中は、表の紙→写真→台紙→裏の紙 の順に、ごくわずかに奥へずらして重ねる */
-body:has(> .pgt) #app .nb > :is(.dn, .tk) {
+body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
   visibility: hidden;
 }
 .pgt .bh {

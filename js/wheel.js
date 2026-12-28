@@ -1,5 +1,96 @@
 // ノートの下の、日にちのホイールと、続きのページがある紙のかど
 
+/* 紙の束：何枚も重なってめくれる紙。日にちのホイールと、同じ日の続きのページ（PAGES）で使う */
+// 紙を1枚組む。画面の外で字の大きさまで決めておく。made＝組んだ紙をとっておく所
+function leafEl(made, i, src, back, w, h) {
+  const key = [w, h, src, back].join('|');
+  let m = made.get(i);
+  if (m?.key === key) return m;
+  m?.e.remove();
+  m?.b.remove();
+  const e = document.createElement('div'),
+    b = document.createElement('div');
+  e.className = 'lf';
+  e.innerHTML = `<div class="ff"><div class="pgv" style="height:${h}px">${src}</div><i></i></div><div class="fb"></div>`;
+  b.className = 'nb bh';
+  b.innerHTML = back;
+  let host = $('#whb');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'whb';
+    host.className = 'flh';
+    document.body.append(host);
+  }
+  host.style.width = w + 'px';
+  host.append(e);
+  fitPaper(e.querySelector('.paper'), h);
+  e.remove();
+  m = { key, e, b, s: e.querySelector('.ff > i'), k: e.querySelector('.fb') };
+  made.set(i, m);
+  return m;
+}
+// 今の紙の上に、束を置く。from＝今の紙、leaf(i,w,h)＝i枚目の紙、same＝同じ日の中（日付と写真は動かさない）
+function leafStack(from, len, leaf, same) {
+  const vw = $('#vw'),
+    q = vw.getBoundingClientRect(),
+    L = document.createElement('div');
+  L.className = 'pgt rif' + (same ? ' same' : '');
+  L.setAttribute('aria-hidden', 'true');
+  Object.assign(L.style, { left: q.left + 'px', top: q.top + 'px', width: q.width + 'px', height: q.height + 'px' });
+  // 今のページは、見えているとおりに写す（途中のページや、風になびくかども同じに見えるように）
+  const e = document.createElement('div'),
+    b = document.createElement('div');
+  e.className = 'lf';
+  e.innerHTML = '<div class="ff"><i></i></div><div class="fb"></div>';
+  e.firstChild.prepend(pageCopy(vw, q.height));
+  b.className = 'nb bh';
+  if (!same)
+    vw.parentElement.querySelectorAll(':scope > :is(.dn, .tk):not(.go)').forEach(x => b.append(x.cloneNode(true)));
+  const now = { e, b, s: e.querySelector('.ff > i'), k: e.querySelector('.fb') };
+  document.body.append(L);
+  cur.hold = (cur.hold || 0) + 1; // めくれているあいだは、画面を描き直さない
+  return { L, c: cur, from, len, leaf, same, now, w: vw.clientWidth, h: vw.clientHeight, on: new Map() };
+}
+// 束を p の位置にする。wide＝いちどにめくれる紙の広がり
+function stackAt({ L, from, len, leaf, same, now, w, h, on }, p, wide) {
+  const K = i => (i < 0 ? 1 : i >= len - 1 ? 0 : ramp((p - i - 0.5) / wide + 0.5, 0, 1)),
+    a = Math.max(0, Math.floor(p) - 3),
+    z = Math.min(len - 1, Math.ceil(p) + 3),
+    keep = new Set();
+  for (let i = a; i <= z; i++) {
+    const k = K(i),
+      pk = K(i - 1);
+    if (k >= 1 || pk <= 0) continue;
+    keep.add(i);
+    const m = i === from ? now : leaf(i, w, h);
+    if (!on.has(i)) {
+      on.set(i, m);
+      if (!same) L.prepend(m.b);
+      L.append(m.e);
+    }
+    m.e.style.zIndex = k < 0.5 ? 200 - i : 300 + i;
+    m.e.style.transform = k ? `perspective(1900px) rotateY(${-180 * k}deg)` : 'none';
+    m.s.style.opacity =
+      k > 0 ? 0.34 * Math.min(1, k * 2) : pk < 1 ? 0.42 * (1 - pk) + 0.12 * Math.sin(Math.PI * pk) : 0;
+    m.k.style.opacity = k > 0.86 ? (1 - k) / 0.14 : 1;
+    if (!same) m.b.style.transform = `translateY(${76 * Math.max(ramp(k, 0, 0.5), 1 - ramp(pk, 0.38, 1))}px)`;
+  }
+  for (const [i, m] of on)
+    if (!keep.has(i)) {
+      m.e.remove();
+      m.b.remove();
+      on.delete(i);
+    }
+}
+// 束を片づける。めくれているあいだに届いていた変わり目は、ここで描く
+function stackOff({ L, c }) {
+  requestAnimationFrame(() => L.remove());
+  if (!--c.hold && c.late) {
+    c.late = false;
+    if (cur === c && view === 'diary') c.reload();
+  }
+}
+
 /* 日にちのホイール（2026-12-27 ユーザー決定）：iPhoneのタイマーの数字を横にした形。真ん中の日が大きく、左右は円筒のように小さく薄くなる。
    指で動かすのは、上に重ねた見えない横スクロール（流れ方と吸いつきは端末にまかせる）。その位置を1コマごとに読んで、数字と、上のノートの紙を描く。
    ゆっくりなら1枚ずつ、速いほど何枚も重なってめくれる */
@@ -66,37 +157,7 @@ const WHEEL = (() => {
   };
   const busy = () => cur.hold > (live ? 1 : 0) || !!$('.pgt:not(.rif)') || cur.writing;
 
-  /* 紙の束 */
-  // i日目の紙を組む。画面の外で字の大きさまで決めておく
-  function leaf(i, w, h) {
-    const src = B.page(i),
-      back = B.back(i),
-      key = [w, h, src, back].join('|');
-    let m = made.get(i);
-    if (m?.key === key) return m;
-    m?.e.remove();
-    m?.b.remove();
-    const e = document.createElement('div'),
-      b = document.createElement('div');
-    e.className = 'lf';
-    e.innerHTML = `<div class="ff"><div class="pgv" style="height:${h}px">${src}</div><i></i></div><div class="fb"></div>`;
-    b.className = 'nb bh';
-    b.innerHTML = back;
-    let host = $('#whb');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'whb';
-      host.className = 'flh';
-      document.body.append(host);
-    }
-    host.style.width = w + 'px';
-    host.append(e);
-    fitPaper(e.querySelector('.paper'), h);
-    e.remove();
-    m = { key, e, b, s: e.querySelector('.ff > i'), k: e.querySelector('.fb') };
-    made.set(i, m);
-    return m;
-  }
+  const leaf = (i, w, h) => leafEl(made, i, B.page(i), B.back(i), w, h);
   // 止まっているあいだに、となりの紙を組んでおく
   function ready() {
     clearTimeout(idle);
@@ -110,75 +171,11 @@ const WHEEL = (() => {
     if (!RM) idle = setTimeout(next, 500);
   }
   function begin() {
-    const vw = $('#vw'),
-      c = cur,
-      q = vw.getBoundingClientRect(),
-      L = document.createElement('div');
-    L.className = 'pgt rif';
-    L.setAttribute('aria-hidden', 'true');
-    Object.assign(L.style, { left: q.left + 'px', top: q.top + 'px', width: q.width + 'px', height: q.height + 'px' });
-    // 今のページは、見えているとおりに写す（途中のページや、風になびくかども同じに見えるように）
-    const nb = vw.parentElement,
-      e = document.createElement('div'),
-      b = document.createElement('div');
-    e.className = 'lf';
-    e.innerHTML = '<div class="ff"><i></i></div><div class="fb"></div>';
-    e.firstChild.prepend(pageCopy(vw, q.height));
-    b.className = 'nb bh';
-    nb.querySelectorAll(':scope > :is(.dn, .tk):not(.go)').forEach(x => b.append(x.cloneNode(true)));
-    const now = { e, b, s: e.querySelector('.ff > i'), k: e.querySelector('.fb') };
-    document.body.append(L);
-    c.hold = (c.hold || 0) + 1; // めくれているあいだは、画面を描き直さない
     cancelAnimationFrame(raf);
     raf = 0;
-    live = {
-      L,
-      c,
-      from: c.pi,
-      now,
-      w: vw.clientWidth,
-      h: vw.clientHeight,
-      on: new Map(),
-      v: 0,
-      p: pos,
-      t: performance.now(),
-      still: 0,
-      tick: c.pi
-    };
-    stack(pos, 1);
+    live = { ...leafStack(cur.pi, B.len, leaf), v: 0, p: pos, t: performance.now(), still: 0, tick: cur.pi };
+    stackAt(live, pos, 1);
     requestAnimationFrame(spin);
-  }
-  // wide＝いちどにめくれる紙の広がり
-  function stack(p, wide) {
-    const { L, from, now, w, h, on } = live,
-      K = i => (i < 0 ? 1 : i >= B.len - 1 ? 0 : ramp((p - i - 0.5) / wide + 0.5, 0, 1)),
-      a = Math.max(0, Math.floor(p) - 3),
-      z = Math.min(B.len - 1, Math.ceil(p) + 3),
-      keep = new Set();
-    for (let i = a; i <= z; i++) {
-      const k = K(i),
-        pk = K(i - 1);
-      if (k >= 1 || pk <= 0) continue;
-      keep.add(i);
-      const m = i === from ? now : leaf(i, w, h);
-      if (!on.has(i)) {
-        on.set(i, m);
-        L.prepend(m.b);
-        L.append(m.e);
-      }
-      m.e.style.zIndex = k < 0.5 ? 200 - i : 300 + i;
-      m.e.style.transform = k ? `perspective(1900px) rotateY(${-180 * k}deg)` : 'none';
-      m.s.style.opacity =
-        k > 0 ? 0.34 * Math.min(1, k * 2) : pk < 1 ? 0.42 * (1 - pk) + 0.12 * Math.sin(Math.PI * pk) : 0;
-      m.k.style.opacity = k > 0.86 ? (1 - k) / 0.14 : 1;
-      m.b.style.transform = `translateY(${76 * Math.max(ramp(k, 0, 0.5), 1 - ramp(pk, 0.38, 1))}px)`;
-    }
-    for (const [i, m] of on)
-      if (!keep.has(i)) {
-        m.e.remove();
-        m.b.remove();
-        on.delete(i);
-      }
   }
   function spin(t) {
     const s = live,
@@ -197,7 +194,7 @@ const WHEEL = (() => {
       if (down) hap();
     }
     paint();
-    stack(p, 1 + lim((s.v - 2) * 0.14, 0, 1.8));
+    stackAt(s, p, 1 + lim((s.v - 2) * 0.14, 0, 1.8));
     if (s.still > 120 && !down && !roll) {
       if (Math.abs(p - n) < 0.02) return land(n);
       go(n); // 吸いつきが効かなかったとき
@@ -216,13 +213,10 @@ const WHEEL = (() => {
     end();
   }
   function end() {
-    const { L, c } = live;
+    const s = live,
+      { c } = s;
     live = null;
-    requestAnimationFrame(() => L.remove());
-    if (!--c.hold && c.late) {
-      c.late = false;
-      if (cur === c && view === 'diary') c.reload();
-    }
+    stackOff(s);
     if (cur === c && view === 'diary') ready();
   }
 
@@ -315,6 +309,270 @@ const WHEEL = (() => {
     paint();
   };
   return { html, mount, show, to, sync, go, read };
+})();
+
+/* 同じ日の続きのページを、まとめてめくる（2026-12-28 ユーザー要望「17回タップしないといけないのめんどくさい」）
+   見本：PV = a 点をなぞる / b 顔の帯 / c かどを長押し */
+const PV = window.PV || 'b';
+const PAGES = (() => {
+  const W = 36, // 1人分の幅（css の .pgs u と同じ）
+    DOT = 11,
+    lim = (v, a, b) => Math.min(b, Math.max(a, v)),
+    $a = s => app.querySelector(s);
+  let live = null,
+    down = false,
+    idle = 0,
+    roll = 0,
+    made = new Map(),
+    of = '';
+  const html = L =>
+    L.length < 2 || PV === 'c'
+      ? ''
+      : PV === 'a'
+        ? `<div class="pgs dt" style="--n:${L.length}"><div class="cap">${L.map(() => '<i></i>').join('')}</div></div>`
+        : `<div class="pgs"><div class="cap"><div class="nm" aria-hidden="true">${L.map(x => `<b>${av(x.e.author, cur.d)}</b>`).join('')}</div><div class="sc">${'<u></u>'.repeat(L.length)}</div></div></div>`;
+  const leaf = (i, w, h) => leafEl(made, i, cur.book.sheet(i), '', w, h);
+  const busy = () => cur.hold > (live ? 1 : 0) || !!$('.pgt:not(.rif)') || cur.writing || !!swapEnd;
+  function paint(p) {
+    const L = $a('.pgs .nm')?.children || $a('.pgs.dt .cap')?.children;
+    if (!L) return;
+    for (let i = 0; i < L.length; i++) {
+      const near = lim(1 - Math.abs(i - p), 0, 1);
+      if (PV === 'a') {
+        L[i].style.transform = `scale(${1 + 0.35 * near})`;
+        L[i].style.opacity = 0.34 + 0.66 * near;
+      } else {
+        const x = i - p;
+        L[i].style.visibility = Math.abs(x) > 4 ? 'hidden' : 'visible';
+        L[i].style.transform = `translate3d(${x * W + lim(x, -1, 1) * 5}px,0,0) scale(${0.72 + 0.28 * near})`;
+        L[i].style.opacity = 0.55 + 0.45 * near;
+      }
+    }
+  }
+  // drive(dt, p)＝いまの位置。done()＝もう動かないか
+  function begin(drive, done) {
+    if (live) return void Object.assign(live, { drive, done });
+    if (busy()) return;
+    clearTimeout(idle);
+    live = {
+      ...leafStack(cur.pj, cur.leaves.length, leaf, true),
+      drive,
+      done,
+      v: 0,
+      p: cur.pj,
+      t: performance.now(),
+      still: 0,
+      tick: cur.pj
+    };
+    stackAt(live, live.p, 1);
+    requestAnimationFrame(spin);
+  }
+  function spin(t) {
+    const s = live;
+    if (!s) return;
+    if (cur !== s.c || view !== 'diary' || !$('#vw')) return end();
+    const dt = lim(t - s.t, 4, 40),
+      p = lim(s.drive(dt, s.p), 0, s.len - 1),
+      n = Math.round(p);
+    s.t = t;
+    s.v += ((Math.abs(p - s.p) / dt) * 1000 - s.v) * 0.25;
+    s.still = p === s.p ? s.still + dt : 0;
+    s.p = p;
+    if (n !== s.tick) {
+      s.tick = n;
+      if (down) hap();
+    }
+    paint(p);
+    stackAt(s, p, 1 + lim((s.v - 2) * 0.14, 0, 1.8));
+    if (s.still > (PV === 'b' ? 120 : 30) && !down && s.done()) {
+      if (Math.abs(p - n) < 0.02) return land(n);
+      if (PV === 'b') go(n);
+    }
+    requestAnimationFrame(spin);
+  }
+  // 止まったページの画面を出してから、紙の束を片づける
+  function land(n) {
+    if (n !== cur.pj) {
+      SAMEDAY.pi = n;
+      drawDiary();
+      phrase(app);
+    }
+    end();
+  }
+  function end() {
+    const s = live;
+    live = null;
+    stackOff(s);
+    if (cur === s.c && view === 'diary') ready();
+  }
+  function ready() {
+    clearTimeout(idle);
+    if (RM || cur.leaves.length < 2) return;
+    const c = cur,
+      pi = cur.pi,
+      L = cur.leaves
+        .map((_, i) => i)
+        .filter(i => i !== c.pj)
+        .sort((a, b) => Math.abs(a - c.pj) - Math.abs(b - c.pj))
+        .slice(0, 12),
+      next = () => {
+        const vw = $('#vw');
+        if (!vw || view !== 'diary' || cur !== c || cur.pi !== pi || live || !L.length) return;
+        if (!busy()) leaf(L.shift(), vw.clientWidth, vw.clientHeight);
+        idle = setTimeout(next, 50);
+      };
+    idle = setTimeout(next, 350);
+  }
+  // 決まった位置へなめらかに寄る
+  const near = (g, tau) => (dt, p) => (Math.abs(g() - p) < 0.004 ? g() : p + (g() - p) * (1 - Math.exp(-dt / tau)));
+  const slide = () => {
+    const sc = $a('.pgs .sc');
+    return sc ? sc.scrollLeft / W : cur.pj;
+  };
+  // b：n人目まで自分で流れる
+  function go(n) {
+    const sc = $a('.pgs .sc');
+    if (!sc || busy()) return;
+    n = lim(n, 0, cur.leaves.length - 1);
+    cancelAnimationFrame(roll);
+    const a = sc.scrollLeft / W,
+      ms = Math.min(1100, 360 + 80 * Math.abs(n - a)),
+      t0 = performance.now(),
+      f = t => {
+        const u = lim((t - t0) / ms, 0, 1);
+        sc.scrollLeft = W * (a + (n - a) * (1 - (1 - u) ** 3));
+        roll = u < 1 && sc.isConnected ? requestAnimationFrame(f) : 0;
+        if (!roll) sc.style.scrollSnapType = '';
+      };
+    if (Math.abs(n - a) < 0.004) return;
+    if (RM) return land1(n);
+    sc.style.scrollSnapType = 'none';
+    roll = requestAnimationFrame(f);
+  }
+  const land1 = n => {
+    SAMEDAY.pi = n;
+    drawDiary();
+  };
+  function mountFaces() {
+    const sc = $a('.pgs .sc');
+    if (!sc) return;
+    sc.scrollLeft = cur.pj * W;
+    let t = 0;
+    sc.addEventListener(
+      'scroll',
+      () => {
+        if (sc !== $a('.pgs .sc') || live || Math.abs(sc.scrollLeft / W - cur.pj) < 0.004) return;
+        if (busy()) sc.scrollLeft = cur.pj * W;
+        else if (!RM) begin(slide, () => !roll);
+        else {
+          paint(slide());
+          clearTimeout(t);
+          t = setTimeout(function rest() {
+            if (!sc.isConnected) return;
+            if (down) return void (t = setTimeout(rest, 160));
+            const n = lim(Math.round(slide()), 0, cur.leaves.length - 1);
+            if (n !== cur.pj) land1(n);
+          }, 160);
+        }
+      },
+      { passive: true }
+    );
+    sc.addEventListener(
+      'touchstart',
+      () => {
+        down = true;
+        cancelAnimationFrame(roll);
+        roll = 0;
+        sc.style.scrollSnapType = '';
+      },
+      { passive: true }
+    );
+    ['touchend', 'touchcancel'].forEach(k =>
+      sc.addEventListener(k, e => (down = e.touches.length > 0), { passive: true })
+    );
+    sc.onclick = e => {
+      const q = sc.getBoundingClientRect();
+      go(Math.round((sc.scrollLeft + e.clientX - q.left - q.width / 2) / W));
+    };
+  }
+  // a：点をなぞる
+  function mountDots() {
+    const cap = $a('.pgs.dt .cap');
+    if (!cap) return;
+    let g = cur.pj;
+    const at = e => {
+      const L = cap.children,
+        a = L[0].offsetLeft + L[0].offsetWidth / 2,
+        z = L[L.length - 1].offsetLeft + L[0].offsetWidth / 2;
+      return lim(((e.clientX - cap.getBoundingClientRect().left - a) / (z - a)) * (L.length - 1), 0, L.length - 1);
+    };
+    cap.onpointerdown = e => {
+      if (busy()) return;
+      cap.setPointerCapture(e.pointerId);
+      down = true;
+      cap.classList.add('on');
+      g = at(e);
+      begin(
+        near(() => (down ? g : Math.round(g)), 55),
+        () => true
+      );
+    };
+    cap.onpointermove = e => down && (g = at(e));
+    cap.onpointerup = cap.onpointercancel = () => {
+      down = false;
+      g = Math.round(g);
+      cap.classList.remove('on');
+    };
+  }
+  // c：かどを押しつづけると、だんだん速くめくれつづける
+  function mountHold(vw) {
+    vw.querySelectorAll('.cnr').forEach(b => {
+      const d = b.matches('.nx') ? 1 : -1;
+      let t = 0,
+        held = false;
+      b.onpointerdown = e => {
+        held = false;
+        b.setPointerCapture(e.pointerId);
+        t = setTimeout(() => {
+          if (busy()) return;
+          held = down = true;
+          hap();
+          let v = 2.5,
+            stop = null;
+          begin(
+            (dt, p) => {
+              if (down) {
+                v = Math.min(13, v + (dt / 1000) * 7);
+                return p + (d * v * dt) / 1000;
+              }
+              stop ??= lim(d > 0 ? Math.ceil(p + v * 0.05) : Math.floor(p - v * 0.05), 0, cur.leaves.length - 1);
+              return near(() => stop, 110)(dt, p);
+            },
+            () => true
+          );
+        }, 320);
+      };
+      b.onpointerup = b.onpointercancel = () => {
+        clearTimeout(t);
+        down = false;
+      };
+      const f = b.onclick;
+      b.onclick = () => !held && f();
+    });
+  }
+  function mount(vw) {
+    const k = cur.code + '|' + cur.pi;
+    if (k !== of) made = new Map();
+    of = k;
+    if (cur.leaves.length < 2) return;
+    down = false;
+    if (PV === 'a') mountDots();
+    else if (PV === 'b') mountFaces();
+    else mountHold(vw);
+    paint(cur.pj);
+    ready();
+  }
+  return { html, mount, paint };
 })();
 
 /* 続きのページがある紙の右下のかど（2026-12-27 ユーザー要望「ページの端をすこし捲れさせる」「靡かせる」）：
