@@ -202,12 +202,25 @@ function bindSeg(draw) {
   L.forEach(
     b =>
       (b.onclick = () => {
+        const from = [...L].findIndex(x => x.classList.contains('on')),
+          to = [...L].indexOf(b);
         admTab[admSec] = b.dataset.k;
         L.forEach(x => {
           x.classList.toggle('on', x === b);
           x.setAttribute('aria-pressed', x === b);
         });
         draw();
+        // 板がすべる向きに合わせて、下の一覧も横から入れかわる（板は tiny.js。2026-12-28）
+        if (!RM && from !== to)
+          for (let n = b.closest('.aseg').nextElementSibling; n; n = n.nextElementSibling)
+            if (n.matches('.grp'))
+              n.animate(
+                [
+                  { opacity: 0, transform: `translateX(${(to > from ? 1 : -1) * 16}px)` },
+                  { opacity: 1, transform: 'none' }
+                ],
+                { duration: 280, easing: SMOOTH }
+              );
       })
   );
 }
@@ -225,13 +238,13 @@ const admAct = async (fn, msg) => {
   try {
     await fn();
     if (msg) tell(msg);
-    if (view === 'admin') openAdmin(admSec);
+    if (view === 'admin') openAdmin(admSec, true);
   } catch (e) {
     console.error(e);
     tell(errText(e, 'できませんでした'));
   }
 };
-async function openAdmin(sec) {
+async function openAdmin(sec, keep) {
   view = 'admin';
   stopSubs();
   tabs('me');
@@ -244,7 +257,8 @@ async function openAdmin(sec) {
     }
   }
   const title = admSec ? (ADM_MENU.find(x => x[0] === admSec) || ['', '管理人'])[1] : '管理人';
-  admShell(title);
+  // 操作のあとの読み直しは、今の画面を残したまま中身だけ入れかえる（一度まっ白になって「読み込んでいます」に戻らない。2026-12-28）
+  if (!keep || !$('#adm')) admShell(title);
   try {
     const f =
       {
@@ -595,7 +609,7 @@ async function admInvites() {
         cp = '案内文をコピーしました。';
       } catch (_) {}
       await explain(`<b>招待の合言葉：${esc(c)}</b>${cp}${n}人まで使えます。<br><br>${esc(t).replace(/\n/g, '<br>')}`);
-      openAdmin('invites');
+      openAdmin('invites', true);
     }, e.currentTarget);
   app.querySelectorAll('[data-rv]').forEach(
     b =>
@@ -641,7 +655,7 @@ async function admAdmins() {
       await explain(
         `<b>管理人の招待の合言葉：${esc(c)}</b>${cp}この画面を閉じると、もう表示されません。24時間以内に1回だけ使えます。<br><br>${esc(t).replace(/\n/g, '<br>')}`
       );
-      openAdmin('admins');
+      openAdmin('admins', true);
     }, e.currentTarget);
   app.querySelectorAll('[data-arv]').forEach(
     b =>
@@ -675,7 +689,7 @@ async function admAdmins() {
             location.hash = 'me';
           } else {
             tell('管理人から外しました');
-            openAdmin('admins');
+            openAdmin('admins', true);
           }
         } catch (e) {
           console.error(e);
