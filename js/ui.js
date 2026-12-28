@@ -295,7 +295,9 @@ new MutationObserver(() => {
   said = { t: x.t, end: x.end };
   headline(x.t, false);
 }).observe($('#app'), { childList: true });
+let askEnd = null; // いま出ている小窓を終わらせる
 function ask(html, yes = 'はい', o = {}) {
+  askEnd?.(); // 小窓は1つなので、前の小窓は「やめる」で終わらせる。返事を待ったままだと、押したボタンが止まり続ける
   return new Promise(r => {
     $('#dlgMsg').innerHTML = html;
     $('#dlgOpts').innerHTML = o.opts || '';
@@ -313,9 +315,11 @@ function ask(html, yes = 'はい', o = {}) {
       () => $('#dlg').classList.contains('on')
     );
     const done = v => {
+      askEnd = null;
       $('#dlg').classList.remove('on');
       r(v);
     };
+    askEnd = () => r(!!o.single);
     $('#dlgYes').onclick = () => {
       if (o.check && !o.check()) return;
       done(true);

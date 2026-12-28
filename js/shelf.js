@@ -1,13 +1,13 @@
 // 「ノート」の画面：一覧、ノートをはじめる、招待と申しこみ、お知らせ
 
-async function randomMatch() {
+async function randomMatch(at) {
   if (!(await ageGate()) || !(await yamiNote())) return;
   if (!approved) {
     explain(INVITE_ONLY);
     return;
   }
   const r = await rpc('random_match', { p_test: TEST, p_tz: myTz || null, p_cc: myCc || null });
-  go(r.code);
+  if (at()) go(r.code);
 }
 function rowOf(code) {
   const i = info[code];
@@ -434,6 +434,7 @@ async function openAsks() {
     b =>
       (b.onclick = e =>
         guardLite(async () => {
+          const at = stayed();
           let r;
           try {
             r = await rpc('answer_diary_invite', { p_id: b.dataset.iy, p_ok: true });
@@ -443,7 +444,7 @@ async function openAsks() {
             throw e;
           }
           await refreshInfo().catch(() => {});
-          location.hash = 'd-' + r.code;
+          if (at()) location.hash = 'd-' + r.code;
         }, e.currentTarget))
   );
   box.querySelectorAll('[data-in]').forEach(
@@ -461,8 +462,9 @@ async function openAsks() {
       (b.onclick = e =>
         guardLite(async () => {
           if (!(await ageGate()) || !(await yamiNote())) return;
+          const at = stayed();
           const r = await rpc('answer_ask', { p_id: b.dataset.ay, p_ok: true, p_tz: myTz || null, p_cc: myCc || null });
-          location.hash = 'd-' + r.code;
+          if (at()) location.hash = 'd-' + r.code;
         }, e.currentTarget))
   );
   box.querySelectorAll('[data-an]').forEach(
@@ -620,6 +622,7 @@ function openStart() {
   tabs('shelf');
   $('#bMk').onclick = e =>
     guard(async () => {
+      const at = stayed();
       const dl = document.querySelector('input[name=dl]:checked')?.value || 'now';
       if (!Object.keys(info).length) await refreshInfo().catch(() => {});
       const had = unsure.had || (unsure.had = new Set(Object.keys(info)));
@@ -643,7 +646,7 @@ function openStart() {
         }
       );
       unsure.had = null;
-      go(r.code);
+      if (at()) go(r.code);
     }, e.currentTarget);
   $('#bJoin').onclick = e => joinByCode($('#jc').value, e.currentTarget);
 }
@@ -669,9 +672,10 @@ function openStranger() {
   });
   $('#bRand').onclick = e =>
     guard(async () => {
-      const t = $('#bioS');
+      const at = stayed(),
+        t = $('#bioS');
       if (t && (touched || me in bios) && t.value.trim() !== (bios[me] || '').trim()) await saveBio(t.value);
-      await randomMatch();
+      await randomMatch(at);
     }, e.currentTarget);
 }
 // あなたの番のノートへ：1冊ならそのノート、2冊以上ならノートのタブ（「あなたの番」がいちばん上に並ぶ）
