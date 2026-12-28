@@ -379,17 +379,25 @@ function mapP(r) {
 }
 const DSEL = '*,diary_members(user_id,nick,pos)';
 function live(specs, cb) {
-  let t = null;
+  let t = null,
+    off = false;
   const fire = () => {
     clearTimeout(t);
-    t = setTimeout(cb, 250);
+    if (!off) t = setTimeout(cb, 250);
   };
   const ch = sb.channel('l' + Math.random().toString(36).slice(2));
   specs.forEach(([table, filter]) =>
     ch.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, fire)
   );
-  ch.subscribe();
+  // 線が切れてつなぎ直したら、切れていたあいだの変化は届かないので、1回読み直す
+  let on = false;
+  ch.subscribe(s => {
+    if (s !== 'SUBSCRIBED') return;
+    if (on) fire();
+    on = true;
+  });
   return () => {
+    off = true;
     clearTimeout(t);
     sb.removeChannel(ch);
   };
@@ -459,8 +467,14 @@ const go = code => {
   if (location.hash === '#d-' + code) route();
   else location.hash = 'd-' + code;
 };
+// 時間のかかる仕事のあとで画面を移すとき：待っているあいだに自分でほかの画面へ移っていたら、連れもどさない
+const stayed = () => {
+  const h = location.hash;
+  return () => location.hash === h;
+};
 function joinByCode(v, btn) {
   guard(async () => {
+    const at = stayed();
     const c = String(v || '')
       .replace(/\s/g, '')
       .toUpperCase();
@@ -469,10 +483,10 @@ function joinByCode(v, btn) {
     approved = true;
     if (r.invite) {
       tell('ようこそ。ノートをはじめられるようになりました');
-      location.hash = 'start';
+      if (at()) location.hash = 'start';
       return;
     }
-    go(r.code);
+    if (at()) go(r.code);
   }, btn);
 }
 // 招待制はやめた（2026-12-24 ユーザー決定）。これが出るのは、管理人が新しい登録を止めているときと、上限の人数に届いたときだけ

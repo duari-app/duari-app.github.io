@@ -700,9 +700,10 @@ set check_function_bodies = off;  -- 関数どうしの順番を気にせずに�
 -- =============================================================
 
 create or replace function public._me() returns uuid
-language plpgsql stable set search_path = public as $$
+language plpgsql stable security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'ログインしていません'; end if;
+  if not exists(select 1 from auth.users where id = auth.uid()) then raise exception 'ログインしていません'; end if;
   return auth.uid();
 end $$;
 
@@ -967,7 +968,7 @@ end $$;
 create or replace function public.touch_profile(p_tz text, p_cc text) returns void
 language sql security definer set search_path = public as $$
   update profiles set tz = coalesce(_valid_tz(p_tz), tz), cc = left(p_cc, 2), updated_at = now()
-  where id = auth.uid() and (tz is distinct from coalesce(_valid_tz(p_tz), tz) or cc is distinct from left(p_cc, 2))
+  where id = _me() and (tz is distinct from coalesce(_valid_tz(p_tz), tz) or cc is distinct from left(p_cc, 2))
 $$;
 
 -- 他の人のペンネームなど（同じノートの人だけ。知らない人モードだけの相手には写真を出さない）
@@ -1165,14 +1166,14 @@ language sql immutable set search_path = '' as $$
 -- Duari 法律まわりの直し 3/3：使えない言葉の一覧。止めるだけで、内容は残さず、だれにも知らせない（2026-12-24 ユーザー決定）
 create or replace function public._ng(p text) returns boolean
 language sql immutable set search_path = public as $$
-  select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '[\s・.。、,_*○◯/|-]', '', 'g') ~
+  select regexp_replace(lower(normalize(regexp_replace(coalesce(p, ''), '[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\U000E0000-\U000E007F]', '', 'g'), NFKC)), '[\s・.。、,_*○◯/|-]', '', 'g') ~
     '(?<!必)死ね(?![なるばど])|殺すぞ|殺してやる|自殺しろ|首吊れ|援交|援助交際|パパ活|ママ活|裏垢|セフレ|児童ポルノ|児ポ|レイプ|(?<!だ)まんこ|(?<!ぱ)ちんこ(?!ま)|セックス|オナニー|(裸|下着|えっち|エッチ)な?の?(写真|画像|動画|自撮り)を?(送|見せ|ちょうだい|くれ|売)|(大麻|覚醒剤|コカイン)を?(売|買)|killyourself|fuckyou'
 $$;
 
 -- 2：闇バイトの募集・薬物の売り買い・脅し。ニュースや感想まで止めないように、さそう言い方と組になったものだけ
 create or replace function public._ng2(p text) returns boolean
 language sql immutable set search_path = public as $$
-    select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '[\s・.。、,_*○◯/|!?-]', '', 'g') ~ (
+    select regexp_replace(lower(normalize(regexp_replace(coalesce(p, ''), '[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\U000E0000-\U000E007F]', '', 'g'), NFKC)), '[\s・.。、,_*○◯/|!?-]', '', 'g') ~ (
       '(闇|裏|やみ|ヤミ)バイト.{0,12}(募集(中|します|しています|してます)|しませんか|やりませんか|紹介(します|できます)|稼げます|ありますよ)'
       || '|(受け子|出し子|かけ子|運び屋|たたき役|タタキ要員).{0,8}(募集(中|し)|しませんか|やりませんか|できる(人|方))'
       || '|ホワイト案件|即日即金|(高額|高収入|即金|裏)(案件|バイト).{0,10}(募集(中|し)|あります|紹介(します|できます)|しませんか|やりませんか|dm|連絡)'
@@ -1198,17 +1199,17 @@ language plpgsql security definer set search_path = public as $$
 -- 知らない人に見える所の連絡先（電話・メール・リンク・ほかのアプリへのさそい）
 create or replace function public._contact(p text) returns boolean
 language sql immutable set search_path = public as $$
-    select x ~ '(^|[^0-9])(0|\+?81)[5789]0[0-9]{8}([^0-9]|$)' or x ~ '[a-z0-9_%+]@[a-z0-9]' or x ~ 'https?:|www\.|line\.me|t\.me/|discord\.gg|lit\.link'
+    select x ~ '(^|[^0-9])(0|\+?81)[5789]0[0-9]{8}([^0-9]|$)' or x ~ '[a-z0-9_%+]@[a-z0-9]' or x ~ 'https?:|www\.|(?<![a-z])lineid|line\.me|t\.me/|discord\.gg|lit\.link'
       or x ~ ('((?<!オン)ライン(?!ナップ|イン|ダンス|スト)|(?<![a-z])line(?![a-z])|カカオ(トーク)?|kakao|インスタ|instagram|(?<![a-z])insta|テレグラム|telegram|シグナル|(?<![a-z])signal|ディスコード|discord|スナチャ|snapchat|tiktok|ツイッター|twitter)'
         || '.{0,4}(id|教えて|おしえて|交換|追加|しよう|やってる\?|やってますか|やりませんか|登録して|来て|きて|で連絡|で話そう|で話しませんか|まで|[a-z0-9_.]{5,})')
       or x ~ '(連絡先|電話番号|住所|本名)を?(教えて|おしえて|交換)|@[a-z0-9_.]{4,}'
-    from (select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '[\s‐‑–−-]', '', 'g') x) z
+    from (select regexp_replace(lower(normalize(regexp_replace(coalesce(p, ''), '[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\U000E0000-\U000E007F]', '', 'g'), NFKC)), '[\s‐‑–−-]', '', 'g') x) z
   $$;
 
 -- 知らない人に見える所での、仕事のさそい（2026-12-24 ユーザー「はいお願いします」）。自分のバイトの話は止めない
 create or replace function public._job(p text) returns boolean
 language sql immutable set search_path = public as $$
-    select regexp_replace(lower(normalize(coalesce(p, ''), NFKC)), '[\s・.。、,_*○◯/|!?-]', '', 'g') ~ (
+    select regexp_replace(lower(normalize(regexp_replace(coalesce(p, ''), '[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\U000E0000-\U000E007F]', '', 'g'), NFKC)), '[\s・.。、,_*○◯/|!?-]', '', 'g') ~ (
       '(バイト|副業|副収入|仕事|求人|案件|在宅ワーク|お小遣い稼ぎ).{0,10}(募集(中|し(て(い)?ます|ます))|しませんか|やりませんか|紹介(します|できます|するよ)|興味(ありませんか|あります?か|ある(人|方)|ない(ですか|かな))|手伝って(くれる(人|方)|くれませんか|ほしい))'
       || '|(簡単|かんたん|楽|誰でも|だれでも|すぐ|スマホだけ)(に|で)?(稼げ(ます|る(よ|仕事|バイト|方法))|儲か(ります|る(よ|話|方法)))|(日給|日当|報酬|時給)[0-9一二三五十]+万|(即金|日払い|高収入).{0,6}(可|あり|です|保証|ok)')
   $$;
@@ -1223,7 +1224,10 @@ language plpgsql security definer set search_path = public as $$
       if v is null or v is not distinct from o then continue; end if;
       if _ng2(v) then raise exception using message = '使えない言葉が入っています', detail = case when v ~ '一緒に死' then '' else 'watch' end; end if;
       -- 7：運営に見える名前
-      if c in ('name', 'gname') and me is not null and not is_admin()
+      if c in ('name', 'gname', 'title') and v ~ '[\u202A-\u202E\u2066-\u2069]' then raise exception 'この名前は使えません'; end if;
+    v := regexp_replace(v, '[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\U000E0000-\U000E007F]', '', 'g');
+    if c in ('name', 'gname', 'title') and v !~ '\S' then raise exception 'この名前は使えません'; end if;
+    if c in ('name', 'gname') and me is not null and not is_admin()
          and regexp_replace(lower(normalize(v, NFKC)), '[\s・.。、,_*/|-]', '', 'g') ~ '管理人|管理者|運営|公式|事務局|duari|official|^admin' then
         raise exception 'この名前は使えません'; end if;
       -- 知らない人に見える所には、連絡先と仕事のさそいを書けない
@@ -2594,6 +2598,7 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
 begin
   if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  if p_user is null or p_user = me then raise exception 'ブロックできません'; end if;
   insert into blocks(blocker, blocked) select me, id from profiles where id = p_user on conflict do nothing;
   if (select count(*) from diary_members where diary_id = p_diary) > 2 then return; end if;
   update diaries set closed = true, closed_by = me, closed_reason = 'block', closed_at = now() where id = p_diary;
@@ -2820,6 +2825,7 @@ begin
   if not is_approved() then raise exception 'いまは新しい登録を止めています'; end if;
   select * into n from landmark_notes where id = p_note and not hidden;
   if not found then raise exception 'その日記が見つかりません'; end if;
+  if p_kind is not null and duari_in.lm_blocked(n.author) then raise exception 'その日記は見つかりませんでした'; end if;
   if n.author = me then raise exception '自分の日記にはリアクションできません'; end if;
   if not exists(select 1 from landmark_presence where landmark_id = n.landmark_id and user_id = me and until > now()) then
     raise exception 'この場所の近くでだけできます'; end if;
