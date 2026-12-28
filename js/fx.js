@@ -848,6 +848,15 @@ async function paintCard(card, o = {}) {
     y.fillStyle = 'rgba(142,36,48,.24)';
     for (let k = l; k <= q.h + 0.5; k += l) y.fillRect(q.x, q.y + k - 1, q.w, 1);
   });
+  // 名前と文を分ける線（css の .paper .ph）
+  card.querySelectorAll('.ph').forEach(e => {
+    const q = at(e),
+      st = getComputedStyle(e),
+      w = parseFloat(st.borderBottomWidth);
+    if (!w) return;
+    x.fillStyle = st.borderBottomColor;
+    x.fillRect(q.x, q.y + q.h - w, q.w, w);
+  });
   card.querySelectorAll('.av,.ltr button,.rxo,svg').forEach(e => {
     const q = at(e),
       st = getComputedStyle(e),

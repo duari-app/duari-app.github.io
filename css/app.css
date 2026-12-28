@@ -5351,14 +5351,18 @@ main > :is(.nav, .warn):has(+ .nb) {
   font-size: 13px;
   color: var(--ps);
 }
-/* 名前の行：iPhoneの標準アプリと同じ、小さい丸い写真と太めの字（2026-12-28 ユーザー決定。紙に押した名前のハンコと、写真の白いふちはやめた） */
+/* 名前の行：iPhoneの標準アプリと同じ、小さい丸い写真と太めの字（2026-12-28 ユーザー決定。紙に押した名前のハンコと、写真の白いふちはやめた）。
+   文と見分けやすいように、紙のはしからはしまでの線と、太い字で分ける（同じ日のユーザー決定「線で分ける」「黒の太字」。ワイン色・紺・深緑・茶は選ばれなかった）。js/fx.js の paintCard も同じ線を描く */
 .paper .ph {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 24px;
-  margin: 0 0 14px;
+  box-sizing: content-box;
+  height: 32px;
+  margin: -4px -20px 16px -22px;
+  padding: 0 20px 12px 22px;
+  border-bottom: 0.5px solid rgba(70, 50, 35, 0.28);
   color: var(--ps);
   white-space: nowrap;
 }
@@ -5367,24 +5371,32 @@ main > :is(.nav, .warn):has(+ .nb) {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
   height: 100%;
   padding: 0;
   background: none;
   color: var(--pi);
 }
 .paper .pn .av {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   margin: 0;
-  font-size: 11px;
+  font-size: 14px;
 }
 .paper .pn b {
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
+  color: #1f1a1a;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 1行に入らない長い名前は、切らずに2行にする（js/note.js の fitPaper） */
+.paper .pn b.two {
+  font-size: 13px;
+  line-height: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .paper .pn .admb {
   flex: none;
@@ -8401,9 +8413,17 @@ main.lm:has(> .lmk) {
 .paper.one .far {
   background: none;
 }
+/* みんなの日記の本は、1枚の紙に何人も書くので、線は罫線だけ */
 .paper.one .ph {
   height: var(--lh);
   margin: 0;
+  padding: 0;
+  border: 0;
+}
+.paper.one .pn .av {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
 }
 .paper.one .ta {
   background: none;

@@ -488,6 +488,7 @@ function textStep(text, w, down = 0, typing = false) {
 function fitPaper(pp, H) {
   phrase(pp);
   rxFit(pp);
+  pp.querySelectorAll('.pn b').forEach(b => b.classList.toggle('two', b.scrollWidth > b.clientWidth));
   const x = pp.querySelector('.ent[data-en] .ptx:not(.sys)');
   if (!x) return true;
   if (x.dataset.k) setText(x, +x.dataset.k);
