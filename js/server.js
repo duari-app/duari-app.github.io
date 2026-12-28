@@ -97,6 +97,25 @@ function mergeReads(r) {
 }
 const PUSH_WHAT = 'あなたの番や、日記が届いたときに知らせます。';
 
+// テストモードで日付を進めているあいだの、ログインの置き場所。端末の時計（Date.now）も進むので、期限も同じだけ先に見せる。
+// そうしないと、いつも期限切れに見えて呼び出しのたびに取り直し、回数の上限でログアウトされる（2026-12-28）
+const TESTSEAT = (() => {
+  const until = (v, days) => {
+    try {
+      const s = JSON.parse(v),
+        { exp } = JSON.parse(new TextDecoder().decode(b64u(s.access_token.split('.')[1])));
+      return exp ? JSON.stringify({ ...s, expires_at: exp + days * 86400 }) : v;
+    } catch (e) {
+      return v;
+    }
+  };
+  return {
+    getItem: k => until(localStorage.getItem(k), TOFF),
+    setItem: (k, v) => localStorage.setItem(k, until(v, 0)), // 置くのは本当の期限
+    removeItem: k => localStorage.removeItem(k)
+  };
+})();
+
 /* ---------- 呼び出しと写真 ---------- */
 const NETERR = 'できませんでした。もう一度試してください';
 // サーバーの文の言い方を、画面の文にそろえる（2026-12-25）。データベースの関数を次に直すときに、もとの文も直す
