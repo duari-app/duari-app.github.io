@@ -5829,6 +5829,11 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   padding: 0;
   background: none;
   color: var(--lps);
+  /* 長押しでめくりつづける（js/wheel.js の HOLD） */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .cnr.nx {
   right: 0;
@@ -7176,7 +7181,7 @@ main:has(#list .dmk2) .plusb {
 }
 /* 紙のうしろの日付と写真（.bh）。めくるあいだは、下の画面の物を隠してこちらを見せる。
    めくれる紙の中は、表の紙→写真→台紙→裏の紙 の順に、ごくわずかに奥へずらして重ねる */
-body:has(> .pgt) #app .nb > :is(.dn, .tk) {
+body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
   visibility: hidden;
 }
 .pgt .bh {
