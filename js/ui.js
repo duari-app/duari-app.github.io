@@ -468,6 +468,68 @@ document.addEventListener(
   },
   true
 );
+// 長く押したまま指を動かすと、出たメニューの項目をそのまま選べる（s はその指の覚え書き）
+function menuSlide(s, p) {
+  const b = document.elementFromPoint(p.clientX, p.clientY)?.closest('#sheetBox [data-i]') || null;
+  if (b === s.hit) return;
+  s.hit?.classList.remove('hv');
+  b?.classList.add('hv');
+  if (b) hap();
+  s.hit = b;
+}
+function menuDrop(s, ok) {
+  s.hit?.classList.remove('hv');
+  if (ok) s.hit?.click();
+}
+// box の中の sel を長く押すと、open(行) でメニューを出す。「…」と同じメニューへの近道（ノートの一覧は shelf.js の rowTouch）
+function holdRow(box, sel, open) {
+  let s = null;
+  const drop = () => {
+    clearTimeout(s?.t);
+    s = null;
+  };
+  box.addEventListener(
+    'touchstart',
+    e => {
+      drop();
+      const row = e.target.closest(sel),
+        p = e.touches[0];
+      if (!row || e.touches.length > 1 || p.clientX < 24) return;
+      const me = (s = { x: p.clientX, y: p.clientY });
+      me.t = setTimeout(() => {
+        if (s !== me || !row.isConnected) return;
+        me.on = true;
+        hap();
+        menuAt = { el: row, r: row.getBoundingClientRect() };
+        open(row);
+      }, 420);
+    },
+    { passive: true }
+  );
+  box.addEventListener(
+    'touchmove',
+    e => {
+      if (!s) return;
+      const p = e.touches[0],
+        far = Math.hypot(p.clientX - s.x, p.clientY - s.y);
+      if (!s.on) return void (far > 9 && drop());
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation(); // 手紙を引いて閉じる動きと重ねない
+      if (far > 12 || s.hit) menuSlide(s, p);
+    },
+    { passive: false }
+  );
+  const end = ok => e => {
+    const t = s;
+    drop();
+    if (!t?.on) return;
+    if (e.cancelable) e.preventDefault(); // このあとの「押した」で、行をひらかない
+    e.stopImmediatePropagation();
+    menuDrop(t, ok);
+  };
+  box.addEventListener('touchend', end(true), { passive: false });
+  box.addEventListener('touchcancel', end(false));
+}
 function placeMenu() {
   const b = $('#sheetBox'),
     el = menuAt?.el.isConnected && menuAt.el.offsetWidth ? menuAt.el : null,
@@ -779,7 +841,18 @@ document.addEventListener('click', e => {
   i.focus();
   i.dispatchEvent(new Event('input', { bubbles: true }));
 });
+// ホーム画面のアイコンに出す赤い数字（書く番・届いたページ・リクエスト・招待・お知らせ）。通知が来たときは sw.js が1つずつ足す
+function iconN() {
+  if (!STANDALONE || !navigator.setAppBadge) return;
+  const n = me ? Object.values(info).filter(i => i?.go).length + asksN + frN + unseenNews().length : 0;
+  navigator.setAppBadge(n).catch(() => {});
+  caches
+    .open('duari-badge')
+    .then(c => c.put('/n', new Response(JSON.stringify({ n, tags: [] }))))
+    .catch(() => {});
+}
 function tabs(on) {
+  iconN();
   const t = [
     ['home', TN, IC.letter],
     ['shelf', 'ノート', IC.note],
@@ -920,6 +993,8 @@ function navFold() {
   n.classList.toggle('cl', h.getBoundingClientRect().bottom < n.getBoundingClientRect().bottom + 8);
 }
 addEventListener('scroll', navFold, { passive: true });
+// 画面に出す物が1つもないとき。まん中に絵と短い文
+const nil = (d, t) => `<div class="none nil">${SI(d, 52)}<h3>${t}</h3></div>`;
 function topNav() {
   const bd = asksN || frN || unseenNews().length;
   return `<div class="nav">${logo}<span class="sp"></span><a class="nbtn r bell" href="#news" aria-label="お知らせ">${IC.bell}${bd ? '<span class="bd"></span>' : ''}</a><span class="stk"${(stkWas ?? stkT()) === 0 ? ' hidden' : ''} aria-label="つづけた日数"><small>連続</small><b id="stkN">${stkWas ?? stkT()}</b><small>日目</small></span></div>`;

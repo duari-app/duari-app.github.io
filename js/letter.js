@@ -1220,6 +1220,7 @@ async function openLetter(x, onClose, card) {
   const ck = 'cdraft-' + x.id,
     pk = 'psdraft-' + x.id;
   let rkOn = false,
+    cmMenu, // コメントのメニュー
     tapNow = null, // いま出ている並びの押し方（選んでいるあいだに描き直されることがある）
     th = { reactions: [], comments: [] },
     changed = false,
@@ -1254,6 +1255,7 @@ async function openLetter(x, onClose, card) {
   };
   layer(el, close);
   document.body.appendChild(el);
+  holdRow(el, '.ltc', r => cmMenu(r.querySelector('[data-cm]'), r));
   letterPull(el, x.id, close);
   const draw = () => {
     const mine = th.reactions.find(r => r.user_id === me);
@@ -1361,14 +1363,25 @@ async function openLetter(x, onClose, card) {
         changed = true;
         await load();
       });
-    el.querySelectorAll('[data-cm]').forEach(
-      b =>
-        (b.onclick = () =>
-          sheet([
-            ...('own' in b.dataset ? [] : [{ label: '通報', go: () => reportLetter(x.id, b.dataset.cm) }]),
-            ...(x.mine || 'own' in b.dataset ? [{ label: '消す', red: true, go: () => del(b.dataset.cm) }] : [])
-          ]))
-    );
+    cmMenu = (b, lift) => {
+      const p = b.closest('.ltc').querySelector('p');
+      sheet(
+        [
+          {
+            label: 'コピー',
+            go: () =>
+              navigator.clipboard.writeText(p.textContent.replace(/\u200b/g, '')).then(
+                () => tell('コピーしました'),
+                () => tell('コピーできませんでした')
+              )
+          },
+          ...('own' in b.dataset ? [] : [{ label: '通報', go: () => reportLetter(x.id, b.dataset.cm) }]),
+          ...(x.mine || 'own' in b.dataset ? [{ label: '消す', red: true, go: () => del(b.dataset.cm) }] : [])
+        ],
+        lift
+      );
+    };
+    el.querySelectorAll('[data-cm]').forEach(b => (b.onclick = () => cmMenu(b)));
     el.querySelector('#ltM').onclick = () =>
       sheet([
         x.mine

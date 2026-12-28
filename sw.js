@@ -4,6 +4,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch (_) { m = { body: e.data && e.data.text() }; }
+  e.waitUntil(badge(m.tag));
   e.waitUntil(self.registration.showNotification(m.title || 'Duari', {
     body: m.body || '',
     tag: m.tag || undefined,
@@ -12,6 +13,17 @@ self.addEventListener('push', e => {
     data: { url: m.url || './' }
   }));
 });
+// アイコンの赤い数字を1つ足す。同じ件の通知（tag が同じ）は、2回目から足さない。アプリをひらくと、js/ui.js の iconN が正しい数に直す
+async function badge(tag) {
+  if (!self.navigator.setAppBadge) return;
+  try {
+    const c = await caches.open('duari-badge'), r = await c.match('/n'), b = r ? await r.json() : { n: 0, tags: [] };
+    if (tag && b.tags.includes(tag)) return;
+    if (tag) b.tags.push(tag);
+    await self.navigator.setAppBadge(++b.n);
+    await c.put('/n', new Response(JSON.stringify(b)));
+  } catch (_) { /* 数字が出せなくても、通知は出す */ }
+}
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   // 通知の行き先は、サーバーに書いてあるアドレスではなく、このDuariがある場所にする（2026-12-24 引っ越し）
