@@ -23,3 +23,27 @@ grep -q 'TARGETED_DEVICE_FAMILY = 1;' "$(dirname "$0")/ios/App/App.xcodeproj/pro
 S="$(dirname "$0")/ios/App/App/App.swift"
 sed -i '' 's/\.ignoresSafeArea()/.ignoresSafeArea(.container, edges: .bottom).ignoresSafeArea(.keyboard).background(Color.black.ignoresSafeArea())/' "$S"
 grep -q 'edges: .bottom' "$S"
+# 通知：Apple からもらった届け先を画面へ渡す行と、通知を使う印を入れる
+D="$(dirname "$0")/ios/App/App/AppDelegate.swift"
+python3 - "$D" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read().rstrip()
+assert s.endswith('}')
+s = s[:-1] + """
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+    }
+}
+"""
+open(p, 'w').write(s)
+PY
+E="$(dirname "$0")/ios/App/App/App.entitlements"
+plutil -create xml1 "$E"
+/usr/libexec/PlistBuddy -c "Add :aps-environment string development" "$E"
+sed -i '' 's#INFOPLIST_FILE = App/Info.plist;#INFOPLIST_FILE = App/Info.plist; CODE_SIGN_ENTITLEMENTS = App/App.entitlements;#' "$(dirname "$0")/ios/App/App.xcodeproj/project.pbxproj"
+grep -q 'CODE_SIGN_ENTITLEMENTS' "$(dirname "$0")/ios/App/App.xcodeproj/project.pbxproj"

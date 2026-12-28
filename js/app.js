@@ -474,7 +474,7 @@ if (location.hash === '#storydone') {
     );
   }
   syncTz();
-  if (pushIsOn() || (ls.get('pushWas', '') === me && PUSH_OK && Notification.permission === 'granted'))
+  if (pushIsOn() || (ls.get('pushWas', '') === me && PUSH_OK && pushPerm() === 'granted'))
     pushSave(false).catch(e => console.warn(e));
   ls.set('pushWas', '');
   try {

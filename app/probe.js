@@ -7,7 +7,7 @@ if (!ls.get('stSeen', 0)) {
   const has = {
     origin: location.origin, native: !!window.Capacitor?.isNativePlatform?.(), plugins: Object.keys(window.Capacitor?.Plugins || {}),
     sw: 'serviceWorker' in navigator, push: 'PushManager' in window, share: !!navigator.share, clip: !!navigator.clipboard?.writeText,
-    geo: !!navigator.geolocation, caches: 'caches' in window, webgl: !!document.createElement('canvas').getContext('webgl2'), secure: isSecureContext,
+    apn: PUSH_OK, geo: !!navigator.geolocation, caches: 'caches' in window, webgl: !!document.createElement('canvas').getContext('webgl2'), secure: isSecureContext,
     gate: (document.querySelector('#gate')?.innerText || '').replace(/\s+/g, ' ').slice(0, 80), screen: [screen.width, screen.height], inner: [innerWidth, innerHeight], safe: ['top', 'bottom'].map(k => { const d = document.body.appendChild(document.createElement('div')); d.style.cssText = `position:fixed;height:env(safe-area-inset-${k})`; const h = d.offsetHeight; d.remove(); return h }),
   };
   // 通信を待たずに、先に出す。通信は止まることがあるので、時間を切る
