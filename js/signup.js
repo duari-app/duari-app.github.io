@@ -325,6 +325,21 @@ function openFirst() {
       }
     });
 }
+// メールの数字は、iPhoneと同じ6つのますに入れる。らんは1つのままなので、貼りつけもキーボードの上の候補も効く
+const codeIn = () =>
+  `<div class="otp"><input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" aria-label="6桁の数字">${[0, 1, 2, 3, 4, 5].map(i => `<i aria-hidden="true"${i ? '' : ' class="on"'}></i>`).join('')}</div>`;
+document.addEventListener('input', e => {
+  const o = e.target;
+  if (o.id !== 'otp') return;
+  const v = o.value.normalize('NFKC').replace(/\D/g, '').slice(0, 6);
+  if (o.value !== v) o.value = v;
+  o.parentNode.querySelectorAll('i').forEach((c, i) => {
+    c.textContent = v[i] || '';
+    c.classList.toggle('on', i === v.length);
+  });
+  // 6つそろったら、そのまま次へ進む
+  if (v.length === 6) o.form?.requestSubmit();
+});
 const EM_RE = /^\S+@\S+\.\S+$/;
 // 数字をまちがえても、メールを送り直さずに入れ直せる。check は、合っていれば何も返さず、ちがえばエラーを返す（2026-12-24 総点検88）
 async function askCode(em, check) {
@@ -339,7 +354,7 @@ async function askCode(em, check) {
           if (n < 6) tell('6桁の数字を入力してください');
           return n >= 6;
         },
-        opts: '<input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" placeholder="6桁の数字" aria-label="数字" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:.2em">'
+        opts: codeIn()
       }
     );
     if (!ok) return false;
@@ -546,7 +561,7 @@ function authGate(sess) {
         ],
         code: [
           '6桁の数字を入力してください',
-          `<p class="gl">${esc(em)} に送りました</p><input type="text" inputmode="numeric" autocomplete="one-time-code" id="otp" maxlength="10" aria-label="6桁の数字">`,
+          `<p class="gl">${esc(em)} に送りました</p>${codeIn()}`,
           '次へ',
           link('gNo', '届かないとき'),
           codeGo
