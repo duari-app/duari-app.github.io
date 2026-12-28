@@ -10,7 +10,7 @@ setTimeout(async () => {
   try { has.put = (await fetch(DUARI_CONFIG.appUrl + 'p/none', { method: 'PUT', body: 'x' })).status } catch (e) { has.put = String(e) }
   console.log('PROBE ' + JSON.stringify(has));
   // 2枚目の写真で、上の帯が時計に重ならないかを見る
-  await wait(3000);
+  await wait(6000);
   document.querySelectorAll('#gate, .tour, iframe').forEach(e => e.remove());
   app.innerHTML = topNav() + '<h1 class="big">デイリーレター</h1>';
   tabs('home');

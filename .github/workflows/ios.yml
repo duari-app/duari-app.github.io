@@ -36,11 +36,13 @@ jobs:
           xcrun simctl install "$ID" ios/App/build/Build/Products/Debug-iphonesimulator/App.app
           mkdir -p shots
           (xcrun simctl launch --console-pty "$ID" app.duari.duari > shots/log.txt 2>&1 &)
-          sleep 6; xcrun simctl io "$ID" screenshot shots/1.png
-          sleep 20; xcrun simctl io "$ID" screenshot shots/2.png
+          # 混んだMacでは起動に何分もかかる。PROBE が出るまで待ち、出なければ失敗にする
+          for i in $(seq 1 90); do grep -q PROBE shots/log.txt && break; sleep 4; done
+          xcrun simctl io "$ID" screenshot shots/1.png
+          sleep 12; xcrun simctl io "$ID" screenshot shots/2.png
           # 写真は小さくして記録にも出す
           for n in 1 2; do sips -s format jpeg -s formatOptions 60 --resampleWidth 440 shots/$n.png --out shots/$n.jpg >/dev/null; echo "SHOT$n $(base64 -i shots/$n.jpg | tr -d '\n')"; done
-          grep PROBE shots/log.txt || tail -50 shots/log.txt
+          grep PROBE shots/log.txt || { tail -50 shots/log.txt; ls ~/Library/Logs/DiagnosticReports | tail; xcrun simctl spawn "$ID" launchctl list | grep -i duari; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
