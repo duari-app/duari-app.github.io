@@ -1211,6 +1211,7 @@ function drawDiary() {
   }
   if (flip) {
     const L = sheets.slice(Math.max(0, cur.from), pi).map(s => ({ html: pageOf(s), back: backOf(s), i: s.g - 1 }));
+    if (L.length > 12) L.splice(1, L.length - 12); // めくるのは12枚まで。今のページのあとは、届いたページの近くへ飛ぶ
     if (cur.from < 0) L.unshift({ html: pageOf(), back: '', i: 0 });
     flipPages(vw, L, () => {
       cur.from = null;
