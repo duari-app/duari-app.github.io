@@ -894,13 +894,13 @@ export function makeOpenScene({ w, h, wax }) {
     );
   };
 
-  // ---- 時間割（秒）----
-  const LIFT = 0.44, // 手に取る
-    OUT = 0.86, // 手紙が封筒から抜ける
-    HOME = [0.86, 1.5], // 抜けてから、もとの場所へもどる
+  // ---- 時間割（秒）----（2026-12-28 ユーザー「もっとパッパ開けたい」：2.4秒→1.2秒。手の動きを重ねて短くする）
+  const LIFT = 0.27, // 手に取る
+    OUT = 0.42, // 手紙が封筒から抜ける
+    HOME = [0.4, 0.78], // 抜けてから、もとの場所へもどる
     END = OUT + HOME[1],
     EY = h * 0.033, // 手に取った封筒の高さ（画面の真ん中から下へ）
-    flapV = springOf(t => mj(t, 0.26, 0.68), END, 42, 0.5),
+    flapV = springOf(t => mj(t, 0.11, 0.36), END, 70, 0.55),
     m4 = new T.Matrix4(),
     eu = new T.Euler(),
     [p1, p2, s1, s2] = [0, 0, 0, 0].map(() => new T.Vector3()),
@@ -915,7 +915,7 @@ export function makeOpenScene({ w, h, wax }) {
       cx = slot.x + slot.s / 2 - w / 2,
       eY = h / 2 - slot.ey,
       lY = h / 2 - slot.y - slot.s / 2,
-      pull = 122 * mj(t, 0.62, 1);
+      pull = 122 * mj(t, 0.27, 0.5);
     // 封筒：持ち上げるとき、重さで少し傾く。引き抜くときは、手紙に少しつられる
     env.position.set(
       cx * (1 - u),
@@ -934,9 +934,9 @@ export function makeOpenScene({ w, h, wax }) {
     m4.compose(p1.set(0, -EH / 2 + 45 + pull, 1.6), q1.identity(), s1.set(0.9, 0.9, 0.5))
       .premultiply(env.matrix)
       .decompose(p1, q1, s1);
-    const free = mj(out, 0, 0.7);
+    const free = mj(out, 0, 0.4);
     p1.lerp(p2.set(0, -EY + 105 * zoom, 100 * zoom), free);
-    q1.slerp(q2.setFromEuler(eu.set(0, 0.1 * hump(out, 0, 0.35, 0.9), 0.035 * hump(out, 0, 0.4, 1.1))), free);
+    q1.slerp(q2.setFromEuler(eu.set(0, 0.1 * hump(out, 0, 0.2, 0.5), 0.035 * hump(out, 0, 0.22, 0.6))), free);
     s1.lerp(s2.setScalar(zoom), free);
     // もとの場所へもどって、カードになる
     const arc = Math.sin(Math.PI * home);
@@ -947,15 +947,15 @@ export function makeOpenScene({ w, h, wax }) {
     letter.position.copy(p1);
     letter.quaternion.copy(q1);
     letter.scale.copy(s1);
-    shape(out - 0.05, mj(out, 0.8, 1.35), 9 * hump(out, 0.05, 0.95, 1.45) + 5 * arc);
+    shape((out - 0.025) * 1.6, mj(out, 0.4, 0.72), 9 * hump(out, 0.03, 0.5, 0.76) + 5 * arc);
     // 抜けたあとの封筒は、重さで落ちていく
-    const d = Math.max(0, out - 0.04);
-    env.position.y -= 2300 * d * d;
-    env.position.z -= 60 * d;
-    env.rotation.z -= 0.9 * d * d;
-    env.rotation.x += 1.1 * d * d;
+    const d = Math.max(0, out - 0.02);
+    env.position.y -= 5000 * d * d;
+    env.position.z -= 90 * d;
+    env.rotation.z -= 2 * d * d;
+    env.rotation.x += 2.4 * d * d;
     env.visible = env.position.y > -h / 2 - 260 * zoom;
-    ground.material.opacity = 0.35 * Math.max(1 - mj(t, 0, 0.3), mj(home, 0.55, 1));
+    ground.material.opacity = 0.35 * Math.max(1 - mj(t, 0, 0.18), mj(home, 0.55, 1));
     const lit = 0.92 + 0.08 * home; // 光のほうへ傾いても白くとばないように
     for (const m of mats) m.color.setRGB(K[0] * lit, K[1] * lit, K[2] * lit);
     r.render(sc, cam);
