@@ -5435,6 +5435,14 @@ html.spfly #gate h1 {
 #gate .gck[hidden] {
   display: none;
 }
+/* 管理人の一覧を分ける板 */
+.aseg {
+  margin: 2px 0 12px;
+}
+.aseg span {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
 .rctx {
   font-size: 14px;
 }
