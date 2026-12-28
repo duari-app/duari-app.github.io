@@ -1,0 +1,6 @@
+# Cloudflare が画面のファイルに付ける決まり（2026-12-29 点検139）。ほかのサイトの中にDuariを埋めこんで、押させるのを止める
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
