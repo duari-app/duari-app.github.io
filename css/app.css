@@ -2393,7 +2393,7 @@ main.fit > * {
     box-shadow 0.2s;
 }
 .rx button:active,
-.wpaper .wx button:active,
+.phb .wx button:active,
 .nav .send:active {
   transform: scale(0.9);
 }
@@ -5880,30 +5880,17 @@ main > :is(.nav, .warn):has(+ .nb) {
   color: var(--ps);
   opacity: 0.8;
 }
-.wpaper .wx {
-  flex: none;
-  display: flex;
-  gap: 2px;
-  margin: 8px 0 0 -8px;
-}
-.wpaper .wx button {
-  width: 40px;
+.phb .wx button {
+  width: 46px;
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 20px;
   background: none;
-  font-size: 20px;
-  opacity: 0.75;
-  filter: drop-shadow(0 0 1px #000a); /* 白い紙でも、白い雲が見えるように */
+  font-size: 23px;
 }
-.wpaper .wx button[aria-pressed='true'] {
-  opacity: 1;
-  background: var(--pl);
-}
-main.sent .wx {
-  opacity: 0;
-  transition: opacity 0.2s;
+.phb .wx button[aria-pressed='true'] {
+  background: #ffffff2b;
 }
 .tsel {
   display: flex;
@@ -6770,17 +6757,62 @@ button.nm.who {
 }
 
 .phb {
+  position: relative;
+  z-index: 4;
   display: flex;
-  gap: 10px;
-  margin-top: 20px;
+  align-items: center;
+  height: 50px;
+  margin-top: 16px;
+  padding: 0 5px;
+  border-radius: 25px;
+  background: var(--float);
+  box-shadow: var(--hair);
 }
-.phb .btn {
-  flex: 1;
-  margin: 0;
+.phb .wx {
+  display: flex;
 }
-.phb .empty {
-  flex: 1;
-  padding: 4px 0;
+.wbc,
+.wbk {
+  flex: none;
+  width: 48px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: none;
+  color: var(--ink);
+  transition:
+    background-color 0.2s,
+    opacity 0.2s;
+}
+.wbc svg {
+  width: 25px;
+  height: 25px;
+}
+.wbc.on {
+  background: #ffffff2b;
+}
+/* 写真と天気のあいだの線 */
+.wbc:not([hidden]) + .wx {
+  margin-left: 6px;
+  padding-left: 6px;
+  box-shadow: -0.5px 0 0 #ffffff30;
+}
+.wbk {
+  margin-left: auto;
+  opacity: 0;
+  pointer-events: none;
+}
+.phb.up .wbk {
+  opacity: 1;
+  pointer-events: auto;
+}
+.phb.up {
+  box-shadow:
+    var(--hair),
+    0 6px 20px #0007;
 }
 .nav .send {
   flex: none;
@@ -6799,7 +6831,9 @@ button.nm.who {
 }
 main .phb,
 main .send {
-  transition: opacity 0.25s;
+  transition:
+    opacity 0.25s,
+    transform 0.36s var(--smooth);
 }
 main.sent > .nav > *,
 main.sent > .phb {

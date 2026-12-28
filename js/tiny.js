@@ -179,6 +179,8 @@
   ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'mousedown'].forEach(k =>
     document.addEventListener(k, e => find(e.target) && e.stopPropagation(), { passive: true, capture: true })
   );
+  // 書く画面の帯を押しても、キーボードをしまわない（Androidとパソコン）
+  addEventListener('mousedown', e => e.target.closest?.('.phb') && e.preventDefault(), true);
   // パソコンで、リンクの文字や絵をつかんで持っていく動きにしない
   document.addEventListener('dragstart', e => S && e.preventDefault(), true);
 })();

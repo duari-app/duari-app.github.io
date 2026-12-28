@@ -1477,63 +1477,87 @@ function drawWriting() {
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="閉じる">${IC.close}</button><span class="t">${dayHead(day)}の日記</span><button class="send" id="ws">届ける</button></div>
    <div class="nb">${bigDay(bymd(d))}<div class="tk"></div><div class="page paper wpaper"><div class="ent me">
     <div class="ph">${nameTag(me, d)}<span class="pt" id="cnt"></span></div>
-    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea>
-    <span class="wx" role="group" aria-label="今日の天気">${Object.entries(WX)
-      .map(
-        ([k, v]) =>
-          `<button type="button" data-wx="${k}" aria-pressed="${wx === k}" aria-label="${v[0]}">${v[1]}</button>`
-      )
-      .join('')}</span></div></div></div>
-   <div class="phb" id="phb"></div>`;
+    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea></div></div></div>
+   <div class="phb" id="phb"><button type="button" class="wbc" id="ph1" aria-label="写真をつける">${IC.cam}</button><span class="wx" role="group" aria-label="今日の天気">${Object.entries(
+     WX
+   )
+     .map(
+       ([k, v]) =>
+         `<button type="button" data-wx="${k}" aria-pressed="${wx === k}" aria-label="${v[0]}">${v[1]}</button>`
+     )
+     .join(
+       ''
+     )}</span><button type="button" class="wbk" id="kbX" aria-label="キーボードをしまう">${IC.kbd}</button></div>`;
   const ta = $('#ta');
   ta.value = ls.get(key, '');
   cur.ph = cur.ph && cur.ph.code === code ? cur.ph : { code, back: null };
-  // 写真のボタンは紙の外に置く（紙の上は字と写真だけ）。つけた写真だけ紙のうしろにはさむ
+  // 写真と天気は、紙の外の1本の帯に置く（紙の上は字だけ）。打っているあいだは、帯がキーボードのすぐ上に来る（2026-12-28 ユーザー決定）。つけた写真は紙のうしろにはさむ
   let noPh = false,
-    first = true;
+    first = true,
+    under = 0; // 帯とキーボードにかくれる、紙の下のほうの高さ
   // 書いている字も、届いたときと同じ大きさにする
   const fitTa = () => {
+    ta.style.marginBottom = ''; // 帯にかくれる分をのぞいた広さではなく、紙ぜんたいの広さで決める
     // 入力らんは iPhone で左右に3pxずつ勝手な余白がつくので、そのぶん狭く見る
     let [k, wide] = textStep(ta.value || ta.placeholder, ta.clientWidth - 8, 0, true);
     if (!ta.value) k = Math.max(k, 4);
     setText(ta, k, wide);
     while (k < TXT.length - 1 && ta.scrollHeight > ta.clientHeight + 2) setText(ta, ++k);
+    if (under) {
+      // 見えている行が、半分で切れないように、行の高さでそろえる
+      const lh = parseFloat(getComputedStyle(ta).lineHeight) || 34,
+        h = ta.clientHeight;
+      ta.style.marginBottom = h - Math.max(1, Math.floor((h - under) / lh)) * lh + 'px';
+    }
+    // 途中を直しているときは動かさない
+    if (under && ta.selectionEnd === ta.value.length) ta.scrollTop = ta.scrollHeight;
   };
   const drawPh = () => {
     const x = $('.nb > .tk'),
-      y = $('#phb');
-    if (!x || !y) return;
+      b = $('#ph1');
+    if (!x || !b) return;
     const ph = cur.ph,
       old = x.cloneNode(true);
     if (d.mode === 'random' || noPh) {
       cur.ph.back = null;
       x.innerHTML = '';
       if (!first) slip(x.parentElement, old, x);
-      y.innerHTML = `<p class="empty">${noPh ? 'このノート' : '知らない人とのノート'}には、写真をつけられません。</p>`;
+      b.hidden = true;
       return;
     }
     x.innerHTML = ph.back ? duo({ back: ph.back }, b => URL.createObjectURL(b)) : '';
     x.querySelectorAll('.duo').forEach(f => (f.onclick = () => viewPhoto(f)));
     if (!first) slip(x.parentElement, old, x);
     first = false;
-    y.innerHTML = ph.back
-      ? '<button type="button" class="btn sub" id="ph1">撮り直す</button><button type="button" class="btn sub" id="ph0">写真を外す</button>'
-      : `<button type="button" class="btn sub" id="ph1">${IC.cam}写真をつける</button>`;
-    $('#ph1').onclick = async () => {
-      try {
-        const f = await shoot('environment');
-        if (!f) return;
-        cur.ph.back = await shrink(f);
-        drawPh();
-      } catch (e) {
-        tell(String(e));
-      }
-    };
-    $('#ph0') &&
-      ($('#ph0').onclick = () => {
-        cur.ph = { code, back: null };
-        drawPh();
-      });
+    b.classList.toggle('on', !!ph.back);
+    b.setAttribute('aria-label', ph.back ? '写真を変える' : '写真をつける');
+  };
+  const take = async () => {
+    try {
+      const f = await shoot('environment');
+      if (!f) return;
+      cur.ph.back = await shrink(f);
+      drawPh();
+    } catch (e) {
+      tell(String(e));
+    }
+  };
+  $('#ph1').onclick = () => {
+    if (!cur.ph.back) return take();
+    const open = () =>
+      sheet([
+        { label: '写真を撮り直す', go: take },
+        {
+          label: '写真を外す',
+          go: () => {
+            cur.ph = { code, back: null };
+            drawPh();
+          }
+        }
+      ]);
+    if (!under) return open();
+    ta.blur();
+    setTimeout(open, 320); // キーボードと帯が下がってから、ボタンのそばにひらく
   };
   drawPh();
   if (d.mode !== 'random')
@@ -1563,6 +1587,32 @@ function drawWriting() {
   };
   upd();
   ta.addEventListener('input', upd);
+  {
+    // キーボードが出たら、帯をそのすぐ上まで持ち上げる。紙の大きさは変えない
+    const bar = $('#phb'),
+      vv = window.visualViewport;
+    const lift = () => {
+      if (!bar.isConnected) {
+        vv.removeEventListener('resize', lift);
+        vv.removeEventListener('scroll', lift);
+        return;
+      }
+      const up = innerHeight - vv.height > 120 && document.activeElement === ta,
+        end = app.getBoundingClientRect().top + bar.offsetTop + bar.offsetHeight,
+        y = up ? Math.max(0, end - (vv.offsetTop + vv.height - 8)) : 0,
+        q = ta.getBoundingClientRect(),
+        full = q.bottom + (parseFloat(ta.style.marginBottom) || 0);
+      bar.style.transform = y ? `translateY(${-y}px)` : '';
+      bar.classList.toggle('up', up);
+      under = up ? Math.max(0, Math.min(full - q.top - 60, full - (end - y - bar.offsetHeight - 6))) : 0;
+      fitTa();
+    };
+    if (vv) {
+      vv.addEventListener('resize', lift);
+      vv.addEventListener('scroll', lift);
+    }
+    $('#kbX').onclick = () => ta.blur();
+  }
   ta.focus();
   app.querySelectorAll('[data-wx]').forEach(
     b =>
