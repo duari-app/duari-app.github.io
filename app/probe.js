@@ -1,9 +1,7 @@
 // GitHubのMacで、アプリの中で何が使えるかを記録に出す（ストアに出す版には入らない）
-// はじめての人は物語（story.html）へ移って、この記録ごと消える。見たことにして開き直す
-if (!ls.get('stSeen', 0)) {
-  ls.set('stSeen', 1);
-  location.reload();
-} else setTimeout(async () => {
+// js/base.js のすぐあとに読みこむ。はじめての人は物語（story.html）へ移って、この記録ごと消えるので、先に見たことにする
+ls.set('stSeen', 1);
+setTimeout(async () => {
   const has = {
     origin: location.origin, native: !!window.Capacitor?.isNativePlatform?.(), plugins: Object.keys(window.Capacitor?.Plugins || {}),
     sw: 'serviceWorker' in navigator, push: 'PushManager' in window, share: !!navigator.share, clip: !!navigator.clipboard?.writeText,
