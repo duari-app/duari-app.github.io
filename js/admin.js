@@ -186,6 +186,34 @@ const ACT_L = {
   name_refused: 'ペンネームの保存を断った'
 };
 let admSec = '';
+// 一覧を分ける板（対応待ち／対応済み など）。操作のあとに読み直しても、見ていた所のまま。メニューに戻ると最初の所へ
+let admTab = {};
+let bans = new Map(); // 停止中と退会させた人（期限の切れた停止は入れない）
+const isOut = id => !!bans.get(id)?.is_out;
+async function loadBans() {
+  const L = await q(sb.from('bans').select('*'));
+  bans = new Map(L.filter(x => !x.until || Date.parse(x.until) > Date.now()).map(x => [x.user_id, x]));
+  banned = new Set(bans.keys());
+}
+const admSeg = (now, L) =>
+  `<div class="seg aseg" role="group" aria-label="分け方">${L.map(([k, l]) => `<button data-k="${k}" class="${k === now ? 'on' : ''}" aria-pressed="${k === now}">${l} <span></span></button>`).join('')}</div>`;
+function bindSeg(draw) {
+  const L = app.querySelectorAll('.aseg button');
+  L.forEach(
+    b =>
+      (b.onclick = () => {
+        admTab[admSec] = b.dataset.k;
+        L.forEach(x => {
+          x.classList.toggle('on', x === b);
+          x.setAttribute('aria-pressed', x === b);
+        });
+        draw();
+      })
+  );
+}
+const segN = n => {
+  for (const k in n) app.querySelector(`.aseg [data-k="${k}"] span`).textContent = n[k];
+};
 function admShell(title, inner) {
   app.innerHTML = `<div class="nav">${admSec ? `<a class="nbtn l" href="#admin" aria-label="戻る">${IC.back}</a>` : ''}<span class="t">${esc(title)}</span>${admSec ? '<span class="nbtn"></span>' : ''}</div><div id="adm">${inner || LOAD}</div>`;
 }
@@ -239,9 +267,13 @@ async function openAdmin(sec) {
     if ($('#adm')) $('#adm').innerHTML = '<p class="empty">読み込めませんでした。</p>';
   }
 }
+// 利用者の数。退会させた人は数えない
+const userN = us => us.filter(u => !u.out).length;
 async function admMenu() {
-  const [st, rr, du, mt] = await Promise.all([
+  admTab = {};
+  const [st, us, rr, du, mt] = await Promise.all([
     rpc('admin_stats'),
+    rpc('admin_users'),
     q(sb.from('reports').select('id').eq('handled', false)),
     rpc('admin_dupes'),
     maintRow()
@@ -261,15 +293,15 @@ async function admMenu() {
     return `<a class="atile" href="#admin-${k}">${AIC[k]}<span>${esc(lab(k))}</span>${t ? `<em class="${red ? 'r' : ''}">${esc(t)}</em>` : ''}</a>`;
   };
   $('#adm').innerHTML =
-    `<a class="astats" href="#admin-stats" aria-label="数字を見る">${stat(st.users, '利用者')}${stat(st.today, '今日書いた人')}${stat(st.week, '7日で書いた')}</a>
+    `<a class="astats" href="#admin-stats" aria-label="数字を見る">${stat(userN(us), '利用者')}${stat(st.today, '今日書いた人')}${stat(st.week, '7日で書いた')}</a>
    ${ADM_GROUPS.map(([g, ks]) => `<div class="asec">${g}</div><div class="agrid">${ks.map(tile).join('')}</div>`).join('')}
    <button class="atour" id="aTour">${AIC.tour}<span>最初の流れを見る</span></button>`;
   $('#aTour').onclick = startStory;
 }
 async function admReports() {
-  const rr = await q(sb.from('reports').select('*').order('at', { ascending: false }).limit(300));
-  const nq = await q(sb.from('bans').select('*'));
-  banned = new Set(nq.filter(x => !x.until || Date.parse(x.until) > Date.now()).map(x => x.user_id));
+  const get = h => q(sb.from('reports').select('*').eq('handled', h).order('at', { ascending: false }).limit(300));
+  const [todo, done] = await Promise.all([get(false), get(true), loadBans()]);
+  const rr = todo.concat(done);
   const reps = rr.map(x => ({
     id: x.id,
     lmNote: x.lm_note,
@@ -292,13 +324,31 @@ async function admReports() {
   }
   await loadProfiles([...new Set(reps.flatMap(x => [x.by, x.author, ...x.ctx.map(c => c.author)]).filter(Boolean))]);
   if (view !== 'admin' || admSec !== 'reports') return;
-  const show = reps.filter(x => !x.handled).concat(reps.filter(x => x.handled).slice(0, 30));
+  // 対応済みは、操作のボタンをたたんでおく
+  const ops = x =>
+    `<div class="row">${x.kind === 'bio' && x.author ? `<button data-bioclr="${esc(x.author)}">紹介を消す</button>` : ''}${x.kind === 'watch' && !x.handled ? `<button data-unw="${esc(x.author)}">制限をやめる</button>` : ''}${x.kind === 'person' && x.author ? `<button data-perclr="${esc(x.author)}">名前・写真・紹介を消す</button>` : ''}${x.kind === 'letter' || x.kind === 'comment' ? `<button data-lta="${esc(x.id)}">${x.kind === 'letter' ? '表示を切り替える' : 'コメントを消す'}</button>` : ''}${x.lmNote ? `<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>` : ''}${x.kind === 'book' ? `<button data-lbk="${esc(x.ref)}">${x.hidden ? '本を表示に戻す' : '本ごと隠す'}</button>` : ''}${x.n && x.diaryId ? `<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden ? '表示に戻す' : '非表示にする'}</button>` : ''}${x.author ? userBtns(x.author) : ''}${x.diaryId ? (x.closed ? `<button data-reopen="${esc(x.diaryId)}">ノートを再開する</button>` : `<button data-close="${esc(x.diaryId)}">ノートを閉じる</button>`) : ''}${x.handled ? '' : `<button data-done="${esc(x.id)}">対応済みにする</button>`}</div>`;
+  const one = x =>
+    `<div class="ai"><div class="h"><b>${esc(x.reason)}</b></div><span style="color:var(--sub)">${x.kind === 'letter' ? 'デイリーレター' : x.kind === 'comment' ? '手紙へのコメント' : x.kind === 'bio' ? 'ひとこと紹介' : x.kind === 'person' ? '人の通報' : x.kind === 'book' ? 'みんなの日記の本の題' : x.kind === 'watch' ? '自動の確認からの知らせ' : x.lmNote ? 'みんなの日記' : `ノートの${esc(x.n || '')}番目`}・${dt(x.at)}</span>${x.excerpt ? `<q style="white-space:pre-line">${esc(x.excerpt)}</q>` : ''}${x.ctx.length && !x.handled ? `<details class="rctx"><summary>前後のページ</summary>${x.ctx.map(c => `<p><b>${esc(c.n)}・${esc(nameOf(c.author))}</b>${esc(c.body)}</p>`).join('')}</details>` : ''}${x.handled ? '' : (x.photos || [x.photo]).map(p => (p ? duo({ back: p }, src, true) : '')).join('')}<span>${x.kind === 'person' ? '通報された人' : x.kind === 'watch' ? '本人' : '書いた人'}：${esc(nameOf(x.author))}${banned.has(x.author) ? (isOut(x.author) ? '（退会）' : '（停止中）') : ''}${x.kind === 'watch' ? '' : `・通報した人：${esc(nameOf(x.by))}`}</span>${x.handled ? `<details class="rctx"><summary>操作</summary>${ops(x)}</details>` : ops(x)}</div>`;
   $('#adm').innerHTML =
-    `<div class="grp">${show.length ? show.map(x => `<div class="ai"><div class="h"><b>${esc(x.reason)}</b><span class="pill ${x.handled ? '' : 'open'}">${x.handled ? '対応済み' : '未対応'}</span></div><span style="color:var(--sub)">${x.kind === 'letter' ? 'デイリーレター' : x.kind === 'comment' ? '手紙へのコメント' : x.kind === 'bio' ? 'ひとこと紹介' : x.kind === 'person' ? '人の通報' : x.kind === 'book' ? 'みんなの日記の本の題' : x.kind === 'watch' ? '自動の確認からの知らせ' : x.lmNote ? 'みんなの日記' : `ノートの${esc(x.n || '')}番目`}・${dt(x.at)}</span>${x.excerpt ? `<q style="white-space:pre-line">${esc(x.excerpt)}</q>` : ''}${x.ctx.length && !x.handled ? `<details class="rctx"><summary>前後のページ</summary>${x.ctx.map(c => `<p><b>${esc(c.n)}・${esc(nameOf(c.author))}</b>${esc(c.body)}</p>`).join('')}</details>` : ''}${x.handled ? '' : (x.photos || [x.photo]).map(p => (p ? duo({ back: p }, src, true) : '')).join('')}<span>${x.kind === 'person' ? '通報された人' : x.kind === 'watch' ? '本人' : '書いた人'}：${esc(nameOf(x.author))}${banned.has(x.author) ? '（停止中）' : ''}${x.kind === 'watch' ? '' : `・通報した人：${esc(nameOf(x.by))}`}</span><div class="row">${x.kind === 'bio' && x.author ? `<button data-bioclr="${esc(x.author)}">紹介を消す</button>` : ''}${x.kind === 'watch' && !x.handled ? `<button data-unw="${esc(x.author)}">制限をやめる</button>` : ''}${x.kind === 'person' && x.author ? `<button data-perclr="${esc(x.author)}">名前・写真・紹介を消す</button>` : ''}${x.kind === 'letter' || x.kind === 'comment' ? `<button data-lta="${esc(x.id)}">${x.kind === 'letter' ? '表示を切り替える' : 'コメントを消す'}</button>` : ''}${x.lmNote ? `<button data-lh2="${esc(x.lmNote)}">表示を切り替える</button>` : ''}${x.kind === 'book' ? `<button data-lbk="${esc(x.ref)}">${x.hidden ? '本を表示に戻す' : '本ごと隠す'}</button>` : ''}${x.n && x.diaryId ? `<button data-hide="${esc(x.diaryId)}|${esc(x.n)}">${x.hidden ? '表示に戻す' : '非表示にする'}</button>` : ''}${x.author ? userBtns(x.author) : ''}${x.diaryId ? (x.closed ? `<button data-reopen="${esc(x.diaryId)}">ノートを再開する</button>` : `<button data-close="${esc(x.diaryId)}">ノートを閉じる</button>`) : ''}${x.handled ? '' : `<button data-done="${esc(x.id)}">対応済みにする</button>`}</div></div>`).join('') : '<p class="empty">通報はありません。</p>'}</div>`;
-  $('#adm')
-    .querySelectorAll('.duo')
-    .forEach(f => (f.onclick = () => viewPhoto(f)));
-  bindAdmBtns();
+    admSeg(admTab.reports || 'todo', [
+      ['todo', '対応待ち'],
+      ['done', '対応済み']
+    ]) + '<div class="grp" id="rL"></div>';
+  const draw = () => {
+    const d = admTab.reports === 'done';
+    $('#rL').innerHTML =
+      reps
+        .filter(x => x.handled === d)
+        .map(one)
+        .join('') || `<p class="empty">${d ? '対応済みの通報はありません。' : '対応待ちの通報はありません。'}</p>`;
+    $('#rL')
+      .querySelectorAll('.duo')
+      .forEach(f => (f.onclick = () => viewPhoto(f)));
+    bindAdmBtns();
+  };
+  bindSeg(draw);
+  segN({ todo: todo.length, done: done.length });
+  draw();
 }
 // 人への操作（通報の画面のボタンと、利用者の「…」のメニューで使う）
 const PERSON = {
@@ -335,6 +385,7 @@ const PERSON = {
   }
 };
 function userBtns(id) {
+  if (isOut(id)) return `<button data-unban="${esc(id)}">利用を再開</button>`;
   return `<button data-warn="${esc(id)}">注意する</button>${banned.has(id) ? `<button data-unban="${esc(id)}">利用を再開</button>` : `<button data-ban="${esc(id)}" style="color:var(--act)">利用を止める</button>`}<button data-out="${esc(id)}" style="color:var(--act)">退会させる</button>`;
 }
 function bindAdmBtns() {
@@ -417,23 +468,36 @@ function bindAdmBtns() {
     );
 }
 async function admUsers() {
-  const [us, du] = await Promise.all([rpc('admin_users'), rpc('admin_dupes')]);
-  banned = new Set(us.filter(u => u.banned).map(u => u.id));
+  const [us, du] = await Promise.all([rpc('admin_users'), rpc('admin_dupes'), loadBans()]);
   if (view !== 'admin' || admSec !== 'users') return;
   let qy = '';
   const draw = () => {
-    const L = us.filter(u => !qy || (u.name || '').toLowerCase().includes(qy));
+    const S = { on: [], stop: [], out: [] };
+    us.forEach(u => {
+      if (!qy || (u.name || '').toLowerCase().includes(qy)) S[u.out ? 'out' : banned.has(u.id) ? 'stop' : 'on'].push(u);
+    });
+    segN({ on: S.on.length, stop: S.stop.length, out: S.out.length });
+    const L = S[admTab.users || 'on'];
+    // いつ止めたか・いつまでか
+    const when = u => {
+      const b = bans.get(u.id);
+      if (!b) return '';
+      const at = dt(Date.parse(b.at));
+      return `<span>${u.out ? `${at}に退会` : `${at}に停止・${b.until ? dt(Date.parse(b.until)) + 'まで' : '期限なし'}`}</span>`;
+    };
     $('#uL').innerHTML =
       L.slice(0, 80)
         .map(
           u =>
-            `<div class="ai"><div class="h"><b>${esc(u.name || '（名前なし）')}${u.admin ? ' <span class="pill">管理人</span>' : ''}</b>${u.banned ? `<span class="pill open">${u.out ? '退会' : '停止中'}</span>` : ''}${u.admin ? '' : `<button class="nbtn lmo" data-um="${esc(u.id)}" aria-label="${esc(u.name || '名前なし')}さんへの操作">${IC.more}</button>`}</div><span style="color:var(--sub)">ノート${u.notes}・日記${u.pages}・最後 ${dt(u.last ? Date.parse(u.last) : null)}・はじめ ${dt(Date.parse(u.since))}${u.via ? `・${esc(u.via.replace('invite:', '招待 ').replace('diary:', 'ノート ').replace('admin', '管理人'))}` : ''}</span></div>`
+            `<div class="ai"><div class="h"><b>${esc(u.name || '（名前なし）')}${u.admin ? ' <span class="pill">管理人</span>' : ''}</b>${u.admin ? '' : `<button class="nbtn lmo" data-um="${esc(u.id)}" aria-label="${esc(u.name || '名前なし')}さんへの操作">${IC.more}</button>`}</div>${when(u)}<span style="color:var(--sub)">ノート${u.notes}・日記${u.pages}・最後 ${dt(u.last ? Date.parse(u.last) : null)}・はじめ ${dt(Date.parse(u.since))}${u.via ? `・${esc(u.via.replace('invite:', '招待 ').replace('diary:', 'ノート ').replace('admin', '管理人'))}` : ''}</span></div>`
         )
-        .join('') || '<p class="empty">いません。</p>';
+        .join('') + (L.length > 80 ? `<p class="empty">ほか${L.length - 80}人は、名前で探せます。</p>` : '') ||
+      '<p class="empty">いません。</p>';
     app.querySelectorAll('[data-um]').forEach(
       b =>
         (b.onclick = () => {
           const id = b.dataset.um;
+          if (isOut(id)) return sheet([{ label: '利用を再開', go: () => PERSON.unban(id) }]);
           sheet([
             { label: '注意する', go: () => PERSON.warn(id) },
             banned.has(id)
@@ -446,7 +510,12 @@ async function admUsers() {
   };
   $('#adm').innerHTML =
     `${du.length ? `<div class="sec">二重アカウントかもしれない人</div><div class="grp">${du.map((x, i) => `<div class="ai"><div class="h"><b>${esc(x.name)}</b><span class="pill open">2人分</span></div><span style="color:var(--sub)">${esc(x.gname || x.diary)}・A：日記${x.a_pages}（${dt(Date.parse(x.a_at))}に参加）・B：日記${x.b_pages}（${dt(Date.parse(x.b_at))}に参加）</span><div class="row"><button data-mg="${i}|b|a">Aにまとめる</button><button data-mg="${i}|a|b">Bにまとめる</button></div></div>`).join('')}</div>` : ''}
-   <div class="sec">利用者 ${us.length}人</div><input type="search" id="uQ" placeholder="名前で探す" aria-label="名前で探す" style="margin-bottom:8px"><div class="grp" id="uL"></div>`;
+   ${admSeg(admTab.users || 'on', [
+     ['on', '使用中'],
+     ['stop', '停止中'],
+     ['out', '退会']
+   ])}<input type="search" id="uQ" placeholder="名前で探す" aria-label="名前で探す" style="margin-bottom:8px"><div class="grp" id="uL"></div>`;
+  bindSeg(draw);
   $('#uQ').oninput = e => {
     qy = e.target.value.trim().toLowerCase();
     draw();
@@ -478,9 +547,23 @@ async function admInvites() {
     full = !!sv && sn >= sv.max,
     sOn = !!sv && sv.open && !full;
   if (view !== 'admin' || admSec !== 'invites') return;
+  const one = x =>
+    `<div class="ai"><div class="h"><b style="letter-spacing:.08em">${esc(x.code)}</b><span class="pill ${x.left > 0 ? 'open' : ''}">${x.left > 0 ? 'あと' + x.left + '人' : '使えません'}</span></div><span style="color:var(--sub)">${dt(Date.parse(x.at))}・${x.used.length ? '入った人：' + x.used.map(u => esc(u.name || '名前なし')).join('、') : 'まだ誰も使っていません'}</span>${x.left > 0 ? `<div class="row"><button data-rv="${esc(x.code)}" style="color:var(--act)">取り消す</button></div>` : ''}</div>`;
   $('#adm').innerHTML =
     `${sv ? `<div class="card"><h3>${sOn ? '誰でも登録できます' : full ? '上限の人数になり、止まっています' : '新しい登録を止めています'}</h3><p>${sn}人 / ${sv.max}人</p><button class="btn${sOn ? ' sub' : ''}" id="bSg">${sOn ? '新しい登録を止める' : full ? 'あと300人まで受け付ける' : '受け付ける'}</button></div>` : ''}<div class="card"><div class="seg" id="ivN" role="radiogroup">${[1, 5, 20].map((n, i) => `<button data-n="${n}" class="${i ? '' : 'on'}">${n}人用</button>`).join('')}</div><button class="btn${sv ? ' sub' : ''}" id="bInv">招待の合言葉を作る</button></div>
-   <div class="sec">これまでの合言葉</div><div class="grp">${iv.map(x => `<div class="ai"><div class="h"><b style="letter-spacing:.08em">${esc(x.code)}</b><span class="pill ${x.left > 0 ? 'open' : ''}">${x.left > 0 ? 'あと' + x.left + '人' : '使えません'}</span></div><span style="color:var(--sub)">${dt(Date.parse(x.at))}・${x.used.length ? '入った人：' + x.used.map(u => esc(u.name || '名前なし')).join('、') : 'まだ誰も使っていません'}</span>${x.left > 0 ? `<div class="row"><button data-rv="${esc(x.code)}" style="color:var(--act)">取り消す</button></div>` : ''}</div>`).join('') || '<p class="empty">まだありません。</p>'}</div>`;
+   <div class="sec">使える合言葉</div><div class="grp">${
+     iv
+       .filter(x => x.left > 0)
+       .map(one)
+       .join('') || '<p class="empty">ありません。</p>'
+   }</div>${
+     iv.some(x => x.left <= 0)
+       ? `<div class="sec">使えない合言葉</div><div class="grp">${iv
+           .filter(x => x.left <= 0)
+           .map(one)
+           .join('')}</div>`
+       : ''
+   }`;
   $('#bSg') &&
     ($('#bSg').onclick = async () => {
       if (
@@ -602,20 +685,37 @@ async function admAdmins() {
   );
 }
 async function admLm() {
-  const [ns, nq] = await Promise.all([rpc('admin_lm_recent', { p_limit: 150 }), q(sb.from('bans').select('*'))]);
-  banned = new Set(nq.filter(x => !x.until || Date.parse(x.until) > Date.now()).map(x => x.user_id));
+  const [ns] = await Promise.all([rpc('admin_lm_recent', { p_limit: 150 }), loadBans()]);
   if (view !== 'admin' || admSec !== 'lm') return;
+  const off = x => x.hidden || x.bhidden,
+    H = ns.filter(off);
   $('#adm').innerHTML =
-    `<div class="grp">${ns.map(x => `<div class="ai" style="${x.hidden ? 'opacity:.55' : ''}"><div class="h"><b>${esc(x.lm)}${x.title ? `「${esc(x.title)}」` : ''}</b>${x.hidden || x.bhidden ? `<span class="pill">${x.bhidden ? '本ごと非表示' : '非表示'}</span>` : ''}</div><span>${esc(x.body)}</span><span style="color:var(--sub)">${esc(x.name)}・${dt(Date.parse(x.at))}</span><div class="row"><button data-lh2="${esc(x.id)}">${x.hidden ? '表示に戻す' : '隠す'}</button>${x.book ? `<button data-lbk="${esc(x.book)}">${x.bhidden ? '本を表示に戻す' : '本ごと隠す'}</button>` : ''}${userBtns(x.author)}</div></div>`).join('') || '<p class="empty">まだ書かれていません。</p>'}</div>`;
-  bindAdmBtns();
+    admSeg(admTab.lm || 'on', [
+      ['on', '表示中'],
+      ['off', '隠したもの']
+    ]) + '<div class="grp" id="mL"></div>';
+  const draw = () => {
+    const h = admTab.lm === 'off';
+    $('#mL').innerHTML =
+      (h ? H : ns.filter(x => !off(x)))
+        .map(
+          x =>
+            `<div class="ai"><div class="h"><b>${esc(x.lm)}${x.title ? `「${esc(x.title)}」` : ''}</b>${x.hidden || x.bhidden ? `<span class="pill">${x.bhidden ? '本ごと非表示' : '非表示'}</span>` : ''}</div><span>${esc(x.body)}</span><span style="color:var(--sub)">${esc(x.name)}・${dt(Date.parse(x.at))}</span><div class="row"><button data-lh2="${esc(x.id)}">${x.hidden ? '表示に戻す' : '隠す'}</button>${x.book ? `<button data-lbk="${esc(x.book)}">${x.bhidden ? '本を表示に戻す' : '本ごと隠す'}</button>` : ''}${userBtns(x.author)}</div></div>`
+        )
+        .join('') || `<p class="empty">${h ? '隠したものはありません。' : 'まだ書かれていません。'}</p>`;
+    bindAdmBtns();
+  };
+  bindSeg(draw);
+  segN({ on: ns.length - H.length, off: H.length });
+  draw();
 }
 async function admStats() {
-  const s = await rpc('admin_stats');
+  const [s, us] = await Promise.all([rpc('admin_stats'), rpc('admin_users')]);
   if (view !== 'admin' || admSec !== 'stats') return;
   const t = (n, l) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`;
   const m = s.modes || {};
   $('#adm').innerHTML =
-    `<div class="tiles">${t(s.users, '利用者') + t(s.new7, 'この7日で増えた') + t(s.today, '24時間で書いた人') + t(s.week, '7日で書いた人') + t(s.streak7, '7日続けて書いた人') + t(s.best + '日', 'いちばん多く書いた日数') + t(s.pages, 'ノートの日記') + (s.letters != null ? t(s.letters, '手紙') : '') + t(s.lmnotes, 'みんなの日記') + t(s.reactions, 'リアクション') + t((m.pair || 0) + (m.group || 0) + ' / ' + (m.random || 0), '使用中のノート（友だち / 知らない人）')}</div>`;
+    `<div class="tiles">${t(userN(us), '利用者') + t(s.new7, 'この7日で増えた') + t(s.today, '24時間で書いた人') + t(s.week, '7日で書いた人') + t(s.streak7, '7日続けて書いた人') + t(s.best + '日', 'いちばん多く書いた日数') + t(s.pages, 'ノートの日記') + (s.letters != null ? t(s.letters, '手紙') : '') + t(s.lmnotes, 'みんなの日記') + t(s.reactions, 'リアクション') + t((m.pair || 0) + (m.group || 0) + ' / ' + (m.random || 0), '使用中のノート（友だち / 知らない人）')}</div>`;
 }
 async function admLog() {
   const L = await rpc('admin_log_list', { p_limit: 200 });
