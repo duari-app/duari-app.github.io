@@ -309,8 +309,11 @@ function swap(kind, draw, bk) {
     go = (e, k, o) => an.push(e.animate(k, { duration: 400, easing: EASE, fill: 'both', ...o }));
   const pb = pa && app.querySelector('.nb');
   if (kind === 'paper' && !pb) kind = 'fade';
+  // パソコンやiPadの広い画面では、中身は真ん中の600pxだけなので、横へ動かすと前と次の画面が並んで見える。その場で、前の画面を消してから次を出す
+  const wide = document.documentElement.clientWidth > app.offsetWidth;
   const clean = kind === 'zoom' && bookZoom(g, m, bk, go);
   if (kind === 'zoom' && !clean) kind = app.querySelector('.lmk') ? 'push' : 'pop';
+  if (wide && (kind === 'push' || kind === 'pop')) kind = 'fade';
   if (clean) {
     // 動きは bookZoom がつけた
   } else if (kind === 'push' || kind === 'pop') {
@@ -413,7 +416,9 @@ function swap(kind, draw, bk) {
     if (same) m.querySelector(':scope>.nav').style.visibility = 'hidden';
     const L = same ? [...app.children].filter(e => !e.matches('.nav')) : [app];
     go(g, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: 'ease-out' });
-    L.forEach(e => go(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 40, easing: 'ease-out' }));
+    L.forEach(e =>
+      go(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: wide ? 140 : 40, easing: 'ease-out' })
+    );
   }
   const end = () => {
     if (swapEnd !== end) return;
