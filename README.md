@@ -29,7 +29,7 @@
 | `terms.html`・`privacy.html`・`legal.css` | 利用規約とプライバシーポリシー |
 | `legal/` | 規約とポリシーの前の版。**消さない** |
 | `config.js` | つなぎ先など。秘密の値は入れない |
-| `sw.js` | 通知を受け取る・見た写真を端末に残す |
+| `sw.js` | 通知を受け取る・見た写真と、アプリの決まった絵や部品を端末に残す |
 | `vendor/` | ほかの人が作った部品 |
 | `app/` | iPhoneアプリ版の入れ物。画面は同じファイルを `app/build.mjs` が集めて使う |
 | `worker/`・`wrangler.jsonc` | Cloudflare の設定と、写真の出し入れ・場所の検索（`/geo`）・山の高さ（`/dem/`） |
