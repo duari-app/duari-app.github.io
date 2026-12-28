@@ -150,7 +150,7 @@ function openMe() {
     });
 }
 async function pickAvatar() {
-  if (!approved) throw '写真は、ノートに参加してから選べます';
+  if (!approved) throw 'いまは新しい登録を止めています';
   const f = await pickFile();
   if (!f) return null;
   tell('写真を読み込んでいます', { wait: 1 });
@@ -497,10 +497,11 @@ async function openGuest(code) {
     }
     guardLite(async () => {
       if (!approved) throw INVITE_ONLY;
-      await rpc('friend_link_accept', { p_code: code });
+      const r = await rpc('friend_link_accept', { p_code: code });
       homeC = null;
       noFr = false;
-      hush('友だちになりました');
+      // 前に友だちだった人のリンクは、リクエストとして届く（相手が受けたら友だちに戻る。2026-12-28 点検115）
+      hush(r?.asked ? 'リクエストを送りました' : '友だちになりました');
       next();
     }, e.currentTarget);
   };
@@ -508,16 +509,19 @@ async function openGuest(code) {
 // 「…」メニュー（2026-12-20 短く）：ノートの設定／メンバー／困ったとき。まれな項目は中にまとめた
 // 友だちをノートに招待（2026-12-21）：友だちを、空きのあるノートに誘う
 async function inviteSheet(d) {
-  let L = [];
+  let L = [],
+    S = null;
   try {
-    L = (await rpc('invitable_friends', { p_diary: d.id })) || [];
+    [L, S] = await Promise.all([rpc('invitable_friends', { p_diary: d.id }), rpc('diary_seats', { p_diary: d.id }).catch(() => null)]);
+    L = L || [];
   } catch (e) {
     tell(e);
     return;
   }
-  const left = (d.max || 2) - (d.members || []).length;
+  // 返事を待っている招待も、席に数える（2026-12-28 点検111）
+  const left = S ? Math.max(0, S.max - S.members - S.waiting) : (d.max || 2) - (d.members || []).length - L.filter(x => x.invited).length;
   sheet([
-    { hint: `あと${left}人、招待できます` },
+    { hint: left > 0 ? `あと${left}人、招待できます` : '席がうまっています。返事を待っている招待も数えています' },
     { label: 'リンクを送る', go: () => sendLink(d.code) },
     ...L.map(x =>
       x.invited

@@ -5501,7 +5501,7 @@ function loop1(now) {
 }
 Promise.race([
   Promise.all([document.fonts.ready, WAXI.decode().catch(() => {})]), // 富士山の絵は3つめの場面で使うので、待たない
-  new Promise(r => setTimeout(r, 2500))
+  new Promise(r => setTimeout(r, 1200)) // 黒い画面を長く見せない（2026-12-27 点検90）。字や絵が遅れても、先に始める
 ]).then(() => {
   render(0);
   document.getElementById('ld').classList.add('out');

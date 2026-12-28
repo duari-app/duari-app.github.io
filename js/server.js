@@ -160,21 +160,28 @@ async function rpcAll(fn, args = {}) {
 }
 // 返事だけが切れて「失敗」に見えたとき、届いていたかを確かめてから決める。同じ物が2つできないように（2026-12-24 総点検85）
 const unsure = {};
+// 返事が来ないまま待ちつづけない。ms をすぎたら、通信の失敗と同じに扱う（2026-12-27 点検87）
+const within = (p, ms) => {
+  let t;
+  return Promise.race([p, new Promise((_, no) => (t = setTimeout(() => no(NETERR), ms)))]).finally(() =>
+    clearTimeout(t)
+  );
+};
 async function sure(key, fn, chk) {
   if (unsure[key]) {
-    const r = await chk();
+    const r = await within(chk(), 15e3);
     delete unsure[key];
     if (r) return r;
   }
   try {
-    return await fn();
+    return await within(fn(), 2e4);
   } catch (e) {
     if (e !== NETERR) throw e;
     unsure[key] = 1;
     await wait(600);
     let r = null;
     try {
-      r = await chk();
+      r = await within(chk(), 15e3);
       delete unsure[key];
     } catch (_) {
       throw e;
@@ -362,7 +369,8 @@ function live(specs, cb) {
 }
 
 /* ---------- ノートの番と一覧 ---------- */
-function holderOf(d, last) {
+// ahead：今日から何日先の番か（0＝今日）
+function holderOf(d, last, ahead = 0) {
   const m = d.members || [];
   if (!last || !m.length) return null;
   const pos = d.pos || {};
@@ -377,7 +385,7 @@ function holderOf(d, last) {
     base = i < 0 ? 0 : i;
   }
   const steps =
-    d.skipDays > 0 && last.date ? Math.max(0, Math.floor((dnum(bymd(d)) - dnum(last.date) - 1) / d.skipDays)) : 0;
+    d.skipDays > 0 && last.date ? Math.max(0, Math.floor((dnum(bymd(d)) + ahead - dnum(last.date) - 1) / d.skipDays)) : 0;
   return m[(base + steps) % m.length];
 }
 // 書かないまま番が次の人へ回るまでの時間（holderOf と同じ数え方）。回らないノートは null
@@ -387,6 +395,11 @@ function turnLeft(d, last) {
     n = e < 1 ? d.skipDays : d.skipDays - 1 - ((e - 1) % d.skipDays),
     [h, m] = tzTime(Date.now(), baseTz(d)).split(':').map(Number);
   return (n * 1440 + 1440 - h * 60 - m) * 6e4;
+}
+// 次の交代：あと何ミリ秒で、だれの番になるか（書かないままのとき）。回らないノートは null
+function turnNext(d, last) {
+  const ms = turnLeft(d, last);
+  return ms ? { ms, at: Date.now() + ms, who: holderOf(d, last, Math.ceil(ms / 864e5)) } : null;
 }
 function state(d, pages) {
   const ms = d.members || [];
@@ -407,6 +420,11 @@ function state(d, pages) {
   if (d.mode !== 'pair' && d.mode !== 'group' && pages.some(p => p.author === me && p.date === bymd(d)))
     return { k: 'tomorrow', today };
   return { k: 'mine', today };
+}
+// 自分が届けたページを、サーバーに聞き直す前に一覧とホームへ映す（2026-12-27 点検87）
+function wroteInfo(d, p) {
+  infoAt = ++infoN;
+  if (info[d.code]) info[d.code] = { d, last: p, st: state(d, [p]), unread: false, go: false };
 }
 const go = code => {
   if (location.hash === '#d-' + code) route();
@@ -433,7 +451,10 @@ const INVITE_ONLY = '<b>今は新しい登録を受け付けていません</b>�
 
 // いちばん新しいページの見出しだけを読む（2026-12-22）。サーバーにまだ無いときは、前の読み方にもどす
 const lastPages = ids => rpc('page_last', { p_ids: ids }).catch(() => rpc('page_heads', { p_ids: ids }));
+let infoN = 0,
+  infoAt = 0; // 後から読みはじめたほうを残す。おそい返事で、番を前にもどさない（2026-12-27 点検87）
 async function refreshInfo() {
+  const no = ++infoN;
   const mine = await q(sb.from('diary_members').select('diary_id').eq('user_id', me));
   const ids = mine.map(x => x.diary_id);
   const next = {};
@@ -450,6 +471,8 @@ async function refreshInfo() {
       next[d.code] = { d, last, st: state(d, last ? [last] : []) };
     }
   }
+  if (no < infoAt) return;
+  infoAt = no;
   // 一番上への固定は、次の月のノートへ1回だけ引きつぐ（2026-12-24 総点検108）
   {
     const mv = ls.get('pinmv', {});

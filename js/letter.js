@@ -1269,6 +1269,8 @@ async function openLetter(x, onClose, card) {
     el.querySelectorAll('.ltc').forEach((r, i) => {
       const c = th.comments[i],
         o = { name: c.name, photo: c.photo_av };
+      // 友だちでない人のコメントは、名前もアイコンも出さないので押せない（2026-12-27 夜の点検N16）
+      if (!c.user_id) return;
       who(r.querySelector('.ltca'), c.user_id, o);
       const n = r.querySelector('b');
       who(n, c.user_id, o);
