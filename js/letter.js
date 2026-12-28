@@ -349,7 +349,7 @@ async function openHome() {
   }
   app.innerHTML = `${topNav()}
    <h1 class="big">${TN}</h1>
-   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読み込んでいます…'}</div>` : ''}
+   ${ready ? '' : failMsg ? `<div class="warn">${esc(failMsg)}</div>` : LOAD}
    <div id="pa"></div><div id="hm"></div>`;
   // iPhoneのSafariで使っている人に、通知はホーム画面から、と一度だけ伝える（2026-12-24 点検17）
   if (ready && me && approved && IS_IOS && !STANDALONE && !ls.get('iosHomeTip', 0)) {
@@ -504,17 +504,15 @@ async function openHome() {
     const k0 = $('.cdn .k');
     $('#hm').innerHTML =
       `<div class="cdn"><div class="k${late ? (tw ? '' : ' now') : ' pre'}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
-      ${frN ? `<div class="grp frg">${sRow(SD.ppl, 'フレンドリクエスト', { href: '#follows', v: frN })}</div>` : ''}
-      ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
+      ${frN || asksN ? `<div class="grp frg">${frN ? sRow(SD.ppl, 'フレンドリクエスト', { href: '#follows', v: frN }) : ''}${asksN ? sRow(SD.book, asksWord(), { href: '#asks', v: asksN }) : ''}</div>` : ''}
       <div class="sec hd opw">今日${pubOK && (tw || pn.length || pl.length) ? `<span class="seg ops" role="group" aria-label="見る手紙"><button class="${pub ? '' : 'on'}" data-op="0" aria-pressed="${!pub}">友だち</button><button class="${pub ? 'on' : ''}" data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
       ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}${pl.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${pl[0].opened ? `今日の${at}まで` : pl[0].wrote ? AHEAD : '書かなかったので、読めません'}</span></div><div class="tng${pl[0].opened ? ' op' : pl[0].wrote ? '' : ' mini'}">${pl.slice(0, 4).map(tcard).join('')}</div>${rest(pl, 4, 'q')}` : ''}` : ''}
       ${pub ? '' : tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
-      ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? `<p class="empty">${bitsOf().length ? '友だちは、まだ書いていません' : 'まだ誰も書いていません'}</p>` : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
-      ${!pub && noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
+      ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? `<p class="empty">${bitsOf().length ? '友だちは、まだ書いていません' : 'まだ誰も書いていません'}</p>` : bad ? RETRY : LOAD}
+      ${!pub && noFr && !frN ? `<div class="grp frl">${sRow(SD.link, '友だちを誘う', { href: '#follows' })}</div>` : ''}
       ${!pub && an.length ? `<div class="sec hd" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
       ${!pub && ln.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、読めません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
-      ${!pub && gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}
-      ${!pub && unr.length ? `<a class="hmore" href="${unr.length === 1 ? '#d-' + esc(unr[0]) : '#shelf'}" style="display:block;margin-top:10px">まだ読んでいないページのノートが${unr.length}冊あります</a>` : ''}`;
+      ${!pub && (gos.length || unr.length) ? `<div class="grp frl">${gos.length ? sRow(SD.book, 'あなたの番のノート', { href: '#write', v: gos.length }) : ''}${unr.length ? sRow(SD.mail, 'まだ読んでいないノート', { href: unr.length === 1 ? '#d-' + esc(unr[0]) : '#shelf', v: unr.length }) : ''}</div>` : ''}`;
     $('#cdP')?.replaceWith(clk.el);
     clk.fit();
     const k1 = $('.cdn .k');
@@ -622,7 +620,7 @@ async function openHome() {
             shrinkOut(b);
           })
       );
-    $('#hmR') && ($('#hmR').onclick = () => openHome());
+    retry($('#hm'), openHome);
     $('#hm')
       .querySelectorAll('[data-op]')
       .forEach(
@@ -2275,7 +2273,7 @@ async function openToday() {
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><i class="lpg"></i><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
+   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><i class="lpg"></i><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : LW < 300 ? '今日あったことを、\nひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
    <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">書きとめる</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');

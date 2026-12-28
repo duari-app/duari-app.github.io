@@ -91,8 +91,7 @@ window.addEventListener('hashchange', route);
 // 電波がもどったら、読めなかった画面だけ読み直す
 addEventListener('online', () => {
   if (!ready) return;
-  if (view === 'home' && ($('#hmR') || Object.values(urls).includes(null))) openHome();
-  else if (view === 'me') $('#mems .tnr')?.click();
+  if (view === 'home' && Object.values(urls).includes(null)) openHome();
   document.querySelectorAll('[data-re]').forEach(b => b.click());
 });
 document.addEventListener('visibilitychange', () => {
@@ -386,8 +385,7 @@ if (location.hash === '#storydone') {
       await new Promise(r => {
         const o = document.createElement('div');
         o.id = 'maint';
-        o.innerHTML =
-          '<b>つながりませんでした</b><button class="btn" style="width:auto;padding:0 24px;margin-top:8px">もう一度読み込む</button>';
+        o.innerHTML = RETRY;
         document.body.append(o);
         const go = () => {
           removeEventListener('online', go);

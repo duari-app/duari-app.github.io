@@ -34,11 +34,11 @@ async function loadMems() {
     if (memC && memC.me === me) return;
     const b = $('#mems');
     if (b && view === 'me') {
-      b.innerHTML = '<button class="tnn tnr">もう一度読み込む</button>';
-      b.firstChild.onclick = () => {
-        b.innerHTML = '<p class="empty ld">読み込んでいます…</p>';
+      b.innerHTML = RETRY;
+      retry(b, () => {
+        b.innerHTML = LOAD;
         loadMems();
-      };
+      });
     }
     return;
   }
@@ -91,7 +91,7 @@ function openMe() {
   view = 'me';
   stopSubs();
   const draw = () => {
-    app.innerHTML = `${heroHtml()}<div class="sec hd">思い出</div><div id="mems" class="books"><p class="empty ld">読み込んでいます…</p></div>`;
+    app.innerHTML = `${heroHtml()}<div class="sec hd">思い出</div><div id="mems" class="books">${LOAD}</div>`;
     const fill = v => {
       const e = $('#myBio'),
         h = $('#bBioH');
@@ -245,7 +245,7 @@ async function openFollows() {
   view = 'follows';
   stopSubs();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#me" aria-label="戻る">${IC.back}</a><span class="t">友だち</span><span class="nbtn"></span></div>
-   <form class="grp" id="idF"><div class="srw"><button class="scb" type="submit" aria-label="探す">${SI(SD.mag, 22)}</button><input type="text" id="idQ" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ユーザーID" aria-label="ユーザーID" enterkeyhint="search">${CLR}</div></form><div id="idR"></div><div class="grp">${sRow(SD.link, '友だちを誘う', { id: 'fInv' })}</div><div id="fl"><p class="empty ld">読み込んでいます…</p></div>`;
+   <form class="grp" id="idF"><div class="srw"><button class="scb" type="submit" aria-label="探す">${SI(SD.mag, 22)}</button><input type="text" id="idQ" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ユーザーID" aria-label="ユーザーID" enterkeyhint="search">${CLR}</div></form><div id="idR"></div><div class="grp">${sRow(SD.link, '友だちを誘う', { id: 'fInv' })}</div><div id="fl">${LOAD}</div>`;
   tabs('me');
   const pics = {};
   const face = x =>
@@ -458,7 +458,7 @@ function bindInvite(b, done) {
 async function openGuest(code) {
   view = 'guest';
   stopSubs();
-  app.innerHTML = '<div class="nav"></div><p class="empty ld">読み込んでいます…</p>';
+  app.innerHTML = `<div class="nav"></div>${LOAD}`;
   tabs('');
   const next = () => {
     ls.set('after', '');

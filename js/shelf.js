@@ -413,7 +413,7 @@ const askDecline = () => ask('<b>断りますか？</b>相手には伝わりま�
 async function openAsks() {
   view = 'asks';
   stopSubs();
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">申し込み</span><span class="nbtn"></span></div><div id="al"><p class="empty ld">読み込んでいます…</p></div>`;
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">申し込み</span><span class="nbtn"></span></div><div id="al">${LOAD}</div>`;
   tabs('home');
   const [a, ab] = await Promise.all([loadAsks(), rpc('ask_bios').catch(() => [])]);
   const box = $('#al');
@@ -487,9 +487,9 @@ async function openShelf() {
   stopSubs();
   app.innerHTML = `${topNav()}
    <div class="hd2"><h1 class="big">ノート</h1><a class="plusb" href="#start" aria-label="ノートを作る">${IC.add}</a></div>
-   ${!ready ? `<div class="warn">${failMsg ? esc(failMsg) : '読み込んでいます…'}</div>` : ''}
+   ${ready ? '' : failMsg ? `<div class="warn">${esc(failMsg)}</div>` : LOAD}
    ${Object.keys(info).length > 5 ? '<input type="text" class="search" id="q" placeholder="名前で探す" aria-label="名前で探す">' : ''}
-   <div id="list">${ready ? '<p class="empty ld">読み込んでいます…</p>' : ''}</div>`;
+   <div id="list">${ready ? LOAD : ''}</div>`;
   const qi = $('#q');
   if (qi) {
     qi.value = query;
@@ -575,7 +575,7 @@ async function showNews() {
 async function openNews() {
   view = 'news';
   stopSubs();
-  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div><p class="empty ld">読み込んでいます…</p>`;
+  app.innerHTML = `<div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">お知らせ</span><span class="nbtn"></span></div>${LOAD}`;
   tabs('');
   await Promise.all([loadNews(), loadAsks()]);
   if (view !== 'news') return;
@@ -682,7 +682,7 @@ function openStranger() {
 async function openWrite() {
   view = 'write';
   stopSubs();
-  app.innerHTML = '<p class="empty ld">読み込んでいます…</p>';
+  app.innerHTML = LOAD;
   tabs('');
   try {
     await refreshInfo();
