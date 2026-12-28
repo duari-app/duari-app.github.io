@@ -206,13 +206,13 @@ function rkMark(kind) {
   m.style.backgroundImage = `url(${hankoPic(rxE(kind)).url})`;
   return m;
 }
-// 自分のハンコを、いまの kind に合わせる
-function rkSync(pl, kind) {
+// 自分のハンコを、いまの kind に合わせる。手紙は絵文字の字のまま押すので、mark で作り方を渡す（ノートの絵は大きさがちがい、手紙では端が切れる）
+function rkSync(pl, kind, mark = rkMark) {
   const mk = [...pl.querySelectorAll('.rkm')].pop();
   if (kind === mk?.dataset.k) return;
   if (mk) RM ? mk.remove() : LFX.lift(mk);
   if (!kind) return;
-  const m = rkMark(kind);
+  const m = mark(kind);
   pl.append(m);
   if (!RM) fade(m, 0, 0.93);
 }
