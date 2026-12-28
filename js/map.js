@@ -306,6 +306,7 @@ const unpick = () => {
   if (!picked || flying) return;
   picked = '';
   markPick();
+  mapHint('');
 };
 const enterPlace = c =>
   guard(async () => {
@@ -357,7 +358,8 @@ function flyToLm(c) {
   flying = true;
   lmap.once('moveend', () => (flying = false));
   lmap.flyTo([c.lat, c.lng], 16, { duration: 0.8 });
-  mapHint('');
+  // 1回目は地図を寄せるだけなので、もう一度押せばひらくことを伝える（2026-12-27 点検91）
+  mapHint(`もう一度「${c.name}」を押すと、日記がひらきます`);
   $('#pmap').scrollIntoView({ block: 'nearest' });
 }
 let poiList = [];
@@ -441,6 +443,14 @@ function drawMap() {
       }
       lmap = L.map('pmap', { zoomControl: true, attributionControl: true, maxZoom: 19 });
       lmap.attributionControl.setPrefix(false);
+      // 画面が切りかわる途中で地図を作ると、大きさが0のまま絵が描かれず、青いだけになる。落ち着いたら大きさを測り直す（2026-12-27 点検91）
+      {
+        const m = lmap,
+          fit = () => lmap === m && m.invalidateSize();
+        setTimeout(fit, 300);
+        setTimeout(fit, 900);
+        if (window.ResizeObserver) new ResizeObserver(fit).observe($('#pmap'));
+      }
       addBase(lmap).catch(e => {
         console.warn(e);
         mapBad.add('base');

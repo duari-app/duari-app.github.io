@@ -369,7 +369,8 @@ function live(specs, cb) {
 }
 
 /* ---------- ノートの番と一覧 ---------- */
-function holderOf(d, last) {
+// ahead：今日から何日先の番か（0＝今日）
+function holderOf(d, last, ahead = 0) {
   const m = d.members || [];
   if (!last || !m.length) return null;
   const pos = d.pos || {};
@@ -384,7 +385,7 @@ function holderOf(d, last) {
     base = i < 0 ? 0 : i;
   }
   const steps =
-    d.skipDays > 0 && last.date ? Math.max(0, Math.floor((dnum(bymd(d)) - dnum(last.date) - 1) / d.skipDays)) : 0;
+    d.skipDays > 0 && last.date ? Math.max(0, Math.floor((dnum(bymd(d)) + ahead - dnum(last.date) - 1) / d.skipDays)) : 0;
   return m[(base + steps) % m.length];
 }
 // 書かないまま番が次の人へ回るまでの時間（holderOf と同じ数え方）。回らないノートは null
@@ -394,6 +395,11 @@ function turnLeft(d, last) {
     n = e < 1 ? d.skipDays : d.skipDays - 1 - ((e - 1) % d.skipDays),
     [h, m] = tzTime(Date.now(), baseTz(d)).split(':').map(Number);
   return (n * 1440 + 1440 - h * 60 - m) * 6e4;
+}
+// 次の交代：あと何ミリ秒で、だれの番になるか（書かないままのとき）。回らないノートは null
+function turnNext(d, last) {
+  const ms = turnLeft(d, last);
+  return ms ? { ms, at: Date.now() + ms, who: holderOf(d, last, Math.ceil(ms / 864e5)) } : null;
 }
 function state(d, pages) {
   const ms = d.members || [];

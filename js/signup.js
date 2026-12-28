@@ -431,7 +431,7 @@ function authGate(sess) {
       if (error)
         throw /fetch|network|load failed/i.test(error.message || '')
           ? 'つながりませんでした。もう一度試してください'
-          : err(error, '数字が違うか、期限が切れています');
+          : err(error, '数字が違うか、期限が切れています。いちばん新しいメールの数字を入れてください');
       if (type === 'email_change') {
         await sb.auth.refreshSession();
         const {
