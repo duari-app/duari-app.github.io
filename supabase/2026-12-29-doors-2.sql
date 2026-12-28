@@ -6,8 +6,8 @@ declare r record; s text;
 begin
   for r in select * from (values
     -- 132：ブロックや管理人が終わらせたノートを、相手が「終わりにする」→「再開」でひらき直せた
-    ('close_diary(uuid)', $$  -- グループは、1人が$$, $$  if exists(select 1 from diaries where id = p_diary and closed) then return 'closed'; end if;
-  -- グループは、1人が$$),
+    ('close_diary(uuid)', $$  if cnt > 2 and$$, $$  if exists(select 1 from diaries where id = p_diary and closed) then return 'closed'; end if;
+  if cnt > 2 and$$),
     ('reopen_diary(uuid)', $$and mode <> 'group';$$, $$and mode <> 'group'
     and not $$ || bl || ';'),
     ('write_page(uuid,text,text,text,text,text,text,uuid,integer)', $$if d.closed then$$, $$if d.closed or (d.mode <> 'group' and $$ || bl || ') then'),
