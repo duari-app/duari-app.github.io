@@ -316,7 +316,12 @@ if (location.hash === '#storydone') {
     return;
   }
   sb = window.supabase.createClient(CFG.url, CFG.key, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      ...(ls.get('testoff', 0) ? { storage: TESTSEAT } : {})
+    }
   });
   try {
     let {

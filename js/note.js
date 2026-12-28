@@ -1456,6 +1456,9 @@ document.addEventListener('click', e => {
 });
 // テストモードで日付を進めていても、本物のノートは本当の日付で判定する（テストノートだけ日付を進める。2026-12-24）
 async function nextVolume() {
+  const { d, pages } = cur;
+  if (TEST && TOFF && !d.test && dayOf(d, pages, ymdIn(baseTz(d), _realNow())) <= totalOf(d, pages))
+    throw 'テスト中は、本物のノートは進めません';
   const r = await rpc('next_volume', { p_diary: cur.d.id, p_offset: TEST && cur.d.test ? TOFF : 0 });
   go(r.code);
 }
