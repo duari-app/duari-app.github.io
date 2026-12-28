@@ -4941,10 +4941,6 @@ html.spfly #gate h1 {
   line-height: 1.55;
   word-break: break-word;
 }
-#lt .ltd {
-  font-size: 12px;
-  opacity: 0.6;
-}
 #lt .ltf {
   display: flex;
   gap: 8px;
