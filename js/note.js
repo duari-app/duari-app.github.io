@@ -224,24 +224,60 @@ function rxIn(t, list, canAdd, d) {
       .filter(x => x[1]);
     return c.length ? `<div class="rxs">${c.map(([v, n]) => `<span>${v} ${n}</span>`).join('')}</div>` : '';
   }
-  const who = list.filter(r => (r.kind || r.photo) && (r.user_id !== me || !canAdd || r.photo));
-  return `<div class="rxs">${who
-    .map(r => {
-      const ph = r.photo && src(r.photo),
-        nm = r.user_id === me ? 'あなた' : nameOf(r.user_id, d),
-        e = rxE(r.kind);
-      return `<button class="rxv" data-w="${esc(r.user_id)}|${esc(r.kind || '')}" aria-label="${esc(nm)}さんのリアクション ${esc(e || '自撮り')}">${ph ? `<img class="av" src="${esc(ph)}" alt="">` : ''}${e ? `<i class="hk" data-e="${esc(e)}" style="background-image:url(${hankoPic(e).url})"></i>` : ''}<small>${esc(nm)}</small></button>`;
-    })
-    .join(
-      ''
-    )}</div>${canAdd ? `<button class="rxo" data-ro aria-expanded="false">${IC.plus}はんこを押す</button>${rxRow(list, true)}` : ''}`;
+  // 自分のハンコは rkh に出すので、ここには同じ絵文字を出さない。多い順に、自分の分と合わせて3つまで
+  const own = canAdd && list.find(r => r.user_id === me)?.kind,
+    n = {},
+    who = rxWho(list);
+  who.forEach(r => (n[r.photo || r.kind] = (n[r.photo || r.kind] || 0) + 1));
+  const top = Object.keys(n)
+    .filter(k => k !== own)
+    .sort((a, b) => n[b] - n[a])
+    .slice(0, own ? 2 : 3)
+    .map(k => {
+      if (who.some(r => r.photo === k))
+        return src(k) ? `<img class="av" data-w="${esc(k)}" src="${esc(src(k))}" alt="">` : '';
+      const e = rxE(k);
+      return `<i class="hk" data-w="${esc(k)}" data-e="${esc(e)}" style="background-image:url(${hankoPic(e).url})"></i>`;
+    });
+  const nm = who.map(r => rxName(r, d));
+  return `${who.length ? `<button class="rxv" aria-label="リアクションした人：${esc(nm.join('、'))}">${top.join('')}<span class="rxn" data-n="${esc(JSON.stringify(nm))}">${esc(nm.join('、'))}</span></button>` : ''}${canAdd ? `<button class="rxo" data-ro aria-expanded="false" aria-label="はんこを押す">${IC.plus}</button>${rxRow(list, true)}` : ''}`;
+}
+// リアクションした人。自分が先頭
+const rxWho = list => list.filter(r => r.kind || r.photo).sort((a, b) => (b.user_id === me) - (a.user_id === me));
+const rxName = (r, d) => (r.user_id === me ? 'あなた' : nameOf(r.user_id, d));
+// 名前は途中で切らない。1行に入る人数まで出し、残りは「ほか○人」にまとめる。1人も入らないときは2行にする（2026-12-28 ユーザー「名前が切れてる」）
+// less＝自分のハンコが入る・なくなることで、このあと狭くなる幅
+function rxFit(root, less = 0) {
+  root.querySelectorAll('.rxn').forEach(e => {
+    const L = JSON.parse(e.dataset.n);
+    if (less) e.style.cssText = `flex:none;width:${e.clientWidth - less}px`;
+    rxCut(e, L);
+    e.style.cssText = '';
+  });
+}
+function rxCut(e, L) {
+  for (const two of [false, true]) {
+    e.classList.toggle('two', two);
+    for (let n = L.length; n; n--) {
+      e.textContent = L.slice(0, n).join('、') + (n < L.length ? `、ほか${L.length - n}人` : '');
+      if (e.scrollWidth <= e.clientWidth && e.scrollHeight <= (two ? 36 : 18)) return;
+    }
+  }
+  e.textContent = `${L.length}人`;
+}
+// 押すボタンの左（ほかの人のハンコと名前）を、L の中身で描き直す
+function rxFill(rx, L, d) {
+  const h = rx.querySelector('.rkh'),
+    was = h.offsetWidth + parseFloat(getComputedStyle(h).marginRight);
+  rx.querySelector('.rxr').innerHTML = rxIn('p', L, true, d);
+  rxFit(rx, (L.some(r => r.user_id === me && r.kind) ? 26 : 0) - was);
 }
 function rxHtml(t, id, list = [], canAdd, d) {
   const h = rxIn(t, list, canAdd, d),
     mine = t === 'p' && canAdd && list.find(r => r.user_id === me)?.kind;
   if (!h || (t === 'p' && !canAdd && !list.some(r => r.kind || r.photo))) return '';
-  // ノートは、自分のハンコ（.rkh）、ほかの人のハンコ、押すボタンの順に1行。絵文字の並びは、押すボタンを押したときだけ、この行の上に出る
-  return `<div class="rx" data-rx="${t}|${esc(id)}">${t === 'p' ? `<div class="rkh">${mine ? rkMark(mine).outerHTML : ''}</div><small class="yo">あなた</small><div class="rxr">${h}</div>` : h}</div>`;
+  // ノートは、自分のハンコ（.rkh）、ほかの人のハンコ、名前、押すボタンの順に1行。絵文字の並びは、押すボタンを押したときだけ、この行の上に出る
+  return `<div class="rx" data-rx="${t}|${esc(id)}">${t === 'p' ? `<div class="rkh">${mine ? rkMark(mine).outerHTML : ''}</div><div class="rxr">${h}</div>` : h}</div>`;
 }
 let rxOn = false;
 function rxTap(b, reload) {
@@ -267,7 +303,12 @@ function rxTap(b, reload) {
     c.hold = (c.hold || 0) + 1;
     let s = null;
     try {
-      if (k && !RM) s = LFX.stamp(rx.querySelector('.rkh'), b, k, rxE(k), b.closest('.nb,.fbody'), rkMark(k));
+      if (k && !RM) {
+        const L = c.pages.find(x => String(x.id) === id)?.reacts || [];
+        s = LFX.stamp(rx.querySelector('.rkh'), b, k, rxE(k), b.closest('.nb,.fbody'), rkMark(k));
+        // ハンコが飛んでいるあいだに、となりが場所をあける
+        rxFill(rx, [...L.filter(r => r.user_id !== me), { user_id: me, kind: k }], c.d);
+      }
       rxOpen(rx, false);
       await Promise.all([rpc('react_page', { p_page: +id, p_kind: k }), s?.hit]);
       const p = c.pages.find(x => String(x.id) === id);
@@ -293,7 +334,7 @@ function rxTap(b, reload) {
 function rxDraw(p, d, reload) {
   const L = p.reacts || [];
   document.querySelectorAll(`.rx[data-rx="p|${p.id}"]`).forEach(x => {
-    x.querySelector('.rxr').innerHTML = rxIn('p', L, true, d);
+    rxFill(x, L, d);
     rxOpen(x, false);
     rkSync(x.querySelector('.rkh'), L.find(r => r.user_id === me)?.kind);
     bindRx(x, reload);
@@ -319,25 +360,29 @@ function bindRx(root, reload) {
         x => rxTap(x, reload)
       );
   });
-  root.querySelectorAll('.rxv').forEach(
+  // だれが何を押したか。1人ならその人を、2人からは一覧をひらく
+  root.querySelectorAll('.rx .rxv,.rx .rkh').forEach(
     b =>
       (b.onclick = () => {
         const id = b.closest('.rx').dataset.rx.split('|')[1],
-          uid = b.dataset.w.split('|')[0],
-          r = cur.pages.find(x => String(x.id) === id)?.reacts.find(x => x.user_id === uid);
-        if (!r) return;
-        if (uid !== me && !(r.photo && src(r.photo))) {
-          openPerson(uid, { d: cur.d, from: b });
-          return;
-        }
-        ltView({ ...r, name: nameOf(uid, cur.d), photo_av: prof[uid]?.photo }, async () => {
-          await rpc('react_page', { p_page: +id, p_kind: null });
-          await reload();
-        });
+          L = rxWho(cur.pages.find(x => String(x.id) === id)?.reacts || []),
+          open = r => {
+            if (r.user_id !== me && !(r.photo && src(r.photo))) {
+              openPerson(r.user_id, { d: cur.d });
+              return;
+            }
+            ltView({ ...r, name: nameOf(r.user_id, cur.d), photo_av: prof[r.user_id]?.photo }, async () => {
+              await rpc('react_page', { p_page: +id, p_kind: null });
+              await reload();
+            });
+          };
+        if (L.length === 1) open(L[0]);
+        else if (L.length)
+          sheet(L.map(r => ({ label: `${rxE(r.kind)} ${rxName(r, cur.d)}`.trim(), go: () => open(r) })));
       })
   );
 }
-// 1つの日記（2026-12-24）：手紙と同じで、名前は左上、日付と時刻は右上。名前は紙に押した名前のハンコで、色で書いた人が分かる（相手＝墨、自分＝朱）
+// 1つの日記（2026-12-24）：手紙と同じで、名前は左上、日付と時刻は右上。iPhoneの標準アプリと同じ、小さい丸い写真と太めの字（2026-12-28 ユーザー「スタンプ感がダサい」「アイフォンのデザインを参考に」）
 const mdw = s => {
   const [y, m, d] = s.split('-').map(Number);
   return `${y === new Date().getFullYear() ? '' : `${y}/`}${m}/${d} ${WD[new Date(y, m - 1, d).getDay()]}`;
@@ -442,6 +487,7 @@ function textStep(text, w, down = 0, typing = false) {
 // 1枚の紙におさめる：あふれるあいだ、字を1段ずつ小さくする。長い日記の一部（data-k）は、決めた大きさのまま
 function fitPaper(pp, H) {
   phrase(pp);
+  rxFit(pp);
   const x = pp.querySelector('.ent[data-en] .ptx:not(.sys)');
   if (!x) return true;
   if (x.dataset.k) setText(x, +x.dataset.k);
