@@ -203,6 +203,11 @@ main {
   transform: translateY(-12px);
   pointer-events: none;
 }
+/* 帯で知らせているあいだは、ロゴも小さい題も出さない（ui.js の headline） */
+.nav:has(> .sayl) > :is(.logo, .nt) {
+  opacity: 0;
+  transform: translateY(-6px);
+}
 /* 送った中身は、帯のふちでぷつりと切れず、うすく消えていく */
 .nav::after {
   content: '';
@@ -648,6 +653,51 @@ main {
 }
 .nr.done {
   opacity: 0.6;
+}
+/* 終わったノート：いちばん下にまとめて、押すとひらく。1冊ずつ右のゴミ箱で消せる */
+.endh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 32px);
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+}
+.endh span {
+  margin-left: auto;
+  font-weight: 500;
+}
+.endh svg {
+  transition: transform 0.25s ease;
+}
+.endh[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.nre {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.nre .nr {
+  flex: 1;
+  min-width: 0;
+}
+.nre .nbtn {
+  flex: none;
+  margin-right: 6px;
+  color: var(--sub);
+}
+.nre + .nre::before {
+  content: '';
+  position: absolute;
+  left: 66px;
+  right: 16px;
+  top: 0;
+  border-top: 0.5px solid var(--line);
 }
 /* avatars */
 .av {

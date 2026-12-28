@@ -240,6 +240,7 @@ function headline(t, anim) {
       e.classList.add('l');
       e.style.left = q.left - r.left + 'px';
       e.style.right = r.right - (z ? z.getBoundingClientRect().left : r.right - 16) + 'px';
+      h = null; // ロゴと小さい題は、知らせがあるあいだ css（.nav:has(> .sayl)）が両方かくす。送っている途中で入れかわっても重ならない
     } else if (h) {
       e.style.left = q.left - r.left + 'px';
       e.style.right = r.right - q.right + 'px';
