@@ -525,9 +525,11 @@ if (location.hostname === 'localhost')
 (function () {
   const mine = (document.querySelector('script[src*="js/app.js?v="]') || {}).getAttribute?.('src') || '';
   let busy = false;
+  let seen = 0;
   async function check() {
     if (busy || !mine.includes('?v=')) return;
     busy = true;
+    seen = Date.now();
     try {
       const t = await (await fetch('./?u=' + Date.now(), { cache: 'no-store' })).text();
       const m = t.match(/app\.js\?v=(\d+)/);
@@ -548,7 +550,8 @@ if (location.hostname === 'localhost')
   let pending = false;
   const writing = () => !window.__busy || window.__busy();
   addEventListener('hashchange', () => {
-    if (pending) setTimeout(check, 600);
+    // ずっとひらいたままの画面でも、10分に1回は見る（2026-12-27）
+    if (pending || Date.now() - seen > 6e5) setTimeout(check, 600);
   });
   setTimeout(check, 1500);
   document.addEventListener('visibilitychange', () => {
