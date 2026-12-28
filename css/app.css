@@ -2297,25 +2297,10 @@ main.fit > * {
   color: #fff;
   font-weight: 800;
 }
-#tour .seal .ring {
-  position: absolute;
-  inset: 0;
-  transform: rotate(-90deg);
-  overflow: visible;
-}
 #tour .seal .core {
   position: absolute;
   display: grid;
   place-items: center;
-}
-#tour .seal .core svg {
-  overflow: visible;
-}
-#tour .seal .pb rect {
-  fill: #0b0b0c;
-}
-#tour .seal .pb {
-  transform: translateX(calc(var(--p) * -7px));
 }
 #tour .seal.hold .core {
   animation: shake 0.09s linear infinite;
@@ -2346,19 +2331,6 @@ main.fit > * {
   }
   100% {
     transform: scale(1.9);
-    opacity: 0;
-  }
-}
-#tour .seal.pop .pb {
-  transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
-  transform: translateX(4px);
-}
-#tour .seal.pop .ring {
-  animation: rpop 0.5s ease-out forwards;
-}
-@keyframes rpop {
-  to {
-    transform: rotate(-90deg) scale(1.35);
     opacity: 0;
   }
 }
@@ -2616,14 +2588,11 @@ body:has(> :is(#askp, #tzp, #pf.in).bye:not(.flung)) #app {
 /* 小さな動き（2026-12-24、tiny.js と組）：押すとすっと縮み、離すとばねで少し行きすぎて戻る */
 :is(
   .btn,
-  .tbar button,
   .nbtn,
   #tabbar a,
   .nr,
   .rx button,
   .atile,
-  .arow,
-  .chips button,
   .send,
   .hmore,
   .linkbtn,
@@ -3059,7 +3028,6 @@ span.wx.drg button.hv {
 .mini .cap {
   justify-content: center;
 }
-.mini .cap .ltav,
 .mini .cap > :not(div) {
   display: none;
 }
@@ -3308,9 +3276,6 @@ h1.big {
   letter-spacing: -0.03em;
   color: var(--ink);
 }
-#tour .seal:not(.ill) .ring {
-  display: none;
-}
 #tour .seal .core {
   inset: 18px;
   background: none;
@@ -3343,7 +3308,7 @@ h1.big {
   height: 100%;
   object-fit: contain;
 }
-#tour .seal:not(.ill) {
+#tour .seal {
   --q: var(--p);
 }
 #tour .seal .core .rk {
@@ -4618,9 +4583,6 @@ h1.big {
 .card.letter textarea::placeholder {
   color: #9a8f86;
 }
-.card.letter #tdC {
-  color: #7a6e66;
-}
 
 /* 封：3Dの手紙（2026-12-18） */
 .fx.fx3 .stg3 {
@@ -5840,7 +5802,6 @@ main > :is(.nav, .warn):has(+ .nb) {
   --pp: var(--lp);
   --pi: var(--lpi);
   --ps: var(--lps);
-  --pl: #2a212424;
   position: relative;
   display: flex;
   flex-direction: column;

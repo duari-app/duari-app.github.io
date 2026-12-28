@@ -558,7 +558,12 @@ export async function drawCity({ lat, lng, w, h, dpr = 2, at = Date.now(), sun: 
         k = [Math.floor(t14.x + x / t14.s), Math.floor(t14.y + z / t14.s)];
       want.has(k + '') || want.set(k + '', k);
     }
-  await Promise.all([...want.values()].slice(0, 10).map(([x, y]) => load(14, x, y, ['building', ...LAY], sorter(D))));
+  await Promise.all(
+    [...want.values()].slice(0, 10).map(([x, y]) => load(14, x, y, ['building', ...LAY], sorter(D)))
+  ).catch(e => {
+    used.forEach(free);
+    throw e;
+  });
   await tick();
   const NH = 950,
     nc = [dir[0] * 450, dir[1] * 450],

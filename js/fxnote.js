@@ -31,7 +31,7 @@ const tex = (c, srgb = true) => {
   return t;
 };
 
-export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target }) {
+export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png' }) {
   let ringReady;
   const ready = new Promise(r => {
     ringReady = r;
@@ -178,16 +178,8 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const bT = tex(bc, false);
   const fT = tex(fc);
 
-  const pivot = new T.Group();
-  sc.add(pivot);
-  const pL = new T.DirectionalLight(0xffffff, 0);
-  pL.position.set(-3, 4, 6);
-  sc.add(pL);
-  const pL2 = new T.DirectionalLight(0xffe2c8, 0);
-  pL2.position.set(5, -1, 2);
-  sc.add(pL2);
   const book = new T.Group();
-  pivot.add(book);
+  sc.add(book);
   const mk = (g, m, cs = true) => {
     const o = new T.Mesh(g, m);
     o.castShadow = cs;
@@ -377,8 +369,8 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     sy = -(rect.top + rect.height / 2 - h / 2) * U;
   const P0 = new T.Vector3((BW - 0.03) / 2 - sx, -sy, -HP),
     P1 = new T.Vector3(0, BH * 0.04, 0);
-  let D1 = dist * Math.max(1.05, (2 * BW + 0.4) / (w * U * 0.94)),
-    TILT = 0.42;
+  const TILT = 0.42;
+  let D1 = dist * Math.max(1.05, (2 * BW + 0.4) / (w * U * 0.94));
   const setCam = (look, D, tilt) => {
     cam.position.set(look.x, look.y - D * Math.sin(tilt), look.z + D * Math.cos(tilt));
     cam.up.set(0, 1, 0);
@@ -387,13 +379,9 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   };
   const END = 1250;
   const stateAt = t => {
-    // 0-380 引く／330-760 パタンと閉じる／780-1200 本が起きあがり、表紙に光が走る
-    const a = eout(seg(t, 0, 380)),
-      turn = 0;
-    const look = P0.clone().lerp(P1, a);
-    look.y = lerp(look.y, 0, turn);
-    const D = lerp(dist, D1, a) * (1 + 0.1 * turn);
-    setCam(look, D, TILT * a * (1 - turn));
+    // 0-380 引く／330-760 パタンと閉じる／800-1220 表紙に光が走る
+    const a = eout(seg(t, 0, 380));
+    setCam(P0.clone().lerp(P1, a), lerp(dist, D1, a), TILT * a);
     const u = seg(t, 330, 760),
       cz = u * u * (1.6 - 0.6 * u),
       k = cz > 0 ? 1 - Math.pow(cz, 0.6) : ss(0, 300, t);
@@ -405,13 +393,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     spineShape(cz);
     spine.scale.x = -1;
     book.position.set((-BW / 2) * cz, 0, -HP * (1 - a));
-    book.rotation.set(0, 0, 0);
-    book.scale.setScalar(1);
-    book.position.z += Math.sin(Math.PI * ss(740, 900, t)) * 0.035 + turn * 0.25;
-    pivot.rotation.set(0.1 * turn, -0.56 * turn, 0);
-    pL.intensity = 5 * turn;
-    pL2.intensity = 1.5 * turn;
-    key.intensity = 40 * (1 - 0.75 * turn);
+    book.position.z += Math.sin(Math.PI * ss(740, 900, t)) * 0.035;
     const gl = eio(seg(t, 800, 1220));
     shT.offset.set(lerp(0.5, 0, gl), 0);
     shine.material.opacity = cz > 0.98 ? Math.min(1, Math.sin(Math.PI * gl) * 1.6) * 0.42 : 0;
@@ -432,11 +414,12 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   const dispose = () => {
     r.dispose();
     pm.dispose();
+    r.forceContextLoss(); // 3Dの場所は同時に使える数が決まっているので、すぐ返す
     r.domElement.remove();
   };
   stateAt(0);
   const bookBox = () => {
-    pivot.updateMatrixWorld(true);
+    book.updateMatrixWorld(true);
     const bb = new T.Box3().setFromObject(book),
       xs = [],
       ys = [];
@@ -455,7 +438,7 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
     };
   };
   const pageBox = () => {
-    pivot.updateMatrixWorld(true);
+    book.updateMatrixWorld(true);
     const pw = BW - 0.03,
       ph = BH - 0.05,
       xs = [],
@@ -486,5 +469,5 @@ export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.
   }
   D1 = dist * Math.max(1.05, (2 * BW + 0.4) / (w * U * 0.94));
   stateAt(0);
-  return { ready, run, stateAt, END, dispose, bookBox, pageBox, canvas: r.domElement };
+  return { ready, run, stateAt, END, dispose, bookBox, canvas: r.domElement };
 }

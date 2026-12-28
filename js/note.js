@@ -150,7 +150,7 @@ async function askFollow(d) {
   ).filter(Boolean);
   if (view !== 'diary' || cur.d?.id !== d.id) return;
   ls.set(key, 1);
-  const todo = st.filter(([u, f]) => !f.friend && !f.sent);
+  const todo = st.filter(([, f]) => !f.friend && !f.sent);
   if (!todo.length) return;
   const fo = list =>
     guardLite(async () => {
@@ -1211,6 +1211,7 @@ function drawDiary() {
   }
   if (flip) {
     const L = sheets.slice(Math.max(0, cur.from), pi).map(s => ({ html: pageOf(s), back: backOf(s), i: s.g - 1 }));
+    if (L.length > 12) L.splice(1, L.length - 12); // めくるのは12枚まで。今のページのあとは、届いたページの近くへ飛ぶ
     if (cur.from < 0) L.unshift({ html: pageOf(), back: '', i: 0 });
     flipPages(vw, L, () => {
       cur.from = null;
@@ -1308,7 +1309,7 @@ const noteWho = d =>
     .filter(v => v !== me)
     .map(v => ({ label: `${nameOf(v, d)}`, face: av(v, d), go: () => setTimeout(() => openPerson(v, { d }), 260) }));
 function moreMenu(st, cp) {
-  const { d, code, pages } = cur;
+  const { d } = cur;
   const grp = d.mode === 'group';
   const pid = (d.members || []).find(v => v !== me);
   const items = [];
@@ -1539,7 +1540,7 @@ function drawWriting() {
   };
   const take = async () => {
     try {
-      const f = await shoot('environment');
+      const f = await pickFile(true);
       if (!f) return;
       cur.ph.back = await shrink(f);
       drawPh();

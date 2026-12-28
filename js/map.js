@@ -962,7 +962,13 @@ function sunAt(lat, lng, at) {
   };
 }
 const moodAt = s => (s.alt > 10 ? 'day' : s.alt > -6 ? 'dusk' : 'night');
-let cityUrl = '';
+let cityUrl = '',
+  cityFell = null, // 前にアプリごと落ちた回数
+  cityBusy = 0; // いま描いている数
+// 描いているあいだだけ、落ちた印を付けておく。アプリを離れているあいだは外す（後ろで片づけられても、落ちたことにしない）
+const cityMark = e => ls.set('cityfell', cityFell + (cityBusy && !document.hidden && e?.type !== 'pagehide' ? 1 : 0));
+addEventListener('pagehide', e => cityBusy && cityMark(e));
+document.addEventListener('visibilitychange', () => cityBusy && cityMark());
 async function cityPic(l, w, h) {
   const now = Date.now(),
     sun = sunAt(l.lat, l.lng, now),
@@ -974,12 +980,11 @@ async function cityPic(l, w, h) {
   const old = await box?.match(key).catch(() => null);
   if (old) return old.blob();
   // 描いている途中に2回続けてアプリごと落ちた端末では、もう描かない（空の色だけにする）
-  const fell = ls.get('cityfell', 0);
-  if (fell > 1) return null;
+  cityFell ??= ls.get('cityfell', 0);
+  if (cityFell > 1) return null;
   const { drawCity } = await import('./city.js' + VER);
-  ls.set('cityfell', fell + 1);
-  const calm = () => ls.set('cityfell', fell);
-  addEventListener('pagehide', calm);
+  cityBusy++;
+  cityMark();
   const b = await drawCity({
     lat: l.lat,
     lng: l.lng,
@@ -991,8 +996,10 @@ async function cityPic(l, w, h) {
     at: now,
     dem: (NATIVE ? CFG.appUrl : '/') + 'dem'
   }).finally(() => {
-    removeEventListener('pagehide', calm);
-    ls.set('cityfell', 0); // 終わりまで来た（描けなかったときも、落ちてはいない）
+    // 終わりまで来た（描けなかったときも、落ちてはいない）
+    cityBusy--;
+    cityFell = 0;
+    cityMark();
   });
   if (box)
     try {
@@ -1028,7 +1035,7 @@ function cityBox(l, from) {
     wait(RM ? 0 : 450)
       .then(() => view === 'lm' && lmId === l.id && cityPic(l, w, h))
       .then(async b => {
-        if (!b) return '';
+        if (!b || lmId !== l.id) return ''; // 描いているあいだに別の場所をひらいたら、そちらの絵を消さない
         if (cityUrl) URL.revokeObjectURL(cityUrl);
         const im = new Image();
         im.src = cityUrl = URL.createObjectURL(b);
@@ -1328,8 +1335,8 @@ async function openLandmark(id, bk = null) {
     let l,
       pr,
       sh, // 並ぶ本
-      ns = [],
-      day = []; // この24時間に、全部の場所で書いた時刻（サーバーの上限は1日5つ）
+      ns,
+      day; // この24時間に、全部の場所で書いた時刻（サーバーの上限は1日5つ）
     try {
       const nq = sb.from('landmark_notes').select('*').eq('landmark_id', id);
       [l, pr, sh, day, ns] = await Promise.all([
@@ -1760,7 +1767,7 @@ function bookFly(cv, nb, fwd, go) {
     op = (e, L, t) =>
       go(
         e,
-        turn(L.map(x => (Array.isArray(x) ? { opacity: x[0], offset: x[1] } : { opacity: x }))).map((k, n, a) =>
+        turn(L.map(x => (Array.isArray(x) ? { opacity: x[0], offset: x[1] } : { opacity: x }))).map(k =>
           k.offset == null || fwd ? k : { ...k, offset: 1 - k.offset }
         ),
         t

@@ -351,7 +351,7 @@ const TYPES = {
     F(o.aw);
     rr(-w * 0.3, -h - 12, w * 0.6, 10, 3);
   },
-  tower(o) {
+  tower() {
     const H_ = 290; // lattice tower red/white
     for (let i = 0; i < 12; i++) {
       const y0 = (-i * H_) / 12,
@@ -480,7 +480,7 @@ const TYPES = {
     F('#cfe4ea');
     g.fillRect(-20, -22, 40, 22);
   },
-  shrine(o) {
+  shrine() {
     const ver = (x0, x1) => {
       const gr = g.createLinearGradient(x0, 0, x1, 0);
       gr.addColorStop(0, C('#e0553a', DK * 0.7));
@@ -560,7 +560,7 @@ const TYPES = {
     g.fillStyle = 'rgba(0,0,0,.2)';
     g.fillRect(-44, -62, 88, 1.4);
   },
-  ferris(o) {
+  ferris() {
     const r_ = 70,
       cy = -r_ - 24;
     const st = C('#e7e1d6', DK * 0.7),
@@ -1729,7 +1729,7 @@ function drawProp(p, d) {
 // elevated railway ring + train
 const RH = 150;
 const TALL = { apt: 1, school: 1, hospital: 1, tower: 1, ferris: 1 };
-function drawRail(dark, t) {
+function drawRail(dark) {
   DK = dark;
   // pillars
   for (let x = -600; x < 2 * Math.PI * R; x += 150) {
@@ -1856,7 +1856,7 @@ function person(o, ph, walk, dark, opt = {}) {
   g.translate(0, -bob - BRE * 0.5);
   const PC = o.pants || '#2a2b33',
     SK = o.skin || '#e9c6a6',
-    HS = o.hs || (o.long ? 'long' : o.bob ? 'bob' : 'short');
+    HS = o.hs || 'short';
   const pants = C(PC, dark * 0.6),
     pantsB = rgb(lc(shade(hex(PC), dark * 0.6), [0, 0, 0], 0.25)),
     coat = C(o.coat, dark * 0.7),
@@ -1937,15 +1937,6 @@ function person(o, ph, walk, dark, opt = {}) {
   }
   g.save();
   g.rotate(0.05 * walk);
-  {
-    const cg = g.createLinearGradient(-12, 0, 12, 0);
-    cg.addColorStop(0, rgb(lc(shade(hex(o.coat), dark * 0.7), [0, 0, 10], 0.18)));
-    cg.addColorStop(0.6, coat);
-    cg.addColorStop(1, rgb(lc(shade(hex(o.coat), dark * 0.7), [255, 250, 240], 0.12)));
-    g.fillStyle = cg;
-  }
-  g.beginPath();
-  g.moveTo(-9, -86);
   const CB = o.len === 'short' ? -56 : -44;
   if (o.skirt) {
     g.save();
@@ -1959,7 +1950,6 @@ function person(o, ph, walk, dark, opt = {}) {
     g.fill();
     g.restore();
   }
-  g.fillStyle = g.fillStyle;
   {
     const cg = g.createLinearGradient(-12, 0, 12, 0);
     cg.addColorStop(0, rgb(lc(shade(hex(o.coat), dark * 0.7), [0, 0, 10], 0.18)));
@@ -2355,7 +2345,6 @@ function person(o, ph, walk, dark, opt = {}) {
       glow(hnd[0] - 4, hnd[1] - 8, 30, [180, 205, 255], 0.4 * NIGHT);
       g.restore();
     }
-    opt.hand = hnd;
   } else if (opt.hold) {
     const e = seg(4, -80, 0.5, 14);
     const hnd = seg(...e, 1.7, 13);
@@ -2683,7 +2672,6 @@ const FACE = (() => {
   );
   const cars = [];
   {
-    const TT = new Map(cells.map(c => [c.k + ':' + c.i + ':' + c.j, c.t]));
     const TALL = new Set([
       'tower',
       'office',
@@ -2694,7 +2682,6 @@ const FACE = (() => {
       'rail',
       'shrine',
       'field',
-      'wild',
       'temple',
       'stadium'
     ]);
@@ -2791,10 +2778,9 @@ function buildFace() {
     FACE.RR = RR;
   }
 }
-function drawFace(dark, al) {
+function drawFace() {
   buildFace();
   g.save();
-  g.globalAlpha = al;
   g.translate(CX, CY);
   g.rotate(-TH);
   g.drawImage(FACE.cg, -FACE.RR, -FACE.RR, 2 * FACE.RR, 2 * FACE.RR);
@@ -2885,8 +2871,7 @@ function faceCars() {
     g.save();
     g.globalCompositeOperation = 'lighter';
     const h1 = Q(11.5, 2.8, 2),
-      h2 = Q(11.5, -2.8, 2),
-      bm = Q(34, 0, 0);
+      h2 = Q(11.5, -2.8, 2);
     g.fillStyle = 'rgba(255,240,200,.16)';
     g.beginPath();
     g.moveTo(...h1);
@@ -3258,7 +3243,7 @@ function drawFace0() {
           : [p[0] + (p[0] - f[k ^ 1][0]) * 0.08, p[1] + (p[1] - f[k ^ 1][1]) * 0.08]
       );
     };
-    fa.forEach((f0, i) => {
+    fa.forEach(f0 => {
       const f = ex(f0);
       const nx = (f[0][0] + f[1][0]) / 2 - (r1[0] + r2[0]) / 2,
         ny = (f[0][1] + f[1][1]) / 2 - (r1[1] + r2[1]) / 2;
@@ -3390,7 +3375,7 @@ function drawFace0() {
   g.fillRect(CX - R, CY - R, 2 * R, 2 * R);
   land.forEach(c => {
     setC(c);
-    if (c.t === 'wild' || c.t === 'field') return;
+    if (c.t === 'field') return;
     const P = rect(c.x, c.y, S / 2, S / 2).map(p => pr(...p));
     poly(P, '#3a3e47');
     noise(P);
@@ -3423,8 +3408,6 @@ function drawFace0() {
       g.beginPath();
       rv.P.filter(p => Math.hypot(p[0], p[1]) * KK < RF * 1.565).forEach((p, i) => {
         const q = pr(p[0], p[1]);
-        const rho = Math.hypot(p[0], p[1]);
-        const sc = Math.max(0.3, Math.cos(rho / RF));
         i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]);
       });
       g.lineWidth = w * KK;
@@ -3459,7 +3442,6 @@ function drawFace0() {
   // 区画のベース
   land.forEach(c => {
     setC(c);
-    if (c.t === 'wild') return;
     const hs = S / 2 - W / 2 - (c.main[0] || c.main[1] ? 4 : 0);
     const base =
       {
@@ -3582,7 +3564,7 @@ function drawFace0() {
   g.restore();
   land.forEach(c => {
     setC(c);
-    if (c.t === 'wild' || c.t === 'field') return;
+    if (c.t === 'field') return;
     const P = rect(c.x, c.y, S / 2, S / 2).map(p => pr(...p));
     glw(P[0][0], P[0][1], 34, [255, 196, 120], 0.38);
     g.fillStyle = '#ffe6b8';
@@ -3680,6 +3662,18 @@ function drawFace0() {
     setC(c);
     sd = c.seed || 1;
     const hs = S / 2 - W / 2 - 6;
+    // 区画を4つに分けて、1つずつ描く
+    const Q4 = fn =>
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1]
+      ].forEach(([a, b], i) => {
+        const u = a * hs * 0.5,
+          v = b * hs * 0.5;
+        fn(c.x + u * ca - v * sa, c.y + u * sa + v * ca, i);
+      });
     switch (c.t) {
       case 'houses': {
         const nb = 4;
@@ -3737,18 +3731,6 @@ function drawFace0() {
         break;
       }
       case 'apart': {
-        const Q4 = fn => {
-          for (const [a, b] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1]
-          ]) {
-            const u = a * hs * 0.5,
-              v = b * hs * 0.5;
-            fn(c.x + u * ca - v * sa, c.y + u * sa + v * ca);
-          }
-        };
         Q4((x, y) => {
           if (r() < 0.15) {
             house(x, y, hs * 0.38, hs * 0.3, 0);
@@ -3770,18 +3752,6 @@ function drawFace0() {
         break;
       }
       case 'shop': {
-        const Q4 = fn => {
-          for (const [a, b] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1]
-          ]) {
-            const u = a * hs * 0.5,
-              v = b * hs * 0.5;
-            fn(c.x + u * ca - v * sa, c.y + u * sa + v * ca);
-          }
-        };
         Q4((x, y) => {
           const h = 17 + r() * 7;
           box(
@@ -3797,18 +3767,6 @@ function drawFace0() {
         break;
       }
       case 'office': {
-        const Q4 = fn => {
-          for (const [a, b] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1]
-          ]) {
-            const u = a * hs * 0.5,
-              v = b * hs * 0.5;
-            fn(c.x + u * ca - v * sa, c.y + u * sa + v * ca);
-          }
-        };
         Q4((x, y) => {
           const h = 36 + r() * 24;
           box(rect(x, y, hs * 0.44, hs * 0.45), 0, h, ['#b8c2cc', '#9fb0c0', '#c9cfd6'][(r() * 3) | 0], '#7c8794', {
@@ -3821,19 +3779,6 @@ function drawFace0() {
         break;
       }
       case 'tower': {
-        const Q4 = fn => {
-          let i = 0;
-          for (const [a, b] of [
-            [-1, -1],
-            [1, -1],
-            [1, 1],
-            [-1, 1]
-          ]) {
-            const u = a * hs * 0.5,
-              v = b * hs * 0.5;
-            fn(c.x + u * ca - v * sa, c.y + u * sa + v * ca, i++);
-          }
-        };
         Q4((TX, TY, qi) => {
           if (qi) {
             const h = qi === 2 ? 36 + r() * 24 : 17 + r() * 7;
@@ -3851,14 +3796,11 @@ function drawFace0() {
           const h1 = 42 + r() * 20,
             h2 = h1 + 14 + r() * 18;
           const w = hs * 0.44;
-          const t1 = box(
-            rect(TX, TY, w, w),
-            0,
-            h1,
-            ['#a9b8c8', '#8fa3b8', '#c2ccd6', '#9aa6b2'][(r() * 4) | 0],
-            '#6c7886',
-            { lit: 0.42, fl: 15, wd: 11 }
-          );
+          box(rect(TX, TY, w, w), 0, h1, ['#a9b8c8', '#8fa3b8', '#c2ccd6', '#9aa6b2'][(r() * 4) | 0], '#6c7886', {
+            lit: 0.42,
+            fl: 15,
+            wd: 11
+          });
           const w2 = w * 0.68;
           box(rect(TX, TY, w2, w2), h1, h2, ['#b9c6d4', '#a2b3c6'][(r() * 2) | 0], '#7c8896', {
             lit: 0.45,
@@ -4044,7 +3986,7 @@ function drawFace0() {
             continue;
           }
           const B = rect(x, y, hs * 0.47, hs * 0.4, 0);
-          const t = box(
+          box(
             B,
             0,
             20,
@@ -4077,7 +4019,6 @@ function drawFace0() {
         g.stroke();
         const ctr = pr(c.x, c.y, 15);
         glw(ctr[0], ctr[1], 110, [240, 250, 255], 0.7);
-        const P = pr(c.x, c.y, 0);
         for (let k = -1; k <= 1; k += 2) {
           const q = pr(c.x + k * hs * 0.3 * ca, c.y + k * hs * 0.3 * sa, 0);
           g.fillStyle = '#d8432f';
@@ -4171,7 +4112,6 @@ function drawFace0() {
         break;
       }
       case 'field': {
-        const B = rect(c.x, c.y, hs, hs);
         for (let k = 0; k < 6; k++) {
           const v = (k / 6 - 0.5 + 1 / 12) * hs * 2;
           poly(
@@ -4210,8 +4150,6 @@ function drawFace0() {
               y = c.y + dy * k * hs * 0.62 + dx * off;
             const ga = Math.atan2(dy, dx);
             const h = r() < 0.5 ? 28 + r() * 20 : 20;
-            const cc = Math.cos(ga - GA0),
-              ss = Math.sin(ga - GA0);
             if (h > 22)
               box(
                 rect(x, y, hs * 0.28, 8, ga - GA0),
@@ -4335,9 +4273,16 @@ function drawFence(d) {
   const x0 = (c0 - 276) / R - TH - Math.PI / 2,
     x1 = (c0 + 276) / R - TH - Math.PI / 2;
   if (Math.abs(c0 / R - TH) > VIS + 0.26) return;
-  for (const [h, w] of [[33, 5], [17, 5]]) {
+  for (const [h, w] of [
+    [33, 5],
+    [17, 5]
+  ]) {
     g.lineCap = 'butt';
-    for (const [dh, lw, col] of [[0, w, '#7d6048'], [1.6, 1.2, '#b39678'], [-1.9, 1.2, '#49362a']]) {
+    for (const [dh, lw, col] of [
+      [0, w, '#7d6048'],
+      [1.6, 1.2, '#b39678'],
+      [-1.9, 1.2, '#49362a']
+    ]) {
       g.strokeStyle = C(col, DK);
       g.lineWidth = lw;
       g.beginPath();
@@ -4536,7 +4481,7 @@ for (let i = 0; i < 6; i++) CSPR.push(SPR.makeCloud(i + 3, 360 + ((i * 97) % 5) 
 clouds.forEach((c, i) => {
   c.sp = CSPR[i % 6];
 });
-function drawClouds(t, top, bot) {
+function drawClouds(t) {
   const dusk = ss(19, 24, t) * (1 - NIGHT);
   for (const c of clouds) {
     let x = ((((c.x - t * c.v * (1 + 0.6 * c.s)) % (W * 1.6)) + W * 1.6) % (W * 1.6)) - W * 0.3;
@@ -4609,11 +4554,11 @@ addEventListener('resize', () => {
   CX = W / 2;
   CY0 = H * 0.8 + R;
   fitCv();
-  window.render && window.render(AT);
+  render(T);
 });
 let AT = 0,
   STILL = 0;
-window.render = function (t) {
+function render(t) {
   TT = AT;
   if (t > TEND + 3 && window._e0 == null) window._e0 = AT;
   const D =
@@ -4682,7 +4627,7 @@ window.render = function (t) {
     g.drawImage(MC, mx - 30, my - 30, 60, 60);
     g.globalAlpha = 1;
   }
-  drawClouds(AT, top, bot);
+  drawClouds(AT);
   drawBirds(AT);
   {
     const t = AT;
@@ -4754,7 +4699,7 @@ window.render = function (t) {
   pg.addColorStop(1, rgb(shade(hex('#b9ae99'), NIGHT)));
   drawFuji(t, dark);
   back.forEach(o => TALL[o.type] && drawItem(o, dark));
-  drawRail(dark, t);
+  drawRail(dark);
   back.forEach(o => !TALL[o.type] && drawItem(o, dark));
   g.fillStyle = pg;
   g.beginPath();
@@ -4834,7 +4779,7 @@ window.render = function (t) {
     g.beginPath();
     g.arc(CX, CY, R - 110.5, 0, 7);
     g.stroke();
-    if (zoom > 0) drawFace(dark, 1);
+    if (zoom > 0) drawFace();
     else if (t > 19.9 && !FACE.cv && !window._fb) {
       window._fb = 1;
       setTimeout(buildFace, 400);
@@ -5149,7 +5094,7 @@ window.render = function (t) {
     document.getElementById(id).style.opacity = ss(a, a + 0.5, t) * (1 - ss(b - 0.4, b, t));
   });
   document.getElementById('fin').style.opacity = ss(32.3, 33.1, t);
-};
+}
 
 // [止まる時刻, 案内の文, 止まる何秒前から案内を出すか]。案内が出てからの長押しだけを数える。止まる前に押し終えたら、止まらずに続く
 const STOPP = [
@@ -5202,6 +5147,15 @@ function tone(f, t0, dur, vol, type = 'sine', dest) {
   o.start(t0);
   o.stop(t0 + dur + 0.05);
 }
+// 今の大きさから、なめらかに変える
+function volTo(v, s) {
+  const p = MG.gain,
+    t = AC.currentTime,
+    now = p.value;
+  p.cancelScheduledValues(t);
+  p.setValueAtTime(now, t);
+  p.linearRampToValueAtTime(v, t + s);
+}
 function startAudio() {
   if (AC) return;
   try {
@@ -5230,6 +5184,10 @@ function startAudio() {
     AC = null;
   }
 }
+// アプリを離れているあいだは、街の音を止める
+document.addEventListener('visibilitychange', () => {
+  if (AC) document.hidden ? AC.suspend() : AC.resume();
+});
 let amb = null,
   nextChirp = 0;
 function schedule() {
@@ -5332,10 +5290,7 @@ document.getElementById('snd').onclick = e => {
   e.stopPropagation();
   muted = !muted;
   e.currentTarget.classList.toggle('off', muted);
-  if (AC) {
-    MG.gain.cancelScheduledValues(AC.currentTime);
-    MG.gain.linearRampToValueAtTime(muted ? 0 : 0.55, AC.currentTime + 0.3);
-  }
+  if (AC) volTo(muted ? 0 : 0.55, 0.3);
 };
 const FIRST = new URLSearchParams(location.search).get('first') === '1',
   IN = document.getElementById('intro');
@@ -5351,16 +5306,8 @@ if (FIRST) {
 const finish = () => {
   if (doneF) return;
   doneF = true;
-  if (AC) {
-    MG.gain.linearRampToValueAtTime(0, AC.currentTime + 0.4);
-  }
-  if (window.parent !== window) {
-    try {
-      parent.postMessage({ duariStory: 'done' }, '*');
-    } catch (_) {}
-  } else {
-    setTimeout(() => location.replace(FIRST ? './#storydone' : './#settings'), 450);
-  }
+  if (AC) volTo(0, 0.4);
+  setTimeout(() => location.replace(FIRST ? './#storydone' : './#settings'), 450);
 };
 document.getElementById('skip').onclick = e => {
   e.stopPropagation();
@@ -5371,7 +5318,7 @@ const down = e => {
   if (t) return;
   if (e.cancelable) e.preventDefault();
   startAudio();
-  if (AC && AC.state === 'suspended') AC.resume();
+  if (AC && AC.state !== 'running') AC.resume(); // iPhoneは、電話などのあと 'interrupted' になる
   if (holding) return;
   holding = true;
   h0 = performance.now();

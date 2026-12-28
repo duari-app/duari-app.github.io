@@ -502,6 +502,7 @@ export function makeLetterScene(
   const tip = { x: cx, y: cy - (EH / 2 - FL + 12) };
   const dispose = () => {
     r.dispose();
+    r.forceContextLoss(); // 3Dの場所は同時に使える数が決まっているので、すぐ返す
     r.domElement.remove();
   };
   stateAt(0);

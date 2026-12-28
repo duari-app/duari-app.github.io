@@ -32,7 +32,7 @@ async function myLetters() {
 }
 async function loadMems() {
   if (memC && memC.me === me) drawMems(memC.L);
-  let L = [];
+  let L;
   try {
     L = await myLetters();
     await sign(
@@ -72,10 +72,6 @@ const bookHtml = (k, attr, n) => {
 };
 // 手紙を月ごとの本にして並べる
 function drawBooks(box, L) {
-  const md = d => {
-    const [y, m, dd] = String(d).split('-');
-    return `${+m}月${+dd}日`;
-  };
   const M = {};
   L.forEach(x => {
     const k = String(x.day).slice(0, 7);
@@ -92,7 +88,7 @@ function drawBooks(box, L) {
       (b.onclick = () => {
         const k = b.dataset.k,
           [y, m] = k.split('-');
-        openBook(b, M[k], `${y}年${+m}月`, md);
+        openBook(b, M[k], `${y}年${+m}月`);
       })
   );
 }
@@ -744,7 +740,6 @@ async function mySheet(d) {
   ]);
 }
 /* ---------- 友だちのプロフィール（2026-12-23） ---------- */
-// 友だちの関係を読む・変える所は、ここだけ
 // 友だちのリクエストを受ける前の一言（2026-12-24 点検42）：IDだけで知らない人とつながり、2人のノートに招待できてしまうので
 const friendOk = name =>
   ask(
