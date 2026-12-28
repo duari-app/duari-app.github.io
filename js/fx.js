@@ -39,11 +39,9 @@ async function sealFx(text, o = {}) {
 // 画面の紙（css の --lp・--lpn・--lpg）と同じ紙を canvas に描く。3Dの紙と入れかわる瞬間に、目や色が変わらないように
 const paperImg = new Image();
 paperImg.src = 'img/paper.webp';
-// 字のかすれ（css の --ink・--han と同じ絵と大きさ）
-const inkImg = new Image(),
-  hanImg = new Image();
+// 字のかすれ（css の mask と同じ絵と大きさ）
+const inkImg = new Image();
 inkImg.src = 'img/ink.webp';
-hanImg.src = 'img/hanko.webp';
 // 絵文字を、紙に押したハンコの跡にする。元の色を少し沈ませ、明るい所は薄く、ところどころかすれさせる（2026-12-27 ユーザー決定「絵文字の元の色」）。画面にも canvas にも同じ絵を使う
 const hankos = new Map();
 function hankoPic(ch) {
@@ -828,7 +826,7 @@ async function paintCard(card, o = {}) {
     for (let y = q.y + 18 + 44; y < q.y + q.h - 14; y += 45) x.fillRect(q.x + 22, y, q.w - 42, 1);
   });
   // かすれをかける物（css の mask）は、別の絵に描いてから、かすれの分だけ抜いて紙に重ねる
-  await Promise.all([inkImg, hanImg].map(i => i.decode().catch(() => {})));
+  await inkImg.decode().catch(() => {});
   const inks = new Map(),
     ink = e => {
       if (inks.has(e)) return inks.get(e).x;
@@ -842,20 +840,6 @@ async function paintCard(card, o = {}) {
       inks.set(e, { c, x: y, q });
       return y;
     };
-  // 名前のハンコは傾いているので、まっすぐにして場所を読み、描くときに傾ける
-  const names = [...card.querySelectorAll('.pn b')];
-  names.forEach(e => (e.style.transform = 'none'));
-  names.forEach(e => {
-    const y = ink(e),
-      q = at(e),
-      st = getComputedStyle(e),
-      w = parseFloat(st.borderTopWidth);
-    y.strokeStyle = st.borderTopColor;
-    y.lineWidth = w;
-    y.beginPath();
-    y.roundRect(q.x + w / 2, q.y + w / 2, q.w - w, q.h - w, parseFloat(st.borderRadius) - w / 2);
-    y.stroke();
-  });
   // 罫線（css の --rule と同じ）は、文の行だけに引く
   card.querySelectorAll('.ptx:not(.sys),.ta').forEach(t => {
     const q = at(t),
@@ -864,20 +848,16 @@ async function paintCard(card, o = {}) {
     y.fillStyle = 'rgba(142,36,48,.24)';
     for (let k = l; k <= q.h + 0.5; k += l) y.fillRect(q.x, q.y + k - 1, q.w, 1);
   });
-  // 顔の丸の、白いふち（css の .pn .av）
-  card.querySelectorAll('.pn .av').forEach(e => {
-    const q = at(e);
-    x.save();
-    x.shadowColor = 'rgba(60,40,20,.35)';
-    x.shadowBlur = 3 * S;
-    x.shadowOffsetY = S;
-    x.fillStyle = '#fffaf0';
-    x.beginPath();
-    x.arc(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 + 2, 0, 7);
-    x.fill();
-    x.restore();
+  // 名前と文を分ける線（css の .paper .ph）
+  card.querySelectorAll('.ph').forEach(e => {
+    const q = at(e),
+      st = getComputedStyle(e),
+      w = parseFloat(st.borderBottomWidth);
+    if (!w) return;
+    x.fillStyle = st.borderBottomColor;
+    x.fillRect(q.x, q.y + q.h - w, q.w, w);
   });
-  card.querySelectorAll('.av,.ltr button,svg').forEach(e => {
+  card.querySelectorAll('.av,.ltr button,.rxo,svg').forEach(e => {
     const q = at(e),
       st = getComputedStyle(e),
       o = alpha(e);
@@ -930,7 +910,7 @@ async function paintCard(card, o = {}) {
       o = alpha(pe);
     if (st.visibility === 'hidden' || st.display === 'none' || !o) continue;
     const clip = pe.closest('.ptx,.ph b')?.getBoundingClientRect();
-    const m = pe.closest('.ptx:not(.sys),.pn b'),
+    const m = pe.closest('.ptx:not(.sys)'),
       y = m ? ink(m) : x;
     x.font = y.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
     y.fillStyle = st.color;
@@ -949,7 +929,6 @@ async function paintCard(card, o = {}) {
       y.fillText(ch, q.left - r.left, q.top - r.top + q.height / 2 + dy);
     }
   }
-  names.forEach(e => (e.style.transform = ''));
   // リアクションのハンコは、かたむけて押す
   card.querySelectorAll('.rkm,.hk').forEach(e => {
     const q = at(e),
@@ -964,12 +943,10 @@ async function paintCard(card, o = {}) {
     x.restore();
   });
   x.globalAlpha = 1;
-  inks.forEach(({ c, x: y, q }, e) => {
-    const nm = e.matches('b'),
-      im = nm ? hanImg : inkImg;
-    if (im.naturalWidth) {
-      const p = y.createPattern(im, 'repeat'),
-        k = ((nm ? 128 : 170) * S) / im.naturalWidth;
+  inks.forEach(({ c, x: y, q }) => {
+    if (inkImg.naturalWidth) {
+      const p = y.createPattern(inkImg, 'repeat'),
+        k = (170 * S) / inkImg.naturalWidth;
       p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0]));
       y.setTransform(1, 0, 0, 1, 0, 0);
       y.globalAlpha = 1;
@@ -979,7 +956,6 @@ async function paintCard(card, o = {}) {
     }
     x.save();
     x.translate(q.x + q.w / 2, q.y + q.h / 2);
-    if (nm) x.rotate((-1.6 * Math.PI) / 180);
     x.drawImage(c, -q.w / 2, -q.h / 2, c.width / S, c.height / S);
     x.restore();
   });

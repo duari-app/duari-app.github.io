@@ -323,11 +323,6 @@ main {
 .ltr + .rxs {
   margin-top: 8px;
 }
-.rxv .av {
-  width: 34px;
-  height: 34px;
-  font-size: 14px;
-}
 .ns {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
@@ -5293,7 +5288,6 @@ main > :is(.nav, .warn):has(+ .nb) {
   --pi: var(--lpi);
   --ps: var(--lps);
   --pl: #2a212424;
-  --hki: #3a3033; /* 名前のハンコの色（相手＝墨、自分＝朱） */
   position: relative;
   display: flex;
   flex-direction: column;
@@ -5328,9 +5322,6 @@ main > :is(.nav, .warn):has(+ .nb) {
   flex: 1;
   background: repeating-linear-gradient(transparent 0 44px, rgba(142, 36, 48, 0.28) 44px 45px);
 }
-.paper .ent.me {
-  --hki: #a32636;
-}
 .ptx {
   margin: 0 0 auto;
   white-space: pre-wrap;
@@ -5360,14 +5351,18 @@ main > :is(.nav, .warn):has(+ .nb) {
   font-size: 13px;
   color: var(--ps);
 }
-/* 名前の行：顔の丸は紙に貼った写真、名前は紙に押したハンコ */
+/* 名前の行：iPhoneの標準アプリと同じ、小さい丸い写真と太めの字（2026-12-28 ユーザー決定。紙に押した名前のハンコと、写真の白いふちはやめた）。
+   文と見分けやすいように、紙のはしからはしまでの線と、太い字で分ける（同じ日のユーザー決定「線で分ける」「黒の太字」。ワイン色・紺・深緑・茶は選ばれなかった）。js/fx.js の paintCard も同じ線を描く */
 .paper .ph {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
+  box-sizing: content-box;
   height: 32px;
-  margin: 0 0 12px;
+  margin: -4px -20px 16px -22px;
+  padding: 0 20px 12px 22px;
+  border-bottom: 0.5px solid rgba(70, 50, 35, 0.28);
   color: var(--ps);
   white-space: nowrap;
 }
@@ -5376,34 +5371,32 @@ main > :is(.nav, .warn):has(+ .nb) {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   height: 100%;
-  padding: 0 0 0 2px;
+  padding: 0;
   background: none;
-  color: var(--hki);
+  color: var(--pi);
 }
 .paper .pn .av {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   margin: 0;
-  font-size: 12px;
-  box-shadow:
-    0 0 0 2px #fffaf0,
-    0 1px 3px 1.5px rgba(60, 40, 20, 0.35);
+  font-size: 14px;
 }
 .paper .pn b {
-  padding: 0 9px 1px;
-  border: 1.8px solid;
-  border-radius: 5px;
-  transform: rotate(-1.6deg);
-  -webkit-mask: url('../img/hanko.webp') 0 0/128px;
-  mask: url('../img/hanko.webp') 0 0/128px;
-  font-size: 14px;
+  color: #1f1a1a;
+  font-size: 16px;
   line-height: 22px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 800;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 1行に入らない長い名前は、切らずに2行にする（js/note.js の fitPaper） */
+.paper .pn b.two {
+  font-size: 13px;
+  line-height: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .paper .pn .admb {
   flex: none;
@@ -5414,8 +5407,8 @@ main > :is(.nav, .warn):has(+ .nb) {
 .paper .ph .lo {
   flex: none;
   margin-left: auto;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .paper .ph .lo + .pt {
@@ -5480,7 +5473,7 @@ main > :is(.nav, .warn):has(+ .nb) {
   background: none;
   box-shadow: none;
 }
-/* ノートの日記のリアクション：押したハンコと名前の1行。絵文字の並びは「はんこを押す」を押したときだけ、行の上に台紙ごと出る */
+/* ノートの日記のリアクション：重ねたハンコと名前の1行。右の丸い「＋」を押したときだけ、絵文字の並びが行の上に台紙ごと出る */
 .paper .rx {
   position: relative;
   flex: none;
@@ -5488,58 +5481,75 @@ main > :is(.nav, .warn):has(+ .nb) {
   align-items: center;
   height: 44px;
   margin: 12px 0 0;
-  color: var(--ps);
-}
-.paper .rx small {
-  font-size: 13px;
-  white-space: nowrap;
+  color: #5d4f45;
 }
 .rxr {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
 }
-.paper .rxs {
+.paper .rxv {
   flex: 1;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  gap: 12px;
-}
-.rxv {
-  flex: none;
   display: flex;
   align-items: center;
-  gap: 5px;
   height: 44px;
+  margin-right: 8px;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
+  text-align: left;
+}
+.rxv .hk,
+.rxv .av {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-right: -4px;
 }
 .rxv .hk {
-  width: 34px;
-  height: 34px;
   background: center/contain no-repeat;
   opacity: 0.93;
 }
+.rxn {
+  flex: 1;
+  min-width: 0;
+  margin-left: 13px;
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.rxn.two {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
 .paper .rxo {
+  position: relative;
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 44px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
   padding: 0;
   border: 0;
-  background: none;
+  border-radius: 50%;
+  background: rgba(120, 90, 60, 0.13);
   color: inherit;
-  font-size: 13px;
+}
+/* 見た目は34、押せる所は44 */
+.rxo::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
 }
 .rxo svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 .paper .rx .ltr {
   display: none;
@@ -5574,25 +5584,27 @@ main > :is(.nav, .warn):has(+ .nb) {
 .paper .ltr button.on {
   background: #f0d0c8;
 }
-/* 自分のハンコを押す所。行のいちばん左 */
+/* 自分のハンコを押す所。行のいちばん左。押すとき・取り消すときは、となりがなめらかに寄る */
 .rkh {
   position: relative;
+  z-index: 1; /* 飛んでくるハンコを、となりのハンコの上に */
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
+  margin-right: -4px;
+  transition:
+    width 0.25s var(--smooth),
+    margin 0.25s var(--smooth);
 }
-.rkh:empty,
-.rkh:empty + .yo {
-  display: none;
-}
-.yo {
-  margin: 0 12px 0 5px;
+.rkh:empty {
+  width: 0;
+  margin-right: 0;
 }
 .rkh .rkm {
   inset: 0;
-  width: 34px;
-  height: 34px;
-  font-size: 28px;
+  width: 30px;
+  height: 30px;
+  font-size: 25px;
   background: center/contain no-repeat;
   mix-blend-mode: normal;
   filter: none;
@@ -8401,9 +8413,17 @@ main.lm:has(> .lmk) {
 .paper.one .far {
   background: none;
 }
+/* みんなの日記の本は、1枚の紙に何人も書くので、線は罫線だけ */
 .paper.one .ph {
   height: var(--lh);
   margin: 0;
+  padding: 0;
+  border: 0;
+}
+.paper.one .pn .av {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
 }
 .paper.one .ta {
   background: none;
