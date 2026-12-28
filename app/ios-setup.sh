@@ -8,6 +8,7 @@ put NSLocationWhenInUseUsageDescription string "みんなの日記で、近く�
 put NSCameraUsageDescription string "手紙やノートに付ける写真を撮るために使います。"
 put NSPhotoLibraryUsageDescription string "手紙やノートに付ける写真を選ぶために使います。"
 put UIRequiresFullScreen bool true
+put UIUserInterfaceStyle string Dark
 put ITSAppUsesNonExemptEncryption bool false
 /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" -c "Add :UISupportedInterfaceOrientations array" -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$P"
 plutil -lint "$P"
@@ -18,3 +19,7 @@ for f in "$A"/Splash.imageset/*.png; do cp "$(dirname "$0")/splash.png" "$f"; do
 # iPhoneだけに出す（iPadの絵とiPadでの審査をいらなくする）
 sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2"/TARGETED_DEVICE_FAMILY = 1/' "$(dirname "$0")/ios/App/App.xcodeproj/project.pbxproj"
 grep -q 'TARGETED_DEVICE_FAMILY = 1;' "$(dirname "$0")/ios/App/App.xcodeproj/project.pbxproj"
+# 画面は、時計とカメラの穴の下から始める（ホーム画面からひらくウェブ版と同じ）。下は端まで、キーボードでは縮めない
+S="$(dirname "$0")/ios/App/App/App.swift"
+sed -i '' 's/\.ignoresSafeArea()/.ignoresSafeArea(.container, edges: .bottom).ignoresSafeArea(.keyboard).background(Color.black.ignoresSafeArea())/' "$S"
+grep -q 'edges: .bottom' "$S"
