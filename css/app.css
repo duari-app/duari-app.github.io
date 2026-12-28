@@ -2820,6 +2820,19 @@ h1.big {
   letter-spacing: 0.04em;
   opacity: 0.75;
 }
+/* 開封の前は、文が1行でも2行でも数字が動かないよう、2行分の高さをとって下にそろえる */
+.cdn .k.pre {
+  line-height: 1.5;
+  min-height: 3em;
+  align-content: end;
+  white-space: pre-line;
+}
+@media (max-width: 340px) {
+  .cdn .k.pre {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+}
 .cdn .k.now {
   font-size: min(10vw, 48px);
   font-weight: 800;
@@ -7861,6 +7874,22 @@ body:has(> .pgt) #app .nb > :is(.dn, .tk) {
 .tng .tnw:has(.tk),
 .tng .tnc:has(.tk) {
   overflow: visible;
+}
+/* 写真がのぞく紙は、紙の地を写真より手前の別の面に置く。紙そのものの地のままだと、押して薄くなる・縮むあいだだけ、写真が紙の手前に出る */
+.tng > :is(.tnc.ltpaper, .tnw):has(> .tk) {
+  isolation: isolate;
+  background: none !important;
+}
+.tng > :is(.tnc.ltpaper, .tnw):has(> .tk)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lp) var(--lpn);
+}
+.tng > :is(.tnc, .tnw) > .tk {
+  z-index: -2;
 }
 .tng .tk .duo {
   --w: 34px !important;

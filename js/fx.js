@@ -1166,26 +1166,44 @@ function dropOpen() {
   }
 }
 // el: 一覧の封筒（.tne）、html: ひらいたあとのカード。終わったら、3Dの紙を消す関数を返す。3Dが使えなければ null
+// ひらいている途中で次の封筒を押したら、前の手紙を早送りで終わらせて、続けてひらく
+let openTurn = Promise.resolve(),
+  openWait = 0;
 async function openLetterFx(el, html) {
-  let S, d;
-  const evp = el.querySelector('.evp');
+  let S, d, free;
+  const evp = el.querySelector('.evp'),
+    prev = openTurn,
+    paper = paintLetter(html, el.getBoundingClientRect().width);
+  paper.catch(() => {}); // 待っている間に失敗しても、下の try で受ける
+  openTurn = new Promise(r => (free = r));
+  if (openScene?.busy)
+    evp.animate([{ scale: 1 }, { scale: 0.95 }, { scale: 1 }], { duration: 220, easing: 'ease-out' }); // 押したことが、すぐ分かるように
+  openWait++;
+  await prev;
+  openWait--;
   try {
     S = await Promise.race([
-      Promise.all([readyOpen(), paintLetter(html, el.getBoundingClientRect().width)]).then(([a, c]) => {
-        if (!a.busy) a.setPaper(c);
+      Promise.all([readyOpen(), paper]).then(([a, c]) => {
+        a.setPaper(c);
         return a;
       }),
       wait(2500).then(() => {
         throw 'slow';
       })
     ]);
-    if (!el.isConnected || S.busy) {
-      S = null;
+    if (!el.isConnected) {
+      free();
       return null;
     }
     S.busy = true;
     d = fxLayer('<i class="dm"></i>', 'fxopen');
     d.append(S.canvas);
+    d.onclick = e => {
+      d.style.pointerEvents = 'none';
+      const x = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tne.go');
+      d.style.pointerEvents = '';
+      x?.click();
+    };
     const dm = d.firstElementChild,
       slot = () => {
         const q = el.getBoundingClientRect(),
@@ -1194,31 +1212,41 @@ async function openLetterFx(el, html) {
       };
     S.stateAt(0, slot());
     // 一覧の封筒の上に3Dの封筒を重ねて、止まっている間に入れかえる
-    await S.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, fill: 'both' }).finished.catch(() => {});
+    await S.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 60, fill: 'both' }).finished.catch(() => {});
     evp.style.visibility = 'hidden';
     await new Promise(done => {
-      const t0 = performance.now(),
-        tick = () => {
-          const t = (performance.now() - t0) / 1000;
-          if (S.lost || !el.isConnected) return done();
-          S.slow();
-          dm.style.opacity = S.stateAt(Math.min(t, S.END), slot());
-          t < S.END ? requestAnimationFrame(tick) : done();
-        };
+      let t = 0,
+        v = 1, // 速さ。次を待たせているときは、なめらかに3倍まで上げる
+        was = performance.now();
+      const tick = () => {
+        const now = performance.now(),
+          dt = (now - was) / 1000;
+        was = now;
+        v += ((openWait ? 3 : 1) - v) * Math.min(1, dt * 14);
+        t += dt * v;
+        if (S.lost || !el.isConnected) return done();
+        S.slow();
+        dm.style.opacity = S.stateAt(Math.min(t, S.END), slot());
+        t < S.END ? requestAnimationFrame(tick) : done();
+      };
       requestAnimationFrame(tick);
     });
   } catch (e) {
     console.warn('open', e);
     d?.remove();
     if (S) S.busy = false;
+    free();
     evp.style.visibility = '';
     return null;
   }
   return async () => {
     if (el.isConnected || !S.lost)
-      await d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'both' }).finished.catch(() => {});
+      await d
+        .animate([{ opacity: 1 }, { opacity: 0 }], { duration: openWait ? 70 : 120, fill: 'both' })
+        .finished.catch(() => {});
     d.remove();
     S.busy = false;
+    free();
   };
 }
 // ===== 届いたページ（2026-12-26 ユーザー決定「ぱらぱら」）：前のページから順にめくれていき、届いたページで止まる。3Dは fxflip.js =====
