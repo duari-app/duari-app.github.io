@@ -792,7 +792,7 @@ function turnTouch(vw, pi, len, o = NOTE) {
         if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         const n = pi + (dx < 0 ? 1 : -1);
-        if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || n >= len || o.pi !== pi) {
+        if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || n >= len || o.pi !== pi || $('.pgt')) {
           st = 'no';
           return;
         }
@@ -1105,7 +1105,8 @@ function drawDiary() {
     from: flip ? Math.max(0, cur.from) : null,
     page: i => pageOf(sheets[i]),
     back: i => backOf(sheets[i]),
-    leaves: i => leavesOf(sheets[i])
+    leaves: i => leavesOf(sheets[i]),
+    sheet: j => leafOf(cs, cur.leaves, j)
   };
   cur.book = book;
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="${cur.admin ? '#admin' : '#shelf'}" aria-label="戻る">${IC.back}</a><span class="t"${d.mode !== 'group' && (d.members || []).find(v => v !== me) ? ` data-pu="${esc((d.members || []).find(v => v !== me))}" role="button"` : ''}>${esc(title)}<small>${esc(
@@ -1167,7 +1168,6 @@ function drawDiary() {
   const vw = $('#vw');
   if (vw) {
     turnTouch(vw, pi, sheets.length);
-    vw.querySelectorAll('.cnr').forEach(b => (b.onclick = () => goL(cur.pj + (b.matches('.nx') ? 1 : -1))));
   }
   $('#sh') && ($('#sh').onclick = () => sendLink(code, $('#sh')));
   $('#dk') &&
@@ -1202,6 +1202,7 @@ function drawDiary() {
   if (pp) {
     fitPaper(pp, vw.clientHeight);
     WHEEL.mount(book);
+    HOLD.mount(vw, d => goL(cur.pj + d));
     CORNER();
     // 起動してすぐは、文節で分ける部品がまだ届いていない。届いたら字の大きさを決め直す
     if (!window.phraseSplit)
