@@ -644,7 +644,7 @@ main:has(> .plw) {
 .card p {
   margin: 0;
   color: var(--sub);
-  font-size: 14px;
+  font-size: 13px;
 }
 .row {
   display: flex;
@@ -997,7 +997,13 @@ textarea {
 .search {
   margin-bottom: 4px;
 }
+.search,
+#uQ {
+  border-radius: 99px;
+  padding-inline: 18px;
+}
 .btn.sml {
+  position: relative;
   width: auto;
   min-height: 36px;
   padding: 0 16px;
@@ -1106,6 +1112,9 @@ textarea {
   display: none;
 }
 /* 一覧の行に、名前とIDをそのまま書く */
+.fld .srw {
+  padding-block: 4px;
+}
 .fld .srw b {
   flex: none;
   width: 104px;
@@ -1868,9 +1877,6 @@ main.fit > * {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f3ef' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.500L19 7'/%3E%3C/svg%3E")
     center/100%;
 }
-.opts label:has(input[type='radio']:checked) {
-  font-weight: 600;
-}
 .opts > input,
 .opts > textarea,
 .opts > div {
@@ -2055,12 +2061,12 @@ main.fit > * {
   color: var(--sub);
 }
 .ai {
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-top: 0.5px solid var(--line);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 14px;
+  font-size: 15px;
   overflow-wrap: anywhere; /* 切れ目のない長いリンクも、枠の中で折り返す */
 }
 .ai:first-child {
@@ -2081,9 +2087,9 @@ main.fit > * {
   border: 0;
   background: var(--fill);
   color: var(--acc);
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 14px;
+  border-radius: 99px;
+  padding: 8px 14px;
+  font-size: 15px;
   font-weight: 600;
   text-decoration: none;
 }
@@ -2755,6 +2761,41 @@ span.wx.drg button.hv {
 .nav .nbtn:not(:empty):active,
 .shero .pic.r:active {
   background: #3a3637;
+}
+/* 字だけのボタンは、押しているあいだ薄くなる */
+.tnr,
+.exn,
+.suid,
+.seg > button:not(.on),
+.seg > label:not(:has(input:checked)) {
+  transition: opacity 0.3s ease;
+}
+.tnr:active,
+.exn:active,
+.suid:active,
+.seg > button:not(.on):active,
+.seg > label:not(:has(input:checked)):active {
+  opacity: 0.4;
+  transition: none;
+}
+/* 見た目が小さいボタンも、まわりまで押せる（44px） */
+.btn.sml::after,
+#ltS::after,
+.nbtn.lmo::after,
+.pn.exn::after,
+.shero .suid::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.pn.exn,
+.shero .suid {
+  position: relative;
+}
+.pn.exn::after,
+.nbtn.lmo::after,
+.shero .suid::after {
+  inset: -7px -4px;
 }
 /* 一覧の行は縮めずに、行いっぱいがふっと明るくなり、離すとゆっくり消える */
 .nr,
@@ -4664,7 +4705,7 @@ html.spfly #gate h1 {
 .tdnote {
   text-align: center;
   color: var(--sub);
-  font-size: 12px;
+  font-size: 13px;
   margin: 10px 0 0;
 }
 .tdw.sealing .tdf,
@@ -4768,7 +4809,7 @@ html.spfly #gate h1 {
   flex-direction: column;
 }
 #lt .nav {
-  padding: 0 8px;
+  padding: 0 16px;
 }
 #lt .ltw {
   display: flex;
@@ -4847,7 +4888,7 @@ html.spfly #gate h1 {
 #lt .ltf {
   display: flex;
   gap: 8px;
-  padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px);
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 #lt .ltf input {
@@ -4874,7 +4915,7 @@ html.spfly #gate h1 {
 }
 #lt #ltS {
   position: absolute;
-  right: 16px;
+  right: 20px;
   width: 36px;
   height: 36px;
   min-height: 0;
@@ -5556,7 +5597,7 @@ html.spfly #gate h1 {
 }
 #inv h1 {
   margin: 40px 0 0;
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1.5;
 }
 #inv .btn {
@@ -6355,7 +6396,7 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 #tzp .fnav {
   display: flex;
   align-items: center;
-  min-height: 52px;
+  min-height: 56px;
 }
 #tzp .fnav .t {
   flex: 1;
@@ -6441,12 +6482,8 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   flex: none;
 }
 #tzp .tzr .ck {
-  color: var(--act);
-  font-weight: 800;
+  display: grid;
   flex: none;
-}
-#tzp .tzr.on .nm b {
-  color: var(--act);
 }
 
 /* 2026-12-20 グループの写真アイコン */
@@ -6469,7 +6506,7 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   margin-top: 2px;
   padding-right: 18px;
   background: var(--card);
-  border-radius: 12px;
+  border-radius: 26px;
   text-decoration: none;
   color: var(--ink);
 }
@@ -6528,7 +6565,7 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   min-height: 74px;
   padding: 10px 3px 8px;
   background: var(--card);
-  border-radius: 14px;
+  border-radius: 22px;
   text-decoration: none;
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
@@ -6577,9 +6614,9 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   gap: 8px;
   width: 100%;
   margin: 14px 0 0;
-  padding: 11px;
+  padding: 14px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 99px;
   background: var(--card);
   color: var(--ink);
   font: inherit;
@@ -6990,10 +7027,18 @@ main:has(#list .dmk2) .plusb {
 .ai .h {
   align-items: center;
 }
+.ai .h b {
+  font-size: 17px;
+  font-weight: 600;
+}
+.ai .h b + span {
+  font-size: 14px;
+}
 .nbtn.lmo {
+  position: relative;
   min-width: 36px;
   min-height: 36px;
-  margin: -6px -6px -6px 0;
+  margin: -6px 0;
   justify-items: end;
 }
 .nbtn.lmo svg {
@@ -7726,10 +7771,6 @@ body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
   position: absolute;
   top: calc(6px + env(safe-area-inset-top));
   left: 16px;
-}
-#crp #crx svg {
-  width: 20px;
-  height: 20px;
 }
 #crp p {
   position: absolute;
@@ -8539,14 +8580,18 @@ body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
   margin-left: 5px;
   vertical-align: -0.08em;
 }
-.pvo .srw b {
-  font-weight: 500;
+/* 人の並びは、友だちの一覧と同じ寸法 */
+.srw.ppl {
+  gap: 12px;
+  min-height: 66px;
+  padding-inline: 14px;
+}
+.srw.ppl b {
+  font-size: 16px;
+  font-weight: 600;
 }
 .pvo .srw > svg {
   opacity: 0;
-}
-.pvo [aria-checked='true'] b {
-  font-weight: 700;
 }
 .pvo [aria-checked='true'] > svg {
   opacity: 1;

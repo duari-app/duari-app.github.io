@@ -1370,7 +1370,7 @@ function tzPicker(d, reload) {
   add(myTz, myCc, 'この端末');
   const all = TZL.filter(x => ok(x[2])).map(([name, cc, tz]) => ({ tz, cc, name }));
   const row = x =>
-    `<button class="tzr${x.tz === now ? ' on' : ''}" data-tz="${esc(x.tz)}" data-cc="${esc(x.cc || '')}"><span class="fl">${esc(flag(x.cc)) || '🌐'}</span><span class="nm"><b>${esc(x.name)}</b>${x.who ? `<small>${esc(x.who)}</small>` : ''}</span><span class="tm">${esc(tzTime(Date.now(), x.tz))}<small>${esc(tzOff(x.tz))}</small></span>${x.tz === now ? '<span class="ck">✓</span>' : ''}</button>`;
+    `<button class="tzr${x.tz === now ? ' on' : ''}" data-tz="${esc(x.tz)}" data-cc="${esc(x.cc || '')}"><span class="fl">${esc(flag(x.cc)) || '🌐'}</span><span class="nm"><b>${esc(x.name)}</b>${x.who ? `<small>${esc(x.who)}</small>` : ''}</span><span class="tm">${esc(tzTime(Date.now(), x.tz))}<small>${esc(tzOff(x.tz))}</small></span>${x.tz === now ? `<span class="ck">${IC.check}</span>` : ''}</button>`;
   const o = document.createElement('div');
   o.id = 'tzp';
   o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付を合わせる国</span><span class="nbtn"></span></div>
