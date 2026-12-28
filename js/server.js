@@ -152,7 +152,7 @@ async function say(fn, args) {
 async function rpcAll(fn, args = {}) {
   const R = [];
   for (;;) {
-    const { data, error } = await sb.rpc(fn, args).range(R.length, R.length + 999);
+    const { data, error } = await within(sb.rpc(fn, args).range(R.length, R.length + 999), 2e4);
     if (error) throw rpcErr(fn, error);
     R.push(...(data || []));
     if ((data || []).length < 1000) return R;
@@ -199,8 +199,9 @@ const retry = (o, fn) => {
       fn();
     };
 };
+// 読むだけの入口。返事が20秒来なければ、やり直しのボタンへ進む（2026-12-28）
 async function q(p) {
-  const { data, error } = await p;
+  const { data, error } = await within(p, 2e4);
   if (error) {
     console.error(error);
     throw NETERR;
@@ -217,6 +218,7 @@ async function sign(paths) {
   need.forEach(p => {
     if (!(p in urls)) urls[p] = null;
   });
+  // 写真の返事だけが来ないとき、手紙やノートの文まで待たせない。8秒で写真なしで進み、次に取り直す（2026-12-28）
   // 写真の置き場所は2つ。名前が .c1.jpg のように終わるものは Cloudflare（worker/index.js）、ほかは Supabase
   const cf = need.filter(onCf),
     sp = need.filter(p => !onCf(p)),
@@ -224,7 +226,7 @@ async function sign(paths) {
   if (sp.length)
     jobs.push(
       (async () => {
-        const { data, error } = await sb.storage.from('photos').createSignedUrls(sp, 3600 * 6);
+        const { data, error } = await within(sb.storage.from('photos').createSignedUrls(sp, 3600 * 6), 8e3);
         if (error) throw error; // 読めなかった写真は、次にまた取りに行く（2026-12-24 総点検79）
         sp.forEach(p => {
           urlAt[p] = now;
@@ -238,7 +240,7 @@ async function sign(paths) {
     const part = cf.slice(i, i + 200);
     jobs.push(
       (async () => {
-        const l = await rpc('photo_links', { p_paths: part });
+        const l = await within(rpc('photo_links', { p_paths: part }), 8e3);
         part.forEach(p => {
           urlAt[p] = now;
           if (l[p]) urls[p] = CFP + p + l[p];
