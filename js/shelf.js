@@ -327,7 +327,7 @@ function drawShelf() {
   const grp = (h, list) =>
     list.length ? `<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>` : '';
   $('#list').innerHTML = !all
-    ? `<div class="none"><img class="dmk2" src="mark.png" alt="" width="64" height="64"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから参加できます。</p><a class="btn" href="#start">ノートをはじめる</a></div>`
+    ? `<div class="none"><img class="dmk2" src="${LOGO_IMG}" alt="" width="64" height="64"><h3>まだノートがありません</h3><p>合言葉をもらった人も、ここから参加できます。</p><a class="btn" href="#start">ノートをはじめる</a></div>`
     : (grp(
         '2人',
         codes.filter(c => info[c].d.mode !== 'group')
