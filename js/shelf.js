@@ -506,6 +506,7 @@ async function openShelf() {
       return;
     }
   }
+  if (view !== 'shelf') return; // 読んでいるあいだに、ほかの画面へ移った
   drawShelf();
   unsub.push(
     live([['diary_members', 'user_id=eq.' + me], ['pages'], ['diaries']], async () => {

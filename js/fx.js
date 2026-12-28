@@ -657,8 +657,7 @@ async function noteFx3d(M, card, o) {
       h: H,
       rect: r,
       right,
-      left: lc,
-      target
+      left: lc
     });
   } catch (e) {
     f.remove();
@@ -1436,8 +1435,7 @@ async function flipPages(vw, P, done) {
     if (S) setTimeout(S.free, 600);
   }
 }
-window.DuariFx = { sealFx: (t, o) => sealFx(t, o), sendFx: t => sendFx(t) };
-async function openBook(btn, items, label, md) {
+async function openBook(btn, items, label) {
   if (btn._op) return;
   btn._op = 1;
   await sign(items.flatMap(x => [x.photo, ...(x.bits || []).map(b => b.p)]).filter(Boolean));

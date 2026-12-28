@@ -31,7 +31,7 @@ const tex = (c, srgb = true) => {
   return t;
 };
 
-export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png', target }) {
+export function makeNoteScene(stage, { w, h, rect, right, left, ringUrl = 'ring.png' }) {
   let ringReady;
   const ready = new Promise(r => {
     ringReady = r;
