@@ -545,6 +545,7 @@ function plDrag() {
         dy = t.clientY - g.y;
       if (!g.on) {
         if (Math.hypot(t.clientX - g.x, dy) < 7) return;
+        if (g.in) document.activeElement?.blur(); // 一覧を送りはじめたら、キーボードをしまう
         // 上いっぱいのときは、一覧を送る。いちばん上まで送ってあれば、下へ引くと板が下がる
         if (Math.abs(t.clientX - g.x) > Math.abs(dy) || (PLS.stop === 2 && g.in && (dy < 0 || b.scrollTop > 0))) {
           g.no = true;
@@ -583,6 +584,41 @@ function plDrag() {
   p.addEventListener('touchcancel', end);
   // 取っ手を押しても、上がり下がりする（指で引けない人と、パソコンのため）
   $('.plg').onclick = () => plTo(PLS.stop === 2 ? 1 : PLS.stop + 1);
+}
+// さがすらんを押したとき：板を上いっぱいに上げ、キーボードが出ているあいだも、帯の下で止める。
+// そのまま入力を始めると、iPhone は「押す前の低い所にあるらん」を見せようと画面ごと押し上げるので、
+// 板が上がる分と重なって、らんが画面の外へ出てしまう（2026-12-28 本人の録画）
+function plKeys() {
+  const q = $('#lmQ'),
+    vv = window.visualViewport;
+  q.onfocus = () => plTo(2);
+  q.onmousedown = e => {
+    if (document.activeElement === q) return;
+    e.preventDefault();
+    q.focus({ preventScroll: true });
+  };
+  if (!vv) return;
+  let up = 0;
+  // それでも画面が押し上げられたら、その分だけ下げて合わせる。一覧は、キーボードの上まで送れるようにする
+  const fit = () => {
+    if (!q.isConnected) {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+      app.style.transform = '';
+      return;
+    }
+    const on = document.activeElement === q && vv.scale < 1.01;
+    if (!on && !up) return;
+    up = on ? Math.max(0, Math.round(vv.offsetTop + scrollY)) : 0;
+    app.style.transform = up ? `translateY(${up}px)` : '';
+    $('.plb').style.paddingBottom = on ? Math.max(0, innerHeight - vv.height) + 24 + 'px' : '';
+  };
+  vv.addEventListener('resize', fit);
+  vv.addEventListener('scroll', fit);
+  q.onblur = () => {
+    $('.plb').style.paddingBottom = '';
+    fit();
+  };
 }
 // 見えている所のまん中に場所が来るように、板にかくれる分だけ、地図の中心を下へずらす
 const plMid = (p, z) => lmap.unproject(lmap.project([p.lat, p.lng], z).add([0, (lmap.getSize().y - plSee()) / 2]), z);
@@ -834,7 +870,7 @@ async function openPlaces() {
   plDrag();
   drawFavs();
   tabs('places');
-  $('#lmQ').onfocus = () => plTo(2);
+  plKeys();
   $('#lmQ').onkeydown = e => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
