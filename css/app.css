@@ -2770,6 +2770,19 @@ h1.big {
   letter-spacing: 0.04em;
   opacity: 0.75;
 }
+/* 開封の前は、文が1行でも2行でも数字が動かないよう、2行分の高さをとって下にそろえる */
+.cdn .k.pre {
+  line-height: 1.5;
+  min-height: 3em;
+  align-content: end;
+  white-space: pre-line;
+}
+@media (max-width: 340px) {
+  .cdn .k.pre {
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+}
 .cdn .k.now {
   font-size: min(10vw, 48px);
   font-weight: 800;
