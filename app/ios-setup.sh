@@ -15,3 +15,6 @@ plutil -lint "$P"
 A="$(dirname "$0")/ios/App/App/Assets.xcassets"
 for f in "$A"/AppIcon.appiconset/*.png; do cp "$(dirname "$0")/icon-1024.png" "$f"; done
 for f in "$A"/Splash.imageset/*.png; do cp "$(dirname "$0")/splash.png" "$f"; done
+# iPhoneだけに出す（iPadの絵とiPadでの審査をいらなくする）
+sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2"/TARGETED_DEVICE_FAMILY = 1/' "$(dirname "$0")/ios/App/App.xcodeproj/project.pbxproj"
+grep -q 'TARGETED_DEVICE_FAMILY = 1;' "$(dirname "$0")/ios/App/App.xcodeproj/project.pbxproj"
