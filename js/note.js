@@ -162,6 +162,7 @@ async function askFollow(d) {
     { hint: '友だちになると、毎晩21時に手紙が届きます' },
     ...(todo.length > 1 ? [{ label: '全員にフレンドリクエストを送る', go: () => fo(todo) }] : []),
     ...todo.map(x => ({
+      face: av(x[0], d),
       label: nameOf(x[0], d) + (x[1].received ? 'さんと友だちになる' : 'さんにリクエストを送る'),
       go: () => fo([x])
     }))
@@ -1305,7 +1306,7 @@ function noteSet({ d, code, reload }, pin = true) {
 const noteWho = d =>
   (d.members || [])
     .filter(v => v !== me)
-    .map(v => ({ label: `${nameOf(v, d)}`, go: () => setTimeout(() => openPerson(v, { d }), 260) }));
+    .map(v => ({ label: `${nameOf(v, d)}`, face: av(v, d), go: () => setTimeout(() => openPerson(v, { d }), 260) }));
 function moreMenu(st, cp) {
   const { d, code, pages } = cur;
   const grp = d.mode === 'group';

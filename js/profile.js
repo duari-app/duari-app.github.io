@@ -531,6 +531,7 @@ async function inviteSheet(d) {
     ...L.map(x =>
       x.invited
         ? {
+            face: ltAv(x.id, x.name, x.photo),
             label: `${x.name}さんの招待を取り消す`,
             go: () =>
               guardLite(async () => {
@@ -539,6 +540,7 @@ async function inviteSheet(d) {
               })
           }
         : {
+            face: ltAv(x.id, x.name, x.photo),
             label: `${x.name}さんを招待する`,
             go: () =>
               guardLite(async () => {
