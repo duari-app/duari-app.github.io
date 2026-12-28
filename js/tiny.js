@@ -10,7 +10,6 @@
   const SLIDE = [
       ['#tabbar', 'a', 'tab'],
       ['.seg', 'label,button', 'seg'],
-      ['.ops', 'button', 'hv'],
       ['.ltr', 'button', 'hv'],
       ['span.wx[role=group]', 'button', 'hv'],
       ['#emo .eg', 'button', 'live'],
@@ -77,12 +76,21 @@
   };
   // 板を x の所へ（はしからは出ない）
   const plate = x => {
-    const a = S.L[0].getBoundingClientRect(),
-      z = S.L[S.L.length - 1].getBoundingClientRect(),
-      w = a.width,
-      left = Math.min(Math.max(x - w / 2, a.left), z.right - w);
-    if (S.how === 'tab') S.g.style.setProperty('--k', ((left - a.left) / w).toFixed(3));
-    else S.p.style.transform = `translateX(${left - S.a.getBoundingClientRect().left}px)`;
+    const Q = S.L.map(e => e.getBoundingClientRect()),
+      C = Q.map(q => q.left + q.width / 2),
+      n = Q.length - 1,
+      c = Math.min(Math.max(x, C[0]), C[n]),
+      i = Math.max(
+        0,
+        C.findLastIndex((m, j) => j < n && m <= c)
+      ),
+      u = n ? (c - C[i]) / (C[i + 1] - C[i]) : 0,
+      w = n ? Q[i].width + (Q[i + 1].width - Q[i].width) * u : Q[0].width; // 幅のちがう物のあいだでは、板の幅も少しずつ変わる
+    if (S.how === 'tab') S.g.style.setProperty('--k', (i + u).toFixed(3));
+    else {
+      S.p.style.transform = `translateX(${c - w / 2 - S.a.getBoundingClientRect().left}px)`;
+      S.p.style.width = w + 'px';
+    }
   };
   const move = (x, y) => {
     if (S.how === 'sw') {

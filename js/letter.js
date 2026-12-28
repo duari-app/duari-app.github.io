@@ -506,7 +506,7 @@ async function openHome() {
       `<div class="cdn"><div class="k${late ? (tw ? '' : ' now') : ' pre'}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<div class="grp frg">${sRow(SD.ppl, 'フレンドリクエスト', { href: '#follows', v: frN })}</div>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
-      <div class="sec hd opw">今日${pubOK && (tw || pn.length || pl.length) ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
+      <div class="sec hd opw">今日${pubOK && (tw || pn.length || pl.length) ? `<span class="seg ops" role="group" aria-label="見る手紙"><button class="${pub ? '' : 'on'}" data-op="0" aria-pressed="${!pub}">友だち</button><button class="${pub ? 'on' : ''}" data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
       ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}${pl.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${pl[0].opened ? `今日の${at}まで` : pl[0].wrote ? AHEAD : '書かなかったので、読めません'}</span></div><div class="tng${pl[0].opened ? ' op' : pl[0].wrote ? '' : ' mini'}">${pl.slice(0, 4).map(tcard).join('')}</div>${rest(pl, 4, 'q')}` : ''}` : ''}
       ${pub ? '' : tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
       ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? `<p class="empty">${bitsOf().length ? '友だちは、まだ書いていません' : 'まだ誰も書いていません'}</p>` : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
@@ -623,7 +623,17 @@ async function openHome() {
           (b.onclick = () => {
             if (pub === (b.dataset.op === '1')) return;
             pub = !pub;
+            // 板だけは前の物を残して使う。描き直した物だと、板がすべらずに飛ぶ
+            const s = b.parentElement,
+              p = s.querySelector('.segp'),
+              { transform, width } = p ? getComputedStyle(p) : {};
             draw();
+            $('#hm .ops')?.replaceWith(s);
+            if (p && !RM) p.animate([{ transform, width }, {}], { duration: 460, easing: SNAP }); // すべらせてはなした所からつづける
+            s.querySelectorAll('[data-op]').forEach(x => {
+              x.classList.toggle('on', x === b);
+              x.setAttribute('aria-pressed', x === b);
+            });
             const g = $(pub ? '#tnOpen' : '#tnToday');
             if (g && !RM) fade(g, 0, 1, { duration: 240 });
           })

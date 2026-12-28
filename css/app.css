@@ -1048,18 +1048,61 @@ textarea {
 }
 .joinrow > #lmQ {
   min-height: 48px;
-  padding: 0 56px 0 18px;
+  padding: 0 48px 0 46px;
   border-radius: 24px;
   background: var(--card);
   font-size: 17px;
 }
 .joinrow > #lmS {
   position: absolute;
-  right: 0;
-  width: 52px;
+  left: 0;
+  z-index: 1;
+  width: 48px;
   min-height: 48px;
   background: none;
   box-shadow: none;
+  color: var(--sub);
+}
+.joinrow > #lmS svg {
+  width: 20px;
+  height: 20px;
+}
+/* 探すらんは、どこでも同じ形：左に虫めがね、書くと右に「×」 */
+.sx {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+}
+.sx::before {
+  content: '';
+  grid-area: 1/1;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #6b6668;
+}
+.sx svg {
+  grid-area: 1/1;
+  position: relative;
+  width: 11px !important;
+  height: 11px !important;
+  inset: auto !important;
+  color: var(--ink) !important;
+  stroke-width: 3;
+}
+:placeholder-shown + .sx {
+  display: none;
+}
+:has(+ .sx)::-webkit-search-cancel-button {
+  display: none;
 }
 /* 一覧の行に、名前とIDをそのまま書く */
 .fld .srw b {
@@ -1380,6 +1423,7 @@ textarea {
   padding: 0 16px 8px;
 }
 #emo label {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -2431,8 +2475,6 @@ main.fit > * {
 #tabbar a,
 .seg,
 .seg *,
-.ops,
-.ops *,
 .ltr,
 .ltr *,
 span.wx,
@@ -2456,7 +2498,6 @@ span.wx *,
 }
 #tabbar a,
 .seg,
-.ops,
 .ltr,
 span.wx,
 #emo .eg,
@@ -2471,7 +2512,9 @@ span.wx,
 /* 板は、すこし遅れて指についてくる。つかんでいるあいだは、ひと回り大きい */
 .tabbar.drg .tp,
 .seg.drg > .segp {
-  transition: transform 0.14s ease-out;
+  transition:
+    transform 0.14s ease-out,
+    width 0.14s ease-out;
 }
 .tabbar .tp i {
   transition: transform 0.4s var(--snap);
@@ -2480,20 +2523,18 @@ span.wx,
   transform: scale(1.1, 1.14);
 }
 .seg.drop > .segp {
-  transition: transform 0.5s var(--snap);
+  transition:
+    transform 0.5s var(--snap),
+    width 0.5s var(--snap);
 }
 .tabbar.drg a.on:not(.hv) {
   color: var(--sub);
 }
-.tabbar.drg a.hv,
-.ops.drg .hv {
+.tabbar.drg a.hv {
   color: var(--ink);
 }
 .tabbar.drg a:active {
   transform: none;
-}
-.ops.drg [aria-pressed='true']:not(.hv) {
-  color: var(--sub);
 }
 /* リアクションと天気は、指の下の絵が持ち上がる */
 .ltr button,
@@ -6241,7 +6282,7 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 #tzp input {
   width: 100%;
   font-size: 17px;
-  padding: 0 16px 0 46px;
+  padding: 0 46px;
   min-height: 48px;
   border-radius: 24px;
   border: 0;
@@ -6562,6 +6603,13 @@ textarea.bio {
 }
 #idF {
   margin-bottom: 12px;
+  border-radius: 24px;
+  corner-shape: round;
+}
+#idF .srw {
+  position: relative;
+  min-height: 48px;
+  padding: 0 46px 0 14px;
 }
 #idR > * {
   margin-bottom: 12px;
@@ -7308,17 +7356,14 @@ main:has(#list .dmk2) .plusb {
   width: 39px;
   height: 24px;
   border-radius: 12px;
-  background: var(--sub);
-  transition:
-    transform 0.42s var(--snap),
-    background-color 0.3s;
+  background: #fff;
+  transition: transform 0.42s var(--snap);
 }
 [aria-checked='true'] > .tgl {
-  background: var(--ink);
+  background: var(--wine);
 }
 [aria-checked='true'] > .tgl::after {
   transform: translateX(21px);
-  background: var(--bg);
 }
 #pk {
   transition: opacity 0.22s;
@@ -8387,21 +8432,14 @@ body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
   justify-content: space-between;
 }
 .ops {
-  display: flex;
-  margin: -10px -12px -10px 0;
+  margin: -8px 0;
 }
-.ops button {
-  border: 0;
-  background: none;
-  min-height: 40px;
-  padding: 0 12px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--sub);
-}
-.ops [aria-pressed='true'] {
-  color: var(--ink);
-  font-weight: 700;
+.ops > button {
+  flex: none;
+  min-height: 34px;
+  font-weight: 600;
+  padding: 0 14px;
+  white-space: nowrap;
 }
 #lt.opn :is(.ltx, .lts, .ltc, .ltf, .ltb > .empty) {
   display: none;

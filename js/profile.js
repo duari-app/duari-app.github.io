@@ -245,7 +245,7 @@ async function openFollows() {
   view = 'follows';
   stopSubs();
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#me" aria-label="戻る">${IC.back}</a><span class="t">友だち</span><span class="nbtn"></span></div>
-   <form class="grp" id="idF"><div class="srw"><button class="scb" type="submit" aria-label="探す">${SI(SD.mag, 22)}</button><input type="text" id="idQ" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ユーザーID" aria-label="ユーザーID" enterkeyhint="search"></div></form><div id="idR"></div><div class="grp">${sRow(SD.link, '友だちを誘う', { id: 'fInv' })}</div><div id="fl"><p class="empty ld">読み込んでいます…</p></div>`;
+   <form class="grp" id="idF"><div class="srw"><button class="scb" type="submit" aria-label="探す">${SI(SD.mag, 22)}</button><input type="text" id="idQ" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ユーザーID" aria-label="ユーザーID" enterkeyhint="search">${CLR}</div></form><div id="idR"></div><div class="grp">${sRow(SD.link, '友だちを誘う', { id: 'fInv' })}</div><div id="fl"><p class="empty ld">読み込んでいます…</p></div>`;
   tabs('me');
   const pics = {};
   const face = x =>

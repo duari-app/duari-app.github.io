@@ -828,7 +828,7 @@ async function openPlaces() {
     );
     markPick();
   };
-  app.innerHTML = `${topNav()}<div class="plw"><h1 class="live">みんなの日記</h1><div id="pmap" class="pmap" role="region" aria-label="みんなの日記の地図"></div><button class="nbtn" id="pLoc" aria-label="現在地へ">${IC.loc}</button><section class="pls"><button class="plg" aria-label="一覧を広げる・たたむ"></button><div class="joinrow"><input type="text" id="lmQ" maxlength="40" enterkeyhint="search" autocomplete="off" placeholder="駅・名所" aria-label="探す場所の名前"><button class="btn sub icb" id="lmS" aria-label="探す">${IC.search}</button></div><p id="pmh" class="foot"></p><div class="plb"><div id="pfav"></div><div id="pnear"></div></div></section></div>`;
+  app.innerHTML = `${topNav()}<div class="plw"><h1 class="live">みんなの日記</h1><div id="pmap" class="pmap" role="region" aria-label="みんなの日記の地図"></div><button class="nbtn" id="pLoc" aria-label="現在地へ">${IC.loc}</button><section class="pls"><button class="plg" aria-label="一覧を広げる・たたむ"></button><div class="joinrow"><button class="btn sub icb" id="lmS" aria-label="探す">${IC.search}</button><input type="text" id="lmQ" maxlength="40" enterkeyhint="search" autocomplete="off" placeholder="駅・名所" aria-label="探す場所の名前">${CLR}</div><p id="pmh" class="foot"></p><div class="plb"><div id="pfav"></div><div id="pnear"></div></div></section></div>`;
   PLS.moved = false;
   plTo(plKept ? Math.min(1, PLS.stop) : 1, 0);
   plDrag();
