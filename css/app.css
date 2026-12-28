@@ -2894,6 +2894,21 @@ span.wx.drg button.hv {
   background-color: #ffffff17;
   transition: none;
 }
+/* 長押しでメニューが出る行は、押しているあいだだけ少しずつ沈み、はなすか、メニューが出るとばねで戻る（tiny.js の .hin、2026-12-28）。
+   すぐはなす「押す」では沈まない（上の「縮めずに明るくなる」はそのまま） */
+.nr,
+.ltc {
+  transition:
+    transform 0.45s var(--snap),
+    background-color 0.45s ease;
+}
+.nr.hin,
+.ltc.hin {
+  transform: scale(0.97);
+  transition:
+    transform 0.31s cubic-bezier(0.4, 0, 0.6, 1),
+    background-color 0.45s ease;
+}
 .tabbar {
   transition:
     transform 0.4s var(--smooth),

@@ -285,6 +285,8 @@
     ms.forEach(m => {
       const b = m.target;
       if (m.oldValue === 'true' || b.getAttribute('aria-pressed') !== 'true') return;
+      // えらぶ板（.seg）は板がすべって知らせるので、弾ませない（管理人の画面の分け方など）
+      if (b.closest('.seg')) return;
       const i = b.querySelector('svg,img') || b;
       pop(i, 1.3);
     })
@@ -416,6 +418,39 @@
       }
     })
   ).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['disabled'], attributeOldValue: true });
+
+  /* 9. 長押しでメニューが出る行（ノート・友だち・コメント）：押しているあいだ、行が少しずつ沈む。
+     メニューが出る（420ミリ秒）か、指が動いたら戻る。すぐはなす「押す」では沈まない（2026-12-28） */
+  let hin = null;
+  const hinOff = () => {
+    if (!hin) return;
+    clearTimeout(hin.t);
+    hin.row.classList.remove('hin');
+    hin = null;
+  };
+  addEventListener(
+    'touchstart',
+    e => {
+      hinOff();
+      const row = e.target.closest?.('.ltc,.nr');
+      if (!row || row.closest('#endL,.gho,#sheet') || e.touches.length > 1 || e.touches[0].clientX < 24) return;
+      const me = (hin = { row, x: e.touches[0].clientX, y: e.touches[0].clientY });
+      me.t = setTimeout(() => hin === me && row.isConnected && row.classList.add('hin'), 110);
+    },
+    { passive: true, capture: true }
+  );
+  addEventListener(
+    'touchmove',
+    e => {
+      if (hin && Math.hypot(e.touches[0].clientX - hin.x, e.touches[0].clientY - hin.y) > 9) hinOff();
+    },
+    { passive: true, capture: true }
+  );
+  addEventListener('touchend', hinOff, { passive: true, capture: true });
+  addEventListener('touchcancel', hinOff, { passive: true, capture: true });
+  // メニューが出たら、行は戻る（浮いた行がメニューの上に出る）
+  const sh = document.getElementById('sheet');
+  if (sh) new MutationObserver(() => sh.classList.contains('on') && hinOff()).observe(sh, { attributes: true, attributeFilter: ['class'] });
 
   let tm = 0;
   const look = () => {
