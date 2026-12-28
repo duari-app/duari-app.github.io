@@ -1549,7 +1549,7 @@ begin
   select * into d from diaries where id = p_diary for update;
   if not found or not exists(select 1 from diary_members where diary_id = d.id and user_id = me) then
     raise exception 'このノートのメンバーではありません'; end if;
-  if d.closed then raise exception 'このノートは終わっています'; end if;
+  if d.closed or (d.mode <> 'group' and exists(select 1 from diary_members x join blocks k on (k.blocker = x.user_id and k.blocked = me) or (k.blocker = me and k.blocked = x.user_id) where x.diary_id = p_diary)) then raise exception 'このノートは終わっています'; end if;
   if b = '' then raise exception 'なにか書いてから届けましょう'; end if;
   tst := d.is_test and adm;
   if adm then off := coalesce(p_offset, 0); end if;
@@ -1653,17 +1653,20 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); d diaries; nm text;
 begin
   if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
+  perform _need_profile();
   if p_tz is not null and _valid_tz(p_tz) is null then raise exception 'その国・都市は選べません'; end if;
   select * into d from diaries where id = p_diary for update;
-  update diaries set tz = p_tz, cc = p_cc where id = p_diary;
+  if d.closed or (d.mode <> 'group' and exists(select 1 from diary_members x join blocks k on (k.blocker = x.user_id and k.blocked = me) or (k.blocker = me and k.blocked = x.user_id) where x.diary_id = p_diary)) then raise exception 'このノートは終わっています'; end if;
+  update diaries set tz = p_tz, cc = left(p_cc, 2) where id = p_diary;
   perform _redate_pages(p_diary);
   if not d.is_test and d.tz is distinct from p_tz then
     nm := coalesce((select name from profiles where id = me), 'だれか');
-    insert into notices(user_id, kind, body)
-      select m.user_id, 'info',
+    insert into notices(url, user_id, kind, body)
+      select '#d-' || d.code, m.user_id, 'info',
         nm || ' さんが、' || case when d.mode = 'group' then _gword(d.gname) else 'ノート' end
         || 'の日付の基準を変えました。ページの日付が変わることがあります。'
-      from diary_members m where m.diary_id = p_diary and m.user_id <> me;
+      from diary_members m where m.diary_id = p_diary and m.user_id <> me
+        and not exists(select 1 from notices x where x.user_id = m.user_id and x.url = '#d-' || d.code and x.body like '%日付の基準を変えました%' and x.at > now() - interval '1 day');
   end if;
 end $$;
 
@@ -1678,6 +1681,7 @@ begin
     delete from diaries where id = p_diary;
     return 'deleted';
   end if;
+  if exists(select 1 from diaries where id = p_diary and closed) then return 'closed'; end if;
   -- グループは、1人が全員の分を終わらせることはできない（抜けるだけ）
   if cnt > 2 and exists(select 1 from diaries where id = p_diary and mode = 'group') then raise exception 'グループは、終わりにできません。抜けることはできます'; end if;
   update diaries set closed = true, closed_by = me, closed_by_admin = false, closed_reason = null, closed_at = now()
@@ -1691,7 +1695,8 @@ declare me uuid := _me();
 begin
   update diaries set closed = false, closed_by = null, closed_at = null
   where id = p_diary and closed_by = me and not closed_by_admin
-    and coalesce(closed_reason, '') <> 'block' and mode <> 'group';
+    and coalesce(closed_reason, '') <> 'block' and mode <> 'group'
+    and not exists(select 1 from diary_members x join blocks k on (k.blocker = x.user_id and k.blocked = me) or (k.blocker = me and k.blocked = x.user_id) where x.diary_id = p_diary);
   if not found then raise exception '再開できませんでした'; end if;
 end $$;
 
@@ -1729,7 +1734,7 @@ declare me uuid := _me(); d diaries; last pages; today date; holder uuid; nm tex
 begin
   select * into d from diaries where id = p_diary;
   if not found or not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
-  if d.closed then raise exception 'このノートは終わっています'; end if;
+  if d.closed or (d.mode <> 'group' and exists(select 1 from diary_members x join blocks k on (k.blocker = x.user_id and k.blocked = me) or (k.blocker = me and k.blocked = x.user_id) where x.diary_id = p_diary)) then raise exception 'このノートは終わっています'; end if;
   select * into last from pages where diary_id = d.id order by n desc limit 1;
   if last.id is null or last.deliver_at > now() then raise exception 'いまは知らせられません'; end if;
   today := _today(d, 0);
@@ -2509,14 +2514,14 @@ $$;
 
 create or replace function public.hide_suggestion(p_user uuid) returns void
 language sql security definer set search_path = public as $$
-  insert into suggest_hides(owner, target) values (auth.uid(), p_user) on conflict do nothing
+  insert into suggest_hides(owner, target) select auth.uid(), id from profiles where id = p_user on conflict do nothing
 $$;
 
 create or replace function public.restrict_user(p_user uuid, p_on boolean default true) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
 begin
-  if p_on then insert into restricts(owner, target) values (me, p_user) on conflict do nothing;
+  if p_on then insert into restricts(owner, target) select me, id from profiles where id = p_user on conflict do nothing;
   else delete from restricts where owner = me and target = p_user; end if;
 end $$;
 
@@ -2579,7 +2584,7 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
 begin
   if not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
-  insert into blocks(blocker, blocked) values (me, p_user) on conflict do nothing;
+  insert into blocks(blocker, blocked) select me, id from profiles where id = p_user on conflict do nothing;
   if (select count(*) from diary_members where diary_id = p_diary) > 2 then return; end if;
   update diaries set closed = true, closed_by = me, closed_reason = 'block', closed_at = now() where id = p_diary;
 end $$;
@@ -2590,7 +2595,7 @@ language plpgsql security definer set search_path = public as $$
 declare me uuid := _me();
 begin
   if p_user is null or p_user = me then raise exception 'ブロックできません'; end if;
-  insert into blocks(blocker, blocked) values (me, p_user) on conflict do nothing;
+  insert into blocks(blocker, blocked) select me, id from profiles where id = p_user on conflict do nothing;
 end $$;
 
 -- ブロックの解除。友だちには自動でもどさない（手紙が知らないうちに見えるようにならないため）
@@ -4087,7 +4092,7 @@ create policy r on public.page_reactions for select to public
     exists (select 1 from pages p where ((p.id = page_reactions.page_id) and (is_member(p.diary_id) or admin_can(p.diary_id)))));
 create policy r on public.pages for select to public using (admin_can(diary_id) or (is_member(diary_id) and ((author = (select auth.uid())) or (deliver_at <= now()))));
 create policy r on public.profiles for select to public using ((id = (select auth.uid())) or is_admin());
-create policy r on public.reports for select to public using ((reporter = (select auth.uid())) or is_admin());
+create policy r on public.reports for select to public using (is_admin());
 
 -- 写真の置き場所
 insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
@@ -4167,7 +4172,7 @@ grant execute on function
   public.post_today(text, text, text), public.put_bit(text, text, text), public.keep_bit(uuid, text, text, text), public.my_bits(text), public.drop_bit(uuid), public.letter_bits(uuid[]),
   public.add_more(uuid, text, text), public.drop_more(uuid),
   public.my_letter_to(text), public.set_letter_to(boolean), public.open_letters(text), public.open_book(uuid), public.shut_ids(uuid[]),
-  public.can_see_today(uuid), public.can_see_today_txt(text), public.tonight(text), public.ahead_letters(text),
+  public.tonight(text), public.ahead_letters(text),
   public.last_night(text), public.my_posts(), public.daily_thread(uuid),
   public.daily_rx(uuid[]), public.daily_react(uuid, text), public.daily_comment(uuid, text), public.daily_comment_delete(uuid),
   public.delete_my_letter(date), public.is_friend(uuid), public.is_friend_txt(text), public.friend_state(uuid),
@@ -4501,7 +4506,7 @@ do $$ declare d text := pg_get_functiondef('public._safe_guard()'::regprocedure)
 begin
   if strpos(d, k) = 0 then raise exception '_safe_guard が思っていた形とちがいます'; end if;
   execute replace(d, k, 'if tg_table_name = ''landmark_books'' and not is_admin() and lower(normalize(v, NFKC)) ~ ''管理人|運営|事務局|duari'' then raise exception ''この題は使えません''; end if;
-      if tg_table_name in (''landmark_notes'', ''landmark_books'') or c = ''bio''');
+      if tg_table_name in (''landmark_notes'', ''landmark_books'') or c in (''bio'', ''name'')');
 end $$;
 create trigger ng before insert on public.landmark_books for each row execute function public._ng_guard('title');
 create trigger safe before insert on public.landmark_books for each row execute function public._safe_guard('title');
@@ -5566,6 +5571,9 @@ declare me uuid := _me(); v uuid;
 begin
   if not is_approved() then raise exception 'いまは新しい登録を止めています'; end if;
   if p_key !~ '^[a-z]{1,10}/Q?[0-9]{1,20}$' then raise exception '場所が正しくありません'; end if;
+  p_name := coalesce((select name from pois where 'wd/' || id = p_key), p_name);
+  p_lat := coalesce((select lat from pois where 'wd/' || id = p_key), p_lat);
+  p_lng := coalesce((select lng from pois where 'wd/' || id = p_key), p_lng);
   if p_lat is null or p_lng is null or abs(p_lat) > 90 or abs(p_lng) > 180 then raise exception '場所が正しくありません'; end if;
   -- 同じ名前の場所が近く（1.5km以内）にあれば、そのメモにまとめる（駅の改札ごとに分かれないように）
   select id into v from landmarks
@@ -5574,6 +5582,7 @@ begin
           and length(_lm_norm(p_name)) >= 2 and length(_lm_norm(name)) >= 2)
     order by (okey = p_key) desc, created_at limit 1;
   if v is not null then return v; end if;
+  if _contact(p_name) or _ng2(p_name) then raise exception 'この名前の場所は、ひらけません'; end if;
   if not is_admin() and (select count(*) from landmarks where created_by = me and created_at > now() - interval '1 day') >= 10 then
     raise exception '新しい場所をひらけるのは、1日10か所までです。また明日どうぞ'; end if;
   insert into landmarks(okey, name, lat, lng, created_by)
