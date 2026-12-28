@@ -67,7 +67,10 @@ function openDiary(code) {
   cur = { code, d: null, pages: [], writing: false, pi: null };
   app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf" aria-label="ノートへ">${IC.back}</a><span class="t"></span><span class="nbtn"></span></div>${LOAD}`;
   tabs('');
+  let asked = 0,
+    shows = 0; // 読みこみが重なったとき、先に聞いた古い返事を、あとから出さない
   const load = async first => {
+    const n = ++asked;
     let r;
     try {
       r = await loadDiary(code);
@@ -78,7 +81,8 @@ function openDiary(code) {
       }
       return false; // 読めなかった
     }
-    if (view !== 'diary' || cur.code !== code) return;
+    if (view !== 'diary' || cur.code !== code || n < shows) return;
+    shows = n;
     if (!r) {
       // メンバーでない：合言葉（リンク）から来た人には参加をすすめる
       app.innerHTML = `<div class="nav"><a class="nbtn l" href="#shelf">${IC.back}</a></div><div class="card" style="margin-top:20px;align-items:center;text-align:center"><h3>このノートに参加しますか？</h3><p>合言葉 <b style="font-family:ui-monospace,monospace;letter-spacing:.15em">${esc(code)}</b></p><button class="btn" id="bj">参加する</button></div>`;
@@ -1460,8 +1464,9 @@ async function nextVolume() {
   const { d, pages } = cur;
   if (TEST && TOFF && !d.test && dayOf(d, pages, ymdIn(baseTz(d), _realNow())) <= totalOf(d, pages))
     throw 'テスト中は、本物のノートは進めません';
-  const r = await rpc('next_volume', { p_diary: cur.d.id, p_offset: TEST && cur.d.test ? TOFF : 0 });
-  go(r.code);
+  const at = stayed(),
+    r = await rpc('next_volume', { p_diary: d.id, p_offset: TEST && d.test ? TOFF : 0 });
+  if (at()) go(r.code);
 }
 
 /* ---------- 書く ---------- */

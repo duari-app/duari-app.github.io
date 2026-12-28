@@ -379,8 +379,9 @@ const unpick = () => {
 };
 const enterPlace = c =>
   guard(async () => {
-    location.hash =
-      'lm-' + (c.lmid || (await rpc('open_landmark', { p_key: c.key, p_name: c.name, p_lat: c.lat, p_lng: c.lng })));
+    const at = stayed(),
+      id = c.lmid || (await rpc('open_landmark', { p_key: c.key, p_name: c.name, p_lat: c.lat, p_lng: c.lng }));
+    if (at()) location.hash = 'lm-' + id;
   });
 function flyToLm(c) {
   if (!lmap) {
@@ -499,8 +500,9 @@ async function openPoi(key, name, lat, lng) {
   if (!(await ask(`<b>${esc(name)}</b>まだ日記はありません。${why}`, 'ひらく'))) return;
   guard(async () => {
     if (!approved) throw INVITE_ONLY;
-    const id = await rpc('open_landmark', { p_key: key, p_name: name, p_lat: lat, p_lng: lng });
-    location.hash = 'lm-' + id;
+    const at = stayed(),
+      id = await rpc('open_landmark', { p_key: key, p_name: name, p_lat: lat, p_lng: lng });
+    if (at()) location.hash = 'lm-' + id;
   });
 }
 /* 地図の画面（2026-12-28 ユーザー決定）：地図を画面いっぱいに広げ、さがすらんと一覧は、下から引き上げる板に入れる。
@@ -602,12 +604,6 @@ function plKeys() {
   let up = 0;
   // それでも画面が押し上げられたら、その分だけ下げて合わせる。一覧は、キーボードの上まで送れるようにする
   const fit = () => {
-    if (!q.isConnected) {
-      vv.removeEventListener('resize', fit);
-      vv.removeEventListener('scroll', fit);
-      app.style.transform = '';
-      return;
-    }
     const on = document.activeElement === q && vv.scale < 1.01;
     if (!on && !up) return;
     up = on ? Math.max(0, Math.round(vv.offsetTop + scrollY)) : 0;
@@ -616,6 +612,11 @@ function plKeys() {
   };
   vv.addEventListener('resize', fit);
   vv.addEventListener('scroll', fit);
+  unsub.push(() => {
+    vv.removeEventListener('resize', fit);
+    vv.removeEventListener('scroll', fit);
+    app.style.transform = '';
+  });
   q.onblur = () => {
     $('.plb').style.paddingBottom = '';
     fit();
