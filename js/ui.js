@@ -423,7 +423,7 @@ const MIC = [
     '<path d="M4.500 6.500h15M9.500 6.500V4h5v2.500M6.500 6.500l1 13.500h9l1-13.500M10.200 10.500v5.500M13.800 10.500v5.500"/>'
   ],
   [
-    /(書き直す|変える)$/,
+    /(書き直す|変える|名前と写真)$/,
     '<path d="M15.200 4.300a2.600 2.600 0 0 1 3.700 0l.8.8a2.600 2.600 0 0 1 0 3.700L9.200 19.300 4 20.500l1.200-5.200z"/>'
   ],
   [
@@ -433,6 +433,14 @@ const MIC = [
   [
     /撮り直す$/,
     '<path d="M4 8.500a2 2 0 0 1 2-2h2l1.400-2h5.200l1.400 2h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.500" r="3.500"/>'
+  ],
+  [
+    /^日付を合わせる国$/,
+    '<circle cx="12" cy="12" r="8.800"/><path d="M3.200 12h17.600M12 3.200c5 5 5 12.600 0 17.600M12 3.200c-5 5-5 12.600 0 17.600"/>'
+  ],
+  [
+    /^前のノート/,
+    '<path d="M12 6.500C10 5 7.500 4.500 4 4.500v13.500c3.500 0 6 .5 8 2 2-1.500 4.500-2 8-2V4.500c-3.500 0-6 .5-8 2zM12 6.500V20"/>'
   ],
   [/外す$/, '<circle cx="12" cy="12" r="8.800"/><path d="M8 12h8"/>'],
   [/終わりにする$/, '<path d="M10 3.500H5v17h5M15.500 7.500 20 12l-4.500 4.500M20 12H9.500"/>'],
@@ -637,7 +645,7 @@ function pickEmoji(done) {
   const MARK = ['😀', '👋', '🐻', '🍔', '🚗', '⚽', '💡', '🏁'],
     NAME = ['顔', '人と体', '動物と自然', '食べ物', '旅行と場所', '遊び', '物と記号', '旗'];
   o.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-label="絵文字を選ぶ"><i class="grab"></i>
-    <div class="et"><label>${IC.search}<input type="search" placeholder="さがす" aria-label="絵文字をさがす" autocomplete="off" enterkeyhint="search"></label><button class="ek" aria-label="肌の色を変える"></button></div>
+    <div class="et"><label>${IC.search}<input type="search" placeholder="さがす" aria-label="絵文字をさがす" autocomplete="off" enterkeyhint="search">${CLR}</label><button class="ek" aria-label="肌の色を変える"></button></div>
     <div class="el"></div>
     <div class="eg" role="group" aria-label="種類">${MARK.map((m, i) => `<button data-g="${i}" aria-label="${NAME[i]}">${m}</button>`).join('')}</div></div>`;
   const vv = window.visualViewport,
@@ -755,6 +763,16 @@ function stopSubs() {
 }
 // 1つ目のタブは「デイリーレター」（2026-12-25 ユーザー決定。1通ずつは「手紙」と呼ぶ）。真ん中の「書く」はなくし、手紙は手紙の画面の自分の便せんから書く（2026-12-23 ユーザー決定）。行き先の名前は #home のまま
 const TN = 'デイリーレター';
+// 探すらんの右の「×」。何か書くと出て、押すと空にもどる
+const CLR = `<button type="button" class="sx" aria-label="入力を消す">${IC.close}</button>`;
+document.addEventListener('click', e => {
+  const i = e.target.closest?.('.sx')?.previousElementSibling;
+  if (!i) return;
+  e.preventDefault();
+  i.value = '';
+  i.focus();
+  i.dispatchEvent(new Event('input', { bubbles: true }));
+});
 function tabs(on) {
   const t = [
     ['home', TN, IC.letter],
@@ -807,6 +825,13 @@ function tabs(on) {
       )
       .join('');
 }
+// 今いるタブをもう一度押すと、画面のいちばん上へもどる
+$('#tabbar').addEventListener('click', e => {
+  const a = e.target.closest('a.on');
+  if (!a || a.getAttribute('href') !== (location.hash || '#home')) return;
+  e.preventDefault();
+  scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' });
+});
 /* 上の帯：ロゴ・ベル・日数 */
 let myDays = null;
 async function loadDays() {
@@ -1344,7 +1369,7 @@ function tzPicker(d, reload) {
   const o = document.createElement('div');
   o.id = 'tzp';
   o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付を合わせる国</span><span class="nbtn"></span></div>
-   <div class="tzs">${IC.search}<input type="search" id="tzq" placeholder="国や都市" aria-label="国や都市の名前で探す" autocomplete="off"></div>
+   <div class="tzs">${IC.search}<input type="search" id="tzq" placeholder="国や都市" aria-label="国や都市の名前で探す" autocomplete="off">${CLR}</div>
    <div class="tzl" id="tzl"></div>`;
   const close = () => bye(o, 340);
   layer(o, close);
