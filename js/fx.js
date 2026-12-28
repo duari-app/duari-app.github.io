@@ -534,7 +534,7 @@ const fxAudio = () => {
       s.connect(FXA.destination);
       s.start(0);
     }
-    if (FXA.state === 'suspended') FXA.resume();
+    if (FXA.state !== 'running') FXA.resume(); // iPhoneは、電話やほかのアプリのあと 'interrupted' になる
   } catch (e) {}
   return FXA;
 };
