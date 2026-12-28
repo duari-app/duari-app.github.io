@@ -300,6 +300,40 @@ async function admReports() {
     .forEach(f => (f.onclick = () => viewPhoto(f)));
   bindAdmBtns();
 }
+// 人への操作（通報の画面のボタンと、利用者の「…」のメニューで使う）
+const PERSON = {
+  warn: async id => {
+    const t = await askText(
+      '<b>注意を送る</b>本人にだけ表示されます。',
+      '相手を傷つける書き込みはやめてください。繰り返すと利用を止めることがあります。'
+    );
+    if (t) admAct(() => rpc('admin_notify', { p_user: id, p_kind: 'warn', p_body: t }), '注意を送りました');
+  },
+  ban: async id => {
+    const DUR = [
+      [3, '3日'],
+      [7, '7日'],
+      [30, '30日'],
+      [0, '期限なし']
+    ];
+    if (
+      await ask('<b>この人の利用を止めますか？</b>', '止める', {
+        red: true,
+        opts: DUR.map(
+          ([d, l], i) => `<label><input type="radio" name="dur" value="${d}" ${i === 1 ? 'checked' : ''}>${l}</label>`
+        ).join('')
+      })
+    ) {
+      const days = +(document.querySelector('input[name=dur]:checked')?.value || 7);
+      admAct(() => rpc('admin_ban', { p_user: id, p_days: days }), '利用を止めました');
+    }
+  },
+  unban: id => admAct(() => rpc('admin_unban', { p_user: id }), '利用を再開しました'),
+  out: async id => {
+    if (await ask('<b>この人を退会させますか？</b>ノートをすべて閉じ、利用を止めます。', '退会させる', { red: true }))
+      admAct(() => rpc('admin_out', { p_user: id }), '退会させました');
+  }
+};
 function userBtns(id) {
   return `<button data-warn="${esc(id)}">注意する</button>${banned.has(id) ? `<button data-unban="${esc(id)}">利用を再開</button>` : `<button data-ban="${esc(id)}" style="color:var(--act)">利用を止める</button>`}<button data-out="${esc(id)}" style="color:var(--act)">退会させる</button>`;
 }
@@ -327,52 +361,7 @@ function bindAdmBtns() {
           return rpc('admin_toggle_hidden', { p_diary: c, p_n: +n });
         }, '表示を切り替えました'))
   );
-  app.querySelectorAll('[data-warn]').forEach(
-    b =>
-      (b.onclick = async () => {
-        const t = await askText(
-          '<b>注意を送る</b>本人にだけ表示されます。',
-          '相手を傷つける書き込みはやめてください。繰り返すと利用を止めることがあります。'
-        );
-        if (t)
-          act(() => rpc('admin_notify', { p_user: b.dataset.warn, p_kind: 'warn', p_body: t }), '注意を送りました');
-      })
-  );
-  const DUR = [
-    [3, '3日'],
-    [7, '7日'],
-    [30, '30日'],
-    [0, '期限なし']
-  ];
-  app.querySelectorAll('[data-ban]').forEach(
-    b =>
-      (b.onclick = async () => {
-        if (
-          await ask('<b>この人の利用を止めますか？</b>', '止める', {
-            red: true,
-            opts: DUR.map(
-              ([d, l], i) =>
-                `<label><input type="radio" name="dur" value="${d}" ${i === 1 ? 'checked' : ''}>${l}</label>`
-            ).join('')
-          })
-        ) {
-          const days = +(document.querySelector('input[name=dur]:checked')?.value || 7);
-          act(() => rpc('admin_ban', { p_user: b.dataset.ban, p_days: days }), '利用を止めました');
-        }
-      })
-  );
-  app.querySelectorAll('[data-out]').forEach(
-    b =>
-      (b.onclick = async () => {
-        if (
-          await ask('<b>この人を退会させますか？</b>ノートをすべて閉じ、利用を止めます。', '退会させる', { red: true })
-        )
-          act(() => rpc('admin_out', { p_user: b.dataset.out }), '退会させました');
-      })
-  );
-  app
-    .querySelectorAll('[data-unban]')
-    .forEach(b => (b.onclick = () => act(() => rpc('admin_unban', { p_user: b.dataset.unban }), '利用を再開しました')));
+  for (const k in PERSON) app.querySelectorAll(`[data-${k}]`).forEach(b => (b.onclick = () => PERSON[k](b.dataset[k])));
   app
     .querySelectorAll('[data-lh2]')
     .forEach(
@@ -438,10 +427,22 @@ async function admUsers() {
       L.slice(0, 80)
         .map(
           u =>
-            `<div class="ai"><div class="h"><b>${esc(u.name || '（名前なし）')}${u.admin ? ' <span class="pill">管理人</span>' : ''}</b>${u.banned ? `<span class="pill open">${u.out ? '退会' : '停止中'}</span>` : ''}</div><span style="color:var(--sub)">ノート${u.notes}・日記${u.pages}・最後 ${dt(u.last ? Date.parse(u.last) : null)}・はじめ ${dt(Date.parse(u.since))}${u.via ? `・${esc(u.via.replace('invite:', '招待 ').replace('diary:', 'ノート ').replace('admin', '管理人'))}` : ''}</span>${u.admin ? '' : `<div class="row">${userBtns(u.id)}</div>`}</div>`
+            `<div class="ai"><div class="h"><b>${esc(u.name || '（名前なし）')}${u.admin ? ' <span class="pill">管理人</span>' : ''}</b>${u.banned ? `<span class="pill open">${u.out ? '退会' : '停止中'}</span>` : ''}${u.admin ? '' : `<button class="nbtn lmo" data-um="${esc(u.id)}" aria-label="${esc(u.name || '名前なし')}さんへの操作">${IC.more}</button>`}</div><span style="color:var(--sub)">ノート${u.notes}・日記${u.pages}・最後 ${dt(u.last ? Date.parse(u.last) : null)}・はじめ ${dt(Date.parse(u.since))}${u.via ? `・${esc(u.via.replace('invite:', '招待 ').replace('diary:', 'ノート ').replace('admin', '管理人'))}` : ''}</span></div>`
         )
         .join('') || '<p class="empty">いません。</p>';
-    bindAdmBtns();
+    app.querySelectorAll('[data-um]').forEach(
+      b =>
+        (b.onclick = () => {
+          const id = b.dataset.um;
+          sheet([
+            { label: '注意する', go: () => PERSON.warn(id) },
+            banned.has(id)
+              ? { label: '利用を再開', go: () => PERSON.unban(id) }
+              : { label: '利用を止める', red: true, go: () => PERSON.ban(id) },
+            { label: '退会させる', red: true, go: () => PERSON.out(id) }
+          ]);
+        })
+    );
   };
   $('#adm').innerHTML =
     `${du.length ? `<div class="sec">二重アカウントかもしれない人</div><div class="grp">${du.map((x, i) => `<div class="ai"><div class="h"><b>${esc(x.name)}</b><span class="pill open">2人分</span></div><span style="color:var(--sub)">${esc(x.gname || x.diary)}・A：日記${x.a_pages}（${dt(Date.parse(x.a_at))}に参加）・B：日記${x.b_pages}（${dt(Date.parse(x.b_at))}に参加）</span><div class="row"><button data-mg="${i}|b|a">Aにまとめる</button><button data-mg="${i}|a|b">Bにまとめる</button></div></div>`).join('')}</div>` : ''}

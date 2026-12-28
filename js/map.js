@@ -304,7 +304,8 @@ const mapHint = t => {
   const h = $('#pmh');
   if (!h) return;
   if (!mapBad.size) {
-    h.textContent = t;
+    if (t === LOAD) h.innerHTML = t;
+    else h.textContent = t;
     return;
   }
   h.innerHTML = `${[...mapBad].map(k => MAP_PARTS[k]).join('・')}を読み込めませんでした。 <a href="#" data-re style="color:var(--ink);font-weight:600;text-decoration:none">もう一度読み込む</a>`;
@@ -312,7 +313,7 @@ const mapHint = t => {
     ev.preventDefault();
     const l = mapBad.has('lms');
     mapBad.clear();
-    mapHint('読み込んでいます…');
+    mapHint(LOAD);
     if (l) await loadLandmarks();
     if (view === 'places') drawMap();
   };
@@ -330,7 +331,7 @@ async function loadPois() {
   }
   if (poiBusy) return;
   poiBusy = true;
-  mapHint('読み込んでいます…');
+  mapHint(LOAD);
   try {
     const rows = await rpc('poi_all', {});
     if (rows && rows.length) ls.set('poi', { t: _realNow(), rows });

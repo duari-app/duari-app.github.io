@@ -104,7 +104,7 @@ function openSettings() {
   view = 'settings';
   stopSubs();
   app.innerHTML = `${sNav('設定', '#me')}
-   <div class="grp"><a class="srw me" href="#account" aria-label="アカウント">${av(me, null, '')}<span class="nm"><b>${esc(myProf().name || '')}</b><small id="sId">${ids[me] ? '@' + esc(ids[me]) : ''}</small></span>${IC.chev}</a></div>
+   <div class="grp"><a class="srw me" href="#account" aria-label="アカウント">${av(me, null, '')}<span class="nm"><b>${esc(myProf().name || '')}</b><small id="sId">${(ids[me] ?? myOld().id) ? '@' + esc(ids[me] ?? myOld().id) : ''}</small></span>${IC.chev}</a></div>
    <div class="sec">設定</div><div class="grp">${sRow(SD.ring, '通知', { href: '#set-push', v: pushIsOn() ? 'オン' : 'オフ' })}${sRow(SD.lock, 'プライバシー', { href: '#set-privacy' })}${sRow(SD.snd, '音', { id: 'sSnd', on: sndOn() })}${sRow(SD.box, 'データ', { href: '#set-data' })}</div>
    <div class="sec">Duariについて</div><div class="grp">${sRow(SD.book, '説明書', { href: 'guide.html' })}${sRow(SD.say, '意見を送る', { id: 'sSay' })}${sRow(SD.info, 'このアプリについて', { href: '#set-about' })}${isOwner ? sRow(SD.shield, '管理人', { href: '#admin' }) : ''}</div>`;
   // メールのアプリを使っていない人もいるので、アドレスをコピーする道も出す（2026-12-27 点検83）

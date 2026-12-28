@@ -1,15 +1,25 @@
 // 「プロフィール」の画面：思い出の本、ひとこと紹介、友だち
 
+// 自分のプロフィールの、前に見たときの中身。届く前にこれで描いておくと、届いたときに下の物がずれない
+const myOld = () => {
+    const m = ls.get('mine', null);
+    return m && m.me === me ? m : {};
+  },
+  keepMine = o => ls.set('mine', { ...myOld(), ...o, me });
+const frDot = n => (n ? `<i class="frd" role="img" aria-label="リクエスト${n}件"></i>` : '');
 function heroHtml() {
   const p = myProf().photo,
     u = p && src(p),
-    n = myProf().name || '';
+    n = myProf().name || '',
+    old = myOld(),
+    id = ids[me] ?? old.id,
+    bio = bios[me] ?? old.bio;
   const nb = Object.values(info).filter(i => i && i.d && !i.d.closed).length;
   return `<div class="shero"><a class="pic r" href="#settings" aria-label="設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/></svg></a>
   <div class="mav">${u ? `<img src="${esc(u)}" alt="">` : `<span style="--c:${COLORS[hue(me) % COLORS.length]}">${esc(ch1(n))}</span>`}</div>
-  <b class="snm">${esc(n)}</b><button class="suid" id="myId"${ids[me] ? '' : ' hidden'}>${ids[me] ? '@' + esc(ids[me]) : ''}</button><button class="sed" id="bId"${ids[me] === '' ? '' : ' hidden'}>＋ ユーザーIDを決める</button>
-  <p class="sbio" id="myBio"${bios[me] ? '' : ' hidden'}>${esc(bios[me] || '')}</p><button class="sed" id="bBioH"${me in bios && !bios[me] ? '' : ' hidden'}>＋ ひとこと紹介を書く</button>
-  <div class="sct"><span><b>${stkT()}</b>日連続</span><a href="#follows"><b id="mutN">–</b>友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`;
+  <b class="snm">${esc(n)}${keyB(old.shut)}</b><button class="suid" id="myId"${id ? '' : ' hidden'}>${id ? '@' + esc(id) : ''}</button><button class="sed" id="bId"${id === '' ? '' : ' hidden'}>＋ ユーザーIDを決める</button>
+  <p class="sbio" id="myBio"${bio ? '' : ' hidden'}>${esc(bio || '')}</p><button class="sed" id="bBioH"${bio === '' ? '' : ' hidden'}>＋ ひとこと紹介を書く</button>
+  <div class="sct"><span><b>${stkT()}</b>日連続</span><a href="#follows"><b id="mutN">${old.fr ?? '–'}</b>${frDot(old.rq)}友だち</a><span><b id="nbN">${nb}</b>ノート</span></div></div>`;
 }
 let memC = null;
 // 自分の手紙ぜんぶ。断片のある日には、その並びをつける
@@ -93,6 +103,8 @@ function openMe() {
   const draw = () => {
     app.innerHTML = `${heroHtml()}<div class="sec hd">思い出</div><div id="mems" class="books">${LOAD}</div>`;
     const fill = v => {
+      if (!(me in bios)) return; // 読めなかったときは、前の中身のまま
+      keepMine({ bio: v });
       const e = $('#myBio'),
         h = $('#bBioH');
       if (e) {
@@ -103,6 +115,8 @@ function openMe() {
     };
     getBio(me, true).then(fill);
     const fid = () => {
+      if (!(me in ids)) return;
+      keepMine({ id: ids[me] });
       const e = $('#myId'),
         h = $('#bId');
       if (e) {
@@ -115,23 +129,32 @@ function openMe() {
     $('#bId').onclick = () => editId(fid);
     $('#myId').onclick = async () => {
       try {
-        await navigator.clipboard.writeText(ids[me]);
+        await navigator.clipboard.writeText($('#myId').textContent.slice(1));
         tell('コピーしました', { el: $('#myId') });
       } catch (e) {}
     };
     $('#bBioH').onclick = () => editBio(fill);
     rpc('my_friends')
       .then(L => {
-        const e = $('#mutN');
+        const e = $('#mutN'),
+          fr = (L || []).filter(x => x.friend).length,
+          rq = (L || []).filter(x => x.received).length;
+        keepMine({ fr, rq });
         if (!e) return;
-        e.textContent = (L || []).filter(x => x.friend).length;
-        const n = (L || []).filter(x => x.received).length;
-        if (n && !e.nextElementSibling)
-          e.insertAdjacentHTML('afterend', `<i class="frd" role="img" aria-label="リクエスト${n}件"></i>`);
+        e.textContent = fr;
+        e.parentElement.querySelector('.frd')?.remove();
+        e.insertAdjacentHTML('afterend', frDot(rq));
       })
       .catch(() => {});
     rpc('my_letter_to')
-      .then(x => $('.shero .snm')?.insertAdjacentHTML('beforeend', keyB(x && !x.open)))
+      .then(x => {
+        const e = $('.shero .snm'),
+          shut = !!x && !x.open;
+        keepMine({ shut });
+        if (!e || !!e.querySelector('.keyb') === shut) return;
+        e.querySelector('.keyb')?.remove();
+        e.insertAdjacentHTML('beforeend', keyB(shut));
+      })
       .catch(() => {});
     loadMems();
     (Object.keys(info).length ? Promise.resolve() : refreshInfo())
@@ -561,9 +584,9 @@ async function getBio(id, fresh) {
   try {
     bios[id] = (await rpc('get_bio', { p_user: id })) || '';
   } catch (e) {
-    if (!(id in bios)) bios[id] = '';
+    // 読めなかったときは覚えない。空だと思って書き直すと、前の紹介が消えるため
   }
-  return bios[id];
+  return bios[id] || '';
 }
 function bioField(id, v, note = true) {
   return `<textarea id="${id}" class="bio" maxlength="${BIO_MAX}" rows="3" placeholder="例：大学2年。朝の散歩と、古い映画が好きです。" aria-label="ひとこと紹介">${esc(v || '')}</textarea><div class="bioc"><span>${note ? '本名・連絡先・住所は書かないでください。' : ''}</span><span id="${id}N">${[...(v || '')].length}/${BIO_MAX}</span></div>`;

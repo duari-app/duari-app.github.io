@@ -40,7 +40,7 @@ async function pushOff() {
   }
 }
 // ログアウト：書きかけを端末に残さない。通知も止める。同じ人がまたログインしたら、通知は元にもどす（2026-12-24 総点検86）
-const DRAFT = /^duari:(tdraft|draft|wx|lmd|cdraft|psdraft)-/,
+const DRAFT = /^duari:((tdraft|draft|wx|lmd|cdraft|psdraft)-|mine$)/, // mine は前に見た自分のプロフィール
   lsKeys = re => {
     try {
       return Object.keys(localStorage).filter(k => re.test(k));
