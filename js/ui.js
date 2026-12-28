@@ -1176,6 +1176,23 @@ const tzTime = (t, tz, withDate) => {
   }
 };
 
+/* ---------- キーボードの決定キー ---------- */
+// 書いてある言葉のとおりに動く。「次へ」=次のらん、「開く」=となりのボタン、「検索」「完了」=キーボードをしまう
+document.addEventListener('keydown', e => {
+  const i = e.target;
+  if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented || !i.matches?.('input[enterkeyhint]')) return;
+  const k = i.enterKeyHint;
+  if (k === 'next') {
+    const L = [...document.querySelectorAll('input,textarea')].filter(x => x.offsetWidth),
+      n = L[L.indexOf(i) + 1];
+    if (!n) return;
+    e.preventDefault();
+    n.focus();
+  } else if (i.form) return;
+  else if (k === 'go') i.parentNode.querySelector('button')?.click();
+  else if (k === 'search' || k === 'done') i.blur();
+});
+
 /* ---------- ボタンの仕事をする ---------- */
 function notReady() {
   explain(failMsg ? esc(failMsg) : '準備中です。少し待ってから、もう一度押してください。');
@@ -1375,7 +1392,7 @@ function tzPicker(d, reload) {
   const o = document.createElement('div');
   o.id = 'tzp';
   o.innerHTML = `<div class="fnav"><button class="nbtn l" id="tzx" aria-label="閉じる">${IC.back}</button><span class="t">日付を合わせる国</span><span class="nbtn"></span></div>
-   <div class="tzs">${IC.search}<input type="search" id="tzq" placeholder="国や都市" aria-label="国や都市の名前で探す" autocomplete="off">${CLR}</div>
+   <div class="tzs">${IC.search}<input type="search" id="tzq" placeholder="国や都市" aria-label="国や都市の名前で探す" autocomplete="off" autocorrect="off" enterkeyhint="search">${CLR}</div>
    <div class="tzl" id="tzl"></div>`;
   const close = () => bye(o, 400);
   layer(o, close);

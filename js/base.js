@@ -296,3 +296,9 @@ const dt = t => {
   const d = new Date(t);
   return `${md(d)} ${hm(d)}`;
 };
+// 届いた日時。今日は時刻だけ、昨日は「昨日 17:42」
+const dtWhen = t => {
+  const w = when(t),
+    d = new Date(t);
+  return w === '昨日' ? `昨日 ${hm(d)}` : ymd(d) === ymd(new Date()) ? w : dt(t);
+};

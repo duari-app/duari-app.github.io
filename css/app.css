@@ -2671,7 +2671,17 @@ span.wx *,
 .grp.pvo * {
   touch-action: none;
 }
-#tabbar a,
+/* 押す所と見出しは、長く押しても、リンクの窓や文字を選ぶ印を出さない（外のサイトへのリンクは、コピーできるように残す） */
+a:not([href^='http'], [href^='mailto']),
+button,
+label,
+summary,
+[role='button'],
+.nav,
+.big,
+.sec,
+.tabbar,
+.srw,
 .seg,
 .ltr,
 span.wx,
@@ -2683,6 +2693,13 @@ span.wx,
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+/* 押す所の中にある入力らんは、ふつうに文字を選べる */
+input,
+textarea {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
 }
 /* 板は、すこし遅れて指についてくる。つかんでいるあいだは、ひと回り大きい */
 .tabbar.drg .tp,

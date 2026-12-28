@@ -462,7 +462,7 @@ function openAccount() {
     $('#aNm').onclick = () =>
       askPage('ペンネーム', {
         foot: 'ノートの相手と、みんなの日記で見えます。',
-        opts: `<input type="text" id="pnE" maxlength="16" autocomplete="off" enterkeyhint="done" placeholder="例：そら" aria-label="ペンネーム" value="${esc(myProf().name || '')}">`,
+        opts: `<input type="text" id="pnE" maxlength="16" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="例：そら" aria-label="ペンネーム" value="${esc(myProf().name || '')}">`,
         save: async () => {
           const v = $('#pnE').value.trim().slice(0, 16),
             w = v ? badName(v) : 'ペンネームを入力してください';
