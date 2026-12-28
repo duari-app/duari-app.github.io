@@ -1223,7 +1223,7 @@ function drawDiary() {
           { opacity: 0, transform: 'translateY(26px)' },
           { opacity: 1, transform: 'none' }
         ],
-        { duration: 420, easing: EASE }
+        { duration: 420, easing: SMOOTH }
       );
     });
   } else {
@@ -1479,7 +1479,7 @@ function drawWriting() {
   app.innerHTML = `<div class="nav"><button class="nbtn l" id="wc" aria-label="閉じる">${IC.close}</button><span class="t">${dayHead(day)}の日記</span><button class="send" id="ws">届ける</button></div>
    <div class="nb">${bigDay(bymd(d))}<div class="tk"></div><div class="page paper wpaper"><div class="ent me">
     <div class="ph">${nameTag(me, d)}<span class="pt" id="cnt"></span></div>
-    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを書いてください" aria-label="今日のページ"></textarea></div></div></div>
+    ${TEST && d.test ? `<div class="tsel">テスト<select id="asw">${(d.members || []).map(id => `<option value="${esc(id)}" ${id === (holderOf(d, pages[pages.length - 1]) || me) ? 'selected' : ''}>${esc(nameOf(id, d))}${id === me ? '（あなた）' : ''}として書く</option>`).join('')}</select></div>` : ''}<textarea class="ta" id="ta" maxlength="${LIMIT * 2}" placeholder="今日のことを${innerWidth < 340 ? '&#10;' : ''}書いてください" aria-label="今日のページ"></textarea></div></div></div>
    <div class="phb" id="phb"><button type="button" class="wbc" id="ph1" aria-label="写真をつける">${IC.cam}</button><span class="wx" role="group" aria-label="今日の天気">${Object.entries(
      WX
    )

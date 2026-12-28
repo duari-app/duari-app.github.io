@@ -1358,7 +1358,7 @@ textarea {
   position: fixed;
   inset: 0;
   z-index: 55;
-  background: rgba(20, 10, 10, 0.35);
+  background: #0006;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1367,20 +1367,21 @@ textarea {
 #rxs .sh {
   width: 100%;
   max-width: 600px;
-  background: var(--bg);
-  border-radius: 22px 22px 0 0;
+  background: #161415;
+  border-radius: 34px 34px 0 0;
+  box-shadow: inset 0 0.5px 0 #ffffff24;
   padding: 10px 20px calc(20px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  animation: up 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: up 0.5s var(--smooth);
 }
 #rxs .grab {
-  width: 40px;
+  width: 36px;
   height: 5px;
   border-radius: 3px;
-  background: var(--line);
+  background: #5d585a;
   margin-bottom: 14px;
 }
 #rxs .bigc {
@@ -1415,7 +1416,7 @@ textarea {
   position: fixed;
   inset: 0;
   z-index: 830;
-  background: rgba(0, 0, 0, 0.4);
+  background: #0006;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1425,20 +1426,21 @@ textarea {
   width: 100%;
   max-width: 600px;
   height: min(480px, 92%);
-  background: var(--card);
-  border-radius: 22px 22px 0 0;
+  background: #161415;
+  border-radius: 34px 34px 0 0;
+  box-shadow: inset 0 0.5px 0 #ffffff24;
   padding: 10px 0 env(safe-area-inset-bottom);
   display: flex;
   flex-direction: column;
-  animation: up 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: up 0.5s var(--smooth);
 }
 #emo .grab {
   flex: none;
-  width: 40px;
+  width: 36px;
   height: 5px;
   margin: 0 auto 12px;
   border-radius: 3px;
-  background: var(--line);
+  background: #5d585a;
 }
 #emo .et {
   flex: none;
@@ -2435,6 +2437,25 @@ main.fit > * {
     transform: translateX(100%);
   }
 }
+/* 右から重なる画面の下で、前の画面が少し左へ寄って暗くなる（motion.js の push・pop と同じ）。重なりきったら見えないので、元の場所に戻す */
+@keyframes underIn {
+  to {
+    translate: -28% 0;
+    opacity: 0.4;
+  }
+}
+@keyframes underOut {
+  from {
+    translate: -28% 0;
+    opacity: 0.4;
+  }
+}
+body:has(> :is(#askp, #tzp, #pf.in):not(.bye)) #app {
+  animation: underIn 0.5s var(--smooth);
+}
+body:has(> :is(#askp, #tzp, #pf.in).bye:not(.flung)) #app {
+  animation: underOut 0.4s var(--smooth);
+}
 @keyframes sideOut {
   to {
     transform: translateX(100%);
@@ -2849,7 +2870,7 @@ span.wx.drg button.hv {
 }
 .tabbar {
   transition:
-    transform 0.34s cubic-bezier(0.32, 0.72, 0, 1),
+    transform 0.4s var(--smooth),
     visibility 0s;
 }
 @media (max-width: 350px) {
@@ -4742,6 +4763,7 @@ html.spfly #gate h1 {
 }
 .tdnote {
   text-align: center;
+  text-wrap: balance;
   color: var(--sub);
   font-size: 13px;
   margin: 10px 0 0;
@@ -6356,13 +6378,13 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   z-index: 835;
   background: var(--bg);
   padding: env(safe-area-inset-top) max(16px, calc(50% - 284px)) env(safe-area-inset-bottom);
-  animation: sideIn 0.42s var(--smooth);
+  animation: sideIn 0.5s var(--smooth);
 }
 #askp.bye {
-  animation: sideOut 0.32s var(--smooth) both;
+  animation: sideOut 0.4s var(--smooth) both;
 }
 #askp.flung.bye {
-  animation: tugOut 0.32s var(--smooth) both;
+  animation: tugOut 0.4s var(--smooth) both;
 }
 #askp .opts {
   padding: 12px 0;
@@ -6429,7 +6451,7 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   display: flex;
   flex-direction: column;
   padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
-  animation: sideIn 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: sideIn 0.5s var(--smooth);
 }
 #tzp .fnav {
   display: flex;
@@ -6936,10 +6958,10 @@ textarea.bio {
   color: var(--sub);
 }
 #pf.in {
-  animation: sideIn 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: sideIn 0.5s var(--smooth);
 }
 #pf.bye {
-  animation: sideOut 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: sideOut 0.4s var(--smooth) both;
 }
 body:has(#pf) :is(.dim:not(.fx), .dlg) {
   z-index: 850 !important;
@@ -7608,13 +7630,13 @@ main:has(#list .dmk2) .plusb {
 }
 #rxs.bye .sh,
 #emo.bye .sh {
-  animation: downOut 0.24s cubic-bezier(0.4, 0, 0.8, 0.4) both;
+  animation: downOut 0.4s var(--smooth) both;
 }
 #lt.bye:has(.cgw) {
   animation: none;
 }
 #tzp.bye {
-  animation: sideOut 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: sideOut 0.4s var(--smooth) both;
 }
 /* 上下に引いて閉じる画面（motion.js の tug）。引いた向きへ、そのまま出ていく */
 .tug {
@@ -7624,7 +7646,7 @@ main:has(#list .dmk2) .plusb {
   transition: none;
 }
 #tzp.flung.bye {
-  animation: tugOut 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: tugOut 0.4s var(--smooth) both;
 }
 #pf.flung.bye {
   animation: fadeOut 0.24s ease both;
@@ -7767,20 +7789,10 @@ body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-  animation: crIn 0.46s cubic-bezier(0.32, 0.72, 0, 1);
-}
-@keyframes crIn {
-  from {
-    transform: translateY(100%);
-  }
-}
-@keyframes crOut {
-  to {
-    transform: translateY(100%);
-  }
+  animation: up 0.5s var(--smooth);
 }
 #crp.bye {
-  animation: crOut 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation: downOut 0.4s var(--smooth) both;
 }
 #crp.ok.bye {
   animation: fadeOut 0.28s ease both;
@@ -7842,6 +7854,8 @@ body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
   .bye,
   #crp,
   .ld,
+  #app,
+  #askp,
   #tzp,
   #pf,
   #rxs,

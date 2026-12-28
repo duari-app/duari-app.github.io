@@ -2034,9 +2034,9 @@ function letterPull(el, id, close) {
         b = Math.max(0, 1 - Math.abs(y) / 140),
         w = el.querySelector('.ltw');
       el._pull = y ? [a, b] : null;
-      el.style.transition = tr ? `background-color .3s ${EASE}` : 'none';
+      el.style.transition = tr ? 'background-color .3s' : 'none';
       el.style.backgroundColor = `rgb(10 9 9 / ${a})`;
-      w.style.transition = tr ? `transform .3s ${EASE}` : 'none';
+      w.style.transition = tr ? `transform .3s ${SMOOTH}` : 'none';
       w.style.transform = y ? `translateY(${y}px)` : 'none';
       rest().forEach(e => {
         e.style.transition = tr ? 'opacity .3s' : 'none';
@@ -2079,7 +2079,7 @@ function ltView(r, del) {
   const my = r.user_id === me,
     u = r.photo && src(r.photo);
   o.innerHTML = `<div class="sh" role="dialog" aria-label="リアクション"><i class="grab"></i><div class="bigc${u ? ' ph' : ''}">${u ? `<img src="${esc(u)}" alt="自撮り" draggable="false">` : `<span class="em">${esc(rxE(r.kind))}</span>`}</div>${my ? '<b class="nm">あなた</b>' : `<button class="nm who">${esc(r.name)}</button>`}<span class="tm">${r.at ? esc(dt(Date.parse(r.at))) : ''}</span>${my ? '<button class="linkb" style="color:var(--red)">取り消す</button>' : ''}</div>`;
-  const close = () => bye(o);
+  const close = () => bye(o, 400);
   layer(o, close);
   document.body.appendChild(o);
   o.onclick = close;
@@ -2273,7 +2273,7 @@ async function openToday() {
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
-   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><i class="lpg"></i><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : LW < 300 ? '今日あったことを、\nひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
+   <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><i class="lpg"></i><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : `今日あった${LW < 240 ? '\n' : ''}ことを、${LW < 300 ? '\n' : ''}ひとこと。`}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
    <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">書きとめる</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');

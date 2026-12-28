@@ -786,7 +786,7 @@ async function openPerson(uid, o = {}) {
     if (el._bye) return;
     if (RM || swiped || !near() || el.scrollTop > 40) {
       done();
-      bye(el, 340);
+      bye(el, 400);
       return;
     }
     el._bye = 1;
@@ -905,7 +905,7 @@ async function openPerson(uid, o = {}) {
           if (location.hash === h) return close();
           location.hash = h;
           done();
-          bye(el, 340);
+          bye(el, 400);
           document.querySelector('#lt #ltX')?.click();
         })
     );
