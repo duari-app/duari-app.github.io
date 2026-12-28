@@ -2450,25 +2450,20 @@ async function openToday() {
       );
     }
   };
-  const again = b =>
-    guardLite(async () => {
-      let t = b.t;
-      const ok = ask(`<b>${b.at}の分を書き直す</b>`, '書き直す', {
-        opts: `<textarea id="bitE" class="ta" style="min-height:90px;background:var(--fill);border-radius:10px;padding:8px" aria-label="書き直す文">${esc(t)}</textarea>`,
-        check: () => {
-          t = $('#bitE').value.trim();
-          if (t || b.p) return true;
-          tell('何か書いてください');
-          return false;
-        }
-      });
-      const e = $('#bitE');
-      e.oninput = () => cap(e, room(b.id));
-      if (!(await ok) || t === b.t) return;
-      await put(b.id, t, b.p || null);
-      await loadBits();
-      if (view === 'today') draw();
+  // 書き直すのも、名前や紹介文と同じ1画面で
+  const again = b => {
+    askPage(`${b.at}の分`, {
+      opts: `<textarea id="bitE" rows="4" aria-label="書き直す文">${esc(b.t)}</textarea>`,
+      save: async () => {
+        const t = $('#bitE').value.trim();
+        if (!t && !b.p) throw '何か書いてください';
+        await put(b.id, t, b.p || null);
+        await loadBits();
+        if (view === 'today') draw();
+      }
     });
+    $('#bitE').addEventListener('input', e => cap(e.target, room(b.id)));
+  };
   // 写真をとった・外した：うしろの紙が、とった写真に入れかわる
   const shot = b => {
     if (view !== 'today') return;

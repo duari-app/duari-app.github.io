@@ -2,6 +2,33 @@
 
 // いま画面に出ているものと、次に出すものの深さで、動く向きを決める（2026-12-23）
 let shown = null;
+// 戻ったときとタブを移ったときは、前に見ていた所から出す（iPhoneの標準アプリと同じ）。先へ進んだときは、いつも上から
+const spots = {};
+history.scrollRestoration = 'manual';
+let spotOff = null;
+function toSpot(y) {
+  scrollTo(0, y);
+  // 帯の題も、送ったあとの形で出しておく
+  navFold();
+  $('#app>.nav')
+    ?.getAnimations({ subtree: true })
+    .forEach(a => a.finish());
+  if (Math.abs(scrollY - y) < 2) return;
+  // 中身があとから届く画面は、のびるのを待って合わせる。先にさわられたら、やめる
+  const ro = new ResizeObserver(() => {
+      scrollTo(0, y);
+      if (Math.abs(scrollY - y) < 2) spotOff?.();
+    }),
+    t = setTimeout(() => spotOff?.(), 3000);
+  spotOff = () => {
+    ro.disconnect();
+    clearTimeout(t);
+    spotOff = null;
+  };
+  ro.observe(app);
+}
+addEventListener('touchstart', () => spotOff?.(), { passive: true, capture: true });
+addEventListener('wheel', () => spotOff?.(), { passive: true });
 const depth = h =>
   /^(account|stranger|admin-.+|set-.+|lm-.{36}-.+)$/.test(h)
     ? 2
@@ -13,6 +40,8 @@ function route() {
     a = shown,
     b = h || 'home';
   if (swapEnd) swapEnd();
+  if (a != null && a !== b) spots[a] = scrollY;
+  spotOff?.();
   // 手紙を書く画面は、読みこんでから自分で画面を出す（openToday）。もどるときは、紙が元の場所に戻る動きを openHome がつける
   if (b === 'today' && ready && me) {
     route0();
@@ -39,6 +68,7 @@ function route() {
   const draw = () => {
     app.classList.remove('fit', 'sent', 'lm');
     route0(a === b);
+    if (spots[b] && a !== b && a !== 'today' && depth(b) <= depth(a || '')) toSpot(spots[b]);
   };
   swap(kind, draw, bk);
 }
