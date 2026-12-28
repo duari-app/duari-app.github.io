@@ -259,7 +259,7 @@ async function openSetPrivacy() {
     }
     const sec = (t, k, l, none) => {
       const R = L.filter(x => x.kind === k);
-      return `<div class="sec">${t}</div><div class="grp">${R.length ? R.map(x => `<div class="srw"><span class="av" style="--c:${COLORS[hue(x.id) % COLORS.length]}">${esc(ch1(x.name))}</span><b>${esc(x.name)}</b><button class="btn sml sub" data-un="${k}" data-u="${esc(x.id)}" aria-label="${esc(x.name)}さんの${l}">${l}</button></div>`).join('') : `<p class="snone">${none}</p>`}</div>`;
+      return `<div class="sec">${t}</div><div class="grp">${R.length ? R.map(x => `<div class="srw ppl"><span class="av" style="--c:${COLORS[hue(x.id) % COLORS.length]}">${esc(ch1(x.name))}</span><b>${esc(x.name)}</b><button class="btn sml sub" data-un="${k}" data-u="${esc(x.id)}" aria-label="${esc(x.name)}さんの${l}">${l}</button></div>`).join('') : `<p class="snone">${none}</p>`}</div>`;
     };
     o.innerHTML =
       (to?.can && !NATIVE
