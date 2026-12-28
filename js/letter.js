@@ -63,6 +63,16 @@ const bitTk = (L, slot = '', hide) => {
     ? `<div class="tk" style="--n:${n}">${A.map((b, i) => `<figure class="duo" style="--i:${n - 1 - i}${hide ? ';visibility:hidden' : ''}"><img class="bk" src="${esc(src(b.p))}" alt="写真"></figure>`).join('')}${slot}</div>`
     : '';
 };
+// 押した所が、文の何文字目か。改行のための見えない文字（\u200b）は数えない
+function hitAt(p, x, y) {
+  const g = document.caretRangeFromPoint?.(x, y),
+    n = s => s.replace(/\u200b/g, '').length;
+  if (!g || !p.contains(g.startContainer)) return n(p.textContent);
+  const h = document.createRange();
+  h.setStart(p, 0);
+  h.setEnd(g.startContainer, g.startOffset);
+  return n(h.toString());
+}
 // 文が増えたら、字を少しずつ小さくして1枚におさめる
 const fitBits = (root, H) => {
   const t = root.querySelector('.lpt'),
@@ -77,12 +87,13 @@ const fitBits = (root, H) => {
   ]) {
     t.style.setProperty('--fs', f + 'px');
     t.style.setProperty('--rw', l + 'px');
-    const a = t.querySelector('textarea');
-    if (a) {
+    let h = 0; // ためた行の下にある、いま書いている行の高さ
+    t.querySelectorAll('textarea').forEach(a => {
       a.style.height = l + 'px';
       a.style.height = Math.max(l, Math.round(a.scrollHeight / l) * l) + 'px';
-    }
-    if (b.offsetHeight + (a ? a.offsetHeight : 0) <= H) break;
+      if (!b.contains(a)) h += a.offsetHeight;
+    });
+    if (b.offsetHeight + h <= H) break;
   }
 };
 const paperMini = v =>
@@ -2166,6 +2177,7 @@ async function openToday() {
     blob = null, // とったばかりで、まだ送っていない写真
     path = null, // いまの行の写真
     busy = null,
+    ed = null, // 紙の上で書き直している行（edit）
     idle = 0;
   const cur = () => bitsOf().find(b => b.id === id), // いまの行の、もうためた分
     past = () => bitsOf().filter(b => b.id !== id), // 紙にのこっている行
@@ -2196,6 +2208,7 @@ async function openToday() {
   // force=開封の時刻をすぎていてもためる（封をするとき）。leave=手紙の画面へもどるとき。送り終わるのを待たずに、小さい便せんにも出しておく
   const keep = async ({ force, leave } = {}) => {
     clearTimeout(idle);
+    ed?.done();
     if (late() && !force) return;
     const t = text(),
       d = dk,
@@ -2206,11 +2219,11 @@ async function openToday() {
       myBits = { d: ymd(), L: [...past(), b] };
     } else if (leave && cur()) myBits = { d: ymd(), L: past() };
     while (busy) await busy.catch(() => {});
-    busy = bitGo = save(t, d, i);
+    const job = (busy = bitGo = save(t, d, i));
     try {
-      await busy;
+      await job;
     } finally {
-      busy = null;
+      if (busy === job) busy = null;
     }
   };
   // 書いているあいだに0時や開封の時刻をまたいだら、紙の日づけ・下書き・下の一言を今に合わせる（届くのは封をした日の手紙。2026-12-24 総点検70）
@@ -2222,6 +2235,7 @@ async function openToday() {
       n = new Date(),
       t = $('#tdB');
     if (k !== dk) {
+      ed?.done();
       ls.set(k, text());
       ls.set(dk, '');
       dk = k;
@@ -2268,9 +2282,10 @@ async function openToday() {
       }
       // 書いている行は、いつも見えるところに
       p.classList.add('sc');
-      p.scrollTop = p.scrollHeight;
+      p.scrollTop = ed ? Math.max(0, ed.r.offsetTop + ed.r.offsetHeight - p.clientHeight) : p.scrollHeight;
     };
   const draw = () => {
+    ed?.done();
     const v = $('#tdB')?.value || ls.get(dk, '') || cur()?.t || '',
       L = past(),
       open = L.length < BITS,
@@ -2284,9 +2299,9 @@ async function openToday() {
             : `<button class="duo slot" id="tdP" style="--i:0" aria-label="写真を撮る">${CAM}</button>`;
     const LW = Math.round(Math.min(innerWidth - 48, (innerHeight - 290) / 1.32, 340)),
       LH = Math.round(LW * 1.32);
-    app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
+    app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><button class="nbtn r ok" id="tdOk" aria-label="書き直しを終える">${IC.check}</button></div>
    <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><i class="lpg"></i><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : `今日あった${LW < 240 ? '\n' : ''}ことを、${LW < 300 ? '\n' : ''}ひとこと。`}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
-   <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">書きとめる</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
+   <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">書きとめる</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button><button class="btn sub" id="tdX">この行を消す</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');
     if (t) {
@@ -2302,17 +2317,17 @@ async function openToday() {
       $('.tdf').prepend(care(t));
     }
     fit();
-    // のこした行を押すと、書き直したり消したりできる
+    // のこした行を押すと、その場で書き直せる
     app.querySelectorAll('.bts .bt').forEach((r, i) => {
       r.setAttribute('role', 'button');
+      r.setAttribute('aria-label', `${L[i].at} ${L[i].t} 書き直す`);
       r.tabIndex = 0;
-      r.onclick = () =>
-        sheet([
-          { label: '書き直す', go: () => again(L[i]) },
-          { label: `${L[i].at}の分を消す`, red: true, go: () => drop(L[i]) }
-        ]);
+      r.onclick = e => edit(r, L[i].id, e);
       r.onkeydown = e => {
-        if (e.key === 'Enter') r.onclick();
+        if (e.key === 'Enter' && e.target === r) {
+          e.preventDefault();
+          edit(r, L[i].id);
+        }
       };
     });
     app.querySelectorAll('.tk .duo:not(#tdP)').forEach(f => (f.onclick = () => viewPhoto(f)));
@@ -2329,6 +2344,10 @@ async function openToday() {
               if (f) shot(await shrink(f, 640, 50000)); // 1枚50KBまで（2026-12-26 ユーザー決定）
             });
     if ($('#tdK')) $('#tdK').onclick = e => guardLite(leaveBit, e.currentTarget);
+    $('#tdOk').onclick = () => ed?.done();
+    // 押したときに入力らんから離れると、書き直しが先に終わってしまうので、離れさせない
+    $('#tdX').onmousedown = e => e.preventDefault();
+    $('#tdX').onclick = () => ed?.drop();
     $('#tdS').onclick = e =>
       guardLite(async () => {
         today();
@@ -2450,19 +2469,86 @@ async function openToday() {
       );
     }
   };
-  // 書き直すのも、名前や紹介文と同じ1画面で
-  const again = b => {
-    askPage(`${b.at}の分`, {
-      opts: `<textarea id="bitE" rows="4" aria-label="書き直す文">${esc(b.t)}</textarea>`,
-      save: async () => {
-        const t = $('#bitE').value.trim();
-        if (!t && !b.p) throw '何か書いてください';
-        await put(b.id, t, b.p || null);
-        await loadBits();
-        if (view === 'today') draw();
+  // 書き直すのは、紙の上でそのまま（2026-12-28 ユーザー「ノートに直接の方がいいかも」）。押した字の所にカーソルが入り、
+  // 右上の ✓・ほかの所を押す・キーボードを閉じるで終わって、そのまま残る。字を全部消すと、行ごと消える
+  const edit = (r, key, e, v) => {
+    if (ed?.r === r || $('.tdw.sealing')) return;
+    ed?.done();
+    const b = bitsOf().find(x => x.id === key),
+      p = r.querySelector('p');
+    if (!b || !p) return;
+    const at = e?.detail ? hitAt(p, e.clientX, e.clientY) : b.t.length,
+      t = document.createElement('textarea');
+    t.rows = 1;
+    t.value = v ?? b.t;
+    t.setAttribute('aria-label', '書き直す文');
+    p.replaceWith(t);
+    r.classList.add('ed');
+    $('.tdw').classList.add('ed');
+    const end = () => {
+      if (ed !== me) return false;
+      ed = null;
+      r.classList.remove('ed');
+      $('.tdw')?.classList.remove('ed');
+      return true;
+    };
+    const me = (ed = {
+      r,
+      done() {
+        if (!end()) return;
+        const w = t.value.trim(),
+          old = b.t;
+        if (!w && !b.p) {
+          t.replaceWith(p);
+          drop(b);
+          return;
+        }
+        b.t = w;
+        p.textContent = w;
+        t.replaceWith(p);
+        r.setAttribute('aria-label', `${b.at} ${w} 書き直す`);
+        fit();
+        if (w === old) return;
+        const was = busy,
+          job =
+            (busy =
+            bitGo =
+              (async () => {
+                await was?.catch(() => {});
+                await put(b.id, w, b.p || null);
+                await loadBits();
+              })());
+        job
+          .catch(async x => {
+            await wait(300); // ほかの行を押して終わったときは、そちらにカーソルが入るのを待つ
+            // 送れなかったら元の文にもどし、打った字は書き直しの続きとして残す
+            const o = bitsOf().find(x => x.id === key);
+            if (o) o.t = old;
+            tell(errText(x));
+            if (view === 'today' && r.isConnected && !ed) edit(r, key, null, w);
+          })
+          .finally(() => {
+            if (busy === job) busy = null;
+          });
+      },
+      async drop() {
+        const left = t.value.trim() || b.p;
+        me.done();
+        if (left && (await ask(`${b.at}の行を消しますか？`, '消す', { red: true })))
+          drop(bitsOf().find(x => x.id === key) || b);
       }
     });
-    $('#bitE').addEventListener('input', e => cap(e.target, room(b.id)));
+    t.oninput = () => {
+      cap(t, Math.max(0, room(b.id)));
+      fit();
+    };
+    t.onblur = () => me.done();
+    fit();
+    // 送り直しのとき（v）に、もう次の行を書いていたら、カーソルはとらない
+    if (v == null || document.activeElement !== $('#tdB')) {
+      t.focus();
+      t.setSelectionRange(at, at);
+    }
   };
   // 写真をとった・外した：うしろの紙が、とった写真に入れかわる
   const shot = b => {

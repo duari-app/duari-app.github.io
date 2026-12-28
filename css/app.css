@@ -6521,7 +6521,7 @@ body:has(> .pgt:not(.rif)) .whl .sc,
   line-height: 1.5;
   color: var(--red);
 }
-#askp .nbtn.ok {
+:is(#askp, .tdw) .nbtn.ok {
   background: var(--ink);
   color: #000;
   transition:
@@ -8447,10 +8447,10 @@ body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
 .tdcard .lpt.sc .lpr {
   display: none;
 }
-.tdcard .bt.now time {
+.tdcard .bt:is(.now, .ed) time {
   color: var(--wine);
 }
-.tdcard .bt.now textarea {
+.tdcard .bt:is(.now, .ed) textarea {
   background: none;
   margin: 0;
   padding: 0;
@@ -8464,6 +8464,18 @@ body:has(> .pgt:not(.rif.same)) #app .nb > :is(.dn, .tk) {
 }
 .tdcard .bt {
   position: relative;
+}
+/* 書き直しているあいだは、右上に ✓、下は「この行を消す」だけ */
+.tdw:not(.ed) :is(#tdOk, #tdX),
+.tdw.ed .tdbs > :not(#tdX) {
+  display: none;
+}
+.tdw:not(.ed) #tdOk {
+  display: flex;
+  visibility: hidden;
+}
+#tdX {
+  color: var(--red);
 }
 /* のこしたときに、行の下を走る線 */
 .tdcard .btl {
