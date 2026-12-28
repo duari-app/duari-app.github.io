@@ -166,7 +166,14 @@ async function openAsks() {
     b =>
       (b.onclick = e =>
         guardLite(async () => {
-          const r = await rpc('answer_diary_invite', { p_id: b.dataset.iy, p_ok: true });
+          let r;
+          try {
+            r = await rpc('answer_diary_invite', { p_id: b.dataset.iy, p_ok: true });
+          } catch (e) {
+            // 期限切れなどで入れなかった招待は、一覧から消す（2026-12-28 点検119）
+            if (view === 'asks') openAsks();
+            throw e;
+          }
           await refreshInfo().catch(() => {});
           location.hash = 'd-' + r.code;
         }, e.currentTarget))
