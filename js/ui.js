@@ -390,14 +390,21 @@ document.addEventListener(
 );
 function placeMenu() {
   const b = $('#sheetBox'),
-    r = menuAt?.el.isConnected && menuAt.el.offsetWidth ? menuAt.el.getBoundingClientRect() : menuAt?.r,
+    el = menuAt?.el.isConnected && menuAt.el.offsetWidth ? menuAt.el : null,
+    r = el ? el.getBoundingClientRect() : menuAt?.r,
     W = innerWidth,
-    top = Math.max(12, $('.nav')?.getBoundingClientRect().top || 0),
+    nav = (el?.closest('#pf,#lt,.lmw,main') || app).querySelector('.nav'),
+    top = Math.max(12, (nav?.getBoundingClientRect().bottom || 0) + 8),
     tb = $('#tabbar'),
-    end = Math.min((visualViewport?.height || innerHeight) - 20, tb && !tb.classList.contains('off') && tb.offsetHeight ? tb.getBoundingClientRect().top - 8 : Infinity),
-    w = b.offsetWidth,
+    end = Math.min(
+      (visualViewport?.height || innerHeight) - 20,
+      tb && !tb.classList.contains('off') && tb.offsetHeight ? tb.getBoundingClientRect().top - 8 : Infinity
+    );
+  // 項目が多くても、上の帯のボタン（閉じる・戻る）と下のタブにはかからない高さまでにして、中を上下に動かす
+  b.firstElementChild.style.maxHeight = Math.max(140, end - top) + 'px';
+  const w = b.offsetWidth,
     h = b.offsetHeight,
-    q = r || { left: W - 60, right: W - 16, top, bottom: top + 44 },
+    q = r || { left: W - 60, right: W - 16, top: top - 52, bottom: top - 8 },
     right = (q.left + q.right) / 2 > W / 2;
   // 下に入ればすぐ下、入らなければすぐ上、どちらにも入らなければ画面の中に収める
   const y = q.bottom + 8 + h <= end ? q.bottom + 8 : q.top - 8 - h >= top ? q.top - 8 - h : Math.max(top, end - h),
