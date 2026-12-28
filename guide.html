@@ -82,7 +82,7 @@ const CLK='<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>';
 const C=[
 {id:'letter',t:'デイリーレター',ic:MAIL,pg:[
  {i:'home',h:'友だちみんなへ、1日1通の手紙'},
- {i:'today',h:'のこしたひとことが、21時に1通の手紙になる',s:'1日5つまで。文は合わせて200字、写真は3枚まで。'},
+ {i:'today',h:'書きとめたひとことが、21時に1通の手紙になる',s:'1日5つまで。文は合わせて200字、写真は3枚まで。'},
  {i:'seal',h:'書き終えたら、長押しで封をする'},
  {i:'open',h:'書いた人だけ、21時にひらける'},
  {i:'letter',h:'好きな絵文字と、コメントを送れる'},
@@ -91,7 +91,7 @@ const C=[
 {id:'note',t:'ノート',ic:NOTE,pg:[
  {i:'start',h:'ノートを作る'},
  {i:'invite',h:'リンクを送って、10人まで呼べる'},
- {i:'shelf',h:'赤い点は、自分の番か、新しいページ'},
+ {i:'shelf',h:'赤い点は、自分の番か、新しいページ',s:'終わったノートは、いちばん下にまとまる。ひらいて、ゴミ箱で消せる。'},
  {i:'flip',h:'ひらくと、新しいページまでめくれる'},
  {i:'leaf',h:'下の日にちを横に回すと、その日へめくれる。かどがなびく日は、押すと続き'},
  {i:'write',h:'書いて届けると、次の人の番になる。いつ誰の番に代わるかは、ノートの下に出る'},
@@ -113,7 +113,7 @@ const ADD={ios:[...(V26?[[D3,'Safariの「…」']]:[]),[SH,V26?'「共有」':'
 const addHtml=os=>`<div class="seg" role="group" aria-label="スマホの種類"><button type="button" data-os="ios" class="${os==='ios'?'on':''}" aria-pressed="${os==='ios'}">iPhone</button><button type="button" data-os="and" class="${os==='and'?'on':''}" aria-pressed="${os==='and'}">Android</button></div><div class="how">${ADD[os].map(([i,t])=>`<div><span>${i}</span><b>${t}</b></div>`).join('')}</div>`;
 const rows=r=>`<div class="see">${r.map(([k,b,w])=>`<div>${sv(k,40)}<p><span>${b}</span><b>${w}</b></p></div>`).join('')}</div>`;
 const page=x=>{const m=x.i&&MK[x.i];
- return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=46" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>${x.s?`<p class="sb">${x.s}</p>`:''}`:''}</section>`};
+ return `<section class="pg" aria-label="${x.h}">${x.i?`<div class="shot"><div class="im" style="--a:${390/m.h}"><img src="guide/${x.i}.webp?v=47" alt="" loading="lazy" decoding="async">${m.b?`<i class="spot" style="left:${m.b[0]}%;top:${m.b[1]}%;width:${m.b[2]}%;height:${m.b[3]}%"></i>`:''}</div></div>`:`<div class="mid"><h2>${x.h}</h2>${x.k==='add'?`<div data-add>${addHtml(AND?'and':'ios')}</div>`:rows(x.r)}</div>`}${x.i?`<h2>${x.h}</h2>${x.s?`<p class="sb">${x.s}</p>`:''}`:''}</section>`};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-os]');if(b){b.closest('[data-add]').innerHTML=addHtml(b.dataset.os)}});
 const leave=()=>{location.href=FIRST?'./#guidedone':'./#settings'};
 

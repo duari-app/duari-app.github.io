@@ -41,6 +41,12 @@ const psN = x => (x.bits || []).filter(b => b.s).length,
     const o = Object.entries(ls.get('psSeen', {})).slice(-60);
     ls.set('psSeen', { ...Object.fromEntries(o), [x.id]: psN(x) });
   };
+// 21時のあとに書き足した人を、書き足した時刻の新しい順に前へ。自分の手紙はいつも先頭（つづきを書く所なので）（2026-12-27 ユーザー決定）
+const psAt = x =>
+    x.mine
+      ? 0
+      : Math.max(0, ...(x.bits || []).filter(b => b.s).map(b => +b.at.split(':')[0] * 60 + +b.at.split(':')[1])),
+  psTop = L => L.sort((a, b) => !!b.opened - !!a.opened || !!b.mine - !!a.mine || psAt(b) - psAt(a));
 // 小さいカードに入りきらないときは、いちばん下にいちばん新しいつづきを出す
 const cardRows = (L, n) => (L.length > n && L[L.length - 1].s ? [...L.slice(0, n - 1), L[L.length - 1]] : L);
 // 朝から順に現れる動きを、もう見たか。1行だけの手紙には付けない
@@ -753,14 +759,14 @@ async function openHome() {
     const L = order((await rpc('tonight', { p_tz: myTz || null })) || []);
     await withBits(L);
     await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]);
-    return L;
+    return psTop(L);
   };
   const opens = async () => {
     if (NATIVE) return []; // 公開のアカウントは、最初のアプリ版には入れない
     const L = ((await rpc('open_letters', { p_tz: myTz || null })) || []).map(x => ({ ...x, open: true }));
     await withBits(L);
     await Promise.all([kinds(L), sign(L.map(x => x.photo_av))]);
-    return L;
+    return psTop(L);
   };
   const ahead = async () => {
     const L = (await rpc('ahead_letters', { p_tz: myTz || null })) || [];
@@ -773,7 +779,7 @@ async function openHome() {
     await Promise.all([kinds(L), sign(L.flatMap(x => [x.photo, x.photo_av, ...(x.bits || []).map(b => b.p)]))]).catch(
       () => {}
     );
-    return L;
+    return psTop(L);
   };
   const keep = () => {
     hk = homeKey();
@@ -942,7 +948,7 @@ async function openHome() {
     if (clk.busy) await wait(900); // 数字の大きさが変わっている途中で、並びを変えない
     if (!L || !here() || show || busy() || homeKey() !== hk) return;
     homeAt = Date.now();
-    const sig = A => JSON.stringify(A.map(x => [x.id, x.opened, x.rx, x.rk, x.cm, x.name, x.photo_av]));
+    const sig = A => JSON.stringify(A.map(x => [x.id, x.opened, x.rx, x.rk, x.cm, x.name, x.photo_av, psN(x)]));
     if (sig(L) === sig(tn)) {
       if (sig(A) !== sig(an)) aheadIn(A);
       return;
@@ -964,13 +970,14 @@ async function openHome() {
     homeC = { k: hk, me, tn, ln, an };
     draw();
     const g = $('#tnToday');
-    if (!fresh.size || RM || !window.LFX || !g) return;
+    if (RM || !window.LFX || !g) return;
     phrase($('#hm'));
-    hush(
-      `${L.filter(x => fresh.has(x.id))
-        .map(x => x.name)
-        .join('、')}の手紙が届きました`
-    );
+    if (fresh.size)
+      hush(
+        `${L.filter(x => fresh.has(x.id))
+          .map(x => x.name)
+          .join('、')}の手紙が届きました`
+      );
     const s1 = sec().find(e => e.matches('.sec'));
     if (s1 && y0 != null) {
       const d = y0 - box(s1).top;
@@ -2119,7 +2126,7 @@ async function openToday() {
     };
   let dl = dlOf(),
     dk = 'tdraft-' + ymd(),
-    id = crypto.randomUUID(), // いま書いている行の断片。「のこす」を押すと紙の行になり、次の行がひらく
+    id = crypto.randomUUID(), // いま書いている行の断片。「書きとめる」を押すと紙の行になり、次の行がひらく
     blob = null, // とったばかりで、まだ送っていない写真
     path = null, // いまの行の写真
     busy = null,
@@ -2135,7 +2142,7 @@ async function openToday() {
     put = (i, t, p) => say('keep_bit', { p_id: i, p_body: t, p_photo: p, p_tz: myTz || null });
   // いまの行をためる
   const save = async (t, d, i) => {
-    if (i !== id) return; // 待っているあいだに「のこす」で次の行に移っていたら、もうためてある
+    if (i !== id) return; // 待っているあいだに「書きとめる」で次の行に移っていたら、もうためてある
     if (blob && !path) {
       const b = blob,
         u = await upload('daily/' + me, b);
@@ -2243,7 +2250,7 @@ async function openToday() {
       LH = Math.round(LW * 1.32);
     app.innerHTML = `<div class="tdw"><div class="nav"><a class="nbtn l" href="#home" aria-label="戻る">${IC.back}</a><span class="t">デイリーレター</span><span class="nbtn"></span></div>
    <div class="tdm"><div class="tdq">${bitTk(L, slot)}<div class="tdcard" id="tdCard" style="width:${LW}px;height:${LH}px"><i class="lpg"></i><div class="tdd">${dl}</div><div class="lpt"><i class="lpr"></i>${bitRows(L)}${open ? `<div class="bt now"><time>${cur()?.at || hm(new Date())}</time><textarea id="tdB" rows="1" placeholder="${L.length ? 'いま、ひとこと。' : '今日あったことを、ひとこと。'}" aria-label="いまのひとこと"></textarea></div>` : ''}</div></div></div></div>
-   <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">のこす</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
+   <div class="tdf"><div class="tdbs">${open && !late() ? '<button class="btn" id="tdK">書きとめる</button>' : ''}<button class="btn${late() ? '' : ' sub'}" id="tdS">封をする</button></div>
    <p class="tdnote" data-t="${noteOf()}">${noteOf()}</p></div></div>`;
     const t = $('#tdB');
     if (t) {
@@ -2358,10 +2365,10 @@ async function openToday() {
         rollStreak();
       }, e.currentTarget);
   };
-  // 「のこす」：書いた行が紙に書きこまれて、写真がうしろにおさまる。封をする動きとは分けて、短く終える
+  // 「書きとめる」：書いた行が紙に書きこまれて、写真がうしろにおさまる。封をする動きとは分けて、短く終える
   const leaveBit = async () => {
     today();
-    if (!text() && !path && !blob) throw 'ひとことか写真をのこしてください';
+    if (!text() && !path && !blob) throw 'ひとことを書くか、写真を撮ってください';
     $('#tdB')?.blur();
     await keep();
     const b = cur();

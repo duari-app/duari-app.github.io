@@ -17,15 +17,27 @@ function rowOf(code) {
     l = i.last;
   const ms = d.members || [];
   const others = ms.filter(v => v !== me);
-  const grp = d.mode === 'group';
+  const grp = d.mode === 'group',
+    gone =
+      d.closed &&
+      d.left
+        .map(l => l.id)
+        .filter(v => v !== me)
+        .pop(); // 終わったノートを、相手が先に消していても、だれとのノートか分かるように
   const name = grp
     ? gName(d)
     : others.length
       ? nameOf(others[0], d)
-      : d.mode === 'random'
-        ? '相手を探しています'
-        : '相手を待っています';
-  const icon = grp ? gIcon(d) : others.length ? av(others[0], d) : `<span class="av" style="--c:#c7c7cc">？</span>`;
+      : gone
+        ? nameOf(gone, d)
+        : d.mode === 'random'
+          ? '相手を探しています'
+          : '相手を待っています';
+  const icon = grp
+    ? gIcon(d)
+    : others.length || gone
+      ? av(others[0] || gone, d)
+      : `<span class="av" style="--c:#c7c7cc">？</span>`;
   const due = st.k === 'mine' && turnLeft(d, l); // 番が回ってしまう最後の日だけ、残り時間を添える
   // 名前の下は、だれの番かだけ（2026-12-23 ユーザー決定）。届いたページは右の赤い点で分かる
   const msg =
@@ -47,6 +59,39 @@ function rowOf(code) {
   const done = st.k === 'full' || st.k === 'closed';
   const pinned = ls.get('pins', []).includes(code);
   return `<a class="nr ${st.k === 'mine' ? 'go' : ''} ${done ? 'done' : ''}" href="#d-${esc(code)}">${icon}<div class="nm"><div${grp ? ' class="one"' : ''}><b>${esc(name)}</b>${d.test || d.vol > 1 || d.mode === 'random' ? `<span class="md">${[d.test ? 'テスト' : '', d.mode === 'random' ? MODE.random : '', d.vol > 1 ? `${d.vol}冊目` : ''].filter(Boolean).join('・')}</span>` : ''}</div><p>${esc(msg || '')}</p></div><span class="rt">${pinned ? `<span class="pin">${IC.pin}</span>` : ''}<small>${esc(whenIn(l?.at || d.created, baseTz(d)))}</small>${i.go ? '<span class="dot"></span>' : ''}</span></a>`;
+}
+// 終わったノート：終わりにしたものと、次の月のノートに続いたもの。次のノートをまだ作っていない「書き終えました」は、続きを始められるように上に残す
+const ended = c => info[c].d.closed || (info[c].st.k === 'full' && !!info[c].d.nextId);
+// 消すノートと、その続き。サーバーは続きのノートからもいっしょに抜けるので、続いているものがあれば消せない（null）
+function dropSet(c) {
+  const L = [];
+  for (; c; c = Object.keys(info).find(k => info[k].d.id === info[L[L.length - 1]].d.nextId)) {
+    if (!ended(c)) return null;
+    L.push(c);
+  }
+  return L;
+}
+let endOn = false; // 「終わったノート」をひらいているか
+async function dropDiary(c, btn) {
+  const L = dropSet(c);
+  if (!L) return;
+  const alone = L.some(k => info[k].d.members.length < 2);
+  if (
+    !(await ask(
+      `<b>${L.length > 1 ? `続きのノートもあわせて、${L.length}冊を消しますか？` : 'このノートを消しますか？'}</b>あなたの一覧から消えて、元には戻せません。${alone ? '書いた日記もなくなり、連続の日数が減ることがあります。' : 'ほかのメンバーのノートには残ります。'}`,
+      '消す',
+      { red: true }
+    ))
+  )
+    return;
+  guardLite(async () => {
+    await rpc('leave_diary', { p_diary: info[c].d.id });
+    infoAt = ++infoN; // 消す前に読みはじめた一覧で、元にもどさない
+    L.forEach(k => delete info[k]);
+    const r = btn.closest('.nre');
+    if (r) shrinkOut(r, drawShelf);
+    else drawShelf();
+  }, btn);
 }
 function drawShelf() {
   if (view !== 'shelf') return;
@@ -70,11 +115,14 @@ function drawShelf() {
     });
   }
   const t = c => info[c].last?.at || info[c].d.created || 0;
-  // 上が2人（知らない人も）、下がグループ（2026-12-24 ユーザー決定）。それぞれの中は、固定・自分の番・新しい順、終わったノートは最後
-  const end = c => ['full', 'closed'].includes(info[c].st.k),
+  // 上が2人（知らない人も）、下がグループ（2026-12-24 ユーザー決定）。それぞれの中は、固定・自分の番・新しい順。終わったノートは、いちばん下にまとめてしまう（2026-12-27 ユーザー「見えずらい」）
+  const end = c => info[c].st.k === 'full',
     my = c => info[c].st.k === 'mine';
   codes.sort((a, b) => end(a) - end(b) || pins.includes(b) - pins.includes(a) || my(b) - my(a) || t(b) - t(a));
-  const all = mineC().length;
+  const all = mineC().length,
+    done = codes.filter(ended).sort((a, b) => t(b) - t(a)),
+    open = endOn || !!query; // 名前で探しているあいだは、終わったノートも見せる
+  codes = codes.filter(c => !ended(c));
   const grp = (h, list) =>
     list.length ? `<div class="sec">${h}</div><div class="grp">${list.map(rowOf).join('')}</div>` : '';
   $('#list').innerHTML = !all
@@ -86,10 +134,33 @@ function drawShelf() {
         grp(
           'グループ',
           codes.filter(c => info[c].d.mode === 'group')
-        ) || '<p class="empty">見つかりませんでした</p>') +
+        ) || (done.length ? '' : '<p class="empty">見つかりませんでした</p>')) +
       (waitC.length
         ? `<button class="hmore" id="bWait" style="display:block;width:100%;margin-top:14px;border:0;background:none;color:var(--sub);font:inherit;text-align:center">相手を待っているノート ${waitC.length}冊</button>`
+        : '') +
+      (done.length
+        ? `<button class="sec endh" id="bEnd" aria-expanded="${open}">終わったノート<span>${done.length}冊</span>${IC.chev}</button>${
+            open
+              ? `<div class="grp" id="endL">${done.map(c => `<div class="nre">${rowOf(c)}${dropSet(c) ? `<button class="nbtn" data-rm="${esc(c)}" aria-label="このノートを消す">${IC.trash}</button>` : ''}</div>`).join('')}</div>`
+              : ''
+          }`
         : '');
+  if ($('#bEnd'))
+    $('#bEnd').onclick = () => {
+      if (query) return;
+      endOn = !endOn;
+      const L = $('#endL');
+      if (!endOn && L) {
+        $('#bEnd').setAttribute('aria-expanded', 'false');
+        shrinkOut(L, drawShelf);
+        return;
+      }
+      drawShelf();
+      if ($('#endL')) grow($('#endL'));
+    };
+  $('#list')
+    .querySelectorAll('[data-rm]')
+    .forEach(b => (b.onclick = () => dropDiary(b.dataset.rm, b)));
   $('#bWait') &&
     ($('#bWait').onclick = () =>
       sheet([

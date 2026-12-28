@@ -1267,7 +1267,7 @@ function moreMenu(st, cp) {
     help.push({ label: grp ? 'このノートから抜ける' : 'この交換日記を終わりにする', red: true, go: endDiary });
   if (!d.closed && (d.members || []).length < 2) help.push({ label: 'このノートを消す', red: true, go: endDiary });
   if (help.length) items.push({ label: '困ったとき', go: sub(help) });
-  if (d.closed && d.closedBy === me && !grp && d.closedReason !== 'block')
+  if (d.closed && d.closedBy === me && !grp && d.closedReason !== 'block' && others.length)
     items.push({
       label: '交換日記を再開する',
       go: () =>
