@@ -1,6 +1,6 @@
 // ノートの下の、日にちのホイールと、続きのページがある紙のかど
 
-/* 紙の束：何枚も重なってめくれる紙。日にちのホイールと、同じ日の続きのページ（PAGES）で使う */
+/* 紙の束：何枚も重なってめくれる紙。日にちのホイールと、同じ日の続きのページ（HOLD）で使う */
 // 紙を1枚組む。画面の外で字の大きさまで決めておく。made＝組んだ紙をとっておく所
 function leafEl(made, i, src, back, w, h) {
   const key = [w, h, src, back].join('|');
@@ -311,83 +311,72 @@ const WHEEL = (() => {
   return { html, mount, show, to, sync, go, read };
 })();
 
-/* 同じ日の続きのページを、まとめてめくる（2026-12-28 ユーザー要望「17回タップしないといけないのめんどくさい」）
-   見本：PV = a 点をなぞる / b 顔の帯 / c かどを長押し */
-const PV = window.PV || 'b';
-const PAGES = (() => {
-  const W = 36, // 1人分の幅（css の .pgs u と同じ）
-    DOT = 11,
-    lim = (v, a, b) => Math.min(b, Math.max(a, v)),
-    $a = s => app.querySelector(s);
-  let live = null,
-    down = false,
-    idle = 0,
-    roll = 0,
-    made = new Map(),
-    of = '';
-  const html = L =>
-    L.length < 2 || PV === 'c'
-      ? ''
-      : PV === 'a'
-        ? `<div class="pgs dt" style="--n:${L.length}"><div class="cap">${L.map(() => '<i></i>').join('')}</div></div>`
-        : `<div class="pgs"><div class="cap"><div class="nm" aria-hidden="true">${L.map(x => `<b>${av(x.e.author, cur.d)}</b>`).join('')}</div><div class="sc">${'<u></u>'.repeat(L.length)}</div></div></div>`;
-  const leaf = (i, w, h) => leafEl(made, i, cur.book.sheet(i), '', w, h);
-  const busy = () => cur.hold > (live ? 1 : 0) || !!$('.pgt:not(.rif)') || cur.writing || !!swapEnd;
-  function paint(p) {
-    const L = $a('.pgs .nm')?.children || $a('.pgs.dt .cap')?.children;
-    if (!L) return;
-    for (let i = 0; i < L.length; i++) {
-      const near = lim(1 - Math.abs(i - p), 0, 1);
-      if (PV === 'a') {
-        L[i].style.transform = `scale(${1 + 0.35 * near})`;
-        L[i].style.opacity = 0.34 + 0.66 * near;
-      } else {
-        const x = i - p;
-        L[i].style.visibility = Math.abs(x) > 4 ? 'hidden' : 'visible';
-        L[i].style.transform = `translate3d(${x * W + lim(x, -1, 1) * 5}px,0,0) scale(${0.72 + 0.28 * near})`;
-        L[i].style.opacity = 0.55 + 0.45 * near;
-      }
-    }
-  }
-  // drive(dt, p)＝いまの位置。done()＝もう動かないか
-  function begin(drive, done) {
-    if (live) return void Object.assign(live, { drive, done });
-    if (busy()) return;
+/* 同じ日の続きのページを、まとめてめくる（2026-12-28 ユーザー決定「かどを長押し」）：
+   めくれたかど（もどるときは左下の矢印）を押しつづけると、だんだん速くめくれつづけ、離した所で止まる。1回押すだけなら1枚 */
+const HOLD = (() => {
+  const made = new Map(); // 前もって組んでおいた紙
+  let of = '', // made がどの日の紙か
+    live = null,
+    idle = 0;
+  const busy = () => cur.hold || $('.pgt') || cur.writing || swapEnd,
+    leaf = (i, w, h) => leafEl(made, i, cur.book.sheet(i), '', w, h);
+  // 止まっているあいだに、近いページから組んでおく
+  function ready() {
     clearTimeout(idle);
-    live = {
-      ...leafStack(cur.pj, cur.leaves.length, leaf, true),
-      drive,
-      done,
-      v: 0,
-      p: cur.pj,
-      t: performance.now(),
-      still: 0,
-      tick: cur.pj
-    };
-    stackAt(live, live.p, 1);
+    if (cur.leaves.length < 2) return;
+    const c = cur,
+      { pi, pj } = c,
+      L = c.leaves
+        .map((_, i) => i)
+        .filter(i => i !== pj)
+        .sort((a, b) => Math.abs(a - pj) - Math.abs(b - pj))
+        .slice(0, 12),
+      next = () => {
+        const vw = $('#vw');
+        if (!vw || view !== 'diary' || cur !== c || c.pi !== pi || live || !L.length) return;
+        if (!busy()) leaf(L.shift(), vw.clientWidth, vw.clientHeight);
+        idle = setTimeout(next, 60);
+      };
+    idle = setTimeout(next, 500);
+  }
+  // d＝1なら先へ、-1なら前へ
+  function begin(d) {
+    clearTimeout(idle);
+    const p = cur.pj;
+    live = { ...leafStack(p, cur.leaves.length, leaf, true), d, p, v: 2.5, down: true, stop: 0, t: performance.now() };
+    live.tick = p;
+    hap();
     requestAnimationFrame(spin);
+  }
+  function release() {
+    if (!live?.down) return;
+    const { d, p, v, len } = live;
+    live.down = false;
+    // めくれかけの紙は、めくり終える
+    live.stop = Math.min(len - 1, Math.max(0, d > 0 ? Math.ceil(p + v * 0.05) : Math.floor(p - v * 0.05)));
   }
   function spin(t) {
     const s = live;
-    if (!s) return;
     if (cur !== s.c || view !== 'diary' || !$('#vw')) return end();
-    const dt = lim(t - s.t, 4, 40),
-      p = lim(s.drive(dt, s.p), 0, s.len - 1),
-      n = Math.round(p);
+    const dt = Math.min(40, Math.max(4, t - s.t));
     s.t = t;
-    s.v += ((Math.abs(p - s.p) / dt) * 1000 - s.v) * 0.25;
-    s.still = p === s.p ? s.still + dt : 0;
-    s.p = p;
+    if (s.down) {
+      s.v = Math.min(13, s.v + dt * 0.007); // 1秒にめくれる枚数
+      s.p = Math.min(s.len - 1, Math.max(0, s.p + (s.d * s.v * dt) / 1000));
+    } else {
+      const m = 1 - Math.exp(-dt / 110);
+      s.v -= s.v * m; // 重なってめくれる広がりも、止まるまでに1枚に戻す
+      s.p += (s.stop - s.p) * m;
+      if (Math.abs(s.stop - s.p) < 0.004) s.p = s.stop;
+    }
+    const n = Math.round(s.p);
     if (n !== s.tick) {
       s.tick = n;
-      if (down) hap();
+      if (s.down) hap();
     }
-    paint(p);
-    stackAt(s, p, 1 + lim((s.v - 2) * 0.14, 0, 1.8));
-    if (s.still > (PV === 'b' ? 120 : 30) && !down && s.done()) {
-      if (Math.abs(p - n) < 0.02) return land(n);
-      if (PV === 'b') go(n);
-    }
+    // 「動きを減らす」のときは、紙は動かさず、ページだけを入れかえる
+    stackAt(s, RM ? n : s.p, RM ? 1 : 1 + Math.min(1.5, Math.max(0, (s.v - 2) * 0.14)));
+    if (!s.down && s.p === s.stop) return land(n);
     requestAnimationFrame(spin);
   }
   // 止まったページの画面を出してから、紙の束を片づける
@@ -405,174 +394,42 @@ const PAGES = (() => {
     stackOff(s);
     if (cur === s.c && view === 'diary') ready();
   }
-  function ready() {
-    clearTimeout(idle);
-    if (RM || cur.leaves.length < 2) return;
-    const c = cur,
-      pi = cur.pi,
-      L = cur.leaves
-        .map((_, i) => i)
-        .filter(i => i !== c.pj)
-        .sort((a, b) => Math.abs(a - c.pj) - Math.abs(b - c.pj))
-        .slice(0, 12),
-      next = () => {
-        const vw = $('#vw');
-        if (!vw || view !== 'diary' || cur !== c || cur.pi !== pi || live || !L.length) return;
-        if (!busy()) leaf(L.shift(), vw.clientWidth, vw.clientHeight);
-        idle = setTimeout(next, 50);
-      };
-    idle = setTimeout(next, 350);
-  }
-  // 決まった位置へなめらかに寄る
-  const near = (g, tau) => (dt, p) => (Math.abs(g() - p) < 0.004 ? g() : p + (g() - p) * (1 - Math.exp(-dt / tau)));
-  const slide = () => {
-    const sc = $a('.pgs .sc');
-    return sc ? sc.scrollLeft / W : cur.pj;
-  };
-  // b：n人目まで自分で流れる
-  function go(n) {
-    const sc = $a('.pgs .sc');
-    if (!sc || busy()) return;
-    n = lim(n, 0, cur.leaves.length - 1);
-    cancelAnimationFrame(roll);
-    const a = sc.scrollLeft / W,
-      ms = Math.min(1100, 360 + 80 * Math.abs(n - a)),
-      t0 = performance.now(),
-      f = t => {
-        const u = lim((t - t0) / ms, 0, 1);
-        sc.scrollLeft = W * (a + (n - a) * (1 - (1 - u) ** 3));
-        roll = u < 1 && sc.isConnected ? requestAnimationFrame(f) : 0;
-        if (!roll) sc.style.scrollSnapType = '';
-      };
-    if (Math.abs(n - a) < 0.004) return;
-    if (RM) return land1(n);
-    sc.style.scrollSnapType = 'none';
-    roll = requestAnimationFrame(f);
-  }
-  const land1 = n => {
-    SAMEDAY.pi = n;
-    drawDiary();
-  };
-  function mountFaces() {
-    const sc = $a('.pgs .sc');
-    if (!sc) return;
-    sc.scrollLeft = cur.pj * W;
-    let t = 0;
-    sc.addEventListener(
-      'scroll',
-      () => {
-        if (sc !== $a('.pgs .sc') || live || Math.abs(sc.scrollLeft / W - cur.pj) < 0.004) return;
-        if (busy()) sc.scrollLeft = cur.pj * W;
-        else if (!RM) begin(slide, () => !roll);
-        else {
-          paint(slide());
-          clearTimeout(t);
-          t = setTimeout(function rest() {
-            if (!sc.isConnected) return;
-            if (down) return void (t = setTimeout(rest, 160));
-            const n = lim(Math.round(slide()), 0, cur.leaves.length - 1);
-            if (n !== cur.pj) land1(n);
-          }, 160);
-        }
-      },
-      { passive: true }
-    );
-    sc.addEventListener(
-      'touchstart',
-      () => {
-        down = true;
-        cancelAnimationFrame(roll);
-        roll = 0;
-        sc.style.scrollSnapType = '';
-      },
-      { passive: true }
-    );
-    ['touchend', 'touchcancel'].forEach(k =>
-      sc.addEventListener(k, e => (down = e.touches.length > 0), { passive: true })
-    );
-    sc.onclick = e => {
-      const q = sc.getBoundingClientRect();
-      go(Math.round((sc.scrollLeft + e.clientX - q.left - q.width / 2) / W));
-    };
-  }
-  // a：点をなぞる
-  function mountDots() {
-    const cap = $a('.pgs.dt .cap');
-    if (!cap) return;
-    let g = cur.pj;
-    const at = e => {
-      const L = cap.children,
-        a = L[0].offsetLeft + L[0].offsetWidth / 2,
-        z = L[L.length - 1].offsetLeft + L[0].offsetWidth / 2;
-      return lim(((e.clientX - cap.getBoundingClientRect().left - a) / (z - a)) * (L.length - 1), 0, L.length - 1);
-    };
-    cap.onpointerdown = e => {
-      if (busy()) return;
-      cap.setPointerCapture(e.pointerId);
-      down = true;
-      cap.classList.add('on');
-      g = at(e);
-      begin(
-        near(() => (down ? g : Math.round(g)), 55),
-        () => true
-      );
-    };
-    cap.onpointermove = e => down && (g = at(e));
-    cap.onpointerup = cap.onpointercancel = () => {
-      down = false;
-      g = Math.round(g);
-      cap.classList.remove('on');
-    };
-  }
-  // c：かどを押しつづけると、だんだん速くめくれつづける
-  function mountHold(vw) {
+  // 画面を描いたあとに呼ぶ。turn(d)＝1枚だけめくる
+  function mount(vw, turn) {
+    const k = cur.code + '|' + cur.pi;
+    if (k !== of) made.clear();
+    of = k;
     vw.querySelectorAll('.cnr').forEach(b => {
       const d = b.matches('.nx') ? 1 : -1;
       let t = 0,
+        x = 0,
+        y = 0,
         held = false;
       b.onpointerdown = e => {
+        if (e.button) return;
         held = false;
+        x = e.clientX;
+        y = e.clientY;
         b.setPointerCapture(e.pointerId);
+        clearTimeout(t);
         t = setTimeout(() => {
-          if (busy()) return;
-          held = down = true;
-          hap();
-          let v = 2.5,
-            stop = null;
-          begin(
-            (dt, p) => {
-              if (down) {
-                v = Math.min(13, v + (dt / 1000) * 7);
-                return p + (d * v * dt) / 1000;
-              }
-              stop ??= lim(d > 0 ? Math.ceil(p + v * 0.05) : Math.floor(p - v * 0.05), 0, cur.leaves.length - 1);
-              return near(() => stop, 110)(dt, p);
-            },
-            () => true
-          );
+          if (busy() || !b.isConnected) return;
+          held = true;
+          begin(d);
         }, 320);
       };
+      // 指が動いたら、横に引いてめくる動きにまかせる
+      b.onpointermove = e => Math.hypot(e.clientX - x, e.clientY - y) > 8 && clearTimeout(t);
       b.onpointerup = b.onpointercancel = () => {
         clearTimeout(t);
-        down = false;
+        if (held) release();
       };
-      const f = b.onclick;
-      b.onclick = () => !held && f();
+      b.oncontextmenu = e => e.preventDefault();
+      b.onclick = () => !held && turn(d);
     });
-  }
-  function mount(vw) {
-    const k = cur.code + '|' + cur.pi;
-    if (k !== of) made = new Map();
-    of = k;
-    if (cur.leaves.length < 2) return;
-    down = false;
-    if (PV === 'a') mountDots();
-    else if (PV === 'b') mountFaces();
-    else mountHold(vw);
-    paint(cur.pj);
     ready();
   }
-  return { html, mount, paint };
+  return { mount };
 })();
 
 /* 続きのページがある紙の右下のかど（2026-12-27 ユーザー要望「ページの端をすこし捲れさせる」「靡かせる」）：

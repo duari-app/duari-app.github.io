@@ -589,8 +589,7 @@ const SAMEDAY = {
     cur.pj = v;
     cur.pe = cur.leaves[v]?.e?.n;
   },
-  draw: () => drawDiary(),
-  rest: v => PAGES.paint(v)
+  draw: () => drawDiary()
 };
 // 紙を、今見えているとおりに写す
 function pageCopy(v, h) {
@@ -793,7 +792,7 @@ function turnTouch(vw, pi, len, o = NOTE) {
         if (Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         const n = pi + (dx < 0 ? 1 : -1);
-        if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || n >= len || o.pi !== pi) {
+        if (Math.abs(dx) < Math.abs(dy) * 1.2 || n < 0 || n >= len || o.pi !== pi || $('.pgt')) {
           st = 'no';
           return;
         }
@@ -1074,8 +1073,8 @@ function drawDiary() {
         many = L.length > 1;
       return (
         paperHtml(e ? entryHtml(e, d, dateOfDay(s.g), part) : blank, many) +
-        (many && PV === 'c' ? `<span class="pgn">${j + 1} / ${L.length}</span>` : '') +
-        (j && PV !== 'b' ? `<button class="cnr pv" aria-label="この日の前のページ">${IC.back}</button>` : '') +
+        (many ? `<span class="pgn">${j + 1} / ${L.length}</span>` : '') +
+        (j ? `<button class="cnr pv" aria-label="この日の前のページ">${IC.back}</button>` : '') +
         (j < L.length - 1
           ? '<i class="nxp"></i><canvas class="crl" width="450" height="450"></canvas><button class="cnr nx" aria-label="この日の次のページ"></button>'
           : '')
@@ -1148,7 +1147,6 @@ function drawDiary() {
     cur.pj = Math.min(cur.pj, L.length - 1);
     cur.pe = L[cur.pj].e?.n;
     $('#vw').innerHTML = leafOf(cs, L, cur.pj);
-    app.querySelector('.nb').insertAdjacentHTML('afterend', PAGES.html(L));
   }
   const goP = i => {
     const n = Math.max(0, Math.min(i, sheets.length - 1));
@@ -1170,7 +1168,6 @@ function drawDiary() {
   const vw = $('#vw');
   if (vw) {
     turnTouch(vw, pi, sheets.length);
-    vw.querySelectorAll('.cnr').forEach(b => (b.onclick = () => goL(cur.pj + (b.matches('.nx') ? 1 : -1))));
   }
   $('#sh') && ($('#sh').onclick = () => sendLink(code, $('#sh')));
   $('#dk') &&
@@ -1205,7 +1202,7 @@ function drawDiary() {
   if (pp) {
     fitPaper(pp, vw.clientHeight);
     WHEEL.mount(book);
-    PAGES.mount(vw);
+    HOLD.mount(vw, d => goL(cur.pj + d));
     CORNER();
     // 起動してすぐは、文節で分ける部品がまだ届いていない。届いたら字の大きさを決め直す
     if (!window.phraseSplit)
