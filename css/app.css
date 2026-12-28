@@ -1599,6 +1599,12 @@ main.fit > * {
   border-radius: 31px;
   pointer-events: none;
 }
+/* 文字を入力しているあいだは、しまう（iPhone では、キーボードの上に浮いて出てしまうため） */
+@media (pointer: coarse) {
+  body:has(#app :is(input[type='text'], input[type='search'], textarea):focus) .tabbar {
+    visibility: hidden;
+  }
+}
 /* うしろの画面は、下へいくほど地の色に沈む。浮いている板は不透明 */
 .tabbar::before {
   content: '';
