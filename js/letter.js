@@ -443,7 +443,7 @@ async function openHome() {
                     .join('') + (x.rx > 1 ? ' ' + x.rx : '')
                 : `♡ ${x.rx}`
               : ''
-          }${x.rx && x.cm ? '　' : ''}${x.cm ? `💬 ${x.cm}` : ''}${sl ? `${openH()}:00に届く` : ''}</span></div>`
+          }${x.rx && x.cm ? '　' : ''}${x.cm ? `💬 ${x.cm}` : ''}${sl ? `${openH()}時に届く` : ''}</span></div>`
         : ''
     }</div>`;
   };
@@ -469,15 +469,16 @@ async function openHome() {
     const gos = codes.filter(c => info[c].st.k === 'mine'),
       unr = codes.filter(c => info[c].unread && info[c].st.k !== 'mine');
     const late = isOpen(),
-      at = openH() + ':00',
-      at2 = openH(nextDay()) + ':00';
+      at = openH() + '時',
+      at2 = openH(nextDay()) + '時';
     const fN = tn.filter(x => !x.mine).length;
-    // 開封までは数字の上の一言で、条件（書く）と、ひらく時刻と数をまとめて伝える
-    const cond = fN && `${tw || bitsOf().length ? '' : '書くと、'}${at}に${fN}通ひらけます`;
+    // 開封までは数字の上の一言で、条件（書く）と時刻と、何が読めるかを伝える（2026-12-28 文はユーザー決定）
+    const cond =
+      fN && `${tw || bitsOf().length ? '' : 'デイリーレターを書くと、\n'}${at}に友だちの手紙を読めるようになります。`;
     const sub =
       late &&
       (!tw
-        ? '書いて封をすると、すぐに読めます'
+        ? '今から書いても、友だちの手紙を読めます'
         : tn.some(x => !x.mine && !x.opened)
           ? AHEAD
           : fN && `明日の${at2}まで読めます`);
@@ -493,16 +494,16 @@ async function openHome() {
           : `<button class="tnn tnr" data-more="${k}">ほか${L.length - n}人${IC.chev}</button>`;
     const k0 = $('.cdn .k');
     $('#hm').innerHTML =
-      `<div class="cdn"><div class="k${late && !tw ? ' now' : ''}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
+      `<div class="cdn"><div class="k${late ? (tw ? '' : ' now') : ' pre'}">${late && tw ? '次の開封まで' : late ? '開封の時間です' : (!bad && cond) || '開封まで'}</div>${late && !tw ? '' : '<div id="cdP"></div>'}${sub && !bad ? `<div class="d" id="cdD">${sub}</div>` : ''}</div>
       ${frN ? `<div class="grp frg">${sRow(SD.ppl, 'フレンドリクエスト', { href: '#follows', v: frN })}</div>` : ''}
       ${asksN ? `<a class="hmore" href="#asks" style="display:block;margin:0 0 12px">${asksWord()}が${asksN}件届いています</a>` : ''}
       <div class="sec hd opw">今日${pubOK && (tw || pn.length || pl.length) ? `<span class="ops" role="group" aria-label="見る手紙"><button data-op="0" aria-pressed="${!pub}">友だち</button><button data-op="1" aria-pressed="${pub}">友だちの友だち</button></span>` : ''}</div>
-      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}${pl.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${pl[0].opened ? `今日の${at}まで` : pl[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${pl[0].opened ? ' op' : pl[0].wrote ? '' : ' mini'}">${pl.slice(0, 4).map(tcard).join('')}</div>${rest(pl, 4, 'q')}` : ''}` : ''}
+      ${pub ? `<div class="tng${pn[0]?.opened ? ' op' : ''}" id="tnOpen">${pn.slice(0, 4).map(tcard).join('')}</div>${pn.length ? rest(pn, 4, 'o') : '<p class="empty">友だちの友だちの手紙は、まだありません</p>'}${pl.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${pl[0].opened ? `今日の${at}まで` : pl[0].wrote ? AHEAD : '書かなかったので、読めません'}</span></div><div class="tng${pl[0].opened ? ' op' : pl[0].wrote ? '' : ' mini'}">${pl.slice(0, 4).map(tcard).join('')}</div>${rest(pl, 4, 'q')}` : ''}` : ''}
       ${pub ? '' : tn.length || wr ? `<div class="tng${tn[0]?.opened ? ' op' : ''}" id="tnToday">${wr ? `<div class="tnw" id="tnW" role="button" tabindex="0" aria-label="今日のデイリーレターを書く">${paperMini(ls.get('tdraft-' + ymd(), ''))}</div>` : ''}${tn.slice(0, ns).map(tcard).join('')}</div>` : ''}
       ${pub ? '' : tn.length ? `${rest(tn, ns, 't')}` : got ? `<p class="empty">${bitsOf().length ? '友だちは、まだ書いていません' : 'まだ誰も書いていません'}</p>` : bad ? '<button class="tnn tnr" id="hmR">もう一度読み込む</button>' : '<p class="empty ld">読み込んでいます…</p>'}
       ${!pub && noFr && !frN ? '<a class="hmore" href="#follows" style="display:block;margin-top:14px">友だちを誘う</a>' : ''}
       ${!pub && an.length ? `<div class="sec hd" id="anS">明日<span style="float:right;font-weight:600">明日の${at2}から</span></div><div class="tng" id="anG">${an.slice(0, 4).map(tcard).join('')}</div>${rest(an, 4, 'a')}` : ''}
-      ${!pub && ln.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、ひらけません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
+      ${!pub && ln.length ? `<div class="sec hd">昨日<span style="float:right;font-weight:600">${ln[0].opened ? (late ? '届いてから24時間' : `今日の${at}まで`) : ln[0].wrote ? AHEAD : '書かなかったので、読めません'}</span></div><div class="tng${ln[0].opened ? ' op' : ln[0].wrote ? '' : ' mini'}">${ln.slice(0, 4).map(tcard).join('')}</div>${rest(ln, 4, 'y')}` : ''}
       ${!pub && gos.length ? `<a class="hmore" href="#write" style="display:block;margin-top:10px">あなたの番のノートが${gos.length}冊あります</a>` : ''}
       ${!pub && unr.length ? `<a class="hmore" href="${unr.length === 1 ? '#d-' + esc(unr[0]) : '#shelf'}" style="display:block;margin-top:10px">まだ読んでいないページのノートが${unr.length}冊あります</a>` : ''}`;
     $('#cdP')?.replaceWith(clk.el);
@@ -638,14 +639,14 @@ async function openHome() {
           td = tn.includes(x) || pn.includes(x);
         tell(
           an.includes(x)
-            ? `明日の${at2}にひらきます`
+            ? `明日の${at2}に読めます`
             : td && !tw
               ? 'あなたも書くと読めます'
               : td && !late
-                ? `${at}にひらきます`
+                ? `${at}に読めます`
                 : x.wrote
                   ? AHEAD
-                  : '書かなかったので、ひらけません'
+                  : '書かなかったので、読めません'
         );
         if (!RM)
           e.querySelector('.evp').animate(
