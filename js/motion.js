@@ -342,11 +342,12 @@ function swap(kind, draw, bk) {
       if (!n) return;
       go(n, [x(-a), x(-b)], o);
       // 前の題が消えきってから次の題を出す。重なると「設定アカウント」のようにくっついて見える（2026-12-27 点検89）
-      go(n, inn ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
-        duration: inn ? 240 : 140,
-        delay: inn ? 150 : 0,
-        easing: 'ease-out'
-      });
+      // 下になる画面は、帯の地を残して中身だけを消す。帯ごと消すと、うしろの一覧が題に重なって見える
+      const o2 = { duration: inn ? 240 : 140, delay: inn ? 150 : 0, easing: 'ease-out' };
+      const off = n.classList.contains('cl') ? '.logo' : '.nt'; // 送ったあとかどうかで、題とロゴの片方は出ていない（ui.js の navFold）
+      (inn === fwd ? [n] : [...n.children].filter(e => !e.matches(off))).forEach(e =>
+        go(e, inn ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], o2)
+      );
       const t = n.querySelector('.t');
       if (t) go(t, inn ? [x(fwd ? 36 : -36), x(0)] : [x(0), x(fwd ? -36 : 36)], o);
     };

@@ -344,10 +344,23 @@ function askPage(title, o) {
         r(v);
       },
       same = () => fs().every((f, i) => f.value === was[i]);
+    // 長い文を書きかえたまま戻るときは、iPhoneの標準アプリと同じように、捨ててよいか聞く
+    let asking = false;
+    const quit = async () => {
+      if (el._bye || asking) return;
+      if (same() || !el.querySelector('textarea')) return done(false);
+      asking = true;
+      el.classList.remove('flung', 'held');
+      el.style.translate = '';
+      layer(el, quit); // 端からのスワイプで戻ったときは、履歴がもう消えているので、足し直す
+      const go = await ask('変更を破棄しますか？', '破棄する', { red: true, no: '編集を続ける' });
+      asking = false;
+      if (go) done(false);
+    };
     ok.disabled = true;
-    layer(el, () => done(false));
+    layer(el, quit);
     document.body.append(el);
-    tugPage(el, () => done(false));
+    tugPage(el, quit);
     el.addEventListener('input', () => {
       ok.disabled = same();
       el.querySelector('#apSay').textContent = '';
@@ -371,7 +384,7 @@ function askPage(title, o) {
       e.preventDefault();
       save();
     };
-    el.querySelector('#apX').onclick = () => done(false);
+    el.querySelector('#apX').onclick = quit;
     const f = fs()[0];
     f.focus({ preventScroll: true });
     f.setSelectionRange?.(f.value.length, f.value.length);

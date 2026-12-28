@@ -6504,6 +6504,7 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 }
 #askp .opts > textarea {
   padding-block: 14px;
+  resize: none;
 }
 #askp .uid {
   padding: 0;
@@ -7060,6 +7061,7 @@ textarea.bio {
 #pf.bye {
   animation: sideOut 0.4s var(--smooth) both;
 }
+body:has(#askp) .dlg,
 body:has(#pf) :is(.dim:not(.fx), .dlg) {
   z-index: 850 !important;
 }
