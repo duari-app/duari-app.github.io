@@ -151,7 +151,7 @@ function loadBase() {
         document.head.appendChild(e);
       });
     const [r] = await Promise.all([
-      fetch(MAP_STYLE),
+      within(fetch(MAP_STYLE), 15e3), // 返事が来ないときも「読み込めませんでした」を出す
       put('link', { rel: 'stylesheet', href: GL + 'maplibre-gl.css' }),
       put('script', { src: GL + 'maplibre-gl.js' })
     ]);
