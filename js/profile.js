@@ -512,14 +512,19 @@ async function inviteSheet(d) {
   let L = [],
     S = null;
   try {
-    [L, S] = await Promise.all([rpc('invitable_friends', { p_diary: d.id }), rpc('diary_seats', { p_diary: d.id }).catch(() => null)]);
+    [L, S] = await Promise.all([
+      rpc('invitable_friends', { p_diary: d.id }),
+      rpc('diary_seats', { p_diary: d.id }).catch(() => null)
+    ]);
     L = L || [];
   } catch (e) {
     tell(e);
     return;
   }
   // 返事を待っている招待も、席に数える（2026-12-28 点検111）
-  const left = S ? Math.max(0, S.max - S.members - S.waiting) : (d.max || 2) - (d.members || []).length - L.filter(x => x.invited).length;
+  const left = S
+    ? Math.max(0, S.max - S.members - S.waiting)
+    : (d.max || 2) - (d.members || []).length - L.filter(x => x.invited).length;
   sheet([
     { hint: left > 0 ? `あと${left}人、招待できます` : '席がうまっています。返事を待っている招待も数えています' },
     { label: 'リンクを送る', go: () => sendLink(d.code) },
@@ -587,25 +592,16 @@ async function saveBio(v) {
 }
 async function editBio(after) {
   const v0 = await getBio(me);
-  let v = v0;
-  const p = ask(
-    `<b>ひとこと紹介</b>友だちとノートの相手に見えます。${STRANGERS ? '知らない人とのノートでも見えます。' : ''}`,
-    '保存する',
-    {
-      opts: bioField('bioE', v0),
-      check: () => {
-        v = $('#bioE').value;
-        return true;
-      }
+  askPage('ひとこと紹介', {
+    foot: `友だちとノートの相手に見えます。${STRANGERS ? '知らない人とのノートでも見えます。' : ''}`,
+    opts: bioField('bioE', v0),
+    save: async () => {
+      const r = await saveBio($('#bioE').value);
+      hush(r ? 'ひとこと紹介を保存しました' : 'ひとこと紹介を消しました');
+      after && after(r);
     }
-  );
-  bindBio('bioE');
-  if (!(await p)) return;
-  guardLite(async () => {
-    const r = await saveBio(v);
-    hush(r ? 'ひとこと紹介を保存しました' : 'ひとこと紹介を消しました');
-    after && after(r);
   });
+  bindBio('bioE');
 }
 /* ---------- ユーザーID（2026-12-22）：ペンネームとは別の、重ならないID。友だちはこれでさがせる ---------- */
 const ids = {};
@@ -669,7 +665,10 @@ async function saveId(v) {
     try {
       ids[me] = await rpc('save_handle', { p_handle: v });
     } catch (e) {
-      if (/もう使われて/.test(e) && $('#uidA')) idLive($('#uidA'), true);
+      {
+        const t = $('#uidA') || $('#uidE');
+        if (/もう使われて/.test(e) && t) idLive(t, true);
+      }
       throw e;
     }
   return ids[me];
@@ -677,27 +676,17 @@ async function saveId(v) {
 function idField(id, v) {
   return `<label class="uid"><span>@</span><input type="text" id="${id}" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="例：sora_123" aria-label="ユーザーID" value="${esc(v || '')}" oninput="if(/^[@＠]/.test(this.value))this.value=this.value.slice(1);idLive(this)" onchange="this.value=normId(this.value)"></label>`;
 }
-async function editId(after) {
-  let v = '';
-  const p = ask('<b>ユーザーIDを決める</b>友だちは、このIDであなたを探せます。', '決める', {
+function editId(after) {
+  askPage('ユーザーID', {
+    foot: '友だちは、このIDであなたを探せます。',
     opts: idField('uidE', ids[me]) + idRules('uidE'),
-    check: () => {
-      v = normId($('#uidE').value);
-      const w = badId(v);
-      if (w) {
-        tell(w);
-        return false;
-      }
-      return true;
+    save: async () => {
+      const r = await saveId($('#uidE').value);
+      hush('@' + r + 'に決めました');
+      after && after(r);
     }
   });
   idLive($('#uidE'));
-  if (!(await p)) return;
-  guardLite(async () => {
-    const r = await saveId(v);
-    hush('@' + r + 'に決めました');
-    after && after(r);
-  });
 }
 // 人そのものの通報（名前・アイコン・紹介。ノートからなら、グループの名前も）
 const reportPerson = (uid, d) =>

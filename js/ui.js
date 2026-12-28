@@ -36,6 +36,13 @@ function tell(t, o = {}) {
       );
     return;
   }
+  const ap = $('#askp:not(.bye) #apSay');
+  if (ap) {
+    unsay(true);
+    ap.textContent = t;
+    if (!RM) fade(ap, 0, 1);
+    return;
+  }
   if (said && said.at && said.at === el && inPlace(el, t)) said.t = t;
   else {
     unsay(true);
@@ -317,6 +324,59 @@ function ask(html, yes = 'はい', o = {}) {
   });
 }
 const explain = html => ask(html, 'OK', { single: true });
+// 名前・ID・紹介など、字を打って変えるものは、小窓でなく、iPhoneの設定と同じ1画面で変える（2026-12-28 ユーザー決定）。
+// 右上の ✓ で o.save を呼び、うまくいったら閉じる。だめなときは、わけを入力欄の下に出して、打った字はそのまま残す
+function askPage(title, o) {
+  return new Promise(r => {
+    const el = document.createElement('div');
+    el.id = 'askp';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', title);
+    el.innerHTML = `<div class="nav"><button class="nbtn l" id="apX" aria-label="戻る">${IC.back}</button><span class="t">${esc(title)}</span><button class="nbtn r ok" id="apOk" aria-label="${esc(o.yes || '保存する')}">${IC.check}</button></div><form class="opts" novalidate>${o.opts}<p class="say" id="apSay" role="alert"></p>${o.foot ? `<p class="foot">${esc(o.foot)}</p>` : ''}</form>`;
+    const fs = () => [...el.querySelectorAll('input,textarea')],
+      was = fs().map(f => f.value),
+      ok = el.querySelector('#apOk'),
+      done = v => {
+        if (el._bye) return;
+        document.activeElement?.blur();
+        bye(el, 320);
+        r(v);
+      },
+      same = () => fs().every((f, i) => f.value === was[i]);
+    ok.disabled = true;
+    layer(el, () => done(false));
+    document.body.append(el);
+    tugPage(el, () => done(false));
+    el.addEventListener('input', () => {
+      ok.disabled = same();
+      el.querySelector('#apSay').textContent = '';
+    });
+    const save = async () => {
+      if (ok.disabled) return;
+      if (o.check && !o.check()) return;
+      ok.disabled = true;
+      ok.classList.add('wait');
+      try {
+        if ((await o.save()) !== false) done(true);
+      } catch (e) {
+        console.error(e);
+        tell(errText(e));
+      }
+      ok.classList.remove('wait');
+      ok.disabled = false;
+    };
+    ok.onclick = save;
+    el.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      save();
+    };
+    el.querySelector('#apX').onclick = () => done(false);
+    const f = fs()[0];
+    f.focus({ preventScroll: true });
+    f.setSelectionRange?.(f.value.length, f.value.length);
+  });
+}
 // 字数をこえた分は、いま打った所（カーソルの前）から削る。うしろの文は消さず、カーソルも動かさない
 function cap(t, max) {
   const at = t.selectionStart,
@@ -343,6 +403,7 @@ const MIC = [
     /^困ったとき$/,
     '<circle cx="12" cy="12" r="8.800"/><path d="M9.700 9.600a2.400 2.400 0 1 1 3.500 2.300c-.8.4-1.200.9-1.200 1.800M12 16.800v.1"/>'
   ],
+  [/固定$/, '<path d="M9 3.500h6M10 3.500v6l-3 3.800h10l-3-3.800v-6M12 13.300V20.500"/>'],
   [
     /招待$/,
     '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>'
@@ -415,7 +476,8 @@ function placeMenu() {
   // 押した物の所から広がり、そこへ戻る
   b.style.transformOrigin = `${Math.min(w, Math.max(0, (q.left + q.right) / 2 - x))}px ${Math.min(h, Math.max(0, (q.top + q.bottom) / 2 - y))}px`;
 }
-function sheet(items) {
+// lift＝長く押した行。同じ物をメニューの上に浮かせて見せる
+function sheet(items, lift) {
   const ic = items.map(x => (x.label ? mIcon(x.label) : '')),
     all = items.every((x, i) => !x.label || ic[i]);
   $('#sheetBox').innerHTML =
@@ -424,8 +486,23 @@ function sheet(items) {
   // 画面に入りきらない長いメニューだけは、上下のスクロールにする（それ以外は、指でなぞって選べる。tiny.js）
   const g = $('#sheetBox .grp');
   g.classList.toggle('long', g.scrollHeight > g.clientHeight + 1);
+  $('#sheet .lft')?.remove();
+  $('#sheet').classList.toggle('lifted', !!lift);
+  if (lift) {
+    const q = lift.getBoundingClientRect(),
+      c = document.createElement('div');
+    c.className = 'lft';
+    c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = `left:${q.left}px;top:${q.top}px;width:${q.width}px`;
+    c.append(lift.cloneNode(true));
+    $('#sheet').prepend(c);
+  }
   $('#sheet').classList.add('on');
-  const close = () => $('#sheet').classList.remove('on');
+  const close = () => {
+    $('#sheet').classList.remove('on');
+    const c = $('#sheet .lft');
+    if (c) setTimeout(() => c.remove(), 300);
+  };
   layer($('#sheet'), close, () => $('#sheet').classList.contains('on'));
   $('#shNo').onclick = close;
   $('#sheet').onclick = e => {
@@ -1237,8 +1314,7 @@ const tzOff = tz => {
     return '';
   }
 };
-function tzPicker() {
-  const { d } = cur;
+function tzPicker(d, reload) {
   const now = baseTz(d);
   $('#tzp')?.remove();
   const ok = tz => {
@@ -1294,7 +1370,7 @@ function tzPicker() {
               await rpc('set_diary_tz', { p_diary: d.id, p_tz: tz, p_cc: cc });
               close();
               tell(`${flag(cc)}${tzName(tz)}の日付に変えました`);
-              cur.reload();
+              reload();
             });
           })
       );

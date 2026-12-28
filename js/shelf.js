@@ -95,8 +95,207 @@ async function dropDiary(c, btn) {
     else drawShelf();
   }, btn);
 }
+/* 一覧の行：左に引くと固定、長く押すとその場でメニュー（2026-12-28 ユーザー決定。一覧の見た目は変えない） */
+let rowOn = null, // 引いている・ひらいている行
+  rowWait = false; // そのあいだに届いた描き直しは、行がもどってから
+const rowCode = r => r.getAttribute('href').slice(3);
+// 固定を切りかえて、行が新しい場所まですべる
+function pinMove(code) {
+  const on = pinTog(code),
+    was = new Map([...document.querySelectorAll('#list .nr')].map(r => [rowCode(r), r.getBoundingClientRect().top]));
+  drawShelf();
+  hush(on ? '一番上に固定しました' : '固定を外しました');
+  if (RM) return;
+  document.querySelectorAll('#list .nr').forEach(r => {
+    const c = rowCode(r),
+      y = was.get(c) - r.getBoundingClientRect().top;
+    if (!y) return;
+    if (c === code) r.classList.add('mvd');
+    r.animate([{ transform: `translateY(${y}px)` }, { transform: 'none' }], {
+      duration: 520,
+      easing: SMOOTH
+    }).finished.finally(() => r.classList.remove('mvd'));
+  });
+}
+function rowMenu(r) {
+  const c = rowCode(r),
+    { d } = info[c] || {};
+  if (!d) return;
+  const reload = async () => {
+      await refreshInfo();
+      drawShelf();
+    },
+    who = noteWho(d),
+    set = noteSet({ d, code: c, reload }, false),
+    sub = L => () => setTimeout(() => sheet(L), 260);
+  menuAt = { el: r, r: r.getBoundingClientRect() };
+  sheet(
+    [
+      { label: pinWord(c), go: () => setTimeout(() => pinMove(c), 180) },
+      { label: 'ノートの設定', go: set.length > 1 ? sub(set) : set[0].go },
+      ...(who.length ? [{ label: 'メンバー', go: sub(who) }] : [])
+    ],
+    r
+  );
+}
+function rowTouch(list) {
+  const OPEN = 76;
+  let S = null;
+  const at = (s, x, ms) => {
+    s.x = x;
+    const w = -x,
+      full = w > s.w * 0.6,
+      t = ms && !RM ? `transform ${ms}ms var(--smooth)` : 'none';
+    if (full !== s.full && !ms) hap();
+    s.full = full;
+    s.row.style.transition = t;
+    s.row.style.transform = x ? `translateX(${x}px)` : '';
+    s.b.style.transition = ms && !RM ? `transform ${ms}ms var(--smooth), width ${ms}ms var(--smooth)` : 'none';
+    s.b.style.width = Math.max(48, w - 28) + 'px';
+    s.b.style.transform = `scale(${Math.min(1, Math.max(0, w / OPEN))})`;
+  };
+  // 行がひらいているあいだに外を押したら、もどす（一覧の中なら、もどすだけでノートはひらかない）
+  const out = e => {
+    const s = rowOn;
+    if (!s || !s.box?.isConnected) return document.removeEventListener('touchstart', out, true);
+    if (S === s || s.gone || s.box.contains(e.target)) return;
+    if (list.contains(e.target)) e.preventDefault();
+    shut(s);
+  };
+  const shut = s => {
+    at(s, 0, 380);
+    setTimeout(
+      () => {
+        s.box.remove();
+        s.row.classList.remove('sw');
+        if (rowOn === s) rowOn = null;
+        if (rowWait && !rowOn) drawShelf();
+      },
+      RM ? 0 : 380
+    );
+  };
+  const pin = s => {
+    if (s.gone) return;
+    s.gone = true;
+    hap();
+    // 行がもどりきる少し前から、新しい場所へすべりはじめる
+    at(s, 0, 300);
+    setTimeout(
+      () => {
+        rowOn = null;
+        pinMove(s.code);
+      },
+      RM ? 0 : 200
+    );
+  };
+  const begin = s => {
+    s.how = 'sw';
+    rowOn = s;
+    const t = pinWord(s.code);
+    s.w = s.row.offsetWidth;
+    s.box = document.createElement('div');
+    s.box.className = 'swb2';
+    s.box.style.cssText = `top:${s.row.offsetTop}px;height:${s.row.offsetHeight}px`;
+    s.box.innerHTML = `<button aria-label="${t}">${mIcon(t)}</button>`;
+    s.b = s.box.firstChild;
+    s.b.onclick = () => pin(s);
+    s.row.classList.add('sw');
+    s.row.parentNode.append(s.box);
+    document.addEventListener('touchstart', out, { capture: true, passive: false });
+  };
+  const find = t => {
+    const r = t.closest?.('.nr');
+    return r && !r.closest('#endL') ? r : null;
+  };
+  const drop = () => {
+    clearTimeout(S?.t);
+    S = null;
+  };
+  list.addEventListener(
+    'touchstart',
+    e => {
+      drop();
+      if (rowOn) return;
+      const row = find(e.target),
+        p = e.touches[0];
+      if (!row || e.touches.length > 1 || p.clientX < 24) return;
+      const s = (S = { row, code: rowCode(row), x0: p.clientX, y0: p.clientY, x: 0, how: '' });
+      s.t = setTimeout(() => {
+        if (S !== s || !row.isConnected) return;
+        s.how = 'menu';
+        rowOn = s;
+        hap();
+        rowMenu(row);
+      }, 420);
+    },
+    { passive: false }
+  );
+  list.addEventListener(
+    'touchmove',
+    e => {
+      if (!S) return;
+      const p = e.touches[0],
+        dx = p.clientX - S.x0,
+        dy = p.clientY - S.y0;
+      if (!S.how) {
+        if (Math.hypot(dx, dy) < 9) return;
+        clearTimeout(S.t);
+        if (dx > 0 || Math.abs(dy) > Math.abs(dx)) return drop();
+        begin(S);
+        S.x0 = p.clientX;
+      }
+      e.preventDefault();
+      if (S.how === 'sw') {
+        const x = Math.min(0, p.clientX - S.x0);
+        S.v = (x - S.x) * 0.6 + (S.v || 0) * 0.4;
+        at(S, x);
+        return;
+      }
+      // 長く押したまま動かすと、そのまま項目を選べる
+      if (Math.hypot(dx, dy) < 12 && !S.hit) return;
+      const b = document.elementFromPoint(p.clientX, p.clientY)?.closest('#sheetBox [data-i]') || null;
+      S.moved = true;
+      if (b === S.hit) return;
+      S.hit?.classList.remove('hv');
+      b?.classList.add('hv');
+      if (b) hap();
+      S.hit = b;
+    },
+    { passive: false }
+  );
+  const end = (e, ok) => {
+    const s = S;
+    drop();
+    if (!s || !s.how) return;
+    if (e.cancelable) e.preventDefault(); // このあとの「押した」で、ノートをひらかない
+    if (s.how === 'menu') {
+      rowOn = null;
+      s.hit?.classList.remove('hv');
+      if (ok && s.hit) s.hit.click();
+      if (rowWait) drawShelf();
+      return;
+    }
+    if (ok && s.full) return pin(s);
+    if (ok && (-s.x > OPEN * 0.5 || s.v < -4) && s.v < 3) at(s, -OPEN, 380);
+    else shut(s);
+  };
+  list.addEventListener('touchend', e => end(e, true), { passive: false });
+  list.addEventListener('touchcancel', e => end(e, false));
+  // パソコンの右クリックと、Androidの長押し
+  list.addEventListener('contextmenu', e => {
+    const row = find(e.target);
+    if (!row) return;
+    e.preventDefault();
+    if (S || $('#sheet').classList.contains('on')) return;
+    rowMenu(row);
+  });
+  list.addEventListener('dragstart', e => find(e.target) && e.preventDefault());
+}
 function drawShelf() {
   if (view !== 'shelf') return;
+  rowWait = !!rowOn && rowOn.row.isConnected;
+  if (rowWait) return;
+  rowOn = null;
   const pins = ls.get('pins', []);
   // まだ相手がいないノートは一覧に並べず、下に1行でまとめる（2026-12-21 ユーザー「邪魔」）
   const waitC = Object.keys(info).filter(c => {
@@ -300,6 +499,7 @@ async function openShelf() {
     };
   }
   tabs('shelf');
+  rowTouch($('#list'));
   if (!ready || !me) return;
   if (Object.keys(info).length) drawShelf();
   try {

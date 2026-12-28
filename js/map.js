@@ -332,13 +332,9 @@ async function loadPois() {
   poiBusy = true;
   mapHint('読み込んでいます…');
   try {
-    const old = ls.get('poi', null);
-    let rows = old && old.t > _realNow() - 3 * 864e5 && old.t <= _realNow() ? old.rows : null;
-    if (!rows) {
-      rows = await rpc('poi_all', {});
-      if (rows && rows.length) ls.set('poi', { t: _realNow(), rows });
-    }
-    poiEls = (rows || []).map(r => ({ type: 'wd', id: r[0], lat: +r[2], lon: +r[3], tags: { name: r[1] } }));
+    const rows = await rpc('poi_all', {});
+    if (rows && rows.length) ls.set('poi', { t: _realNow(), rows });
+    poiPut(rows);
   } catch (e) {
     poiBusy = false;
     mapBad.add('poi');
@@ -348,7 +344,16 @@ async function loadPois() {
   }
   poiBusy = false;
   mapBad.delete('poi');
-  if (lmap) drawPois();
+  if (!lmap) return;
+  drawPois();
+  if (here && !PLS.moved && !plKept) goHere(true); // まわりの場所が分かったので、見やすい広さに合わせる
+}
+const poiPut = rows =>
+  (poiEls = (rows || []).map(r => ({ type: 'wd', id: r[0], lat: +r[2], lon: +r[3], tags: { name: r[1] } })));
+// この端末に残っている一覧（3日まで）
+function poiOld() {
+  const old = ls.get('poi', null);
+  if (!poiEls && old && old.t > _realNow() - 3 * 864e5 && old.t <= _realNow()) poiPut(old.rows);
 }
 function pinIcon(kind, n) {
   return L.divIcon({
@@ -418,12 +423,11 @@ function flyToLm(c) {
   })
     .addTo(lmap)
     .on('click', () => enterPlace(c));
-  flying = true;
-  lmap.once('moveend', () => (flying = false));
-  lmap.flyTo([c.lat, c.lng], 16, { duration: 0.8 });
+  PLS.moved = true;
+  if (PLS.stop === 2) plTo(1);
+  plGo(c, 16, 0.8);
   // 1回目は地図を寄せるだけなので、もう一度押せばひらくことを伝える（2026-12-27 点検91）
   mapHint(`もう一度「${c.name}」を押すと、日記がひらきます`);
-  $('#pmap').scrollIntoView({ block: 'nearest' });
 }
 let poiList = [];
 let poiDrawn = null;
@@ -459,11 +463,15 @@ function drawPois() {
 function drawNear() {
   const box = $('#pnear');
   if (!box || !lmap || (picked && box.innerHTML)) return; // 寄せたあとに並びが変わると、2回目に別の場所をおしてしまう
-  const inView = here && lmap.getBounds().contains([here.lat, here.lng]);
-  const base = inView ? here : { lat: lmap.getCenter().lat, lng: lmap.getCenter().lng };
-  const near = [...lms.map(l => ({ ...l, lm: 1 })), ...poiList]
+  const see = plSee(),
+    at = here && lmap.latLngToContainerPoint([here.lat, here.lng]),
+    inView = at && at.x > 0 && at.x < innerWidth && at.y > 0 && at.y < see;
+  const base = inView ? here : lmap.containerPointToLatLng([lmap.getSize().x / 2, see / 2]);
+  const all = lms.map(l => ({ ...l, lm: 1 }));
+  // まわりに何もない所では、日記のある場所だけを並べる
+  const near = (farFrom(base) > FAR_M ? all : [...all, ...poiList])
     .sort((a, b) => distM(base, a) - distM(base, b))
-    .slice(0, 3);
+    .slice(0, 12);
   box.innerHTML = near.length
     ? `<div class="grp">${near.map((x, i) => `<button class="nr" data-poi="${i}" data-pl="${esc(x.lm ? x.id : x.key)}" style="width:100%;border:0;background:none;text-align:left"><span class="av pav" style="--c:${x.lm ? '#00734a' : 'var(--fill)'}">${IC.place}</span><div class="nm"><div><b>${esc(x.name)}</b>${x.lm ? `<span class="md">日記 ${x.n}件</span>` : ''}</div><p>${nearTxt(x)}</p></div>${IC.chev}</button>`).join('')}</div>`
     : '';
@@ -494,79 +502,237 @@ async function openPoi(key, name, lat, lng) {
     location.hash = 'lm-' + id;
   });
 }
+/* 地図の画面（2026-12-28 ユーザー決定）：地図を画面いっぱいに広げ、さがすらんと一覧は、下から引き上げる板に入れる。
+   板は3つの高さで止まる：いちばん下（さがすらんだけ）・まん中・上いっぱい。高さは css の --t（板の上のはし）で、現在地のボタンと地図の出典もいっしょに動く */
+const PLS = { stop: 1, t: 0, n: 0, fly: 0, moved: false }; // moved＝自分で地図や場所を動かした。そのあとは、勝手に現在地へもどさない
+const plStops = () => {
+  const h = $('.plw')?.clientHeight || 0;
+  return [h - 164, h - Math.min(382, h * 0.6), 10];
+};
+function plTo(i, ms = 500) {
+  const w = $('.plw');
+  if (!w) return;
+  PLS.stop = i;
+  PLS.t = plStops()[i];
+  w.style.setProperty('--ms', (RM ? 0 : ms) + 'ms');
+  w.style.setProperty('--t', PLS.t + 'px');
+  w.classList.toggle('full', i === 2);
+  if (i !== 2) $('.plb').scrollTop = 0;
+}
+// 板にかくれない、見えている地図の高さ
+const plSee = () => {
+  const [low, mid] = plStops();
+  return PLS.stop === 0 ? low : mid;
+};
+function plDrag() {
+  const w = $('.plw'),
+    p = $('.pls'),
+    b = $('.plb');
+  let g = null;
+  p.addEventListener(
+    'touchstart',
+    e => {
+      const t = e.touches[0];
+      g = e.touches.length > 1 ? null : { x: t.clientX, y: t.clientY, t0: PLS.t, in: b.contains(e.target), P: [] };
+    },
+    { passive: true }
+  );
+  p.addEventListener(
+    'touchmove',
+    e => {
+      if (!g || g.no) return;
+      const t = e.touches[0],
+        dy = t.clientY - g.y;
+      if (!g.on) {
+        if (Math.hypot(t.clientX - g.x, dy) < 7) return;
+        // 上いっぱいのときは、一覧を送る。いちばん上まで送ってあれば、下へ引くと板が下がる
+        if (Math.abs(t.clientX - g.x) > Math.abs(dy) || (PLS.stop === 2 && g.in && (dy < 0 || b.scrollTop > 0))) {
+          g.no = true;
+          return;
+        }
+        g.on = true;
+        g.y = t.clientY;
+        document.activeElement?.blur();
+        w.style.setProperty('--ms', '0ms');
+        w.classList.remove('full');
+      }
+      e.preventDefault();
+      const [low, , top] = plStops();
+      let y = g.t0 + t.clientY - g.y;
+      if (y < top) y = top - (top - y) * 0.2;
+      if (y > low) y = low + (y - low) * 0.3;
+      PLS.t = y;
+      w.style.setProperty('--t', y + 'px');
+      g.P.push([performance.now(), t.clientY]);
+      while (g.P.length > 2 && g.P.at(-1)[0] - g.P[0][0] > 90) g.P.shift();
+    },
+    { passive: false }
+  );
+  const end = () => {
+    const s = g;
+    g = null;
+    if (!s?.on) return;
+    const [t0, y0] = s.P[0],
+      [t1, y1] = s.P.at(-1),
+      v = performance.now() - t1 > 80 ? 0 : (y1 - y0) / Math.max(1, t1 - t0),
+      to = PLS.t + v * 180, // はじいた勢いの先で、いちばん近い高さに止まる
+      S = plStops();
+    plTo(S.reduce((n, y, i) => (Math.abs(y - to) < Math.abs(S[n] - to) ? i : n), 0));
+  };
+  p.addEventListener('touchend', end);
+  p.addEventListener('touchcancel', end);
+  // 取っ手を押しても、上がり下がりする（指で引けない人と、パソコンのため）
+  $('.plg').onclick = () => plTo(PLS.stop === 2 ? 1 : PLS.stop + 1);
+}
+// 見えている所のまん中に場所が来るように、板にかくれる分だけ、地図の中心を下へずらす
+const plMid = (p, z) => lmap.unproject(lmap.project([p.lat, p.lng], z).add([0, (lmap.getSize().y - plSee()) / 2]), z);
+const farFrom = p => Math.min(...[...lms, ...(poiEls || [])].map(x => distM(p, { lat: x.lat, lng: x.lng ?? x.lon })));
+const FAR_M = 6e4; // いちばん近い場所がこれより遠ければ、まわりには何もない（海外など）
+// 現在地のまわりの場所が5つ入る広さ。近すぎ・遠すぎにはしない。まわりに何もないときは、町が分かる広さ
+function hereZoom() {
+  const d = [...lms, ...(poiEls || [])]
+    .map(x => distM(here, { lat: x.lat, lng: x.lng ?? x.lon }))
+    .sort((a, b) => a - b);
+  if (!d.length || d[0] > FAR_M) return 13;
+  const px = Math.min(innerWidth / 2 - 34, plSee() / 2 - 44),
+    m = d[Math.min(4, d.length - 1)];
+  return Math.min(16, Math.max(11, Math.log2((px * 156543 * Math.cos((here.lat * Math.PI) / 180)) / m)));
+}
+// 場所 p へ地図を動かす。とても遠いときは、飛ばずに、うすれて入れかわる
+function plGo(p, z, ms) {
+  const m = lmap,
+    c = plMid(p, z);
+  PLS.fly = ++PLS.n;
+  const n = PLS.n,
+    done = () => {
+      if (PLS.fly === n) flying = false;
+    };
+  flying = true;
+  if (RM || distM(p, m.getCenter()) < 3e5) {
+    m.once('moveend', done);
+    if (RM) m.setView(c, z, { animate: false });
+    else m.flyTo(c, z, { duration: ms });
+    return;
+  }
+  const el = m.getContainer();
+  el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }).finished.then(a => {
+    if (lmap !== m) return;
+    m.setView(c, z, { animate: false });
+    done();
+    a.cancel();
+    fade(el, 0, 1, { duration: 420 });
+  });
+}
+function goHere(fly) {
+  if (!lmap || !here) return;
+  hereDot();
+  const z = hereZoom();
+  if (fly) plGo(here, z, 0.8);
+  else lmap.setView(plMid(here, z), z, { animate: false });
+}
+let dotM = null;
+function hereDot() {
+  if (!lmap || !here) return;
+  if (dotM?._map === lmap) return dotM.setLatLng([here.lat, here.lng]);
+  dotM = L.circleMarker([here.lat, here.lng], {
+    radius: 8,
+    color: '#fff',
+    weight: 3,
+    fillColor: '#0a84ff',
+    fillOpacity: 1
+  }).addTo(lmap);
+}
+// 日記のある場所と、駅・名所のピン
+function drawPins() {
+  if (!lmap) return;
+  if (clus) lmap.removeLayer(clus);
+  clus = !L.markerClusterGroup
+    ? L.layerGroup()
+    : L.markerClusterGroup({
+        showCoverageOnHover: false,
+        maxClusterRadius: 56,
+        spiderfyOnMaxZoom: true,
+        chunkedLoading: true,
+        iconCreateFunction: c => {
+          const n = c.getAllChildMarkers().reduce((t, m) => t + (m.options.w || 0), 0); // 数字は日記の数。日記のない駅や名所は数えない
+          const sz = n < 100 ? 32 : 38;
+          return L.divIcon({
+            className: 'clu' + (n ? ' lm' : ''),
+            html: `<span style="width:${sz}px;height:${sz}px">${n || IC.place}</span>`,
+            iconSize: [sz, sz]
+          });
+        }
+      });
+  lmap.addLayer(clus);
+  lms.forEach(l =>
+    clus.addLayer(
+      L.marker([l.lat, l.lng], { icon: pinIcon('lm', l.n), w: l.n, title: l.name }).on('click', () => {
+        location.hash = 'lm-' + l.id;
+      })
+    )
+  );
+  drawPois();
+}
+// ひらいたときの広さ。場所の日記からもどったときは、見ていた所のまま。
+// 現在地が分からないときは、日記のある場所が全部入る広さ
+let plLast = null;
+function firstView() {
+  if (plLast) lmap.setView(plLast.c, plLast.z, { animate: false });
+  else if (here) goHere();
+  else if (lms.length > 1)
+    lmap.fitBounds(
+      lms.map(l => [l.lat, l.lng]),
+      {
+        paddingTopLeft: [40, 40],
+        paddingBottomRight: [40, lmap.getSize().y - plSee() + 40],
+        maxZoom: 15,
+        animate: false
+      }
+    );
+  else if (lms.length) lmap.setView(plMid(lms[0], 14), 14, { animate: false });
+  else lmap.setView(plMid({ lat: 36.2, lng: 138.2 }, 5), 5, { animate: false });
+}
 function drawMap() {
   const el = $('#pmap');
   if (!el) return;
-  loadLeaflet()
+  return loadLeaflet()
     .then(() => {
-      if (!$('#pmap')) return;
+      if (!el.isConnected) return;
       if (lmap) {
         killMap(lmap);
         lmap = null;
       }
-      lmap = L.map('pmap', { zoomControl: true, attributionControl: true, maxZoom: 19 });
-      lmap.attributionControl.setPrefix(false);
+      clus = null;
+      const m = (lmap = L.map(el, { zoomControl: false, attributionControl: true, maxZoom: 19, zoomSnap: 0 }));
+      m.attributionControl.setPrefix(false);
       // 画面が切りかわる途中で地図を作ると、大きさが0のまま絵が描かれず、青いだけになる。落ち着いたら大きさを測り直す（2026-12-27 点検91）
-      {
-        const m = lmap,
-          fit = () => lmap === m && m.invalidateSize();
-        setTimeout(fit, 300);
-        setTimeout(fit, 900);
-        if (window.ResizeObserver) new ResizeObserver(fit).observe($('#pmap'));
-      }
-      addBase(lmap).catch(e => {
+      const fit = () => lmap === m && m.invalidateSize();
+      setTimeout(fit, 300);
+      setTimeout(fit, 900);
+      if (window.ResizeObserver)
+        new ResizeObserver(() => {
+          fit();
+          if (lmap === m) plTo(PLS.stop, 0);
+        }).observe(el);
+      addBase(m).catch(e => {
         console.warn(e);
         mapBad.add('base');
         mapHint('');
       });
-      clus = !L.markerClusterGroup
-        ? L.layerGroup()
-        : L.markerClusterGroup({
-            showCoverageOnHover: false,
-            maxClusterRadius: 56,
-            spiderfyOnMaxZoom: true,
-            chunkedLoading: true,
-            iconCreateFunction: c => {
-              const n = c.getAllChildMarkers().reduce((t, m) => t + (m.options.w || 0), 0); // 数字は日記の数。日記のない駅や名所は数えない
-              const sz = n < 100 ? 32 : 38;
-              return L.divIcon({
-                className: 'clu' + (n ? ' lm' : ''),
-                html: `<span style="width:${sz}px;height:${sz}px">${n || IC.place}</span>`,
-                iconSize: [sz, sz]
-              });
-            }
-          });
-      lmap.addLayer(clus);
-      const pts = [];
-      lms.forEach(l => {
-        clus.addLayer(
-          L.marker([l.lat, l.lng], { icon: pinIcon('lm', l.n), w: l.n, title: l.name }).on('click', () => {
-            location.hash = 'lm-' + l.id;
-          })
-        );
-        pts.push([l.lat, l.lng]);
-      });
-      if (here) {
-        L.circleMarker([here.lat, here.lng], {
-          radius: 8,
-          color: '#fff',
-          weight: 3,
-          fillColor: '#0a84ff',
-          fillOpacity: 1
-        }).addTo(lmap);
-      }
-      const inJp = p => p.lat > 20 && p.lat < 46 && p.lng > 122 && p.lng < 154;
-      if (here && inJp(here)) lmap.setView([here.lat, here.lng], 14);
-      else if (here) lmap.setView([36.2, 138.2], 5);
-      else if (pts.length > 1) lmap.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
-      else if (pts.length) lmap.setView(pts[0], 14);
-      else lmap.setView([36.2, 138.2], 4);
+      firstView();
+      hereDot();
       picked = '';
       flying = false;
       markPick();
-      lmap.on('dragstart zoomstart', unpick);
-      lmap.on('moveend', schedulePois);
-      drawPois();
+      m.on('dragstart zoomstart', () => {
+        if (!flying) PLS.moved = true;
+        unpick();
+      });
+      m.on('moveend', () => {
+        plLast = { c: m.getCenter(), z: m.getZoom() };
+        schedulePois();
+      });
+      drawPins();
       schedulePois();
     })
     .catch(e => {
@@ -635,11 +801,14 @@ async function loadLandmarks() {
     mapBad.add('lms');
   }
 }
+let plKept = false; // 場所の日記からもどって、見ていた所をそのまま出している
 async function openPlaces() {
+  plKept = view === 'lm' && !!plLast;
+  if (!plKept) plLast = null;
   view = 'places';
   stopSubs();
-  const favH = () =>
-    favLms.length
+  const drawFavs = () => {
+    $('#pfav').innerHTML = favLms.length
       ? `<div class="grp" aria-label="お気に入り">${[...favLms]
           .sort((a, b) => (here ? distM(here, a) - distM(here, b) : 0))
           .map(
@@ -648,7 +817,6 @@ async function openPlaces() {
           )
           .join('')}</div>`
       : '';
-  const favB = () =>
     app.querySelectorAll('[data-fav]').forEach(
       x =>
         (x.onclick = ev => {
@@ -658,61 +826,84 @@ async function openPlaces() {
           flyToLm({ lat: l.lat, lng: l.lng, name: l.name, lmid: l.id });
         })
     );
-  const draw = () => {
-    // さがす言葉を打っている途中なら、入力らんは作り直さず、お気に入りと地図だけ新しくする（2026-12-24 総点検83）
-    if ($('#lmQ') && $('#pmap') && (document.activeElement === $('#lmQ') || $('#lmQ').value)) {
-      $('#pfav').innerHTML = favH();
-      favB();
-      drawMap();
-      return;
-    }
-    const keepQ = $('#lmQ')?.value || '';
-    app.innerHTML = `${topNav()}
-     <h1 class="big">みんなの日記</h1>
-     <div class="joinrow" style="margin-bottom:12px"><input type="text" id="lmQ" maxlength="40" enterkeyhint="search" placeholder="駅・名所" aria-label="探す場所の名前"><button class="btn sub icb" id="lmS" aria-label="探す">${IC.search}</button></div>
-     <div id="pfav">${favH()}</div>
-     <div id="pmap" class="pmap" role="img" aria-label="みんなの日記の地図"></div><p id="pmh" style="margin:-4px 20px 10px;font-size:13px;color:var(--sub)"></p><div id="pnear"></div>
-`;
-
-    $('#lmQ').value = keepQ;
-    favB();
-    $('#lmQ').onkeydown = e => {
-      if (e.key === 'Enter' && !e.isComposing) {
-        e.preventDefault();
-        $('#lmS').click();
-      }
-    };
-    $('#lmS').onclick = e =>
-      guard(async () => {
-        if (!approved) throw INVITE_ONLY;
-        const name = $('#lmQ').value.trim();
-        if (!name) throw '場所の名前を入力してください';
-        const c = await choosePlace(name, true);
-        if (!c) return;
-        if (!c.key && !c.lmid) throw 'ここには置けません';
-        $('#lmQ').blur();
-        flyToLm({ ...c, name: c.name || name });
-      }, e.currentTarget);
-    tabs('places');
-    drawMap();
+    markPick();
   };
-  draw();
+  app.innerHTML = `${topNav()}<div class="plw"><h1 class="live">みんなの日記</h1><div id="pmap" class="pmap" role="region" aria-label="みんなの日記の地図"></div><button class="nbtn" id="pLoc" aria-label="現在地へ">${IC.loc}</button><section class="pls"><button class="plg" aria-label="一覧を広げる・たたむ"></button><div class="joinrow"><input type="text" id="lmQ" maxlength="40" enterkeyhint="search" autocomplete="off" placeholder="駅・名所" aria-label="探す場所の名前"><button class="btn sub icb" id="lmS" aria-label="探す">${IC.search}</button></div><p id="pmh" class="foot"></p><div class="plb"><div id="pfav"></div><div id="pnear"></div></div></section></div>`;
+  PLS.moved = false;
+  plTo(plKept ? Math.min(1, PLS.stop) : 1, 0);
+  plDrag();
+  drawFavs();
+  tabs('places');
+  $('#lmQ').onfocus = () => plTo(2);
+  $('#lmQ').onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      $('#lmS').click();
+    }
+  };
+  $('#lmS').onclick = e =>
+    guard(async () => {
+      if (!approved) throw INVITE_ONLY;
+      const name = $('#lmQ').value.trim();
+      if (!name) throw '場所の名前を入力してください';
+      const c = await choosePlace(name, true);
+      if (!c) return;
+      if (!c.key && !c.lmid) throw 'ここには置けません';
+      $('#lmQ').blur();
+      flyToLm({ ...c, name: c.name || name });
+    }, e.currentTarget);
+  $('#pLoc').onclick = () =>
+    guardLite(async () => {
+      unpick();
+      if (here) goHere(true);
+      hereAt = Date.now();
+      const was = here;
+      setHere(await whereAmI());
+      if (view === 'places' && (!was || distM(was, here) > 50)) goHere(true);
+    });
+  const box = $('#pmap'),
+    on = () => view === 'places' && box.isConnected; // 待っているあいだに、ほかの画面へ移っていないか
+  poiOld();
+  // 最初から現在地を中心に出せるように、分かるまで少しだけ待つ（許可を聞いているあいだは待たない）
+  const was = here,
+    loc = hereOld()
+      .then(async old => {
+        if (!old) return;
+        hereAt = Date.now();
+        setHere(await whereAmI());
+      })
+      .then(
+        () => true,
+        () => false
+      );
+  if (!here && !plKept) await Promise.race([loc, wait(1200)]);
+  if (!on()) return;
+  const map = drawMap(),
+    shown = here;
   if (!ready || !me) return;
   try {
     await Promise.all([refreshInfo(), loadLandmarks(), loadFavs()]);
   } catch (e) {}
-  if (view === 'places') draw();
-  if (await hereOld()) {
-    const was = here;
-    hereAt = Date.now();
-    try {
-      setHere(await whereAmI());
-      // ほとんど動いていなければ、見ている地図はそのままにする
-      if (view === 'places' && (!was || distM(was, here) > 50)) draw();
-    } catch (e) {
-      if (view === 'places' && !here) mapHint('今いる場所が分かりません。');
+  await map;
+  if (!on()) return;
+  drawFavs();
+  drawPins();
+  if (!PLS.moved && !plKept && lmap) {
+    if (here) goHere(true);
+    else {
+      plLast = null;
+      firstView();
     }
   }
+  const ok = await loc;
+  if (!on()) return;
+  if (!here) return mapHint(ok ? '' : '今いる場所が分かりません。');
+  // ほとんど動いていなければ、見ている地図はそのままにする
+  if (shown && distM(shown, here) < 50 && was === shown) return;
+  drawFavs();
+  hereDot();
+  drawNear();
+  if (!PLS.moved && !plKept && (!shown || distM(shown, here) > 50)) goHere(true);
 }
 
 /* ---------- 場所の街の絵 ---------- */

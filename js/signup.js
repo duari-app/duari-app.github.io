@@ -18,7 +18,6 @@ const ageOf = (y, m) => {
 };
 document.addEventListener('change', e => {
   if (e.target.id !== 'byY' && e.target.id !== 'byM') return;
-  e.target.parentNode.querySelector('.sv').textContent = e.target.selectedOptions[0].textContent;
   const l = $('#gParL');
   if (l) l.hidden = !($('#byY').value && $('#byM').value && ageOf(+$('#byY').value, +$('#byM').value) < 18);
 });
@@ -29,15 +28,81 @@ const agreeW = async () => {
 function agreeVal() {
   if (!$('#gTm').checked || !$('#gCk').checked) throw '2つとも、同意のチェックを入れてください';
 }
+// 生まれた年と月：iPhoneのタイマーと同じ、くるくる回して選ぶ形（2026-12-28 ユーザー決定）。
+// 答えは下にかくした select がもつ（読み上げとキーボードでも選べる）。回した所を select に写し、止まったら知らせる。まだ選んでいないときは「年」「月」で止まっている
 const birthSel = () => {
   const now = new Date().getFullYear();
-  // 見た目は設定と同じ1行。上にすき通った select を重ね、押すとiPhoneの選ぶ画面が出る
-  const row = (id, t, l, L) =>
-    `<label class="srw"><b>${t}</b><span class="sv">選ぶ</span><svg viewBox="0 0 12 18" width="12" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 4-4 4 4M2 12l4 4 4-4"/></svg><select id="${id}" aria-label="${l}"><option value="">選ぶ</option>${L}</select></label>`;
-  const ys = Array.from({ length: 91 }, (_, i) => now - 5 - i),
-    ms = Array.from({ length: 12 }, (_, i) => i + 1);
-  return `<div class="bys">${row('byY', '生まれた年', '生まれた年', ys.map(y => `<option value="${y}">${y}年</option>`).join(''))}${row('byM', '生まれた月', '生まれた月', ms.map(m => `<option value="${m}">${m}月</option>`).join(''))}</div>`;
+  const col = (id, l, u, L) =>
+    `<div class="byc"><select id="${id}" aria-label="${l}"><option value="">${u}</option>${L.map(v => `<option value="${v}">${v}${u}</option>`).join('')}</select><div class="nm" aria-hidden="true">${['', ...L].map(v => `<b${v ? '' : ' class="no"'}>${v}${u}</b>`).join('')}</div><div class="sc" tabindex="-1" aria-hidden="true">${'<u></u>'.repeat(L.length + 1)}</div></div>`;
+  return `<div class="bys"><i></i>${col(
+    'byY',
+    '生まれた年',
+    '年',
+    Array.from({ length: 91 }, (_, i) => now - 5 - i)
+  )}${col(
+    'byM',
+    '生まれた月',
+    '月',
+    Array.from({ length: 12 }, (_, i) => i + 1)
+  )}</div>`;
 };
+// 画面に出したあとに呼ぶ
+function birthSpin() {
+  const H = 36, // 1行の高さ（css の .byc u と同じ）
+    STEP = Math.PI / 9,
+    R = H / STEP;
+  document.querySelectorAll('.byc').forEach(c => {
+    const s = c.querySelector('select'),
+      sc = c.querySelector('.sc'),
+      L = [...c.querySelector('.nm').children];
+    let raf = 0,
+      idle = 0,
+      at = s.selectedIndex,
+      told = at;
+    const paint = () => {
+      raf = 0;
+      const p = sc.scrollTop / H;
+      L.forEach((b, i) => {
+        const a = (i - p) * STEP,
+          off = Math.abs(a) > 1.45;
+        b.style.visibility = off ? 'hidden' : 'visible';
+        if (off) return;
+        b.style.transform = `perspective(500px) translate3d(0,${R * Math.sin(a)}px,${R * (Math.cos(a) - 1)}px) rotateX(${-a}rad)`;
+        b.style.opacity = (Math.abs(i - p) < 0.5 ? 1 : 0.45) * Math.cos(a);
+      });
+      const n = Math.min(L.length - 1, Math.max(0, Math.round(p)));
+      if (n !== at) {
+        at = s.selectedIndex = n;
+        hap();
+      }
+    };
+    const put = () => {
+      if (told === at) return;
+      told = at;
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    sc.addEventListener(
+      'scroll',
+      () => {
+        raf = raf || requestAnimationFrame(paint);
+        clearTimeout(idle);
+        idle = setTimeout(put, 90);
+      },
+      { passive: true }
+    );
+    // 見えている行を押すと、そこまで回る
+    sc.onclick = e => {
+      const q = sc.getBoundingClientRect(),
+        n = Math.round((e.clientY - q.top - q.height / 2) / H);
+      sc.scrollTo({ top: (at + n) * H, behavior: RM ? 'auto' : 'smooth' });
+    };
+    s.addEventListener('change', () => {
+      if (s.selectedIndex !== at) sc.scrollTop = s.selectedIndex * H;
+    });
+    sc.scrollTop = at * H;
+    paint();
+  });
+}
 // 13歳から使える。日本の今の年と月で数える（サーバーの agree_terms と同じ）
 function birthVal() {
   const y = +($('#byY')?.value || 0),
@@ -116,20 +181,21 @@ async function ageGate() {
   if (ok === null || ok === undefined) {
     let b = ls.get('birth', null);
     if (!b || !b.y) {
-      const opts = birthSel();
-      if (
-        !(await ask(
-          '<b>生まれた年と月を選んでください</b>知らない人とのノートは、18歳から使えます。相手には見えません。あとから変えられません。',
-          '次へ',
-          { opts }
-        ))
-      )
-        return false;
-      b = { y: +($('#byY')?.value || 0), m: +($('#byM')?.value || 0) };
-      if (!b.y || !b.m) {
-        await explain('生まれた年と月を選んでください。');
-        return false;
-      }
+      const p = ask(
+        '<b>生まれた年と月を選んでください</b>知らない人とのノートは、18歳から使えます。相手には見えません。あとから変えられません。',
+        '次へ',
+        {
+          opts: birthSel(),
+          check: () => {
+            const ok = $('#byY').value && $('#byM').value;
+            if (!ok) tell('生まれた年と月を選んでください');
+            return !!ok;
+          }
+        }
+      );
+      birthSpin();
+      if (!(await p)) return false;
+      b = { y: +$('#byY').value, m: +$('#byM').value };
     }
     ok = await rpc('set_birth', { p_y: b.y, p_m: b.m });
     try {
@@ -293,31 +359,21 @@ function pwWeak(pw) {
     return '英小文字・英大文字・数字・記号（!や#など）を、すべて使ってください';
   return '';
 }
-async function newPassword() {
-  for (let say = ''; ;) {
-    const ok = await ask(
-      '<b>新しいパスワード</b>10文字以上で、英小文字・英大文字・数字・記号をすべて使ってください。',
-      '決める',
-      {
-        say,
-        check: () => {
-          const w = pwWeak($('#npw').value);
-          if (w) tell(w);
-          return !w;
-        },
-        opts: '<input type="password" autocomplete="new-password" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード" style="width:100%;box-sizing:border-box">'
-      }
-    );
-    if (!ok) return false;
-    const pw = $('#npw')?.value || '';
-    let { error } = await sb.auth.updateUser({ password: pw });
-    // しばらくログインし直していないときは、メールの数字で本人か確かめる
-    if (error && error.code === 'reauthentication_needed') {
-      const m = await sb.auth.reauthenticate();
-      if (m.error) {
-        error = m.error;
-      } else {
-        if (
+const newPassword = () =>
+  askPage('新しいパスワード', {
+    yes: '決める',
+    foot: '10文字以上で、英小文字・英大文字・数字・記号をすべて使ってください。',
+    opts: '<input type="password" autocomplete="new-password" enterkeyhint="done" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード">',
+    save: async () => {
+      const pw = $('#npw').value,
+        w = pwWeak(pw);
+      if (w) throw w;
+      let { error } = await sb.auth.updateUser({ password: pw });
+      // しばらくログインし直していないときは、メールの数字で本人か確かめる
+      if (error && error.code === 'reauthentication_needed') {
+        const m = await sb.auth.reauthenticate();
+        if (m.error) error = m.error;
+        else if (
           !(await askCode(user?.email || 'メール', async nonce => {
             ({ error } = await sb.auth.updateUser({ password: pw, nonce }));
             return error && /nonce|reauth|otp/i.test(error.code + ' ' + error.message) ? error : null;
@@ -325,15 +381,11 @@ async function newPassword() {
         )
           return false;
       }
-    }
-    if (error) {
+      if (!error) return;
       console.error(error);
-      say = error.code === 'same_password' ? '前と同じパスワードです' : '決められませんでした。もう一度試してください';
-      continue;
+      throw error.code === 'same_password' ? '前と同じパスワードです' : '決められませんでした。もう一度試してください';
     }
-    return true;
-  }
-}
+  });
 /* ---------- アカウントをつくるまで使えない（2026-12-20 ユーザー決定） ---------- */
 // さそうリンク（2026-12-24）：#f-〜 をひらいた人に、だれからかを見せる。guest＝さそった人
 const SEAT_NG = `ここは ${SEAT} だけの入口です`;
@@ -516,6 +568,7 @@ function authGate(sess) {
         $('#byM').value = bv.p_m;
         $('#gParL').hidden = ageOf(bv.p_y, bv.p_m) >= 18;
       }
+      if (step === 'age') birthSpin();
       const on = (id, fn) => $(id) && ($(id).onclick = fn);
       on('#gBk', () => go(back));
       on('#gIn', () => {

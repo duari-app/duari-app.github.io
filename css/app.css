@@ -386,13 +386,118 @@ main {
 .pmap {
   --pin: #1a1819;
   --pin2: #fff;
-  height: clamp(220px, calc(100dvh - 520px), 380px);
-  margin: 14px 0 12px;
-  border-radius: 26px;
-  overflow: hidden;
-  background: #e5e5ea;
+  position: absolute;
+  inset: 0;
   z-index: 0;
+  background: #e5e5ea;
+}
+/* 地図の画面：地図がいっぱいに広がり、一覧は下から引き上げる板（map.js の PLS）。--t＝板の上のはし */
+main:has(> .plw) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding-bottom: 0;
+  box-sizing: border-box;
+}
+.plw {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 -16px;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.pls,
+#pLoc,
+.plw .leaflet-bottom {
+  transform: translateY(var(--t));
+  transition:
+    transform var(--ms) var(--smooth),
+    opacity 0.2s ease;
+}
+.pls {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+  border-radius: 34px 34px 0 0;
+  background: #161415;
+  box-shadow:
+    inset 0 0.5px 0 #ffffff24,
+    0 -6px 24px #0005;
+}
+.plg {
+  flex: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+}
+.plg::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 0 auto 4px;
+  border-radius: 3px;
+  background: #5d585a;
+}
+.pls #lmQ {
+  background: var(--fill) !important;
+}
+.pls #pmh {
+  flex: none;
+  min-height: 18px;
+  margin: 4px 18px;
+  line-height: 18px;
+}
+.plb {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -16px;
+  padding: 0 16px calc(110px + env(safe-area-inset-bottom));
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.full .plb {
+  overflow-y: auto;
+}
+.plb > :not(:empty) + :not(:empty) {
+  margin-top: 12px;
+}
+#pLoc {
+  position: absolute;
+  right: 14px;
+  top: -62px;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--float);
+  box-shadow:
+    var(--hair),
+    0 3px 14px #0006;
+  color: var(--ink);
+}
+/* 地図の出典は、いつも見える所に置く（板といっしょに動く） */
+.plw .leaflet-bottom {
+  top: -22px;
+  bottom: auto;
+  left: 14px;
+  right: auto;
+}
+.plw .leaflet-bottom .leaflet-control-attribution {
+  margin: 0;
+  border-radius: 8px;
+}
+.full #pLoc {
+  opacity: 0;
+  pointer-events: none;
 }
 .pav svg {
   width: 22px;
@@ -450,31 +555,11 @@ main {
 [data-pl].pk > svg:last-child {
   opacity: 1;
 }
-.pmap.leaflet-container .leaflet-bar {
-  border: 0;
-  border-radius: 19px;
-  overflow: hidden;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
-}
-.pmap .leaflet-bar a {
-  width: 36px;
-  height: 36px;
-  line-height: 36px;
-  font-size: 20px;
-  font-weight: 500;
-  background: #fff;
-  color: #1a1819;
-  border-color: #dcdcdc;
-}
-.pmap .leaflet-bar a.leaflet-disabled {
-  color: #a5a5a5;
-}
 .pmap.leaflet-container .leaflet-control-attribution {
   background: rgba(255, 255, 255, 0.75);
   color: #444;
   font-size: 10px;
   padding: 1px 7px;
-  border-top-left-radius: 8px;
 }
 .pmap.leaflet-container .leaflet-control-attribution a {
   color: inherit;
@@ -648,6 +733,72 @@ main {
 }
 .nr.done {
   opacity: 0.6;
+}
+/* 一覧の行を左に引く・長く押す（shelf.js の rowTouch） */
+#list .grp {
+  position: relative;
+}
+#list .nr {
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#list .nr:is(.sw, .mvd) {
+  transition: none;
+  z-index: 2;
+  background: var(--card);
+}
+.swb2 {
+  position: absolute;
+  right: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+.swb2 button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: #000;
+  transform: scale(0);
+  transform-origin: 100% 50%;
+}
+.lft {
+  position: fixed;
+  border-radius: 26px;
+  background: var(--pop);
+  box-shadow:
+    var(--hair),
+    0 14px 40px #000a;
+  opacity: 0;
+  transition:
+    transform 0.28s var(--smooth),
+    opacity 0.2s ease 0.08s;
+}
+#sheet.on .lft {
+  opacity: 1;
+  transform: scale(1.025);
+  animation: lft 0.45s var(--snap);
+}
+@keyframes lft {
+  from {
+    transform: scale(0.97);
+  }
+}
+#sheet.lifted::before {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+#sheet.lifted.on::before {
+  opacity: 1;
+  background: #0008;
 }
 /* 終わったノート：いちばん下にまとめて、押すとひらく。1冊ずつ右のゴミ箱で消せる */
 .endh {
@@ -5082,21 +5233,92 @@ html.spfly #gate h1 {
   border-radius: 26px;
   background: var(--card);
 }
-.bys select {
+.bys {
+  position: relative;
+  display: flex;
+  height: 148px;
+  padding: 0 24px;
+  overflow: hidden;
+}
+/* まん中の、選んだ行の板 */
+.bys > i {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(50% - 18px);
+  height: 36px;
+  border-radius: 12px;
+  background: #ffffff17;
+}
+.byc {
+  position: relative;
+  flex: 1;
+}
+.byc select {
+  position: absolute;
+  inset: calc(50% - 18px) 0 auto;
+  height: 36px;
+  min-height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.byc:focus-within .nm {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.byc:not(:has(select:focus-visible)) .nm {
+  outline: none;
+}
+.byc .nm {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  font-size: 17px;
+}
+.byc b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 18px);
+  height: 36px;
+  line-height: 36px;
+  text-align: center;
+  font-size: 21px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  visibility: hidden;
+  will-change: transform, opacity;
+}
+.byc .no {
+  color: var(--sub);
+}
+.byc .sc {
+  position: absolute;
+  inset: 0;
+  padding: calc(74px - 18px) 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+.byc .sc::-webkit-scrollbar {
+  display: none;
+}
+.byc u {
+  display: block;
+  height: 36px;
+  scroll-snap-align: center;
+}
+/* 18歳未満の人に出る1行をふくめて、1画面に収める */
+#gate:has(.bys) .gm {
+  width: 56px;
+  height: 56px;
+}
+#gate:has(.bys) h1 {
+  font-size: 26px;
 }
 .dlg .bys {
   background: #3d393a;
-}
-.bys .srw:focus-within {
-  outline: 2px solid var(--acc);
-  outline-offset: -2px;
-  border-radius: 26px;
 }
 #gate option {
   color: #111;
@@ -5931,6 +6153,78 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 }
 
 /* 2026-12-20 日付の基準：国と都市の一覧からさがして選ぶ */
+/* 名前・ID・紹介などを変える1画面（ui.js の askPage） */
+#askp {
+  position: fixed;
+  inset: 0;
+  z-index: 835;
+  background: var(--bg);
+  padding: env(safe-area-inset-top) max(16px, calc(50% - 284px)) env(safe-area-inset-bottom);
+  animation: sideIn 0.42s var(--smooth);
+}
+#askp.bye {
+  animation: sideOut 0.32s var(--smooth) both;
+}
+#askp.flung.bye {
+  animation: tugOut 0.32s var(--smooth) both;
+}
+#askp .opts {
+  padding: 12px 0;
+}
+#askp .opts > :is(input, textarea),
+#askp .uid > input {
+  min-height: 52px;
+  border-radius: 26px;
+  background-color: var(--card);
+  font-size: 17px;
+}
+#askp .opts > :is(input, textarea) {
+  padding-inline: 18px;
+}
+#askp .uid > span {
+  left: 18px;
+}
+#askp .uid > input[type='text'] {
+  padding-left: 40px;
+}
+#askp .opts > textarea {
+  padding-block: 14px;
+}
+#askp .uid {
+  padding: 0;
+}
+#askp :is(.bioc, .uidr) {
+  padding-inline: 16px;
+}
+#askp .say:empty {
+  display: none;
+}
+#askp .say {
+  margin: 8px 16px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--red);
+}
+#askp .nbtn.ok {
+  background: var(--ink);
+  color: #000;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+#askp .nbtn.ok:disabled {
+  opacity: 1;
+  background: var(--float);
+  color: var(--sub);
+}
+#askp .nbtn.wait {
+  animation: ld 0.8s ease-in-out infinite alternate;
+}
+@keyframes ld {
+  to {
+    opacity: 0.4;
+  }
+}
 #tzp {
   position: fixed;
   inset: 0;

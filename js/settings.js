@@ -459,26 +459,19 @@ function openAccount() {
             }
           ])
         : pick();
-    $('#aNm').onclick = async () => {
-      let v = '';
-      if (
-        !(await ask('<b>ペンネーム</b>ノートの相手と、みんなの日記で見えます。', '保存する', {
-          opts: `<input type="text" id="pnE" maxlength="16" autocomplete="off" placeholder="例：そら" aria-label="ペンネーム" value="${esc(myProf().name || '')}">`,
-          check: () => {
-            v = $('#pnE').value.trim().slice(0, 16);
-            const w = v ? badName(v) : 'ペンネームを入力してください';
-            if (w) tell(w);
-            return !w;
-          }
-        }))
-      )
-        return;
-      guardLite(async () => {
-        await saveMe({ name: v });
-        hush('ペンネームを変えました');
-        draw();
+    $('#aNm').onclick = () =>
+      askPage('ペンネーム', {
+        foot: 'ノートの相手と、みんなの日記で見えます。',
+        opts: `<input type="text" id="pnE" maxlength="16" autocomplete="off" enterkeyhint="done" placeholder="例：そら" aria-label="ペンネーム" value="${esc(myProf().name || '')}">`,
+        save: async () => {
+          const v = $('#pnE').value.trim().slice(0, 16),
+            w = v ? badName(v) : 'ペンネームを入力してください';
+          if (w) throw w;
+          await saveMe({ name: v });
+          hush('ペンネームを変えました');
+          draw();
+        }
       });
-    };
     $('#aId').onclick = () => editId(draw);
     $('#aBio').onclick = () => editBio(draw);
     $('#bPw').onclick = () =>

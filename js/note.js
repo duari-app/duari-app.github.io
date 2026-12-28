@@ -1277,35 +1277,45 @@ async function sendLink(code, el) {
     explain(esc(t).replace(/\n/g, '<br>'));
   }
 }
+/* ノートのメニューの項目。ノートの「…」と、一覧の行を長く押したとき（shelf.js の rowMenu）で同じ物を使う */
+// 一番上に固定する・外す
+function pinTog(code) {
+  const pins = ls.get('pins', []),
+    on = !pins.includes(code);
+  ls.set('pins', on ? [...pins, code] : pins.filter(x => x !== code));
+  return on;
+}
+const pinWord = code => (ls.get('pins', []).includes(code) ? '固定を外す' : '一番上に固定');
+// ノートの設定。c＝{ d, code, reload }
+function noteSet({ d, code, reload }, pin = true) {
+  const L = [];
+  if (d.mode === 'group')
+    L.push({ label: 'グループの名前と写真', go: () => setTimeout(() => groupSettings(d, reload), 260) });
+  L.push({
+    label: '日付を合わせる国',
+    sub: `${flag(baseCc(d))} ${tzName(baseTz(d))}`,
+    go: () => tzPicker(d, reload)
+  });
+  if (pin) L.push({ label: pinWord(code), go: () => tell(pinTog(code) ? '一番上に固定しました' : '固定を外しました') });
+  if (d.prev)
+    L.push({ label: `前のノート（${(d.vol || 2) - 1}冊目）を読む`, go: () => (location.hash = 'd-' + d.prev) });
+  return L;
+}
+const noteWho = d =>
+  (d.members || [])
+    .filter(v => v !== me)
+    .map(v => ({ label: `${nameOf(v, d)}`, go: () => setTimeout(() => openPerson(v, { d }), 260) }));
 function moreMenu(st, cp) {
   const { d, code, pages } = cur;
   const grp = d.mode === 'group';
   const pid = (d.members || []).find(v => v !== me);
   const items = [];
   const sub = xs => () => setTimeout(() => sheet(xs), 260);
-  const pins = ls.get('pins', []);
-  const pinned = pins.includes(code);
-  const set = [];
-  if (grp) set.push({ label: 'グループの名前と写真', go: () => setTimeout(groupSettings, 260) });
-  set.push({ label: '日付を合わせる国', sub: `${flag(baseCc(d))} ${tzName(baseTz(d))}`, go: tzPicker });
-  set.push({
-    label: pinned ? '固定を外す' : '一番上に固定',
-    go: () => {
-      ls.set('pins', pinned ? pins.filter(x => x !== code) : [...pins, code]);
-      tell(pinned ? '固定を外しました' : '一番上に固定しました');
-    }
-  });
-  if (d.prev)
-    set.push({ label: `前のノート（${(d.vol || 2) - 1}冊目）を読む`, go: () => (location.hash = 'd-' + d.prev) });
-  items.push({ label: 'ノートの設定', go: sub(set) });
+  items.push({ label: 'ノートの設定', go: sub(noteSet(cur)) });
   if ((d.mode === 'pair' || d.mode === 'group') && !d.closed && (d.members || []).length < (d.max || 2))
     items.push({ label: 'このノートに招待', go: () => setTimeout(() => inviteSheet(d), 260) });
-  const others = (d.members || []).filter(v => v !== me);
-  if (others.length)
-    items.push({
-      label: 'メンバー',
-      go: sub(others.map(v => ({ label: `${nameOf(v, d)}`, go: () => setTimeout(() => openPerson(v, { d }), 260) })))
-    });
+  const others = noteWho(d);
+  if (others.length) items.push({ label: 'メンバー', go: sub(others) });
   const help = [];
   if (cp && cp.author !== me) help.push({ label: '通報', go: () => report(cp.n) });
   if (d.mode === 'random' && pid && !d.closed)
@@ -1368,30 +1378,27 @@ async function blockPartner(pid) {
     cur.reload();
   });
 }
-async function groupSettings() {
-  const { d } = cur;
-  const has = !!gPh[d.id];
+// reload＝変えたあとに、いまの画面を描き直す
+async function groupSettings(d, reload) {
+  const has = !!gPh[d.id],
+    redraw = () => (view === 'diary' ? drawDiary() : drawShelf());
   sheet([
     {
       label: '名前を変える',
       sub: gName(d),
-      go: async () => {
-        await wait(250);
-        const ok = await ask('<b>グループの名前</b>', '保存', {
-          opts: `<input type="text" id="gsn" maxlength="16" value="${esc(d.gname === 'グループ' ? '' : d.gname || '')}" placeholder="グループの名前" aria-label="グループの名前">`
-        });
-        if (!ok) return;
-        const name = ($('#gsn')?.value || '').trim() || 'グループ';
-        guard(async () => {
-          await rpc('set_group', {
-            p_diary: d.id,
-            p_gname: name,
-            p_gcolor: /^#[0-9a-fA-F]{6}$/.test(d.gcolor || '') ? d.gcolor : null
-          });
-          hush('名前を変えました');
-          cur.reload();
-        });
-      }
+      go: () =>
+        askPage('グループの名前', {
+          opts: `<input type="text" id="gsn" maxlength="16" enterkeyhint="done" value="${esc(d.gname === 'グループ' ? '' : d.gname || '')}" placeholder="グループの名前" aria-label="グループの名前">`,
+          save: async () => {
+            await rpc('set_group', {
+              p_diary: d.id,
+              p_gname: $('#gsn').value.trim() || 'グループ',
+              p_gcolor: /^#[0-9a-fA-F]{6}$/.test(d.gcolor || '') ? d.gcolor : null
+            });
+            hush('名前を変えました');
+            reload();
+          }
+        })
     },
     {
       label: has ? '写真を変える' : '写真を選ぶ',
@@ -1408,12 +1415,12 @@ async function groupSettings() {
           try {
             await upload(`pages/${d.id}/${me}`, b, 'gicon');
           } catch (e) {
-            drawDiary();
+            redraw();
             throw e;
           }
           await loadGPhoto(d, true);
           tell('グループの写真を変えました');
-          drawDiary();
+          redraw();
         })
     },
     ...(has
@@ -1433,7 +1440,7 @@ async function groupSettings() {
                 }
                 await loadGPhoto(d, true);
                 tell('写真を外しました');
-                drawDiary();
+                redraw();
               })
           }
         ]
