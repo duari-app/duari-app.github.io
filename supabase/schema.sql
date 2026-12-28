@@ -715,6 +715,7 @@ create or replace function public._valid_tz(p text) returns text
 language plpgsql immutable set search_path = '' as $$
 begin
   if p is null or p = '' or length(p) > 64 then return null; end if;
+  if p !~ '^([A-Za-z_]+(/[A-Za-z_-]+)*|EST5EDT|CST6CDT|MST7MDT|PST8PDT|Etc/GMT([+]([0-9]|1[0-2])|-([0-9]|1[0-4])))$' then return null; end if;
   perform now() at time zone p;
   return p;
 exception when others then return null;
@@ -1385,6 +1386,7 @@ declare me uuid := _me(); nick text := _need_profile(); d diaries;
 begin
   perform _need_approved();
   if p_mode not in ('pair', 'group') then raise exception 'モードが正しくありません'; end if;
+  perform pg_advisory_xact_lock(hashtext('n' || me));
   if not is_admin() and (select count(*) from diaries where created_by = me and mode in ('pair','group') and vol = 1
       and created_at > now() - interval '1 day') >= 10 then
     raise exception '今日はたくさんノートをつくりました。また明日どうぞ'; end if;
@@ -1733,6 +1735,7 @@ create or replace function public.nudge(p_diary uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare me uuid := _me(); d diaries; last pages; today date; holder uuid; nm text; t text;
 begin
+  perform _need_profile();
   select * into d from diaries where id = p_diary;
   if not found or not is_member(p_diary) then raise exception 'このノートのメンバーではありません'; end if;
   if d.closed or (d.mode <> 'group' and exists(select 1 from diary_members x join blocks k on (k.blocker = x.user_id and k.blocked = me) or (k.blocker = me and k.blocked = x.user_id) where x.diary_id = p_diary)) then raise exception 'このノートは終わっています'; end if;
@@ -2273,6 +2276,7 @@ end $$;
 
 create or replace function public.delete_my_letter(p_day date) returns void
 language sql security definer set search_path = public as $$
+  insert into push_daily_k select author, day, 'shut' from daily_posts where author = _me() and day = p_day and hidden on conflict do nothing;
   delete from daily_posts where author = _me() and day = p_day
 $$;
 
@@ -2332,6 +2336,8 @@ create or replace function public._post_open() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare o timestamptz := (select at from open_accounts where user_id = new.author);
 begin
+  if exists(select 1 from push_daily_k where user_id = new.author and day = new.day and kind = 'shut') then
+    raise exception 'この日の手紙は、もう書けません'; end if;
   new.open := o is not null and _is_open(new.author)
     and not exists(select 1 from daily_bits where author = new.author and day = new.day and at < o)
     and (not exists(select 1 from daily_bits where author = new.author and day = new.day) or exists(select 1 from daily_bits where author = new.author and day = new.day and body <> ''));
@@ -2438,6 +2444,7 @@ begin
      or exists(select 1 from blocks b where (b.blocker = me and b.blocked = p_user) or (b.blocker = p_user and b.blocked = me)) then
     raise exception 'この人には送れません'; end if;
   -- 2人が同時に送っても、順番に処理する
+  perform pg_advisory_xact_lock(hashtext('n' || me));
   perform pg_advisory_xact_lock(hashtextextended(least(me, p_user)::text || greatest(me, p_user)::text, 0));
   if exists(select 1 from follows where follower = me and followee = p_user) then return friend_state(p_user); end if;
   back := exists(select 1 from follows where follower = p_user and followee = me);
@@ -2628,8 +2635,9 @@ language sql stable security definer set search_path = public as $$
 
 -- 1人が知らせられるのは、24時間で10件まで
 create or replace function public._report_ok(p_me uuid) returns void
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public as $$
 begin
+  perform pg_advisory_xact_lock(hashtext('n' || p_me));
   if (select count(*) from reports where reporter = p_me and at > now() - interval '24 hours') >= 10 then
     raise exception '管理人への知らせは、1日10件までです。急ぐときは、プロフィールの歯車にある「意見を送る」から連絡してください';
   end if;
@@ -3275,8 +3283,10 @@ begin
       and exists(select 1 from daily_posts y where y.author = v.id and y.day = u.day and y.at < u.at)
       and not exists(select 1 from restricts rs where rs.owner = u.author and rs.target = v.id)
       and not exists(select 1 from blocks bl where (bl.blocker = v.id and bl.blocked = u.author) or (bl.blocker = u.author and bl.blocked = v.id))
-      and not exists(select 1 from _msg m where m.user_id = v.id and m.tag = 'open');
+      and not exists(select 1 from _msg m where m.user_id = v.id and m.tag = 'open')
+      and not exists(select 1 from push_daily_k k where k.user_id = v.id and k.day = u.day and k.kind = 'dl:' || u.author);
   -- 手紙のつづき。知らせるのは、リアクションかコメントをくれた友だちだけ。同じ手紙では1回だけ（2026-12-25 ユーザー決定）
+  insert into push_daily_k select distinct m.user_id, x.day, 'dl:' || x.author from _msg m join daily_posts x on m.tag = 'dl-' || x.id on conflict do nothing;
   with u as (select b.at, x.id, x.author, x.day from daily_bits b join daily_posts x on x.author = b.author and x.day = b.day
       where b.more and b.at > now() - interval '15 minutes' and not x.is_test),
     v as (select post_id, user_id, at from daily_reactions union all select post_id, user_id, at from daily_comments),
@@ -4368,6 +4378,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('bits' || me));
   perform _seal_due(array[me]);
   if exists(select 1 from daily_posts where author = me and day = d0) then raise exception 'デイリーレターは、もう書きました'; end if;
+  if exists(select 1 from push_daily_k where user_id = me and day = d0 and kind = 'shut') then raise exception 'この日の手紙は、もう書けません'; end if;
   select * into x from daily_bits where id = p_id;
   if x.id is not null and (x.author <> me or x.day <> d0 or x.more) then raise exception 'この一言は、もう書き直せません'; end if;
   if b = '' and p_photo is null then delete from daily_bits where id = x.id; return; end if;
@@ -4872,7 +4883,8 @@ AS $function$
 declare me uuid := _me(); nick text := _need_profile(); d diaries; cnt int; gn text;
 begin
   perform _need_approved();
-  select * into d from diaries where id = p_diary;
+  perform pg_advisory_xact_lock(hashtext('n' || me));
+  select * into d from diaries where id = p_diary for update;
   if not found or not exists(select 1 from diary_members where diary_id = d.id and user_id = me) then raise exception 'このノートは見つかりませんでした'; end if;
   if d.mode not in ('pair', 'group') then raise exception 'このノートには招待できません'; end if;
   if d.closed then raise exception 'このノートは終わっています'; end if;
@@ -4891,7 +4903,8 @@ begin
   insert into diary_invites(diary_id, from_user, to_user) values (d.id, me, p_user);
   gn := case when d.mode = 'group' then _gword(d.gname) || 'の' else '' end;
   if not d.is_test then
-    insert into notices(url, user_id, kind, body) values ('#asks', p_user, 'invite', nick || 'さんから、' || gn || '交換日記ノートに招待が届きました');
+    insert into notices(url, user_id, kind, body, pushed) values ('#asks', p_user, 'invite', nick || 'さんから、' || gn || '交換日記ノートに招待が届きました',
+      (select count(*) from notices x where x.user_id = p_user and x.kind = 'invite' and x.at > now() - interval '1 hour') >= 5);
   end if;
   return json_build_object('ok', true);
 end $function$;
@@ -5501,6 +5514,7 @@ begin
      or exists(select 1 from blocks b where (b.blocker = me and b.blocked = o) or (b.blocker = o and b.blocked = me)) then
     raise exception 'このリンクは、もう使えません'; end if;
   if o = me then raise exception '自分のリンクです'; end if;
+  perform pg_advisory_xact_lock(hashtext('n' || me));
   perform pg_advisory_xact_lock(hashtextextended(least(me, o)::text || greatest(me, o)::text, 0));
   if _is_friend(me, o) then return json_build_object('name', n); end if;
   if exists(select 1 from friend_declines where owner = o and target = me) then
@@ -5599,6 +5613,8 @@ begin
           and length(_lm_norm(p_name)) >= 2 and length(_lm_norm(name)) >= 2)
     order by (okey = p_key) desc, created_at limit 1;
   if v is not null then return v; end if;
+  if is_banned(me) and not is_admin() then raise exception '管理人によって利用が止められています'; end if;
+  perform pg_advisory_xact_lock(hashtext('n' || me));
   if _contact(p_name) or _ng2(p_name) then raise exception 'この名前の場所は、ひらけません'; end if;
   if not is_admin() and (select count(*) from landmarks where created_by = me and created_at > now() - interval '1 day') >= 10 then
     raise exception '新しい場所をひらけるのは、1日10か所までです。また明日どうぞ'; end if;
@@ -5627,6 +5643,7 @@ begin
   select * into l from landmarks where id = p_id;
   if not found then raise exception 'その場所は見つかりませんでした'; end if;
   if not is_admin() then
+    perform pg_advisory_xact_lock(hashtext('n' || me));
     delete from lm_tries where user_id = me and at < now() - interval '1 hour';
     if (select count(*) from lm_tries where user_id = me) >= 60 then
       raise exception '場所の確かめが多すぎます。少し時間をおいてください'; end if;
