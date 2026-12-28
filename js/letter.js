@@ -1269,7 +1269,7 @@ async function openLetter(x, onClose, card) {
         : thBad
           ? RETRY
           : `<div class="sec lts">${IC.talk}コメント${th.comments.length ? ` ${th.comments.length}` : ''}</div>
-    ${th.comments.length ? th.comments.map(c => `<div class="ltc">${ltAv(c.user_id, c.name, c.photo_av)}<div><b>${esc(c.user_id === me ? 'あなた' : c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div>${c.user_id === me ? `<button class="linkbtn ltd" data-cd="${esc(c.id)}">消す</button>` : `<button class="nbtn lmo" data-cm="${esc(c.id)}" aria-label="${esc(c.name)}さんのコメントのその他の操作">${IC.more}</button>`}</div>`).join('') : '<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`
+    ${th.comments.length ? th.comments.map(c => `<div class="ltc">${ltAv(c.user_id, c.name, c.photo_av)}<div><b>${esc(c.user_id === me ? 'あなた' : c.name)}</b><small>${when(Date.parse(c.at))}</small><p>${esc(c.body)}</p></div><button class="nbtn lmo" data-cm="${esc(c.id)}"${c.user_id === me ? ' data-own' : ''} aria-label="${c.user_id === me ? 'あなた' : esc(c.name) + 'さん'}のコメントのその他の操作">${IC.more}</button></div>`).join('') : '<p class="empty" style="padding:8px 0">まだコメントはありません</p>'}`
     }
     </div><div class="ltf">${ltAv(me, myProf().name, myProf().photo)}<input id="ltIn" maxlength="200" placeholder="コメントを書く" aria-label="コメント" enterkeyhint="send"><button class="btn" id="ltS" aria-label="送る">${IC.up}</button></div></div>`;
     // 描き直すのは、紙より下のリアクションとコメントだけ。入力らんは作り直さない（打っている途中で切れないように。2026-12-24 総点検83）
@@ -1361,13 +1361,12 @@ async function openLetter(x, onClose, card) {
         changed = true;
         await load();
       });
-    el.querySelectorAll('[data-cd]').forEach(b => (b.onclick = () => del(b.dataset.cd)));
     el.querySelectorAll('[data-cm]').forEach(
       b =>
         (b.onclick = () =>
           sheet([
-            { label: '通報', go: () => reportLetter(x.id, b.dataset.cm) },
-            ...(x.mine ? [{ label: '消す', red: true, go: () => del(b.dataset.cm) }] : [])
+            ...('own' in b.dataset ? [] : [{ label: '通報', go: () => reportLetter(x.id, b.dataset.cm) }]),
+            ...(x.mine || 'own' in b.dataset ? [{ label: '消す', red: true, go: () => del(b.dataset.cm) }] : [])
           ]))
     );
     el.querySelector('#ltM').onclick = () =>
