@@ -3,5 +3,6 @@
   "appName": "Duari",
   "webDir": "www",
   "backgroundColor": "#000000",
+  "plugins": { "PushNotifications": { "presentationOptions": ["banner", "list"] } },
   "ios": { "contentInset": "never" }
 }

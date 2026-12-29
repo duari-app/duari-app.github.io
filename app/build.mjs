@@ -19,5 +19,7 @@ writeFileSync(join(www, 'config.js'), cfg.replace("appUrl: ''", `appUrl: '${HOME
 if (process.env.PROBE) {
   cpSync(join(here, 'probe.js'), join(www, 'probe.js'));
   const h = join(www, 'index.html');
-  writeFileSync(h, readFileSync(h, 'utf8').replace('</body>', '<script src="probe.js"></script></body>'));
+  const s = readFileSync(h, 'utf8'), t = s.replace(/<script src="js\/base\.js[^>]*><\/script>/, '$&\n<script src="probe.js"></script>');
+  if (t === s) throw new Error('index.html の js/base.js が見つかりません');
+  writeFileSync(h, t);
 }

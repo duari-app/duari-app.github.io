@@ -369,7 +369,7 @@ async function openHome() {
     PUSH_OK &&
     // 12/26 にアドレスが変わり、通知の登録が0台になった。オンになっていない人には、新しいアドレスでもう一度だけ聞く（2026-12-28 点検127）
     // すでに許可していても登録が消えている人がいるので、「許可していない」ときだけでなく「オンになっていない」ときに出す。断られた（denied）ときは出さない
-    Notification.permission !== 'denied' &&
+    pushPerm() !== 'denied' &&
     !pushIsOn() &&
     !ls.get('pushAsk2', 0) &&
     (STANDALONE || !IS_IOS)
@@ -379,8 +379,7 @@ async function openHome() {
     $('#paY').onclick = e =>
       guardLite(async () => {
         ls.set('pushAsk2', 1);
-        await pushSave(true);
-        paBye('通知をオンにしました');
+        paBye((await pushSave(true)) ? '通知をオンにしました' : '設定から、いつでもオンにできます');
       }, e.currentTarget);
     $('#paN').onclick = () => {
       ls.set('pushAsk2', 1);

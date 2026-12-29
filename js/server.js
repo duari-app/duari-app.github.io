@@ -1,6 +1,43 @@
 // サーバー（Supabase）とのやりとり：関数を呼ぶ、写真を置く・読む、通知の登録、ノートの番の数え方
 
-const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!CFG.vapid;
+// 通知の受け口。アプリ版（app/）は iPhone の通知、ウェブ版は Web Push。サーバーには、どちらも届け先のアドレスで覚えてもらう
+const APN = NATIVE ? Capacitor.Plugins.PushNotifications : null,
+  APN_TO = 'https://api.push.apple.com/3/device/';
+const PUSH_OK = NATIVE
+  ? !!APN
+  : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!CFG.vapid;
+// 通知の許し（granted・denied・ほか）。アプリ版は聞くのに時間がかかるので、前の答えを覚えておき、ひらくたびに聞き直す
+const pushPerm = () => (APN ? ls.get('apnPerm', '') : Notification.permission);
+if (APN) {
+  const look = () =>
+    APN.checkPermissions()
+      .then(r => ls.set('apnPerm', r.receive))
+      .catch(e => console.warn(e));
+  look();
+  document.addEventListener('visibilitychange', () => document.hidden || look());
+  // 通知を押したら、その画面をひらく（ウェブ版の sw.js の notificationclick と同じ）
+  Capacitor.addListener('PushNotifications', 'pushNotificationActionPerformed', e => {
+    const h = (e.notification?.data?.url || '').match(/#.*/)?.[0] || '#home';
+    if (location.hash === h) route();
+    else location.hash = h;
+  });
+}
+// アプリ版：Apple から、この iPhone の届け先をもらう
+const apnToken = () =>
+  new Promise((ok, no) => {
+    const L = [
+      Capacitor.addListener('PushNotifications', 'registration', r => end(ok, r.value)),
+      Capacitor.addListener('PushNotifications', 'registrationError', e => (console.warn(e), end(no, NG)))
+    ];
+    const NG = '通知をオンにできませんでした。少し待ってから、もう一度お試しください',
+      t = setTimeout(() => end(no, NG), 15000),
+      end = (f, v) => {
+        clearTimeout(t);
+        L.forEach(l => l.remove());
+        f(v);
+      };
+    APN.register().catch(() => end(no, NG));
+  });
 let swReg = null;
 if ('serviceWorker' in navigator)
   navigator.serviceWorker
@@ -11,13 +48,39 @@ const b64u = x => {
   const b = atob((x + '='.repeat((4 - (x.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(b, c => c.charCodeAt(0));
 };
-const pushIsOn = () => PUSH_OK && Notification.permission === 'granted' && !!ls.get('push', 0);
-async function pushSave(ask) {
+const pushIsOn = () => PUSH_OK && pushPerm() === 'granted' && !!ls.get('push', 0);
+// いまの届け先（なければ null）
+async function pushSub() {
+  if (APN) {
+    const to = ls.get('apnTo', '');
+    return to ? { endpoint: to, unsubscribe: () => (ls.set('apnTo', ''), APN.unregister()) } : null;
+  }
+  return (swReg || (await navigator.serviceWorker.ready)).pushManager.getSubscription();
+}
+// アプリ版の通知は、題と文が Apple に対して暗号化されない。はじめてオンにするときに、画面で同意をもらう（ポリシー第6条）
+const APN_SAY =
+  '通知の題と短い文（相手のペンネームなど）を、Appleに送って届けます。手紙やノートの本文は送りません。<a href="privacy.html">詳しく</a>';
+// byHand＝本人がボタンでオンにした。同意しなかったときは false を返す
+async function pushSave(byHand) {
   if (!PUSH_OK)
     throw IS_IOS && !STANDALONE ? 'ホーム画面のDuariからオンにできます' : 'このブラウザでは通知を使えません';
-  if (ask) {
-    const r = await Notification.requestPermission();
+  if (APN && ls.get('apnYes', '') !== me) {
+    if (!byHand || !(await ask(APN_SAY, '同意する'))) return false;
+    ls.set('apnYes', me);
+  }
+  if (byHand) {
+    const r = APN ? (await APN.requestPermissions()).receive : await Notification.requestPermission();
+    if (APN) ls.set('apnPerm', r);
     if (r !== 'granted') throw 'スマホの設定アプリで、Duariの通知を許可してください';
+  }
+  if (APN) {
+    const to = APN_TO + (await apnToken()).toLowerCase(),
+      old = ls.get('apnTo', '');
+    await rpc('save_push_sub', { p_endpoint: to, p_p256dh: '', p_auth: '' });
+    if (old && old !== to) rpc('delete_push_sub', { p_endpoint: old }).catch(() => {});
+    ls.set('apnTo', to);
+    ls.set('push', 1);
+    return true;
   }
   const reg = swReg || (await navigator.serviceWorker.ready);
   let sub = await reg.pushManager.getSubscription();
@@ -25,12 +88,12 @@ async function pushSave(ask) {
   const j = sub.toJSON();
   await rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
   ls.set('push', 1);
+  return true;
 }
 async function pushOff() {
   ls.set('push', 0);
   try {
-    const reg = swReg || (await navigator.serviceWorker.ready);
-    const sub = await reg.pushManager.getSubscription();
+    const sub = await pushSub();
     if (sub) {
       await rpc('delete_push_sub', { p_endpoint: sub.endpoint }).catch(() => {});
       await sub.unsubscribe();
@@ -58,7 +121,7 @@ async function leaveDev() {
   ls.set('pushWas', me);
   ls.set('push', 0);
   try {
-    const sub = await (swReg || (await navigator.serviceWorker.ready)).pushManager.getSubscription();
+    const sub = await pushSub();
     if (sub) await rpc('delete_push_sub', { p_endpoint: sub.endpoint }).catch(() => sub.unsubscribe());
   } catch (e) {
     console.warn(e);
