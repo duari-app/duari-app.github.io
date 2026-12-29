@@ -71,6 +71,12 @@
 
 形をそろえるには `npx prettier --write "js/*.js" css/app.css`。
 
+## アプリ版を Apple に送るとき
+
+GitHub の「Actions」→「Send to TestFlight」→「Run workflow」。GitHub の Mac が組み立てて、署名して送る（`app/archive.sh`・`app/apple.mjs`）。
+
+合い鍵は「Settings」→「Environments」→ `appstore` の Secrets に入れる：`ASC_KEY`（App Store Connect の API キー、.p8 の中身。役割は Admin）・`ASC_KEY_ID`・`ASC_ISSUER_ID`。`main` からだけ使えるようにしておく。
+
 ## テスト係の入口
 
 - `https://duari-test1.pages.dev/` 〜 `https://duari-test7.pages.dev/` と、まとめ役の `https://duari-zagros.pages.dev/`。保存したログインはサイトごとに1つしか残らないため、1人に1つのサイトを分けている（`〜.duari.workers.dev` は全部で1つのサイトと数えられるので使えない）。

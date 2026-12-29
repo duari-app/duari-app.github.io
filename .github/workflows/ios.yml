@@ -49,3 +49,18 @@ jobs:
         with:
           name: shots
           path: app/shots
+  # 出す版の形で組み立てられるか、通知を使う印が残るかを見る（署名と送るのは testflight.yml）
+  archive:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
+      - run: sh archive.sh ABCDE12345 1
