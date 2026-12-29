@@ -932,7 +932,7 @@ $('#tabbar').addEventListener('click', e => {
   e.preventDefault();
   scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' });
 });
-// アプリ版（iOS 26〜）：下のタブを、Apple純正のガラスのタブで出す（app/DuariTabs.swift）。
+// アプリ版（iOS 26〜）：下のタブと上の丸いボタンを、Apple純正のガラスで出す（app/DuariTabs.swift）。
 // 画面のほうのタブは、見えなくして場所だけ残す。そこに何かが重なっていないかを見て、純正のタブを出し入れする
 async function natTabs() {
   const N = NATIVE && Capacitor.Plugins.DuariTabs,
@@ -944,60 +944,134 @@ async function natTabs() {
   if (!(await N.make({ items })).on) return;
   bar.classList.add('nat');
   // 重なりの見方：タブの4か所が、どれも画面のほうのタブなら出す。小窓やメニューのうしろの暗い所だけなら、出したまま押せなくする
-  const look = () => {
-    const at = links.map(a => {
-      const r = a.getBoundingClientRect(),
-        e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-      return a.contains(e) ? 'tab' : e && (e.id === 'sheet' || e.id === 'dlg') ? 'dim' : '';
-    });
-    return {
-      on: links.findIndex(a => a.classList.contains('on')),
-      dot: links.findIndex(a => a.querySelector('.bd')),
-      show: at.every(Boolean),
-      dim: at.includes('dim')
-    };
+  const at = (a, r = a.getBoundingClientRect()) => {
+    const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return a.contains(e) ? 'on' : e && (e.id === 'sheet' || e.id === 'dlg') ? 'dim' : '';
   };
   let was = '',
-    t = 0;
-  const send = force => {
-    t = 0;
-    const s = look(),
+    wasB = '';
+  const tab = force => {
+    const on = links.map(a => at(a)),
+      s = {
+        on: links.findIndex(a => a.classList.contains('on')),
+        dot: links.findIndex(a => a.querySelector('.bd')),
+        show: on.every(Boolean),
+        dim: on.includes('dim')
+      },
       j = JSON.stringify(s);
     if (j === was && !force) return;
     was = j;
     N.set(s);
   };
-  const soon = () => (t ||= setTimeout(send, 60));
+  // 付いている物に付け直すと、それも「変わった」と知らされて止まらなくなるので、ない物だけに付ける
+  const hide = () =>
+    document.querySelectorAll(BEADS).forEach(b => b.classList.contains('ntb') || b.classList.add('ntb'));
+  // 上の丸いボタンと、プロフィールの歯車。画面のほうのボタンは見えなくして、同じ場所に純正のガラスのボタンを置く
+  let live = {},
+    turn = 0;
+  const pngs = {};
+  const beads = async () => {
+    const my = ++turn,
+      moving = !!document.querySelector('.gho,#app.mv'),
+      L = [];
+    let dim = false;
+    live = {};
+    for (const b of document.querySelectorAll(BEADS)) {
+      if (b.closest('.gho')) continue;
+      const nav = b.closest('.nav'),
+        a = moving && b.closest('#app') ? 'on' : at(b);
+      if (!a) continue;
+      if (a === 'dim') dim = true;
+      // 画面が動いている途中でも、止まったときの場所に置く
+      let x = b.offsetLeft,
+        y = b.offsetTop;
+      for (let e = b.offsetParent; e && e !== nav; e = e.offsetParent) {
+        if (!nav) y += e.offsetTop;
+        x += e.offsetLeft;
+      }
+      const k = nav ? (x > innerWidth / 2 ? 'r' + Math.round(innerWidth - x) : 'l' + Math.round(x)) : 'page';
+      live[k] = b;
+      L.push({
+        k,
+        x,
+        y,
+        page: !nav,
+        dot: !!b.querySelector('.bd'),
+        c: getComputedStyle(b)
+          .color.match(/[\d.]+/g)
+          .slice(0, 3)
+          .map(Number),
+        svg: b.querySelector('svg')
+      });
+    }
+    for (const q of L) {
+      const h = q.svg.outerHTML;
+      q.i = pngs[h] ??= await svgPng(q.svg);
+      delete q.svg;
+    }
+    if (my !== turn) return;
+    const j = JSON.stringify([L, dim]);
+    if (j === wasB) return;
+    wasB = j;
+    N.beads({ list: L, dim });
+  };
+  const send = () => {
+    tab();
+    beads().catch(e => console.warn(e));
+  };
+  // 動きの終わりは知らせが来ないことがあるので、変わったあとしばらく、間をあけて見なおす
+  let ts = [];
+  const soon = () => {
+    ts.forEach(clearTimeout);
+    ts = [80, 250, 500, 800].map(ms => setTimeout(send, ms));
+  };
   N.addListener('tab', e => {
     links[e.n]?.click();
     // 書きかけを残すかを聞いて移らなかったときは、選んだ印を元のタブへもどす
-    setTimeout(() => send(true), 500);
+    setTimeout(() => tab(true), 500);
   });
-  new MutationObserver(soon).observe(document.body, {
+  N.addListener('bead', e => live[e.k]?.isConnected && live[e.k].click());
+  let last = 0;
+  new MutationObserver(() => {
+    // 新しいボタンは、画面に出る前に見えなくする
+    hide();
+    if (Date.now() - last > 100) {
+      last = Date.now();
+      requestAnimationFrame(send);
+    }
+    soon();
+  }).observe(document.body, {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['class', 'hidden']
+    attributeFilter: ['class', 'hidden', 'disabled']
   });
-  for (const k of ['focusin', 'focusout', 'transitionend', 'animationend']) addEventListener(k, soon);
+  for (const k of ['focusin', 'focusout', 'resize']) addEventListener(k, soon);
+  document.documentElement.classList.add('nat');
+  bar.setAttribute('aria-hidden', 'true');
+  hide();
   send();
 }
+// 白く塗った「決定」のボタン（.ok）と、場所の画面の色の変わるボタン以外
+const BEADS = '.nav .nbtn:not(.ok, .send):has(> svg), .shero > a.pic.r';
 // 絵を、純正のタブに渡せる形（白い所だけが残る PNG、3倍の大きさ）にする
 async function svgPng(svg) {
   const c = svg.cloneNode(true),
-    n = 26 * 3;
+    w = 3 * (svg.getAttribute('width') || 26),
+    h = 3 * (svg.getAttribute('height') || 26);
   c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  c.setAttribute('width', n);
-  c.setAttribute('height', n);
+  c.setAttribute('width', w);
+  c.setAttribute('height', h);
   c.setAttribute('color', '#fff');
   const im = new Image();
   im.src = 'data:image/svg+xml,' + encodeURIComponent(c.outerHTML.replaceAll('var(--bg)', '#000'));
   await im.decode();
   const cv = document.createElement('canvas');
-  cv.width = cv.height = n;
+  cv.width = w;
+  cv.height = h;
   const g = cv.getContext('2d');
   g.drawImage(im, 0, 0);
-  const d = g.getImageData(0, 0, n, n);
+  const d = g.getImageData(0, 0, w, h);
   for (let i = 0; i < d.data.length; i += 4) {
     d.data[i + 3] = (d.data[i + 3] * d.data[i]) / 255;
     d.data[i] = d.data[i + 1] = d.data[i + 2] = 255;

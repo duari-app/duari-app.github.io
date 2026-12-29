@@ -1,6 +1,6 @@
 
 // ↓ app/DuariTabs.swift（ios-setup.sh が、このファイルのうしろに足す）
-// 下のタブを、Apple純正の UITabBar（本物の Liquid Glass）で出す。iOS 26 より前は何もせず、画面のほうのタブが出る。
+// 下のタブと上の丸いボタンを、Apple純正の部品（本物の Liquid Glass）で出す。iOS 26 より前は何もせず、画面のほうのタブが出る。
 // 何を出すか・いつ隠すかは、画面のほう（js/ui.js の natTabs）が決める
 class DuariViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
@@ -14,10 +14,12 @@ class DuariTabs: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate {
     let jsName = "DuariTabs"
     let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "make", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "beads", returnType: CAPPluginReturnPromise)
     ]
     private var bar: UITabBar?
     private var shown = false
+    private var beadViews: [String: UIButton] = [:]
 
     // items: [{ t: 名前, i: 絵（PNG を base64 にした物。3倍の大きさ） }]
     @objc func make(_ call: CAPPluginCall) {
@@ -81,6 +83,58 @@ class DuariTabs: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate {
             b.transform = show ? .identity : away
         } completion: { _ in
             if !self.shown { b.isHidden = true }
+        }
+    }
+
+    // 上の丸いボタン。list: [{ k: 場所の名前, x, y, page: 中身といっしょに動くか, dot: 赤い点, c: 色 [r, g, b], i: 絵 }]
+    @objc func beads(_ call: CAPPluginCall) {
+        let list = (call.options["list"] as? [[String: Any]]) ?? []
+        let dim = call.options["dim"] as? Bool ?? false
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            guard #available(iOS 26.0, *), let host = self.bridge?.webView else { return }
+            let num = { (v: Any?) -> CGFloat in CGFloat((v as? NSNumber)?.doubleValue ?? 0) }
+            var keep = Set<String>()
+            for x in list {
+                guard let k = x["k"] as? String, let png = Data(base64Encoded: x["i"] as? String ?? "") else { continue }
+                keep.insert(k)
+                let old = self.beadViews[k]
+                let b = old ?? UIButton(type: .system)
+                let rgb = (x["c"] as? [Any] ?? []).map { num($0) / 255 }
+                var look = UIButton.Configuration.glass()
+                look.cornerStyle = .capsule
+                look.contentInsets = .zero
+                look.image = UIImage(data: png, scale: 3)?.withRenderingMode(.alwaysTemplate)
+                look.baseForegroundColor = rgb.count == 3 ? UIColor(red: rgb[0], green: rgb[1], blue: rgb[2], alpha: 1) : .white
+                b.configuration = look
+                b.isUserInteractionEnabled = !dim
+                b.tintAdjustmentMode = dim ? .dimmed : .automatic
+                b.frame = CGRect(x: num(x["x"]), y: num(x["y"]), width: 44, height: 44)
+                b.viewWithTag(77)?.isHidden = !(x["dot"] as? Bool ?? false)
+                if old == nil {
+                    // 読み上げは、画面のほうのボタンがする
+                    b.isAccessibilityElement = false
+                    let dot = UIView(frame: CGRect(x: 33, y: 2, width: 9, height: 9))
+                    dot.tag = 77
+                    dot.layer.cornerRadius = 4.5
+                    dot.backgroundColor = UIColor(red: 0.769, green: 0.157, blue: 0.247, alpha: 1)
+                    dot.isUserInteractionEnabled = false
+                    dot.isHidden = !(x["dot"] as? Bool ?? false)
+                    b.addSubview(dot)
+                    b.addAction(UIAction { [weak self] _ in self?.notifyListeners("bead", data: ["k": k]) }, for: .touchUpInside)
+                    if x["page"] as? Bool ?? false { host.scrollView.addSubview(b) } else { host.addSubview(b) }
+                    self.beadViews[k] = b
+                }
+                if let dot = b.viewWithTag(77) { b.bringSubviewToFront(dot) }
+            }
+            for (k, b) in self.beadViews where !keep.contains(k) {
+                self.beadViews[k] = nil
+                b.isUserInteractionEnabled = false
+                UIView.animate(withDuration: 0.16) {
+                    b.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
+                    b.alpha = 0
+                } completion: { _ in b.removeFromSuperview() }
+            }
         }
     }
 

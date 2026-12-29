@@ -1733,6 +1733,16 @@ main.fit > * {
 .tabbar.nat a {
   opacity: 0;
 }
+.ntb {
+  opacity: 0 !important;
+}
+/* 上の帯は、送った中身がガラスのボタンの下を通るように、下へいくほど透ける */
+html.nat #app:not(.mv) > .nav:not(:has(> .sayl)) {
+  background: linear-gradient(var(--bg) 10%, rgb(10 9 9 / 0.72) 60%, transparent);
+}
+html.nat #app > .nav::after {
+  display: none;
+}
 /* ふちの内側は、うしろの明るさをあまり落とさず、厚いガラスの角に光が集まって見えるようにする */
 .tabbar .rim {
   position: absolute;
