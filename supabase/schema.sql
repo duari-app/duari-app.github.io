@@ -5263,9 +5263,10 @@ begin
   if me is null then return; end if;
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d0 := lt::date;
+  if _is_reviewer(me) then perform _review_letters(me, d0); end if;
   perform _seal_due(array(select me union select f.followee from follows f where f.follower = me)); -- 20時をすぎた断片を、先に手紙にする
   w := exists(select 1 from daily_posts x where x.author = me and x.day = d0);
-  op := w and lt::time >= _open_at(d0) and _opened(me, d0);
+  op := w and lt::time >= _open_time(me, d0) and _opened(me, d0);
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me,
@@ -5290,7 +5291,7 @@ begin
   if me is null then return; end if;
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d1 := lt::date - 1;
-  e := lt::time < _open_at(lt::date);
+  e := lt::time < _open_time(me, lt::date);
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when o.o or x.author = me then x.body end, case when o.o or x.author = me then x.photo end, o.o, w.w, x.author = me,
@@ -5656,7 +5657,7 @@ begin
     insert into lm_tries(user_id) values (me);
   end if;
   dist := _dist_m(l.lat, l.lng, p_lat, p_lng);
-  if dist <= l.radius_m or (is_admin() and exists(select 1 from admin_test where user_id = me)) then
+  if dist <= l.radius_m or _is_reviewer(me) or (is_admin() and exists(select 1 from admin_test where user_id = me)) then
     insert into landmark_presence values (p_id, me, now() + interval '30 minutes')
     on conflict (landmark_id, user_id) do update set until = excluded.until;
     return json_build_object('ok', true, 'dist', round(dist));
@@ -5775,4 +5776,15 @@ begin
     if d is null or position(r.a in d) = 0 then raise exception '% が見つかった形と違います', r.f; end if;
     execute replace(d, r.a, r.b);
   end loop;
+end $$;
+
+-- ===== 12/28 iPhoneアプリの通知：届け先に、Appleのアプリ用のアドレスも入れられるようにする =====
+do $$
+declare d text;
+  a text := $q$'^https://(web\.push\.apple\.com|fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)/'$q$;
+  b text := $q$'^https://((web\.push\.apple\.com|fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)/|api\.push\.apple\.com/3/device/[0-9a-f]{64,200}$)'$q$;
+begin
+  select pg_get_functiondef('public.save_push_sub'::regproc) into d;
+  if position(a in d) = 0 then raise exception 'save_push_sub が見つかった形と違います'; end if;
+  execute replace(d, a, b);
 end $$;

@@ -2,10 +2,51 @@
 // 送る通知を集めて列に入れるのは、データベースの中の _push_enqueue（2026-12-22）
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { p256 } from "npm:@noble/curves@2.2.0/nist.js";
 
 const BATCH = 200; // 1回に取り出す数
 const ROUNDS = 3; // 1回の呼び出しで取り出す回数（計算時間の上限2秒に収める）
 const MAX_HOPS = 40; // 続きを自分に頼む回数の上限
+
+// iPhoneアプリの通知（APNs）。合い鍵は Supabase の Secrets に入れる：APNS_KEY（.p8 の中身）・APNS_KEY_ID・APNS_TEAM_ID
+const APN_TO = "https://api.push.apple.com/3/device/", APN_APP = "app.duari.duari";
+const b64u = (x: Uint8Array | string) =>
+  btoa(typeof x === "string" ? x : String.fromCharCode(...x)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// Apple は、証明書を20分に1回より多く作り直すと断る。この関数は毎回新しく動き出すので、
+// 40分ごとの時刻と、同じ中身なら同じ形になる署名を使って、いつ作っても同じ証明書にする
+async function apnToken() {
+  const der = Uint8Array.from(atob(Deno.env.get("APNS_KEY")!.replace(/-----[^-]+-----|\s/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  const d = (await crypto.subtle.exportKey("jwk", key)).d!;
+  const secret = Uint8Array.from(atob(d.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const iat = Math.floor(Date.now() / 2400000) * 2400;
+  const head = b64u(JSON.stringify({ alg: "ES256", kid: Deno.env.get("APNS_KEY_ID") })) + "." +
+    b64u(JSON.stringify({ iss: Deno.env.get("APNS_TEAM_ID"), iat }));
+  return head + "." + b64u(p256.sign(new TextEncoder().encode(head), secret));
+}
+let apnT: Promise<string> | null = null;
+async function sendApn(m: Record<string, string>) {
+  const r = await fetch(m.endpoint, {
+    method: "POST",
+    headers: {
+      authorization: "bearer " + await (apnT ??= apnToken()),
+      "apns-topic": APN_APP,
+      "apns-push-type": "alert",
+      "apns-priority": "10",
+      "apns-expiration": String(Math.floor(Date.now() / 1000) + 60 * 60 * 12),
+      // 同じ件の通知は、前のものと入れかえる。Apple の上限は64文字
+      ...(m.tag && m.tag.length <= 64 ? { "apns-collapse-id": m.tag } : {}),
+    },
+    body: JSON.stringify({ aps: { alert: { title: m.title, body: m.body }, sound: "default" }, url: m.url }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const why = r.ok ? (await r.body?.cancel(), "") : (await r.json().catch(() => ({}))).reason;
+  if (r.ok) return;
+  console.warn("apns", r.status, why);
+  // 使えなくなった届け先は 410 にそろえて消す。証明書のまちがい（403）は、直したあとに送り直せるよう列に残す
+  const gone = r.status === 410 || why === "BadDeviceToken" || why === "DeviceTokenNotForTopic";
+  throw { statusCode: gone ? 410 : r.status === 403 ? 503 : r.status };
+}
 
 Deno.serve(async (req) => {
   if (req.headers.get("x-push-secret") !== Deno.env.get("PUSH_SECRET")) {
@@ -36,7 +77,8 @@ Deno.serve(async (req) => {
     const done: string[] = [];
     await Promise.all(list.map(async (m) => {
       try {
-        await webpush.sendNotification(
+        if (m.endpoint.startsWith(APN_TO)) await sendApn(m);
+        else await webpush.sendNotification(
           { endpoint: m.endpoint, keys: { p256dh: m.p256dh, auth: m.auth } },
           JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag }),
           { TTL: 60 * 60 * 12, timeout: 10000 },

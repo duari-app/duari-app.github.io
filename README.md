@@ -71,6 +71,12 @@
 
 形をそろえるには `npx prettier --write "js/*.js" css/app.css`。
 
+## アプリ版を Apple に送るとき
+
+GitHub の「Actions」→「Send to TestFlight」→「Run workflow」。GitHub の Mac が組み立てて、署名して送る（`app/archive.sh`・`app/apple.mjs`）。
+
+合い鍵は「Settings」→「Environments」→ `appstore` の Secrets に入れる：`ASC_KEY`（App Store Connect の API キー、.p8 の中身。役割は Admin）・`ASC_KEY_ID`・`ASC_ISSUER_ID`。`main` からだけ使えるようにしておく。
+
 ## テスト係の入口
 
 - `https://duari-test1.pages.dev/` 〜 `https://duari-test7.pages.dev/` と、まとめ役の `https://duari-zagros.pages.dev/`。保存したログインはサイトごとに1つしか残らないため、1人に1つのサイトを分けている（`〜.duari.workers.dev` は全部で1つのサイトと数えられるので使えない）。
@@ -103,5 +109,5 @@
 - **読みとり**：表ごとの決まり（RLS）で、自分が見てよいものだけ。
 - **管理人**：読めるのは、通報された分だけ。2人目からは、管理人画面で作る「管理人の招待の合言葉」で増やす。
 - **写真**：だれでも見られる場所には置かない。サーバーが、見てよい人にだけ期限つきのアドレスを出す。一度見た写真は `sw.js` が端末に400枚まで残し、ログアウトで消す。
-- **通知**：5分ごとに `_push_enqueue()` が送る分を集め、Edge Function `push` が送る。
+- **通知**：5分ごとに `_push_enqueue()` が送る分を集め、Edge Function `push` が送る。ウェブ版は Web Push、アプリ版は Apple の通知（APNs）で、届け先のアドレスで分ける。APNs の合い鍵は、Edge Function の Secrets（`APNS_KEY`・`APNS_KEY_ID`・`APNS_TEAM_ID`）に入れる。
 - **毎日の片づけ**：日本時間 3:17 に `_tidy()` が、古くなった記録と、どこにも使われていない写真を消す。

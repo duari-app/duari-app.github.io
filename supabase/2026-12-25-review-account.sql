@@ -1,14 +1,14 @@
 -- ===== ストアの審査で使うアカウント（2026-12-25）=====
 -- 審査の人は、21時や200m以内を待てない。このアカウントだけ、手紙は書けばすぐ読めて、みんなの日記はどこからでもひらける。
 -- ほかの人とは、おたがいに見えない・つながれない。見えるのは、見本の友だちと見本の日記だけ。
--- history/2026-12-25-open-21.sql（流しずみ）と 2026-12-26-open-account.sql のあとの形に合わせてある。
+-- 2026-12-28 の本番の形に合わせてある（あとで tonight・last_night・enter_landmark を変えたら、ここも作り直す）。
 -- 入れただけでは、だれにも何も起きない。アカウントを決めるのは、最後に書いた review_setup を動かしたとき。
 do $go$
 begin
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public._opened(uuid,date)'::regprocedure) <> '04f6bca31781f0c3e4829fdc0eff1442' then raise exception '合わない所があります'; end if;
-  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.tonight(text)'::regprocedure) <> 'a876f2e8724a97696a51f3e633ab8c38' then raise exception '合わない所があります'; end if;
-  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.last_night(text)'::regprocedure) <> 'b3dfd911275ff2ae003f2596eb5a010d' then raise exception '合わない所があります'; end if;
-  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.enter_landmark(uuid,double precision,double precision)'::regprocedure) <> 'e7014f5221363cfbd4178d284a14db33' then raise exception '合わない所があります'; end if;
+  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.tonight(text)'::regprocedure) <> '165a5c7fb354bb733068bf500ac986e3' then raise exception '合わない所があります'; end if;
+  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.last_night(text)'::regprocedure) <> 'affb64a865fbe5fd8a963384748da94f' then raise exception '合わない所があります'; end if;
+  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.enter_landmark(uuid,double precision,double precision)'::regprocedure) <> 'e9559c6c1e425b956ea97df000d47474' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.my_status()'::regprocedure) <> '52671561132d1ea28e66bb7eb5b315e0' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'duari_in.lm_blocked(uuid)'::regprocedure) <> '49b7bf787716aacb988b0044231b7f3a' then raise exception '合わない所があります'; end if;
 
@@ -130,8 +130,10 @@ language sql stable security definer set search_path = public as $f$
     union all select tz_hold from profiles where id = p_user and tz_hold_until > now()) s
 $f$;
 
-create or replace function public.tonight(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, cm int)
-language plpgsql security definer set search_path = public as $f$
+CREATE OR REPLACE FUNCTION public.tonight(p_tz text DEFAULT NULL::text)
+ RETURNS TABLE(author uuid, name text, photo_av text, at timestamp with time zone, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx integer, cm integer)
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $f$
 #variable_conflict use_column
 declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d0 date; op boolean; w boolean;
   tst boolean := exists(select 1 from admin_test t where t.user_id = auth.uid());
@@ -140,24 +142,26 @@ begin
   begin lt := _now() at time zone vtz; exception when others then vtz := 'Asia/Tokyo'; lt := _now() at time zone vtz; end;
   d0 := lt::date;
   if _is_reviewer(me) then perform _review_letters(me, d0); end if;
-  perform _seal_due(array(select me union select f.followee from follows f where f.follower = me)); -- 21時をすぎた断片を、先に手紙にする
+  perform _seal_due(array(select me union select f.followee from follows f where f.follower = me)); -- 20時をすぎた断片を、先に手紙にする
   w := exists(select 1 from daily_posts x where x.author = me and x.day = d0);
   op := w and lt::time >= _open_time(me, d0) and _opened(me, d0);
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when op or x.author = me then x.body end, case when op or x.author = me then x.photo end, op, w, x.author = me,
-    x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
-  from (select me as u union select f.followee from follows f where f.follower = me) c
-    join daily_posts x on x.author = c.u
-    left join profiles pr on pr.id = x.author
+    x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id),
+    (select count(*)::int from daily_comments dc where dc.post_id = x.id
+      and not exists(select 1 from blocks bb where (bb.blocker = me and bb.blocked = dc.user_id) or (bb.blocker = dc.user_id and bb.blocked = me)))
+  from (select me as u union select f.followee from follows f where f.follower = me) c join daily_posts x on x.author = c.u left join profiles pr on pr.id = x.author
   where x.day = d0 and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.at desc;
 end $f$;
 
-create or replace function public.last_night(p_tz text default NULL) returns table(author uuid, name text, photo_av text, at timestamptz, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx int, cm int)
-language plpgsql stable security definer set search_path = public as $f$
+CREATE OR REPLACE FUNCTION public.last_night(p_tz text DEFAULT NULL::text)
+ RETURNS TABLE(author uuid, name text, photo_av text, at timestamp with time zone, body text, photo text, opened boolean, wrote boolean, mine boolean, id uuid, rx integer, cm integer)
+ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public'
+AS $f$
 #variable_conflict use_column
 declare me uuid := auth.uid(); vtz text := coalesce(nullif(p_tz, ''), 'Asia/Tokyo'); lt timestamp; d1 date; e boolean;
   tst boolean := exists(select 1 from admin_test t where t.user_id = auth.uid());
@@ -169,26 +173,38 @@ begin
   return query
   select x.author, coalesce(pr.name, 'だれか'), pr.photo, x.at,
     case when o.o or x.author = me then x.body end, case when o.o or x.author = me then x.photo end, o.o, w.w, x.author = me,
-    x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id), (select count(*)::int from daily_comments dc where dc.post_id = x.id)
+    x.id, (select count(*)::int from daily_reactions dr where dr.post_id = x.id),
+    (select count(*)::int from daily_comments dc where dc.post_id = x.id
+      and not exists(select 1 from blocks bb where (bb.blocker = me and bb.blocked = dc.user_id) or (bb.blocker = dc.user_id and bb.blocked = me)))
   from (select me as u union select f.followee from follows f where f.follower = me) c
     join daily_posts x on x.author = c.u
     left join profiles pr on pr.id = x.author
     cross join lateral (select exists(select 1 from daily_posts y where y.author = me and y.day = x.day) w) w
     cross join lateral (select w.w and _opened(me, x.day) o) o
-  -- 21時までは昨日の分。時差でおそく届いた手紙は、21時をすぎても、届いてから24時間は残す
+  -- 20時までは昨日の分。時差でおそく届いた手紙は、20時をすぎても、届いてから24時間は残す
   where ((e and x.day = d1) or (x.day between d1 - 1 and d1 and x.author <> me and o.o and _now() < x.at + interval '24 hours')) and not x.hidden and can_see_today(x.author)
     and (not x.is_test or x.author = me or tst)
     and not exists(select 1 from blocks bl where (bl.blocker = me and bl.blocked = x.author) or (bl.blocker = x.author and bl.blocked = me))
   order by (x.author = me) desc, x.day desc, x.at desc;
 end $f$;
 
-create or replace function public.enter_landmark(p_id uuid, p_lat double precision, p_lng double precision) returns json
-language plpgsql security definer set search_path = public as $f$
+CREATE OR REPLACE FUNCTION public.enter_landmark(p_id uuid, p_lat double precision, p_lng double precision)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $f$
 declare me uuid := _me(); l landmarks; dist double precision;
 begin
   if not is_approved() then raise exception 'いまは新しい登録を止めています'; end if;
   select * into l from landmarks where id = p_id;
-  if not found then raise exception 'その場所が見つかりません'; end if;
+  if not found then raise exception 'その場所は見つかりませんでした'; end if;
+  if not is_admin() then
+    delete from lm_tries where user_id = me and at < now() - interval '1 hour';
+    if (select count(*) from lm_tries where user_id = me) >= 60 then
+      raise exception '場所の確かめが多すぎます。少し時間をおいてください'; end if;
+    insert into lm_tries(user_id) values (me);
+  end if;
   dist := _dist_m(l.lat, l.lng, p_lat, p_lng);
   if dist <= l.radius_m or _is_reviewer(me) or (is_admin() and exists(select 1 from admin_test where user_id = me)) then
     insert into landmark_presence values (p_id, me, now() + interval '30 minutes')
