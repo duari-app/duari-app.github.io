@@ -9,12 +9,8 @@ permissions:
   contents: read
 jobs:
   store:
-    strategy:
-      fail-fast: false
-      matrix:
-        # arm の Mac は空きがなく、15分で取り消されることがあるので、Intel を使う。どちらか1つ終わればよい（2026-12-29）
-        os: [macos-26-intel, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    # arm の Mac は空きがなく取り消され、macos-26-intel は立体の街を描けなかった（どちらも 2026-12-29）
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +24,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: store-${{ matrix.os }}
+          name: store
           path: /tmp/g/shots
       # 絵は記録にも出す（ios.yml と同じ）
       - run: for n in 1 2 3 4 5; do base64 -i /tmp/g/shots/store-$n.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/PIC$n /"; echo; done
