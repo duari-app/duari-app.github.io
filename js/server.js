@@ -59,7 +59,7 @@ async function pushSub() {
 }
 // アプリ版の通知は、題と文が Apple に対して暗号化されない。はじめてオンにするときに、画面で同意をもらう（ポリシー第6条）
 const APN_SAY =
-  '通知の題と短い文（相手のペンネームなど）を、Appleに送って届けます。手紙やノートの本文は送りません。<a href="privacy.html">くわしく</a>';
+  '通知の題と短い文（相手のペンネームなど）を、Appleに送って届けます。手紙やノートの本文は送りません。<a href="privacy.html">詳しく</a>';
 // byHand＝本人がボタンでオンにした。同意しなかったときは false を返す
 async function pushSave(byHand) {
   if (!PUSH_OK)
