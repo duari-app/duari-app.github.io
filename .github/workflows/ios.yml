@@ -11,7 +11,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: app
@@ -21,6 +21,11 @@ jobs:
         with:
           node-version: 24
       - run: npm install --no-audit --no-fund
+      # 出す版の形で組み立てられるか、通知を使う印が残るかを先に見る（署名と送るのは testflight.yml）。
+      # Mac は空きが少ないので、写真を撮るのと同じ1台で続けてする
+      - run: node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
+      - name: Archive for release
+        run: sh archive.sh ABCDE12345 1 && rm -rf ios www build
       - run: PROBE=1 node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
       - name: Build for the simulator
         run: |
@@ -49,18 +54,3 @@ jobs:
         with:
           name: shots
           path: app/shots
-  # 出す版の形で組み立てられるか、通知を使う印が残るかを見る（署名と送るのは testflight.yml）
-  archive:
-    runs-on: macos-26
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm install --no-audit --no-fund
-      - run: node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
-      - run: sh archive.sh ABCDE12345 1
