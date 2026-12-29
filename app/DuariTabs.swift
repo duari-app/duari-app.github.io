@@ -32,13 +32,17 @@ class DuariTabs: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate {
             let b = self.bar ?? UITabBar()
             b.items = list.enumerated().map { n, x in
                 let png = Data(base64Encoded: x["i"] as? String ?? "") ?? Data()
-                let item = UITabBarItem(title: x["t"] as? String, image: UIImage(data: png, scale: 3)?.withRenderingMode(.alwaysTemplate), tag: n)
+                let pic = UIImage(data: png, scale: 3)
+                let item = UITabBarItem(title: x["t"] as? String, image: pic?.withRenderingMode(.alwaysTemplate), tag: n)
+                // 選んだタブは、色をまかせると灰色に沈むので、白のまま出す（絵はもとから白）
+                item.selectedImage = pic?.withRenderingMode(.alwaysOriginal)
+                item.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .selected)
                 item.badgeColor = UIColor(red: 0.769, green: 0.157, blue: 0.247, alpha: 1)
                 return item
             }
             if self.bar == nil {
                 b.delegate = self
-                b.tintColor = UIColor(red: 0.961, green: 0.953, blue: 0.937, alpha: 1)
+                b.tintColor = .white
                 b.isHidden = true
                 b.translatesAutoresizingMaskIntoConstraints = false
                 host.addSubview(b)
