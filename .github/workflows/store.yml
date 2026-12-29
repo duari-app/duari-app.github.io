@@ -30,3 +30,5 @@ jobs:
         with:
           name: store-${{ matrix.os }}
           path: /tmp/g/shots
+      # 絵は記録にも出す（ios.yml と同じ）
+      - run: for n in 1 2 3 4 5; do base64 -i /tmp/g/shots/store-$n.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/PIC$n /"; echo; done
