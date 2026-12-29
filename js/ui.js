@@ -932,6 +932,80 @@ $('#tabbar').addEventListener('click', e => {
   e.preventDefault();
   scrollTo({ top: 0, behavior: RM ? 'auto' : 'smooth' });
 });
+// アプリ版（iOS 26〜）：下のタブを、Apple純正のガラスのタブで出す（app/DuariTabs.swift）。
+// 画面のほうのタブは、見えなくして場所だけ残す。そこに何かが重なっていないかを見て、純正のタブを出し入れする
+async function natTabs() {
+  const N = NATIVE && Capacitor.Plugins.DuariTabs,
+    bar = $('#tabbar');
+  if (!N) return;
+  while (!bar.querySelector('a')) await wait(100);
+  const links = [...bar.querySelectorAll('a')],
+    items = await Promise.all(links.map(async a => ({ t: a.textContent, i: await svgPng(a.querySelector('svg')) })));
+  if (!(await N.make({ items })).on) return;
+  bar.classList.add('nat');
+  // 重なりの見方：タブの4か所が、どれも画面のほうのタブなら出す。小窓やメニューのうしろの暗い所だけなら、出したまま押せなくする
+  const look = () => {
+    const at = links.map(a => {
+      const r = a.getBoundingClientRect(),
+        e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return a.contains(e) ? 'tab' : e && (e.id === 'sheet' || e.id === 'dlg') ? 'dim' : '';
+    });
+    return {
+      on: links.findIndex(a => a.classList.contains('on')),
+      dot: links.findIndex(a => a.querySelector('.bd')),
+      show: at.every(Boolean),
+      dim: at.includes('dim')
+    };
+  };
+  let was = '',
+    t = 0;
+  const send = force => {
+    t = 0;
+    const s = look(),
+      j = JSON.stringify(s);
+    if (j === was && !force) return;
+    was = j;
+    N.set(s);
+  };
+  const soon = () => (t ||= setTimeout(send, 60));
+  N.addListener('tab', e => {
+    links[e.n]?.click();
+    // 書きかけを残すかを聞いて移らなかったときは、選んだ印を元のタブへもどす
+    setTimeout(() => send(true), 500);
+  });
+  new MutationObserver(soon).observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['class', 'hidden']
+  });
+  for (const k of ['focusin', 'focusout', 'transitionend', 'animationend']) addEventListener(k, soon);
+  send();
+}
+// 絵を、純正のタブに渡せる形（白い所だけが残る PNG、3倍の大きさ）にする
+async function svgPng(svg) {
+  const c = svg.cloneNode(true),
+    n = 26 * 3;
+  c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  c.setAttribute('width', n);
+  c.setAttribute('height', n);
+  c.setAttribute('color', '#fff');
+  const im = new Image();
+  im.src = 'data:image/svg+xml,' + encodeURIComponent(c.outerHTML.replaceAll('var(--bg)', '#000'));
+  await im.decode();
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const g = cv.getContext('2d');
+  g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, n, n);
+  for (let i = 0; i < d.data.length; i += 4) {
+    d.data[i + 3] = (d.data[i + 3] * d.data[i]) / 255;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 255;
+  }
+  g.putImageData(d, 0, 0);
+  return cv.toDataURL().split(',')[1];
+}
+natTabs().catch(e => console.warn(e));
 /* 上の帯：ロゴ・ベル・日数 */
 let myDays = null;
 async function loadDays() {

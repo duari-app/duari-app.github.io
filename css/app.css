@@ -1725,6 +1725,14 @@ main.fit > * {
     var(--rim),
     0 8px 26px #0008;
 }
+/* アプリ版で、Apple純正のタブを上に出しているとき（ui.js の natTabs）。場所と、下の暗がりだけ残す */
+.tabbar.nat::after,
+.tabbar.nat :is(.rim, .tp) {
+  display: none;
+}
+.tabbar.nat a {
+  opacity: 0;
+}
 /* ふちの内側は、うしろの明るさをあまり落とさず、厚いガラスの角に光が集まって見えるようにする */
 .tabbar .rim {
   position: absolute;
