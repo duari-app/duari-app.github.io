@@ -6620,6 +6620,11 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 #askp .bioc {
   padding-inline: 16px;
 }
+#askp .linkbtn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding-inline: 16px;
+}
 #askp .say:empty {
   display: none;
 }

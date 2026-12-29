@@ -481,7 +481,7 @@ function openAccount() {
         }));
     $('#bPw').onclick = () =>
       guardLite(async () => {
-        if (await newPassword()) tell('パスワードを決めました');
+        if (await changePw()) tell('パスワードを変えました');
       });
     $('#bOut').onclick = async () => {
       if (
