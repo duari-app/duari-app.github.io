@@ -1,0 +1,31 @@
+name: Store pictures
+# App Store の5枚の絵を、本物の書体（ヒラギノ・SF）と Apple の絵文字で撮る。Mac で動かす
+on:
+  push:
+    branches: ['claude/project-thread-c5owzw']
+    paths: ['tools/store/**', '.github/workflows/store.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  store:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright && npx playwright install chromium
+      - run: node tools/store/shot.js && node tools/store/frame.js
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-${{ matrix.os }}
+          path: /tmp/g/shots

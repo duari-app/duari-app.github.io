@@ -1,0 +1,22 @@
+// ストアの絵（5枚）のための、見本のデータで画面をひらく道具。本物のサーバーにはつながない
+const {chromium,devices}=require('playwright');const fs=require('fs'),path=require('path'),http=require('http'),{execFileSync}=require('child_process'),crypto=require('crypto');
+const ROOT=path.join(__dirname,'../..');
+const MT={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',png:'image/png',webp:'image/webp',webmanifest:'application/json',woff2:'font/woff2',json:'application/json'};
+exports.ROOT=ROOT;const dem=p=>{const f='/tmp/g/c/dem'+p.slice(4).replace(/\//g,'_');if(!fs.existsSync(f))execFileSync('curl',['-sSfL','-o',f,'https://s3.amazonaws.com/elevation-tiles-prod/terrarium'+p.slice(4)]);return f};
+exports.serve=()=>new Promise(r=>{const s=http.createServer((q,a)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p.endsWith('/'))p+='index.html';const f=p.startsWith('/__f/')?'/tmp/g/font/package/files/'+path.basename(p):p.startsWith('/dem/')?dem(p):path.join(ROOT,p);if(!fs.existsSync(f)){console.log('RQ404',p);a.writeHead(404);return a.end()}a.writeHead(200,{'access-control-allow-origin':'*','content-type':MT[f.split('.').pop()]||'application/octet-stream'});if(/app\.css$|index\.html$|\/js\/[a-z]+\.js$/.test(f)){return a.end(fs.readFileSync(f,'utf8').replace(/env\(safe-area-inset-top[^)]*\)/g,'0px').replace(/env\(safe-area-inset-bottom[^)]*\)/g,'34px'))}a.end(f.endsWith('/js/base.js')?fs.readFileSync(f,'utf8').replace("'2026-12-27'","'2026-12-01'"):fs.readFileSync(f))}).listen(process.env.PT||8123,()=>r(s))});
+// Mac では本物の書体（ヒラギノ・SF・絵文字）を使う。Mac でないときだけ、Noto Sans JP を代わりに当てる（npm の @fontsource/noto-sans-jp を /tmp/g/font に置く）
+let css='';
+if(process.platform!=='darwin'){css=[400,500,600,700,800].map(w=>fs.readFileSync(`/tmp/g/font/package/${w}.css`,'utf8')).join('').replace(/url\(\.\/files\//g,'url(/__f/');
+css=css.replace(/font-family:\s*'[^']+'/g,"font-family:'Hiragino Sans'")+css.replace(/font-family:\s*'[^']+'/g,"font-family:'Yu Gothic'");}
+fs.mkdirSync('/tmp/g/c',{recursive:true});
+exports.css=css;
+function get(u){const f='/tmp/g/cache-'+crypto.createHash('md5').update(u).digest('hex');if(!fs.existsSync(f))execFileSync('curl',['-sSfL','--compressed','-A','Mozilla/5.0 (compatible; screenshot-check)','-o',f,u]);return fs.readFileSync(f)}
+exports.open=async(b,S={},o={})=>{const c=await b.newContext({viewport:{width:o.w||390,height:o.h||760},deviceScaleFactor:o.dpr||2,isMobile:true,hasTouch:true,locale:'ja-JP',timezoneId:'Asia/Tokyo',serviceWorkers:'block',userAgent:devices['iPhone 14'].userAgent,geolocation:{latitude:35.3212,longitude:139.5522},permissions:['geolocation'],...(o.video?{recordVideo:{dir:o.video,size:{width:390,height:o.h||760}}}:{})});
+ const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(/norpc|error/i.test(m.text()+m.type()))console.log('LOG',m.text().slice(0,200))});
+ if(o.run)await p.clock.install({time:new Date(o.time)});else await p.clock.setFixedTime(new Date(o.time||'2026-12-22T18:42:00+09:00'));
+ await p.route(u=>u.hostname!=='localhost'||u.pathname.includes('supabase-js'),async r=>{const u=r.request().url();try{if(u.includes('supabase-js'))return r.fulfill({contentType:'text/javascript',body:'window.__S='+JSON.stringify(S)+';'+fs.readFileSync(path.join(__dirname,o.stub||'stub.js'),'utf8')});
+  if(/openfreemap/.test(u)){return r.fulfill({headers:{'access-control-allow-origin':'*'},contentType:/planet$|styles/.test(u)?'application/json':'application/octet-stream',body:get(u)})}if(/jsdelivr|openstreetmap/.test(u)){const b=get(u);return r.fulfill({contentType:u.endsWith('.css')?'text/css':u.endsWith('.js')?'text/javascript':'image/png',body:b})}}catch(e){console.log('GET',u,e.message.slice(0,80))}return r.abort()});
+ if(o.nat)await p.addInitScript(()=>{window.Capacitor={isNativePlatform:()=>true,Plugins:{}}});await p.addInitScript(([s,css,ls])=>{try{for(const k in ls)localStorage.setItem('duari:'+k,JSON.stringify(ls[k]))}catch(e){}
+  Object.defineProperty(navigator,'standalone',{get:()=>s});
+  addEventListener('DOMContentLoaded',()=>{const st=document.createElement('style');st.textContent=css;document.head.prepend(st)})},[o.standalone!==false,css,{tourSeen:1,pushAsk:1,openSeen:new Date('2026-12-22T21:00:00+09:00').toDateString(),newsSeen:1e15,...Object.fromEntries(['d1:1','d2:3','d3:1','d4:1'].map(k=>['askF:'+k,1])),...(o.ls||{})}]);
+ await p.goto('http://localhost:'+(process.env.PT||8123)+'/'+(o.path||'index.html')+(o.hash?'#'+o.hash:''));await p.waitForTimeout(o.wait||4800);return {c,p}};
