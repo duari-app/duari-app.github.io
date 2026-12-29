@@ -333,18 +333,40 @@ document.addEventListener('input', e => {
   if (o.id !== 'otp') return;
   const v = o.value.normalize('NFKC').replace(/\D/g, '').slice(0, 6);
   if (o.value !== v) o.value = v;
+  const was = o._pv || 0;
+  o._pv = v.length;
   o.parentNode.querySelectorAll('i').forEach((c, i) => {
     c.textContent = v[i] || '';
     c.classList.toggle('on', i === v.length);
+    // 入れた数字は、ますの中でぽんと出る（貼りつけたときは左から順に。2026-12-28）
+    if (!RM && i >= was && i < v.length)
+      c.animate(
+        [
+          { transform: 'scale(.55)', opacity: 0 },
+          { transform: 'scale(1.1)', opacity: 1, offset: 0.6 },
+          { transform: 'none', opacity: 1 }
+        ],
+        { duration: 260, delay: (i - was) * 40, easing: 'ease-out', fill: 'backwards' }
+      );
   });
   // 6つそろったら、そのまま次へ進む
   if (v.length === 6) o.form?.requestSubmit();
 });
 const EM_RE = /^\S+@\S+\.\S+$/;
 // 数字をまちがえても、メールを送り直さずに入れ直せる。check は、合っていれば何も返さず、ちがえばエラーを返す（2026-12-24 総点検88）
+// 数字がちがったときは、iPhoneのロック解除と同じく、6つのますが左右に震える（2026-12-28）
+const otpShake = () => {
+  const o = $('.otp');
+  if (!o || RM) return;
+  hap();
+  o.animate(
+    [0, -12, 11, -9, 7, -4, 2, 0].map(x => ({ transform: `translateX(${x}px)` })),
+    { duration: 460, delay: 120, easing: 'ease-out' }
+  );
+};
 async function askCode(em, check) {
-  for (let say = ''; ;) {
-    const ok = await ask(
+  for (let say = '', bad = false; ;) {
+    const p = ask(
       `<b>メールを送りました</b>${esc(em)} に届いた6桁の数字を入力してください。届かないときは、迷惑メールも見てください。`,
       '確かめる',
       {
@@ -357,10 +379,13 @@ async function askCode(em, check) {
         opts: codeIn()
       }
     );
+    if (bad) otpShake();
+    const ok = await p;
     if (!ok) return false;
     const e = await check($('#otp').value.replace(/\D/g, ''));
     if (!e) return true;
     console.error(e);
+    bad = !/fetch|network|load failed|rate|seconds|security purposes/i.test(e.message || '');
     say = /fetch|network|load failed/i.test(e.message || '')
       ? 'つながりませんでした。もう一度試してください'
       : /rate|seconds|security purposes/i.test(e.message || '')

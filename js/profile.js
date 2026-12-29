@@ -980,6 +980,7 @@ async function openPerson(uid, o = {}) {
       await rpc('block_person', { p_user: uid });
       blocks = [...new Set([...blocks, uid])];
       homeC = null;
+      if (two.length) refreshInfo().catch(() => {}); // 終わったノートの番を、下のタブの赤い点に残さない
       hush('ブロックしました');
       changed = true;
       close();

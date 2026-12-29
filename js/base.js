@@ -172,8 +172,8 @@ const left = ms => {
 };
 const roughly = ms => (ms < 36e5 ? `${Math.ceil(ms / 6e4)}分` : `${Math.floor(ms / 36e5)}時間`);
 // 1日より先の期限は、見ている人の国の日と時刻で言う（「あと31時間」は計算がいるため。時差のある2人でも、それぞれの時刻で正しい。2026-12-25）
-const byWhen = ms => {
-  const t = new Date(Math.floor(Date.now() / 6e4) * 6e4 + ms),
+const byWhen = at => {
+  const t = new Date(at),
     mid = !t.getHours() && !t.getMinutes(); // 0:00は、前の日の24:00と言う
   if (mid) t.setDate(t.getDate() - 1);
   const n = dnum(ymd(t)) - dnum(ymd());

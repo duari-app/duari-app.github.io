@@ -1108,14 +1108,13 @@ async function openHome() {
         .catch(() => {})
     ]);
   } catch (e) {}
-  if (ok0 && !ls.get('hasFr', 0) && !noFr)
+  if (ok0 && !ls.get('hasFr', 0))
     rpc('my_friends')
       .then(L => {
-        if ((L || []).some(x => x.friend)) {
-          ls.set('hasFr', 1);
-          return;
-        }
-        noFr = true;
+        const has = (L || []).some(x => x.friend);
+        if (has) ls.set('hasFr', 1);
+        if (noFr === !has) return;
+        noFr = !has;
         if (view === 'home') draw();
       })
       .catch(() => {});
@@ -1141,16 +1140,16 @@ async function openHome() {
       clearTimeout(warm);
       dropOpen();
     });
+    unsub.push(
+      live([['diary_members', 'user_id=eq.' + me], ['pages'], ['diaries']], async () => {
+        if (!here()) return;
+        try {
+          await refreshInfo();
+          draw();
+        } catch (e) {}
+      })
+    );
   }
-  unsub.push(
-    live([['diary_members', 'user_id=eq.' + me], ['pages'], ['diaries']], async () => {
-      if (view !== 'home') return;
-      try {
-        await refreshInfo();
-        draw();
-      } catch (e) {}
-    })
-  );
 }
 // 読んだ手紙の印（この端末に、新しい200通ぶんだけ残す）（2026-12-22）
 function ltRead(id, set) {
@@ -2128,7 +2127,8 @@ function ltView(r, del) {
 }
 const CAM =
   '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>';
-let bitKeep = null, // いま書いている一言をためる。書く画面をはなれるときに呼ぶ
+let todayN = 0, // 書く画面をひらいた回数
+  bitKeep = null, // いま書いている一言をためる。書く画面をはなれるときに呼ぶ
   bitGo = null; // ためている途中の仕事
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && view === 'today' && bitKeep) bitKeep().catch(() => {});
@@ -2147,11 +2147,14 @@ async function openToday() {
   const go = paperGo;
   paperGo = null;
   view = 'today';
+  bitKeep = null; // 前にひらいた紙の物。この紙が出る前に呼ばれると、前の紙の行を空で上書きしてしまう
+  const turn = ++todayN,
+    on = () => view === 'today' && turn === todayN; // すぐもどって来たとき、前の紙の続きを動かさない
   // もう書いてあれば手紙の画面へ。便せんを押して来たときは待たずに出し、確かめるのは後ろで
   const wrote = async () => {
     try {
       const L = (await rpc('tonight', { p_tz: myTz || null })) || [];
-      if (view !== 'today' || $('.tdw.sealing')) return true;
+      if (!on() || $('.tdw.sealing')) return true;
       if (L.some(x => x.mine)) {
         homeC = null;
         location.replace('#home');
@@ -2159,7 +2162,7 @@ async function openToday() {
         return true;
       }
     } catch (e) {}
-    return view !== 'today';
+    return !on();
   };
   if (!go && (await wrote())) return;
   stopSubs();
@@ -2193,7 +2196,8 @@ async function openToday() {
     room = i => 200 - bitsOf().reduce((n, b) => n + (b.id === i ? 0 : [...b.t].length + 1), 0), // その行に書ける字数
     put = (i, t, p) => say('keep_bit', { p_id: i, p_body: t, p_photo: p, p_tz: myTz || null });
   // いまの行をためる
-  const save = async (t, d, i) => {
+  // c：もうためてある、この行
+  const save = async (t, d, i, c) => {
     if (i !== id) return; // 待っているあいだに「書きとめる」で次の行に移っていたら、もうためてある
     if (blob && !path) {
       const b = blob,
@@ -2201,7 +2205,6 @@ async function openToday() {
       if (blob === b) path = u;
       else dropPhoto(u);
     }
-    const c = cur();
     if (c ? c.t === t && (c.p || null) === path : !t && !path) return;
     await put(i, t, path);
     if (c?.p && c.p !== path) dropPhoto(c.p);
@@ -2217,13 +2220,17 @@ async function openToday() {
     const t = text(),
       d = dk,
       i = id;
+    let had = cur(); // 下で小さい便せん用に myBits へ入れる前の物とくらべる。入れたあとの物とくらべると、もうためたことになって送られない
     if (leave && (t || path || blob)) {
       if (blob) urls.now = snap();
       const b = { id, at: cur()?.at || hm(new Date()), t, p: blob ? 'now' : path };
       myBits = { d: ymd(), L: [...past(), b] };
     } else if (leave && cur()) myBits = { d: ymd(), L: past() };
-    while (busy) await busy.catch(() => {});
-    const job = (busy = bitGo = save(t, d, i));
+    while (busy) {
+      await busy.catch(() => {});
+      had = cur();
+    }
+    const job = (busy = bitGo = save(t, d, i, had));
     try {
       await job;
     } finally {
@@ -2234,7 +2241,7 @@ async function openToday() {
   let was = late();
   const today = () => {
     const c = $('#tdCard');
-    if (view !== 'today' || !c || $('.tdw.sealing')) return;
+    if (!on() || !c || $('.tdw.sealing')) return;
     const k = 'tdraft-' + ymd(),
       n = new Date(),
       t = $('#tdB');
@@ -2269,7 +2276,7 @@ async function openToday() {
     $('#tdS')?.classList.remove('sub');
   };
   clearInterval(window._tdI);
-  window._tdI = setInterval(() => (view === 'today' ? today() : clearInterval(window._tdI)), 2000);
+  window._tdI = setInterval(() => (on() ? today() : clearInterval(window._tdI)), 2000);
   bitKeep = keep;
   const snap = () => (blob ? blob.u || (blob.u = URL.createObjectURL(blob)) : path && src(path)),
     fit = () => {
@@ -2315,9 +2322,9 @@ async function openToday() {
         ls.set(dk, t.value);
         fit();
         clearTimeout(idle);
-        if (!late()) idle = setTimeout(() => view === 'today' && keep().catch(() => {}), 4000);
+        if (!late()) idle = setTimeout(() => on() && keep().catch(() => {}), 4000);
       };
-      t.onblur = () => view === 'today' && !$('.tdw.sealing') && keep().catch(tell);
+      t.onblur = () => on() && !$('.tdw.sealing') && keep().catch(tell);
       $('.tdf').prepend(care(t));
     }
     fit();
@@ -2375,10 +2382,11 @@ async function openToday() {
           async () => ((await rpc('tonight', { p_tz: myTz || null })) || []).some(x => x.mine)
         );
         ls.set(dk, '');
+        bitKeep = null; // 封をしたあとに、もどる動きでもう一度ためようとしない（「もう書きました」と出てしまう）
         homeC = null;
         const card = $('#tdCard');
         // 送っている途中で画面を離れていたら、動きは見せずに終える（2026-12-24 総点検73）
-        if (view !== 'today' || !card) {
+        if (!on() || !card) {
           await loadDays();
           refreshTop();
           if (view === 'home') openHome();
@@ -2431,7 +2439,7 @@ async function openToday() {
     $('#tdB')?.blur();
     await keep();
     const b = cur();
-    if (view !== 'today' || !b || late()) return;
+    if (!on() || !b || late()) return;
     ls.set(dk, '');
     $('#tdB').value = '';
     fresh();
@@ -2529,7 +2537,7 @@ async function openToday() {
             const o = bitsOf().find(x => x.id === key);
             if (o) o.t = old;
             tell(errText(x));
-            if (view === 'today' && r.isConnected && !ed) edit(r, key, null, w);
+            if (on() && r.isConnected && !ed) edit(r, key, null, w);
           })
           .finally(() => {
             if (busy === job) busy = null;
@@ -2556,7 +2564,7 @@ async function openToday() {
   };
   // 写真をとった・外した：うしろの紙が、とった写真に入れかわる
   const shot = b => {
-    if (view !== 'today') return;
+    if (!on()) return;
     blob = b;
     path = null;
     draw();
@@ -2576,9 +2584,10 @@ async function openToday() {
       const r = [...app.querySelectorAll('.bts .bt')][past().findIndex(x => x.id === b.id)];
       if (r) await new Promise(k => shrinkOut(r, k));
       await loadBits();
-      if (view === 'today') draw();
+      if (on()) draw();
     });
   if (!go) await loadBits().catch(() => {});
+  if (!on()) return;
   if (go) {
     // 便せんを押して来た：同じ紙が大きくなる動きだけにして、画面全体の動きは重ねない
     draw();
