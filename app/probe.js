@@ -21,6 +21,27 @@ setTimeout(async () => {
   app.innerHTML = topNav() + '<h1 class="big">デイリーレター</h1>';
   tabs('home');
   console.log('PROBE2 ' + JSON.stringify({ api, put, nav: document.querySelector('.nav')?.getBoundingClientRect().top }));
+  // 3〜5枚目：純正のガラスのタブと上のボタンの、うしろに明るい紙・色・小窓があるとき
+  await wait(30000);
+  const paper = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0">' + ['#f3ead8', '#c4283f', '#4a8f5c', '#e8b04a', '#5b7fb8', '#f3ead8'].map(c => `<div style="height:120px;border-radius:8px;background:${c};color:#000;padding:10px">今日の手紙</div>`).join('') + '</div>';
+  app.innerHTML = topNav() + '<h1 class="big">ノート</h1>' + paper.repeat(4);
+  tabs('shelf');
+  scrollTo(0, 60);
+  await wait(3000);
+  const nat = () => ({ nat: document.querySelector('#tabbar').classList.contains('nat'), at: [...document.querySelectorAll('#tabbar a')].map(a => { const r = a.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e?.id || e?.className || e?.tagName; }) });
+  console.log('PROBE3 ' + JSON.stringify(nat()));
+  await wait(30000);
+  ask('この日記を届けますか？', '届ける');
+  await wait(2000);
+  console.log('PROBE4 ' + JSON.stringify(nat()));
+  await wait(30000);
+  document.querySelector('#dlgNo').click();
+  // 戻ると「…」が、明るい紙の上に来るとき
+  app.innerHTML = `<div class="nav"><a class="nbtn l">${IC.back}</a><span class="t">みお</span><button class="nbtn r">${IC.more}</button></div>` + paper.repeat(4);
+  scrollTo(0, 40);
+  tabs('');
+  await wait(2000);
+  console.log('PROBE5 ' + JSON.stringify(nat()));
 }, 9000);
 addEventListener('error', e => console.log('PROBE-ERR ' + e.message));
 addEventListener('unhandledrejection', e => console.log('PROBE-ERR ' + e.reason));

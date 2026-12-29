@@ -47,3 +47,8 @@ plutil -create xml1 "$E"
 /usr/libexec/PlistBuddy -c "Add :aps-environment string development" "$E"
 sed -i '' 's#INFOPLIST_FILE = App/Info.plist;#INFOPLIST_FILE = App/Info.plist; CODE_SIGN_ENTITLEMENTS = App/App.entitlements;#' "$(dirname "$0")/ios/App/App.xcodeproj/project.pbxproj"
 grep -q 'CODE_SIGN_ENTITLEMENTS' "$(dirname "$0")/ios/App/App.xcodeproj/project.pbxproj"
+# 下のタブ：Apple純正のガラスのタブを足す（DuariTabs.swift）。新しいファイルを足すと Xcode の一覧も直すことになるので、今あるファイルのうしろに付ける
+V="$(dirname "$0")/ios/App/App/CapacitorView.swift"
+sed -i '' 's/^\( *\)CAPBridgeViewController()$/\1DuariViewController()/' "$V"
+grep -q ' DuariViewController()' "$V"
+cat "$(dirname "$0")/DuariTabs.swift" >> "$V"
