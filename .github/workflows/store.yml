@@ -1,5 +1,5 @@
 name: Store pictures
-# App Store の5枚の絵を、本物の書体（ヒラギノ・SF）と Apple の絵文字で撮る。Mac で動かす
+# App Store の5枚の絵を撮る。画面はiPhoneのシミュレーターなので、Apple純正のガラス・書体・絵文字がそのまま写る
 on:
   push:
     branches: ['claude/project-thread-c5owzw']
@@ -7,24 +7,43 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: store-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   store:
-    # arm の Mac は空きがなく取り消され、macos-26-intel は立体の街を描けなかった（どちらも 2026-12-29）
-    runs-on: macos-15-intel
-    timeout-minutes: 20
+    runs-on: macos-26-intel # arm の Mac は空きがなく、取り消されることがある（2026-12-29）
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright && npx playwright install chromium
-      - run: node tools/store/shot.js && node tools/store/frame.js
-        env:
-          NODE_PATH: /tmp/pw/node_modules
+      - run: sudo systemsetup -settimezone Asia/Tokyo || sudo ln -sf /usr/share/zoneinfo/Asia/Tokyo /etc/localtime
+      - name: Build
+        working-directory: app
+        run: |
+          npm install --no-audit --no-fund
+          node build.mjs && node ../tools/store/ios.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
+          cd ios/App
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
+      - name: Pictures
+        working-directory: app
+        run: sh ../tools/store/ios-shots.sh
+      - name: Put together
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright && npx playwright install chromium
+          cd "$GITHUB_WORKSPACE" && NAT=1 NODE_PATH=/tmp/pw/node_modules node tools/store/frame.js
+          for n in 1 2 3 4 5; do base64 -i /tmp/g/shots/store-$n.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/PIC$n /"; echo; done
+      # うまくいかないときも見られるように、撮れた画面を小さくして記録に出す
+      - if: always()
+        run: |
+          cd /tmp/g/shots && i=0; for k in h1 op-a letter today noteA noteB lm; do i=$((i+1)); [ -f $k.png ] || continue
+          sips -s format jpeg -s formatOptions 60 --resampleWidth 660 $k.png --out /tmp/g/r.jpg >/dev/null; base64 -i /tmp/g/r.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/RAW$i /"; echo; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: store
           path: /tmp/g/shots
-      # 絵は記録にも出す（ios.yml と同じ）
-      - run: for n in 1 2 3 4 5; do base64 -i /tmp/g/shots/store-$n.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/PIC$n /"; echo; done
