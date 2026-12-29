@@ -1,14 +1,14 @@
 -- ===== ストアの審査で使うアカウント（2026-12-25）=====
 -- 審査の人は、21時や200m以内を待てない。このアカウントだけ、手紙は書けばすぐ読めて、みんなの日記はどこからでもひらける。
 -- ほかの人とは、おたがいに見えない・つながれない。見えるのは、見本の友だちと見本の日記だけ。
--- 2026-12-28 の本番の形に合わせてある（あとで tonight・last_night・enter_landmark を変えたら、ここも作り直す）。
+-- 2026-12-29 の本番の形に合わせてある（あとで tonight・last_night・enter_landmark を変えたら、ここも作り直す）。
 -- 入れただけでは、だれにも何も起きない。アカウントを決めるのは、最後に書いた review_setup を動かしたとき。
 do $go$
 begin
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public._opened(uuid,date)'::regprocedure) <> '04f6bca31781f0c3e4829fdc0eff1442' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.tonight(text)'::regprocedure) <> '165a5c7fb354bb733068bf500ac986e3' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.last_night(text)'::regprocedure) <> 'affb64a865fbe5fd8a963384748da94f' then raise exception '合わない所があります'; end if;
-  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.enter_landmark(uuid,double precision,double precision)'::regprocedure) <> 'e9559c6c1e425b956ea97df000d47474' then raise exception '合わない所があります'; end if;
+  if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.enter_landmark(uuid,double precision,double precision)'::regprocedure) <> '8e96a37e355ee1bbd6281f2b77b9c0d3' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'public.my_status()'::regprocedure) <> '52671561132d1ea28e66bb7eb5b315e0' then raise exception '合わない所があります'; end if;
   if (select md5(regexp_replace(prosrc, '\s*--[^\n]*|\s+', '', 'g')) from pg_proc where oid = 'duari_in.lm_blocked(uuid)'::regprocedure) <> '49b7bf787716aacb988b0044231b7f3a' then raise exception '合わない所があります'; end if;
 
@@ -200,6 +200,7 @@ begin
   select * into l from landmarks where id = p_id;
   if not found then raise exception 'その場所は見つかりませんでした'; end if;
   if not is_admin() then
+    perform pg_advisory_xact_lock(hashtext('n' || me));
     delete from lm_tries where user_id = me and at < now() - interval '1 hour';
     if (select count(*) from lm_tries where user_id = me) >= 60 then
       raise exception '場所の確かめが多すぎます。少し時間をおいてください'; end if;
