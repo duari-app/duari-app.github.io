@@ -7,10 +7,34 @@ permissions:
 concurrency:
   group: testflight
 jobs:
+  # Mac の無料分は少ないので、Apple への登録は Linux でする。合い鍵はリポジトリの Secrets に入れる
+  # （environment の Secrets は、無料プランの非公開リポジトリでは使えない）
+  apple:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      team: ${{ steps.reg.outputs.TEAM }}
+      store: ${{ steps.reg.outputs.STORE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Register with Apple
+        id: reg
+        run: node app/apple.mjs
+        env:
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
   send:
+    needs: apple
+    if: needs.apple.outputs.store
     runs-on: macos-26
     timeout-minutes: 40
-    environment: appstore # 合い鍵はここの Secrets に入れ、main からだけ使えるようにする
+    env:
+      TEAM: ${{ needs.apple.outputs.team }}
     defaults:
       run:
         working-directory: app
@@ -19,20 +43,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Register with Apple
-        run: node apple.mjs
-        env:
-          ASC_KEY: ${{ secrets.ASC_KEY }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       - name: Build
-        if: env.STORE
         run: |
           npm install --no-audit --no-fund
           node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
           sh archive.sh "$TEAM" "$GITHUB_RUN_NUMBER"
       - name: Sign and send
-        if: env.STORE
         run: |
           K="$RUNNER_TEMP/key.p8"; trap 'rm -f "$K"' EXIT
           (umask 077; printf '%s\n' "$ASC_KEY" > "$K")
