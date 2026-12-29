@@ -868,6 +868,14 @@ function iconN() {
     .then(c => c.put('/n', new Response(JSON.stringify({ n, tags: [] }))))
     .catch(() => {});
 }
+// 「ノート」のタブの赤い点（書く番か、読んでいないページがある）。一覧を読み直すたびに合わせる
+function tabDot() {
+  const e = $('#tabbar a[href="#shelf"]'),
+    h = e?.querySelector('.bd');
+  if (e && !e.classList.contains('on') && Object.values(info).some(i => i?.go)) {
+    if (!h) e.insertAdjacentHTML('beforeend', '<span class="bd"></span>');
+  } else h?.remove();
+}
 function tabs(on) {
   iconN();
   const t = [
@@ -880,9 +888,7 @@ function tabs(on) {
     ],
     ['me', 'プロフィール', IC.user]
   ];
-  const turn = Object.values(info).some(i => i && i.go);
-  const bar = $('#tabbar'),
-    dot = k => k === 'shelf' && turn && on !== 'shelf';
+  const bar = $('#tabbar');
   bar.classList.toggle('off', !on);
   const k0 = t.findIndex(x => x[0] === on);
   if (k0 >= 0) {
@@ -899,17 +905,14 @@ function tabs(on) {
   const links = bar.querySelectorAll('a');
   if (links.length) {
     links.forEach((e, i) => {
-      const k = t[i][0],
-        h = e.querySelector('.bd');
+      const k = t[i][0];
       if (on) {
         e.classList.toggle('on', k === on);
         if (k === on) e.setAttribute('aria-current', 'page');
         else e.removeAttribute('aria-current');
       }
-      if (dot(k)) {
-        if (!h) e.insertAdjacentHTML('beforeend', '<span class="bd"></span>');
-      } else h && h.remove();
     });
+    tabDot();
     return;
   }
   bar.innerHTML =
@@ -917,9 +920,10 @@ function tabs(on) {
     t
       .map(
         ([k, l, ic]) =>
-          `<a href="#${k}" class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''}>${ic}${l}${dot(k) ? '<span class="bd"></span>' : ''}</a>`
+          `<a href="#${k}" class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''}>${ic}${l}</a>`
       )
       .join('');
+  tabDot();
 }
 // 今いるタブをもう一度押すと、画面のいちばん上へもどる
 $('#tabbar').addEventListener('click', e => {

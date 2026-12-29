@@ -436,7 +436,8 @@ function turnLeft(d, last) {
 // 次の交代：あと何ミリ秒で、だれの番になるか（書かないままのとき）。回らないノートは null
 function turnNext(d, last) {
   const ms = turnLeft(d, last);
-  return ms ? { ms, at: Date.now() + ms, who: holderOf(d, last, Math.ceil(ms / 864e5)) } : null;
+  // turnLeft は分まで。秒を落として足さないと、交代の時刻が 24:00 にならず、30秒後に 23:59 と出る
+  return ms ? { ms, at: Math.floor(Date.now() / 6e4) * 6e4 + ms, who: holderOf(d, last, Math.ceil(ms / 864e5)) } : null;
 }
 function state(d, pages) {
   const ms = d.members || [];
@@ -543,4 +544,5 @@ async function refreshInfo() {
     i.go = i.st.k === 'mine' || !!unread;
   }
   iconN();
+  tabDot();
 }

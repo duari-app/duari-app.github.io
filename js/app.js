@@ -486,26 +486,25 @@ if (location.hash === '#storydone') {
     if (ns.length) {
       setTimeout(async () => {
         rpc('mark_notices_seen', { p_ids: ns.map(x => x.id) }).catch(() => {});
+        const T = {
+            nudge: 'あなたの番です',
+            invite: 'ノートへの招待',
+            info: 'ノートのお知らせ',
+            warn: '管理人からの注意',
+            result: '通報への対応',
+            ban: '利用の停止',
+            unban: '利用の再開'
+          },
+          head = x => T[x.kind] || '管理人から';
+        // 同じ見出しが続くときは、1回だけ出す
         await explain(
           ns
-            .map(
-              x =>
-                '<b>' +
-                esc(
-                  {
-                    nudge: 'あなたの番です',
-                    invite: 'ノートへの招待',
-                    info: 'ノートのお知らせ',
-                    warn: '管理人からの注意',
-                    result: '通報への対応',
-                    ban: '利用の停止',
-                    unban: '利用の再開'
-                  }[x.kind] || '管理人から'
-                ) +
-                '</b>' +
-                esc(x.body)
+            .map((x, i) =>
+              i && head(x) === head(ns[i - 1])
+                ? '<br>' + esc(x.body)
+                : (i ? '<br><br>' : '') + `<b>${esc(head(x))}</b>` + esc(x.body)
             )
-            .join('<br><br>')
+            .join('')
         );
         showNews();
       }, 600);
