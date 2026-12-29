@@ -1,8 +1,6 @@
 name: iOS app check
-on:
-  pull_request:
-    paths: ['app/**', '.github/workflows/ios.yml']
-  workflow_dispatch:
+# 非公開のリポジトリでは Mac の無料分が少ない（月190分ほど）ので、app/ を変えたときに手で動かす
+on: workflow_dispatch
 permissions:
   contents: read
 concurrency:
@@ -10,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   simulator:
-    runs-on: macos-26
+    runs-on: macos-26-intel # arm の Mac は空きがなく、始まらないことが多い（2026-12-29）
     timeout-minutes: 45
     defaults:
       run:
