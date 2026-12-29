@@ -4,7 +4,7 @@ import { sign } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 
 const ID = 'app.duari.duari',
-  { ASC_KEY, ASC_KEY_ID, ASC_ISSUER_ID, GITHUB_ENV } = process.env;
+  { ASC_KEY, ASC_KEY_ID, ASC_ISSUER_ID, GITHUB_OUTPUT } = process.env;
 for (const [k, v] of Object.entries({ ASC_KEY, ASC_KEY_ID, ASC_ISSUER_ID })) if (!v) throw new Error(`Secrets に ${k} がありません`);
 const b = x => Buffer.from(JSON.stringify(x)).toString('base64url'),
   now = Math.floor(Date.now() / 1000),
@@ -32,4 +32,4 @@ if (!caps.some(c => c.attributes.capabilityType === 'PUSH_NOTIFICATIONS'))
   });
 const store = await api(`apps?filter[bundleId]=${ID}`);
 console.log(`名札 ${ID}：あり　通知：オン　App Store Connect のアプリ：${store.length ? 'あり' : 'まだ'}`);
-if (GITHUB_ENV) appendFileSync(GITHUB_ENV, `TEAM=${app.attributes.seedId}\nSTORE=${store.length ? 1 : ''}\n`);
+if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `TEAM=${app.attributes.seedId}\nSTORE=${store.length ? 1 : ''}\n`);

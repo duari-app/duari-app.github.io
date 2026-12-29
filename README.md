@@ -75,7 +75,7 @@
 
 GitHub の「Actions」→「Send to TestFlight」→「Run workflow」。GitHub の Mac が組み立てて、署名して送る（`app/archive.sh`・`app/apple.mjs`）。
 
-合い鍵は「Settings」→「Environments」→ `appstore` の Secrets に入れる：`ASC_KEY`（App Store Connect の API キー、.p8 の中身。役割は Admin）・`ASC_KEY_ID`・`ASC_ISSUER_ID`。`main` からだけ使えるようにしておく。
+合い鍵は「Settings」→「Secrets and variables」→「Actions」の Repository secrets に入れる：`ASC_KEY`（App Store Connect の API キー、.p8 の中身。役割は Admin）・`ASC_KEY_ID`・`ASC_ISSUER_ID`。（Environments の Secrets は、無料プランの非公開リポジトリでは使えない。）
 
 ## テスト係の入口
 
