@@ -399,31 +399,72 @@ function pwWeak(pw) {
     return '英小文字・英大文字・数字・記号（!や#など）を、すべて使ってください';
   return '';
 }
+const PW_FOOT = '10文字以上で、英小文字・英大文字・数字・記号をすべて使ってください。',
+  PW_IN = `<input type="password" autocomplete="new-password" enterkeyhint="done" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード">`;
+// パスワードを決める。決めたら true、数字の小窓を閉じたら false、だめなときはわけを投げる。same＝前と同じでもよい
+async function setPw(pw, mail, same) {
+  const w = pwWeak(pw);
+  if (w) throw w;
+  let { error } = await sb.auth.updateUser({ password: pw });
+  // しばらくログインし直していないときは、メールの数字で本人か確かめる
+  if (error && error.code === 'reauthentication_needed') {
+    const m = await sb.auth.reauthenticate();
+    if (m.error) error = m.error;
+    else if (
+      !(await askCode(mail || 'メール', async nonce => {
+        ({ error } = await sb.auth.updateUser({ password: pw, nonce }));
+        return error && /nonce|reauth|otp/i.test(error.code + ' ' + error.message) ? error : null;
+      }))
+    )
+      return false;
+  }
+  if (!error || (same && error.code === 'same_password')) return true;
+  console.error(error);
+  throw error.code === 'same_password' ? '前と同じパスワードです' : '決められませんでした。もう一度試してください';
+}
 const newPassword = () =>
-  askPage('新しいパスワード', {
-    yes: '決める',
-    foot: '10文字以上で、英小文字・英大文字・数字・記号をすべて使ってください。',
-    opts: '<input type="password" autocomplete="new-password" enterkeyhint="done" id="npw" placeholder="新しいパスワード" aria-label="新しいパスワード">',
+  askPage('新しいパスワード', { yes: '決める', foot: PW_FOOT, opts: PW_IN, save: () => setPw($('#npw').value, user?.email) });
+// メールアドレスを変える（2026-12-29）。ひらいたままの端末をほかの人が触っても変えられないように、今のパスワードも聞く。
+// 新しいアドレスに届いた数字で決まる。サーバーが今のアドレスでも確かめる設定のときは、つづけてそちらの数字も聞く
+const newMail = () =>
+  askPage('新しいメールアドレス', {
+    yes: '変える',
+    foot: '新しいアドレスに、6桁の数字が届きます。パスワードを決めていない人は、先に「パスワード」で決めてください。',
+    opts: `<input type="text" inputmode="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" id="nEm" placeholder="新しいメールアドレス" aria-label="新しいメールアドレス"><input type="password" autocomplete="current-password" enterkeyhint="done" id="nEmPw" placeholder="今のパスワード" aria-label="今のパスワード">`,
     save: async () => {
-      const pw = $('#npw').value,
-        w = pwWeak(pw);
-      if (w) throw w;
-      let { error } = await sb.auth.updateUser({ password: pw });
-      // しばらくログインし直していないときは、メールの数字で本人か確かめる
-      if (error && error.code === 'reauthentication_needed') {
-        const m = await sb.auth.reauthenticate();
-        if (m.error) error = m.error;
-        else if (
-          !(await askCode(user?.email || 'メール', async nonce => {
-            ({ error } = await sb.auth.updateUser({ password: pw, nonce }));
-            return error && /nonce|reauth|otp/i.test(error.code + ' ' + error.message) ? error : null;
-          }))
-        )
-          return false;
-      }
-      if (!error) return;
-      console.error(error);
-      throw error.code === 'same_password' ? '前と同じパスワードです' : '決められませんでした。もう一度試してください';
+      const em = $('#nEm').value.trim(),
+        old = user.email,
+        password = $('#nEmPw').value;
+      if (!EM_RE.test(em)) throw 'メールアドレスの形が正しくありません';
+      if (em.toLowerCase() === old.toLowerCase()) throw '今と同じメールアドレスです';
+      if (!seatOK(em)) throw SEAT_NG;
+      if (!password) throw '今のパスワードを入力してください';
+      const no = (e, fb) => {
+        console.error(e);
+        return /rate|seconds|security purposes/i.test(e.message || '') ? '少し待ってから、もう一度試してください' : fb;
+      };
+      // 今のログインはそのままにして、パスワードだけ確かめる
+      const t = window.supabase.createClient(CFG.url, CFG.key, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'duari-pw' }
+        }),
+        p = await t.auth.signInWithPassword({ email: old, password });
+      if (p.error)
+        throw /invalid/i.test(p.error.message) ? '今のパスワードが違います' : no(p.error, 'つながりませんでした。もう一度試してください');
+      t.auth.signOut({ scope: 'local' }).catch(() => {});
+      const { error } = await sb.auth.updateUser({ email: em });
+      // ほかの人が登録ずみのアドレスでも、そうとは言わない（数字は届かない）
+      if (error && !/already|registered|exists/i.test(error.message)) throw no(error, 'メールを送れませんでした。もう一度試してください');
+      const code = to =>
+        askCode(to, async token => (await sb.auth.verifyOtp({ email: to, token, type: 'email_change' })).error);
+      const now = async () => {
+        const { data, error: e } = await sb.auth.getUser();
+        if (e) throw no(e, 'つながりませんでした。もう一度試してください');
+        user = data.user;
+        return user.email.toLowerCase() === em.toLowerCase();
+      };
+      if (!(await code(em))) return false;
+      if (!(await now()) && (!(await code(old)) || !(await now()))) return false;
+      await sb.auth.refreshSession();
     }
   });
 /* ---------- アカウントをつくるまで使えない（2026-12-20 ユーザー決定） ---------- */
@@ -442,7 +483,9 @@ async function guestPeek() {
     console.warn(e);
   }
 }
-// 登録は1画面に1つずつ：年と同意 → メール → 届いた数字（2026-12-25 ユーザー決定「物語が先、登録はあと」）。パスワードは聞かず、ほしい人だけ設定で決める
+// 登録は1画面に1つずつ：年と同意 → メール → 届いた数字（2026-12-25 ユーザー決定「物語が先、登録はあと」）。登録ではパスワードを聞かない
+// ログインはパスワードだけ（2026-12-29 ユーザー決定）。忘れた人とまだ決めていない人は、メールの数字で確かめて、その場で新しく決める（new）。
+// 数字だけでは入れない。決める前に閉じても、次にひらいたときに続きが出る（pwNew）
 // 数字を見にメールへ行くあいだにアプリが閉じても続きから入れるように、1時間だけ端末に覚えておく（su）
 function authGate(sess) {
   return new Promise(res => {
@@ -450,8 +493,8 @@ function authGate(sess) {
       su = ls.get('su', null),
       on = su && Date.now() - su.at < 36e5 ? su : null;
     let login = on ? !!on.login : !sess && (!!SEAT || !!ls.get('hadAcct', 0)),
-      step = on ? 'code' : SEAT ? 'pw' : login ? 'mail' : 'age', // テスト係の入口は、保存したパスワードで入る
-      em = on?.em || '',
+      step = sess && !sess.user?.is_anonymous ? 'new' : on ? 'code' : login ? 'pw' : 'age',
+      em = on?.em || sess?.user?.email || '',
       bv = on?.bv || null,
       type = on?.type || '';
     const el = document.createElement('div');
@@ -465,6 +508,7 @@ function authGate(sess) {
       } = await sb.auth.getSession();
       if (!s || s.user?.is_anonymous) return false;
       ls.set('su', null);
+      ls.set('pwNew', 0);
       el.classList.remove('on');
       setTimeout(() => el.remove(), 350);
       res(s);
@@ -543,6 +587,15 @@ function authGate(sess) {
           console.warn(e);
         }
       }
+      if (type === 'email') {
+        ls.set('pwNew', 1);
+        ls.set('su', null);
+        return go('new');
+      }
+      if (!(await done())) throw 'もう一度試してください';
+    };
+    const newGo = async () => {
+      if (!(await setPw($('#npw').value, em, true))) return;
       if (!(await done())) throw 'もう一度試してください';
     };
     const pwGo = async () => {
@@ -578,10 +631,10 @@ function authGate(sess) {
           ageGo
         ],
         mail: [
-          login ? 'ログイン' : 'メールアドレスを入力してください',
+          login ? '登録したメールアドレスを入力してください' : 'メールアドレスを入力してください',
           emIn(),
           '次へ',
-          login ? link('gPwd', 'パスワードでログイン') + (SEAT ? '' : link('gNew', 'はじめての人はこちら')) : '',
+          login ? link('gAddr', 'メールアドレスも忘れたとき') : '',
           mailGo
         ],
         code: [
@@ -595,12 +648,19 @@ function authGate(sess) {
           SEAT ? `${SEAT} のログイン` : 'ログイン',
           `${emIn()}<input type="password" autocomplete="current-password" enterkeyhint="go" id="gPw" placeholder="パスワード" aria-label="パスワード">`,
           'ログイン',
-          link('gMail', 'メールに届く数字でログイン'),
+          link('gMail', 'パスワードを忘れた・決めていない') + (SEAT ? '' : link('gNew', 'はじめての人はこちら')),
           pwGo
+        ],
+        new: [
+          '新しいパスワードを決めてください',
+          `${PW_IN}<input type="text" autocomplete="username" value="${esc(em)}" readonly hidden><p class="gl">${PW_FOOT}</p>`,
+          '決める',
+          '',
+          newGo
         ]
       }[step];
       el.dataset.s = step;
-      const back = step === 'code' ? 'mail' : step === 'mail' && !login ? 'age' : '';
+      const back = step === 'code' ? 'mail' : step === 'mail' ? (login ? 'pw' : 'age') : '';
       el.innerHTML = `${back ? `<button type="button" class="gbk" id="gBk" aria-label="戻る">${IC.back}</button>` : ''}<form class="gw" novalidate><img class="gm" src="${LOGO_IMG}" alt=""><h1 tabindex="-1">${S[0]}</h1>${S[1]}<button class="btn" id="gGo">${S[2]}</button>${S[3]}</form>`;
       el.scrollTop = 0;
       if (step === 'age' && bv) {
@@ -614,17 +674,18 @@ function authGate(sess) {
       on('#gIn', () => {
         login = true;
         type = '';
-        go('mail');
+        go('pw');
       });
       on('#gNew', () => {
         login = false;
         type = '';
         go('age');
       });
-      on('#gPwd', () => {
-        em = $('#gEm').value.trim();
-        go('pw');
-      });
+      on('#gAddr', () =>
+        explain(
+          '<b>メールアドレスを忘れたとき</b>メールアプリで「Duari」を検索してください。6桁の数字のメールが届いているアドレスが、登録したものです。ログインしたままの端末があれば、設定の「アカウント」でも見られます。'
+        )
+      );
       on('#gMail', () => {
         em = $('#gEm').value.trim();
         go('mail');
