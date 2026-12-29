@@ -13,7 +13,7 @@ concurrency:
 jobs:
   store:
     runs-on: macos-26-intel # arm の Mac は空きがなく、取り消されることがある（2026-12-29）
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +21,7 @@ jobs:
           node-version: 24
       - run: sudo systemsetup -settimezone Asia/Tokyo || sudo ln -sf /usr/share/zoneinfo/Asia/Tokyo /etc/localtime
       - name: Build
+        timeout-minutes: 15 # ふだんは4分。止まったままのことがあった
         working-directory: app
         run: |
           npm install --no-audit --no-fund
