@@ -13,7 +13,7 @@
     noteB: [{ duo: 2 }, 'd-K7Q2MP', D + '18:42:00' + Z, { ls: op }],
     lm: [{ oka: 1, here: 1 }, 'lm-11111111-1111-4111-8111-111111111111', D + '15:10:00' + Z, { stub: 'stub-place.js', wait: 20000, dpr: 3 }]
   };
-  const ls = { tourSeen: 1, stSeen: 1, pushAsk: 1, newsSeen: 1e15, ...Object.fromEntries(['d1:1', 'd2:3', 'd3:1', 'd4:1'].map(k => ['askF:' + k, 1])) };
+  const ls = { tourSeen: 1, stSeen: 1, pushAsk: 1, pushAsk2: 1, newsSeen: 1e15, ...Object.fromEntries(['d1:1', 'd2:3', 'd3:1', 'd4:1'].map(k => ['askF:' + k, 1])) };
   if (typeof module === 'object') module.exports = { scenes, ls };
   else root.STORE = { scenes, ls };
 })(this);

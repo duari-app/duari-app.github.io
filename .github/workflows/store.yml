@@ -37,11 +37,11 @@ jobs:
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright && npx playwright install chromium
           cd "$GITHUB_WORKSPACE" && NAT=1 NODE_PATH=/tmp/pw/node_modules node tools/store/frame.js
           for n in 1 2 3 4 5; do base64 -i /tmp/g/shots/store-$n.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/PIC$n /"; echo; done
-      # うまくいかないときも見られるように、撮れた画面を小さくして記録に出す
+      # うまくいかないときも見られるように、撮れた画面も記録に出す
       - if: always()
         run: |
           cd /tmp/g/shots && i=0; for k in h1 op-a letter today noteA noteB lm; do i=$((i+1)); [ -f $k.png ] || continue
-          sips -s format jpeg -s formatOptions 60 --resampleWidth 660 $k.png --out /tmp/g/r.jpg >/dev/null; base64 -i /tmp/g/r.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/RAW$i /"; echo; done
+          sips -s format jpeg -s formatOptions 88 $k.png --out /tmp/g/r.jpg >/dev/null; base64 -i /tmp/g/r.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/RAW$i /"; echo; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
