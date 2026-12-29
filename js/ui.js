@@ -916,7 +916,7 @@ function tabs(on) {
     return;
   }
   bar.innerHTML =
-    '<span class="tp" aria-hidden="true"><i></i></span>' +
+    '<span class="rim" aria-hidden="true"></span><span class="tp" aria-hidden="true"><i></i></span>' +
     t
       .map(
         ([k, l, ic]) =>
