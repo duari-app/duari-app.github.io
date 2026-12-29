@@ -379,8 +379,7 @@ async function openHome() {
     $('#paY').onclick = e =>
       guardLite(async () => {
         ls.set('pushAsk2', 1);
-        await pushSave(true);
-        paBye('通知をオンにしました');
+        paBye((await pushSave(true)) ? '通知をオンにしました' : '設定から、いつでもオンにできます');
       }, e.currentTarget);
     $('#paN').onclick = () => {
       ls.set('pushAsk2', 1);
