@@ -1725,10 +1725,26 @@ main.fit > * {
     var(--rim),
     0 8px 26px #0008;
 }
-/* アプリ版で、Apple純正のタブを上に出しているとき（ui.js の natTabs）。場所と、下の暗がりだけ残す */
+/* アプリ版で、Apple純正のタブを上に出しているとき（ui.js の natTabs）。場所だけ残す */
+.tabbar.nat::before,
 .tabbar.nat::after,
 .tabbar.nat :is(.rim, .tp) {
   display: none;
+}
+/* 下の暗がりは、タブの中に置くと、iPhoneではタブの四角の形に切れることがあるので、画面にじかに敷く */
+html.nat body::after {
+  content: '';
+  position: fixed;
+  inset: auto 0 0;
+  height: 118px;
+  z-index: 5;
+  background: linear-gradient(transparent, rgb(10 9 9 / 0.45) 55%, var(--bg));
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+html.nat body:has(> #tabbar:not(.off))::after {
+  opacity: 1;
 }
 .tabbar.nat a {
   opacity: 0;
@@ -1742,6 +1758,13 @@ html.nat #app:not(.mv) > .nav:not(:has(> .sayl)) {
 }
 html.nat #app > .nav::after {
   display: none;
+}
+/* 大きな題は、帯に小さく入ったら消す。透ける帯のうしろに残ると、題が二重に見える */
+html.nat #app h1.big {
+  transition: opacity 0.2s ease;
+}
+html.nat #app:has(> .nav.cl) h1.big {
+  opacity: 0;
 }
 /* ふちの内側は、うしろの明るさをあまり落とさず、厚いガラスの角に光が集まって見えるようにする */
 .tabbar .rim {
