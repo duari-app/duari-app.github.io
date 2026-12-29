@@ -366,6 +366,10 @@ if (location.hash === '#storydone') {
       }
       hideSplash();
       session = await authGate(session);
+    } else if (ls.get('pwNew', 0)) {
+      // パスワードを決め直している途中で閉じた人は、その続きから
+      hideSplash();
+      session = await authGate(session);
     }
     user = session.user;
     me = user.id;

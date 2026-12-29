@@ -5622,6 +5622,9 @@ html.spfly #gate h1 {
 #gate[data-s] .gl {
   margin-top: -10px;
 }
+#gate[data-s='new'] .gl {
+  margin: 0 0 8px;
+}
 /* メールの数字を入れる6つのます。見えないらんを上に重ねてある */
 .otp {
   position: relative;
