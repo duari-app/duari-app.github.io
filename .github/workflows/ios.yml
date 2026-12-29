@@ -1,8 +1,6 @@
 name: iOS app check
-on:
-  pull_request:
-    paths: ['app/**', '.github/workflows/ios.yml']
-  workflow_dispatch:
+# 非公開のリポジトリでは Mac の無料分が少ない（月190分ほど）ので、app/ を変えたときに手で動かす
+on: workflow_dispatch
 permissions:
   contents: read
 concurrency:
