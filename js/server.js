@@ -57,10 +57,18 @@ async function pushSub() {
   }
   return (swReg || (await navigator.serviceWorker.ready)).pushManager.getSubscription();
 }
-async function pushSave(ask) {
+// アプリ版の通知は、題と文が Apple に対して暗号化されない。はじめてオンにするときに、画面で同意をもらう（ポリシー第6条）
+const APN_SAY =
+  '通知の題と短い文（相手のペンネームなど）を、Appleに送って届けます。手紙やノートの本文は送りません。<a href="privacy.html">くわしく</a>';
+// byHand＝本人がボタンでオンにした。同意しなかったときは false を返す
+async function pushSave(byHand) {
   if (!PUSH_OK)
     throw IS_IOS && !STANDALONE ? 'ホーム画面のDuariからオンにできます' : 'このブラウザでは通知を使えません';
-  if (ask) {
+  if (APN && ls.get('apnYes', '') !== me) {
+    if (!byHand || !(await ask(APN_SAY, '同意する'))) return false;
+    ls.set('apnYes', me);
+  }
+  if (byHand) {
     const r = APN ? (await APN.requestPermissions()).receive : await Notification.requestPermission();
     if (APN) ls.set('apnPerm', r);
     if (r !== 'granted') throw 'スマホの設定アプリで、Duariの通知を許可してください';
@@ -72,7 +80,7 @@ async function pushSave(ask) {
     if (old && old !== to) rpc('delete_push_sub', { p_endpoint: old }).catch(() => {});
     ls.set('apnTo', to);
     ls.set('push', 1);
-    return;
+    return true;
   }
   const reg = swReg || (await navigator.serviceWorker.ready);
   let sub = await reg.pushManager.getSubscription();
@@ -80,6 +88,7 @@ async function pushSave(ask) {
   const j = sub.toJSON();
   await rpc('save_push_sub', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
   ls.set('push', 1);
+  return true;
 }
 async function pushOff() {
   ls.set('push', 0);
