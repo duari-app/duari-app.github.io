@@ -731,6 +731,7 @@ const mk = {
   ferris: () => ({ type: 'ferris', w: 150 }),
   shrine: () => ({ type: 'shrine', w: 96 })
 };
+const FOOT = { n: 0, walk: 0 };
 const STOPS = [
   [6.6, 8.35],
   [10.3, 13.6],
@@ -4978,6 +4979,8 @@ function render(t) {
   const stop = stopAt(t);
   const walk = (1 - stop) * (t < TEND ? 1 : 1 - ss(TEND, TEND + 0.6, t)) * (1 - STILL);
   const myPh = (D * PXS * GA) / PS;
+  FOOT.walk = walk;
+  FOOT.n = Math.floor(myPh / Math.PI + 0.5); // かかとが着いた回数（足音に使う）
   const meTurn = Math.max(ss(16.85, 17.2, t) * (1 - ss(20.5, 20.8, t)), ss(6.75, 7.05, t) * (1 - ss(8.05, 8.35, t)));
   let mf = Math.cos(meTurn * Math.PI);
   if (Math.abs(mf) < 0.08) mf = 0.08 * Math.sign(mf || 1);
@@ -5120,7 +5123,8 @@ const hint = document.getElementById('hint'),
   ht = document.getElementById('ht'),
   rf = document.getElementById('rf');
 
-// ---- sound (original, generated) ----
+// ---- 音 ----
+// どれも本物の録音（snd/。出どころは snd/SOURCES.md）。合成の音は使わない（2026-12-30 ユーザー「AIくさい」）
 let AC = null,
   MG = null,
   muted = (() => {
@@ -5130,23 +5134,21 @@ let AC = null,
       return false;
     }
   })();
-const BPM = 84,
-  SPB = 60 / BPM / 2;
-const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
-function tone(f, t0, dur, vol, type = 'sine', dest) {
-  const o = AC.createOscillator(),
-    gn = AC.createGain();
-  o.type = type;
-  o.frequency.value = f;
-  gn.gain.setValueAtTime(0, t0);
-  gn.gain.linearRampToValueAtTime(vol, t0 + 0.012);
-  gn.gain.exponentialRampToValueAtTime(vol * 0.35, t0 + 0.25);
-  gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(gn);
-  gn.connect(dest || MG);
-  o.start(t0);
-  o.stop(t0 + dur + 0.05);
-}
+// 街の音：[くり返しの長さ（秒）, 大きさ]
+const BEDS = {
+  town: [23.2, () => 0.5 * (1 - NIGHT)],
+  birds: [37.8, () => 0.5 * (1 - ss(12, 20, T)) * (1 - NIGHT)],
+  night: [23.2, () => 0.34 * NIGHT],
+  crickets: [11.6, () => 0.3 * NIGHT]
+};
+const SHOTS =
+  'page1 page2 page3 page4 page5 paper1 paper2 paper4 paper5 slide thud thunk step1 step2 step3 step4 step5'.split(' ');
+const SND = {}, // 読みこんだ音。はじめは mp3 のまま、押されたら波の形に
+  BED = {};
+for (const n of [...Object.keys(BEDS), ...SHOTS])
+  SND[n] = fetch('snd/' + n + '.mp3')
+    .then(r => (r.ok ? r.arrayBuffer() : null))
+    .catch(() => null);
 // 今の大きさから、なめらかに変える
 function volTo(v, s) {
   const p = MG.gain,
@@ -5161,128 +5163,99 @@ function startAudio() {
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    const lp = AC.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 2600;
     MG = AC.createGain();
     MG.gain.value = 0;
-    MG.connect(lp);
-    const dl = AC.createDelay();
-    dl.delayTime.value = SPB * 3;
-    const fb = AC.createGain();
-    fb.gain.value = 0.28;
-    const wet = AC.createGain();
-    wet.gain.value = 0.22;
-    MG.connect(dl);
-    dl.connect(fb);
-    fb.connect(dl);
-    dl.connect(wet);
-    wet.connect(lp);
-    lp.connect(AC.destination);
-    MG.gain.linearRampToValueAtTime(muted ? 0 : 0.5, AC.currentTime + 1.5);
+    MG.connect(AC.destination);
+    MG.gain.linearRampToValueAtTime(muted ? 0 : 1.2, AC.currentTime + 1.5);
   } catch (_) {
     AC = null;
+    return;
   }
+  for (const n in SND)
+    SND[n].then(async b => {
+      SND[n] = b && (await AC.decodeAudioData(b).catch(() => null));
+      if (SND[n] && BEDS[n]) startBed(n);
+    });
+}
+function startBed(n) {
+  const s = AC.createBufferSource(),
+    g = AC.createGain();
+  s.buffer = SND[n];
+  s.loop = true;
+  s.loopStart = 0.12; // 前後に少し余分があるので、mp3 の頭のすき間をよけて回せる
+  s.loopEnd = 0.12 + BEDS[n][0];
+  g.gain.value = 0;
+  s.connect(g);
+  g.connect(MG);
+  s.start(0, 0.12);
+  BED[n] = g.gain;
+}
+// 1つ鳴らす。同じ音でも、毎回すこし高さと大きさを変える。pan は左右（-1〜1）、at は何秒あとか
+function play(n, vol, pan = 0, at = 0, rate = 1) {
+  const b = SND[n];
+  if (!AC || !b || !b.duration) return;
+  const s = AC.createBufferSource(),
+    g = AC.createGain();
+  s.buffer = b;
+  s.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
+  g.gain.value = vol * (0.88 + Math.random() * 0.24);
+  s.connect(g);
+  if (AC.createStereoPanner) {
+    const p = AC.createStereoPanner();
+    p.pan.value = pan;
+    g.connect(p);
+    p.connect(MG);
+  } else g.connect(MG);
+  s.start(AC.currentTime + at);
 }
 // アプリを離れているあいだは、街の音を止める
 document.addEventListener('visibilitychange', () => {
   if (AC) document.hidden ? AC.suspend() : AC.resume();
 });
-let amb = null,
-  nextChirp = 0;
+// 朝と昼は街と小鳥、夜は遠くの車と虫。歩いているあいだは、足が着くたびに足音
+let stepN = 0,
+  stepL = 0;
 function schedule() {
   if (!AC) return;
-  if (!amb) {
-    const n = AC.createBuffer(1, AC.sampleRate * 4, AC.sampleRate),
-      d = n.getChannelData(0);
-    let b = 0;
-    for (let i = 0; i < d.length; i++) {
-      b = b * 0.985 + (Math.random() * 2 - 1) * 0.015;
-      d[i] = b * 3;
-    }
-    amb = AC.createBufferSource();
-    amb.buffer = n;
-    amb.loop = true;
-    const lp = AC.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 700;
-    amb.connect(lp);
-    lp.connect(MG);
-    amb.start();
-  }
-  const morning = T < 14 && NIGHT < 0.2;
-  if (morning && AC.currentTime > nextChirp) {
-    const t0 = AC.currentTime + 0.05;
-    const f0 = 2600 + Math.random() * 1400;
-    for (let k = 0; k < 2 + ((Math.random() * 3) | 0); k++) {
-      const o = AC.createOscillator(),
-        gn = AC.createGain();
-      o.type = 'sine';
-      const tt = t0 + k * 0.13;
-      o.frequency.setValueAtTime(f0, tt);
-      o.frequency.exponentialRampToValueAtTime(f0 * 1.35, tt + 0.06);
-      gn.gain.setValueAtTime(0, tt);
-      gn.gain.linearRampToValueAtTime(0.05, tt + 0.01);
-      gn.gain.exponentialRampToValueAtTime(0.0001, tt + 0.09);
-      o.connect(gn);
-      gn.connect(MG);
-      o.start(tt);
-      o.stop(tt + 0.12);
-    }
-    nextChirp = AC.currentTime + 1.2 + Math.random() * 2.5;
-  }
-}
-function sfxStamp() {
-  if (!AC || muted) return;
-  const t0 = AC.currentTime;
-  const o = AC.createOscillator(),
-    gn = AC.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(140, t0);
-  o.frequency.exponentialRampToValueAtTime(48, t0 + 0.25);
-  gn.gain.setValueAtTime(0.7, t0);
-  gn.gain.exponentialRampToValueAtTime(0.001, t0 + 0.35);
-  o.connect(gn);
-  gn.connect(AC.destination);
-  o.start(t0);
-  o.stop(t0 + 0.4);
-  noise(t0, 0.12, 0.25, 900);
-}
-function noise(t0, dur, vol, fq) {
-  const n = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate),
-    d = n.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-  const src = AC.createBufferSource();
-  src.buffer = n;
-  const bp = AC.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = fq;
-  const gn = AC.createGain();
-  gn.gain.value = vol;
-  src.connect(bp);
-  bp.connect(gn);
-  gn.connect(AC.destination);
-  src.start(t0);
-}
-function sfxPage() {
-  if (!AC || muted) return;
-  noise(AC.currentTime, 0.28, 0.14, 2400);
-}
-function sfxOpen() {
-  if (!AC || muted) return;
-  const t0 = AC.currentTime;
-  [72, 76, 79, 84, 88].forEach((m, i) => tone(mtof(m), t0 + i * 0.07, 1.4, 0.05, 'sine', AC.destination));
+  for (const n in BED) BED[n].setTargetAtTime(BEDS[n][1](), AC.currentTime, 0.4);
+  if (FOOT.n === stepN) return;
+  stepN = FOOT.n;
+  if (FOOT.walk < 0.4) return;
+  stepL = (stepL + 1 + ((Math.random() * 4) | 0)) % 5; // 同じ音をつづけない
+  play('step' + (stepL + 1), 0.24 * FOOT.walk, stepN % 2 ? 0.08 : -0.08);
 }
 const SFX = [
-  [4.0, sfxPage],
-  [5.3, sfxPage],
-  [10.5, sfxPage],
-  [11.4, sfxPage],
-  [12.1, sfxPage],
-  [17.2, sfxPage],
-  [18.5, sfxPage],
-  [23.2, sfxStamp],
-  [28.5, sfxOpen]
+  [4.0, () => play('page1', 0.68, -0.1)],
+  [5.3, () => play('page3', 0.77, -0.3)],
+  [10.5, () => play('page2', 0.61, 0.1)],
+  [10.95, () => play('paper1', 0.48, 0.35)],
+  [11.4, () => play('page5', 0.68, -0.3)],
+  [11.8, () => play('paper4', 0.44, 0.3)],
+  [12.1, () => play('page4', 0.58)],
+  [17.2, () => play('page3', 0.77, 0.1)],
+  [18.55, () => play('page1', 0.54, -0.25)],
+  [22.4, () => play('slide', 0.68)], // 手紙を封筒に入れて
+  [22.75, () => play('paper2', 0.51)], // ふたを折る
+  // 封ろうを押す：重さ、固い当たり、紙のきしみ
+  [
+    23.2,
+    () => {
+      play('thud', 0.95);
+      play('thunk', 0.37);
+      play('paper5', 0.34, 0, 0.05, 0.9);
+    }
+  ],
+  [24.0, () => play('page5', 0.44, 0.2)], // 送りだす
+  // 4通が、少しずつずれてひらく
+  [
+    28.5,
+    () => {
+      play('paper4', 0.58, -0.45);
+      play('paper2', 0.58, 0.4, 0.09);
+      play('page4', 0.71, -0.15, 0.2);
+      play('page2', 0.68, 0.2, 0.33);
+    }
+  ]
 ];
 let sfxI = 0;
 document.getElementById('snd').classList.toggle('off', muted);
@@ -5290,7 +5263,7 @@ document.getElementById('snd').onclick = e => {
   e.stopPropagation();
   muted = !muted;
   e.currentTarget.classList.toggle('off', muted);
-  if (AC) volTo(muted ? 0 : 0.55, 0.3);
+  if (AC) volTo(muted ? 0 : 1.2, 0.3);
 };
 const FIRST = new URLSearchParams(location.search).get('first') === '1',
   IN = document.getElementById('intro');
