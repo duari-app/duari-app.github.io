@@ -5136,13 +5136,13 @@ let AC = null,
   })();
 // 街の音：[くり返しの長さ（秒）, 大きさ]
 const BEDS = {
-  town: [23.2, () => 0.5 * (1 - NIGHT)],
-  birds: [37.8, () => 0.5 * (1 - ss(12, 20, T)) * (1 - NIGHT)],
-  night: [23.2, () => 0.34 * NIGHT],
-  crickets: [11.6, () => 0.3 * NIGHT]
+  day: [40, () => 0.55 * (1 - NIGHT)], // 静かな住宅街と小鳥
+  night: [40, () => 0.6 * NIGHT] // 東京の深夜。遠くの車と虫
 };
 const SHOTS =
-  'page1 page2 page3 page4 page5 paper1 paper2 paper4 paper5 slide thud thunk step1 step2 step3 step4 step5'.split(' ');
+  'page1 page2 page3 page4 page5 paper1 paper2 open1 open2 open3 slide press thud thunk step1 step2 step3 step4 step5'.split(
+    ' '
+  );
 const SND = {}, // 読みこんだ音。はじめは mp3 のまま、押されたら波の形に
   BED = {};
 for (const n of [...Object.keys(BEDS), ...SHOTS])
@@ -5212,7 +5212,7 @@ function play(n, vol, pan = 0, at = 0, rate = 1) {
 document.addEventListener('visibilitychange', () => {
   if (AC) document.hidden ? AC.suspend() : AC.resume();
 });
-// 朝と昼は街と小鳥、夜は遠くの車と虫。歩いているあいだは、足が着くたびに足音
+// 歩いているあいだは、足が着くたびに足音
 let stepN = 0,
   stepL = 0;
 function schedule() {
@@ -5230,7 +5230,7 @@ const SFX = [
   [10.5, () => play('page2', 0.61, 0.1)],
   [10.95, () => play('paper1', 0.48, 0.35)],
   [11.4, () => play('page5', 0.68, -0.3)],
-  [11.8, () => play('paper4', 0.44, 0.3)],
+  [11.8, () => play('open3', 0.44, 0.3)],
   [12.1, () => play('page4', 0.58)],
   [17.2, () => play('page3', 0.77, 0.1)],
   [18.55, () => play('page1', 0.54, -0.25)],
@@ -5242,7 +5242,7 @@ const SFX = [
     () => {
       play('thud', 0.95);
       play('thunk', 0.37);
-      play('paper5', 0.34, 0, 0.05, 0.9);
+      play('press', 0.6, 0, 0.05, 0.9);
     }
   ],
   [24.0, () => play('page5', 0.44, 0.2)], // 送りだす
@@ -5250,10 +5250,10 @@ const SFX = [
   [
     28.5,
     () => {
-      play('paper4', 0.58, -0.45);
-      play('paper2', 0.58, 0.4, 0.09);
+      play('open1', 0.62, -0.45);
+      play('open2', 0.62, 0.4, 0.12);
       play('page4', 0.71, -0.15, 0.2);
-      play('page2', 0.68, 0.2, 0.33);
+      play('open3', 0.6, 0.2, 0.36);
     }
   ]
 ];
