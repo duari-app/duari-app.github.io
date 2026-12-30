@@ -5147,7 +5147,7 @@ const SND = {}, // 読みこんだ音。はじめは mp3 のまま、押され�
   BED = {};
 for (const n of [...Object.keys(BEDS), ...SHOTS])
   SND[n] = fetch('snd/' + n + '.mp3')
-    .then(r => (r.ok ? r.arrayBuffer() : null))
+    .then(r => (r.ok || !r.status ? r.arrayBuffer() : null)) // アプリ版は、mp3 だけ 200 ではなく 0 で返す
     .catch(() => null);
 // 今の大きさから、なめらかに変える
 function volTo(v, s) {
@@ -5298,6 +5298,7 @@ const down = e => {
 };
 const up = () => {
   holding = false;
+  if (AC && AC.state !== 'running' && !document.hidden) AC.resume(); // 押しはじめでは鳴らせない端末のため、離したときにも
   rf.style.strokeDashoffset = RC;
 };
 let touchMode = false;
