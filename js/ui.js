@@ -329,7 +329,7 @@ function ask(html, yes = 'はい', o = {}) {
 }
 const explain = html => ask(html, 'OK', { single: true });
 // 名前・ID・紹介など、字を打って変えるものは、小窓でなく、iPhoneの設定と同じ1画面で変える（2026-12-28 ユーザー決定）。
-// 右上の ✓ で o.save を呼び、うまくいったら閉じる。だめなときは、わけを入力欄の下に出して、打った字はそのまま残す
+// 右上の ✓（o.btn があるときは、らんの下の、その字のボタン）で o.save を呼び、うまくいったら閉じる。だめなときは、わけを入力欄の下に出して、打った字はそのまま残す
 function askPage(title, o) {
   return new Promise(r => {
     const el = document.createElement('div');
@@ -337,7 +337,7 @@ function askPage(title, o) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-label', title);
-    el.innerHTML = `<div class="nav"><button class="nbtn l" id="apX" aria-label="戻る">${IC.back}</button><span class="t">${esc(title)}</span><button class="nbtn r ok" id="apOk" aria-label="${esc(o.yes || '保存する')}">${IC.check}</button></div><form class="opts" novalidate>${o.opts}<p class="say" id="apSay" role="alert"></p>${o.foot ? `<p class="foot">${esc(o.foot)}</p>` : ''}</form>`;
+    el.innerHTML = `<div class="nav"><button class="nbtn l" id="apX" aria-label="戻る">${IC.back}</button><span class="t">${esc(title)}</span>${o.btn ? '<span class="nbtn"></span>' : `<button class="nbtn r ok" id="apOk" aria-label="${esc(o.yes || '保存する')}">${IC.check}</button>`}</div><form class="opts" novalidate>${o.opts}<p class="say" id="apSay" role="alert"></p>${o.foot ? `<p class="foot">${esc(o.foot)}</p>` : ''}${o.btn ? `<button type="button" class="btn" id="apOk">${esc(o.btn)}</button>` : ''}</form>`;
     const fs = () => [...el.querySelectorAll('input,textarea')],
       was = fs().map(f => f.value),
       ok = el.querySelector('#apOk'),

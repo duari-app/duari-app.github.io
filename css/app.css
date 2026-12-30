@@ -6620,6 +6620,19 @@ body:has(> .pgt:not(.rif)) .whl .sc,
 #askp .bioc {
   padding-inline: 16px;
 }
+#askp .opts > label {
+  display: block;
+  margin: 14px 16px 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+#askp .opts > label:first-child {
+  margin-top: 4px;
+}
+#askp .opts > .btn {
+  width: 100%;
+  margin-top: 20px;
+}
 #askp .linkbtn {
   align-self: flex-start;
   min-height: 44px;

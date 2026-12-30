@@ -422,29 +422,29 @@ async function setPw(pw, mail, same) {
   console.error(error);
   throw error.code === 'same_password' ? '前と同じパスワードです' : '決められませんでした。もう一度試してください';
 }
-// パスワードを変える（2026-12-29 ユーザー決定）：今のパスワードを入れてから、新しいのを決める。
+// パスワードを変える（2026-12-29 ユーザー決定）：前のパスワードを入れてから、新しいのを決める。らんの名前と「変更する」を、はっきり出す（2026-12-30）。
 // 今のを忘れた人と決めていない人は、下の字から、メールの数字で確かめて決める
 async function changePw() {
   let forgot = false;
   const em = user.email,
-    p = askPage('パスワード', {
-      yes: '変える',
+    p = askPage('パスワードを変更', {
+      btn: '変更する',
       foot: PW_FOOT,
-      opts: `<input type="password" autocomplete="current-password" enterkeyhint="next" id="opw" placeholder="今のパスワード" aria-label="今のパスワード">${PW_IN}`,
+      opts: `<label for="opw">前のパスワード</label><input type="password" autocomplete="current-password" enterkeyhint="next" id="opw"><label for="npw">新しいパスワード</label><input type="password" autocomplete="new-password" enterkeyhint="done" id="npw">`,
       save: async () => {
         const old = $('#opw').value,
           pw = $('#npw').value;
-        if (!old) throw '今のパスワードを入力してください';
+        if (!old) throw '前のパスワードを入力してください';
         const w = pwWeak(pw);
         if (w) throw w;
         // ここでログインし直すので、しばらく使っていた端末でも、メールの数字は聞かれない
-        await pwCheck(sb, em, old);
+        await pwCheck(sb, em, old, '前のパスワードが違います');
         return setPw(pw, em);
       }
     });
   $('#askp form').insertAdjacentHTML(
     'beforeend',
-    '<button type="button" class="linkbtn" id="pwF">今のパスワードを忘れた・決めていない</button>'
+    '<button type="button" class="linkbtn" id="pwF">前のパスワードを忘れた・決めていない</button>'
   );
   $('#pwF').onclick = () => {
     forgot = true;
@@ -455,23 +455,23 @@ async function changePw() {
   const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
   if (error) throw mailErr(error, 'メールを送れませんでした。もう一度試してください');
   if (!(await askCode(em, async token => (await sb.auth.verifyOtp({ email: em, token, type: 'email' })).error))) return false;
-  return askPage('新しいパスワード', { yes: '決める', foot: PW_FOOT, opts: PW_IN, save: () => setPw($('#npw').value, em, true) });
+  return askPage('新しいパスワード', { btn: '決める', foot: PW_FOOT, opts: PW_IN, save: () => setPw($('#npw').value, em, true) });
 }
 const mailErr = (e, fb) => {
   console.error(e);
   return /rate|seconds|security purposes/i.test(e.message || '') ? '少し待ってから、もう一度試してください' : fb;
 };
-async function pwCheck(cl, email, password) {
+async function pwCheck(cl, email, password, ng = '今のパスワードが違います') {
   const { error } = await cl.auth.signInWithPassword({ email, password });
   if (error)
-    throw /invalid/i.test(error.message) ? '今のパスワードが違います' : mailErr(error, 'つながりませんでした。もう一度試してください');
+    throw /invalid/i.test(error.message) ? ng : mailErr(error, 'つながりませんでした。もう一度試してください');
 }
 // メールアドレスを変える（2026-12-29）。ひらいたままの端末をほかの人が触っても変えられないように、今のパスワードも聞く。
 // 新しいアドレスに届いた数字で決まる。サーバーが今のアドレスでも確かめる設定のときは、つづけてそちらの数字も聞く
 const newMail = () =>
   askPage('新しいメールアドレス', {
     yes: '変える',
-    foot: '新しいアドレスに、6桁の数字が届きます。今のパスワードを忘れた人は、先に「パスワード」で決め直してください。',
+    foot: '新しいアドレスに、6桁の数字が届きます。今のパスワードを忘れた人は、先に「パスワードを変更」で決め直してください。',
     opts: `<input type="text" inputmode="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" id="nEm" placeholder="新しいメールアドレス" aria-label="新しいメールアドレス"><input type="password" autocomplete="current-password" enterkeyhint="done" id="nEmPw" placeholder="今のパスワード" aria-label="今のパスワード">`,
     save: async () => {
       const em = $('#nEm').value.trim(),
