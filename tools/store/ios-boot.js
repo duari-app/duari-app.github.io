@@ -24,6 +24,7 @@
       await new Promise(r => setTimeout(r, 3000));
     }
     say({ w: innerWidth, h: innerHeight, nat: !!document.querySelector('#tabbar.nat'), t: document.body.innerText.replace(/\s+/g, ' ').slice(0, 60) });
-    setTimeout(() => { sessionStorage.setItem('sc', i + 1); location.reload(); }, 25000);
+    // 遅いMacでは撮るまでに1分以上かかることがあるので、長めに待つ
+    setTimeout(() => { console.log('SCENE-NEXT ' + k); sessionStorage.setItem('sc', i + 1); location.reload(); }, 100000);
   }, 32000);
 })();

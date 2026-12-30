@@ -12,11 +12,11 @@ xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
 xcrun simctl ui "$ID" appearance dark
 xcrun simctl install "$ID" ios/App/build/Build/Products/Debug-iphonesimulator/App.app
 (xcrun simctl launch --console-pty "$ID" app.duari.duari -AppleLanguages '(ja)' -AppleLocale ja_JP > $O/log.txt 2>&1 &)
-for s in h1=28T20:59 op-a=28T21:00 letter=28T21:04 today=28T18:42 noteA=27T19:42 noteB=28T18:42 lm=28T15:10; do
-  k=${s%%=*}
-  xcrun simctl status_bar "$ID" override --time "2026-12-${s#*=}:00+09:00" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 || echo "時計を変えられなかった $k"
+# 上の時計と電波は frame.js が描く（status_bar override は時刻を受け取らないことがある）
+for k in h1 op-a letter today noteA noteB lm; do
   n=0; until grep -q "SCENE-$k {" $O/log.txt; do n=$((n+1)); [ $n -gt 300 ] && { tail -40 $O/log.txt; exit 1; }; sleep 2; done
   sleep 2; xcrun simctl io "$ID" screenshot $O/$k.png
+  grep -q "SCENE-NEXT $k" $O/log.txt && { echo "$k は次の画面に進んだあとに撮れた"; exit 1; }
   sips -g pixelWidth -g pixelHeight $O/$k.png | tail -2
 done
 grep SCENE- $O/log.txt
