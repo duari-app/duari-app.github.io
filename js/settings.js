@@ -428,7 +428,7 @@ function openAccount() {
     app.innerHTML = `<div class="nav"><a class="nbtn l" href="#settings" aria-label="戻る">${IC.back}</a><span class="t">アカウント</span><span class="nbtn"></span></div>
     <div class="prof"><button class="wrap" id="pick" aria-label="${has ? '写真を変える' : '写真を選ぶ'}" style="border:0;background:none;padding:0">${av(me, null, 'xl')}<span class="cam">${IC.cam}</span></button></div>
     <div class="grp">${sRow('', 'ペンネーム', { id: 'aNm', v: esc(p.name || '') })}${sRow('', 'ユーザーID', { id: 'aId', v: ids[me] ? '@' + esc(ids[me]) : me in ids ? '決める' : '' })}${sRow('', 'ひとこと紹介', { id: 'aBio', v: bios[me] ? esc(bios[me]) : me in bios ? '書く' : '' })}</div>
-    <div class="grp">${mail ? sRow('', 'メール', { id: 'bEm', v: esc(mail) }) : ''}${sRow('', 'パスワード', { id: 'bPw' })}${isOwner ? '' : sRow('', noAdminYet ? '管理人になる' : '管理人の招待を受けた人', { id: 'bAdm' })}</div>
+    <div class="grp">${mail ? sRow('', 'メール', { id: 'bEm', v: esc(mail) }) : ''}${sRow('', 'パスワードを変更', { id: 'bPw' })}${isOwner ? '' : sRow('', noAdminYet ? '管理人になる' : '管理人の招待を受けた人', { id: 'bAdm' })}</div>
     <div class="grp">${sRow('', 'ログアウト', { id: 'bOut', bare: 1 })}${isOwner ? '' : sRow('', 'アカウントを消す', { id: 'bDel', red: 1 })}</div>`;
     const pick = () =>
       guardLite(async () => {
@@ -481,7 +481,7 @@ function openAccount() {
         }));
     $('#bPw').onclick = () =>
       guardLite(async () => {
-        if (await changePw()) tell('パスワードを変えました');
+        if (await changePw()) tell('パスワードを変更しました');
       });
     $('#bOut').onclick = async () => {
       if (
