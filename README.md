@@ -25,6 +25,7 @@
 | `js/` | アプリの動き（下の表） |
 | `img/` | アプリの中で使う絵 |
 | `story.html` | 物語「ある1日」 |
+| `snd/` | 物語の音（本物の録音）。もとの音と使ってよい条件は `snd/SOURCES.md` |
 | `guide.html`・`guide/` | 説明書と、その図 |
 | `terms.html`・`privacy.html`・`legal.css` | 利用規約とプライバシーポリシー |
 | `legal/` | 規約とポリシーの前の版。**消さない** |
