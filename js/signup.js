@@ -422,14 +422,56 @@ async function setPw(pw, mail, same) {
   console.error(error);
   throw error.code === 'same_password' ? '前と同じパスワードです' : '決められませんでした。もう一度試してください';
 }
-const newPassword = () =>
-  askPage('新しいパスワード', { yes: '決める', foot: PW_FOOT, opts: PW_IN, save: () => setPw($('#npw').value, user?.email) });
+// パスワードを変える（2026-12-29 ユーザー決定）：今のパスワードを入れてから、新しいのを決める。
+// 今のを忘れた人と決めていない人は、下の字から、メールの数字で確かめて決める
+async function changePw() {
+  let forgot = false;
+  const em = user.email,
+    p = askPage('パスワード', {
+      yes: '変える',
+      foot: PW_FOOT,
+      opts: `<input type="password" autocomplete="current-password" enterkeyhint="next" id="opw" placeholder="今のパスワード" aria-label="今のパスワード">${PW_IN}`,
+      save: async () => {
+        const old = $('#opw').value,
+          pw = $('#npw').value;
+        if (!old) throw '今のパスワードを入力してください';
+        const w = pwWeak(pw);
+        if (w) throw w;
+        // ここでログインし直すので、しばらく使っていた端末でも、メールの数字は聞かれない
+        await pwCheck(sb, em, old);
+        return setPw(pw, em);
+      }
+    });
+  $('#askp form').insertAdjacentHTML(
+    'beforeend',
+    '<button type="button" class="linkbtn" id="pwF">今のパスワードを忘れた・決めていない</button>'
+  );
+  $('#pwF').onclick = () => {
+    forgot = true;
+    $('#apX').click();
+  };
+  if (await p) return true;
+  if (!forgot) return false;
+  const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
+  if (error) throw mailErr(error, 'メールを送れませんでした。もう一度試してください');
+  if (!(await askCode(em, async token => (await sb.auth.verifyOtp({ email: em, token, type: 'email' })).error))) return false;
+  return askPage('新しいパスワード', { yes: '決める', foot: PW_FOOT, opts: PW_IN, save: () => setPw($('#npw').value, em, true) });
+}
+const mailErr = (e, fb) => {
+  console.error(e);
+  return /rate|seconds|security purposes/i.test(e.message || '') ? '少し待ってから、もう一度試してください' : fb;
+};
+async function pwCheck(cl, email, password) {
+  const { error } = await cl.auth.signInWithPassword({ email, password });
+  if (error)
+    throw /invalid/i.test(error.message) ? '今のパスワードが違います' : mailErr(error, 'つながりませんでした。もう一度試してください');
+}
 // メールアドレスを変える（2026-12-29）。ひらいたままの端末をほかの人が触っても変えられないように、今のパスワードも聞く。
 // 新しいアドレスに届いた数字で決まる。サーバーが今のアドレスでも確かめる設定のときは、つづけてそちらの数字も聞く
 const newMail = () =>
   askPage('新しいメールアドレス', {
     yes: '変える',
-    foot: '新しいアドレスに、6桁の数字が届きます。パスワードを決めていない人は、先に「パスワード」で決めてください。',
+    foot: '新しいアドレスに、6桁の数字が届きます。今のパスワードを忘れた人は、先に「パスワード」で決め直してください。',
     opts: `<input type="text" inputmode="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" id="nEm" placeholder="新しいメールアドレス" aria-label="新しいメールアドレス"><input type="password" autocomplete="current-password" enterkeyhint="done" id="nEmPw" placeholder="今のパスワード" aria-label="今のパスワード">`,
     save: async () => {
       const em = $('#nEm').value.trim(),
@@ -439,26 +481,20 @@ const newMail = () =>
       if (em.toLowerCase() === old.toLowerCase()) throw '今と同じメールアドレスです';
       if (!seatOK(em)) throw SEAT_NG;
       if (!password) throw '今のパスワードを入力してください';
-      const no = (e, fb) => {
-        console.error(e);
-        return /rate|seconds|security purposes/i.test(e.message || '') ? '少し待ってから、もう一度試してください' : fb;
-      };
       // 今のログインはそのままにして、パスワードだけ確かめる
       const t = window.supabase.createClient(CFG.url, CFG.key, {
-          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'duari-pw' }
-        }),
-        p = await t.auth.signInWithPassword({ email: old, password });
-      if (p.error)
-        throw /invalid/i.test(p.error.message) ? '今のパスワードが違います' : no(p.error, 'つながりませんでした。もう一度試してください');
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'duari-pw' }
+      });
+      await pwCheck(t, old, password);
       t.auth.signOut({ scope: 'local' }).catch(() => {});
       const { error } = await sb.auth.updateUser({ email: em });
       // ほかの人が登録ずみのアドレスでも、そうとは言わない（数字は届かない）
-      if (error && !/already|registered|exists/i.test(error.message)) throw no(error, 'メールを送れませんでした。もう一度試してください');
+      if (error && !/already|registered|exists/i.test(error.message)) throw mailErr(error, 'メールを送れませんでした。もう一度試してください');
       const code = to =>
         askCode(to, async token => (await sb.auth.verifyOtp({ email: to, token, type: 'email_change' })).error);
       const now = async () => {
         const { data, error: e } = await sb.auth.getUser();
-        if (e) throw no(e, 'つながりませんでした。もう一度試してください');
+        if (e) throw mailErr(e, 'つながりませんでした。もう一度試してください');
         user = data.user;
         return user.email.toLowerCase() === em.toLowerCase();
       };
@@ -483,7 +519,7 @@ async function guestPeek() {
     console.warn(e);
   }
 }
-// 登録は1画面に1つずつ：年と同意 → メール → 届いた数字（2026-12-25 ユーザー決定「物語が先、登録はあと」）。登録ではパスワードを聞かない
+// 登録は1画面に1つずつ：年と同意 → メール → 届いた数字 → パスワード（2026-12-25 ユーザー決定「物語が先、登録はあと」。パスワードは2026-12-29から登録で決める）
 // ログインはパスワードだけ（2026-12-29 ユーザー決定）。忘れた人とまだ決めていない人は、メールの数字で確かめて、その場で新しく決める（new）。
 // 数字だけでは入れない。決める前に閉じても、次にひらいたときに続きが出る（pwNew）
 // 数字を見にメールへ行くあいだにアプリが閉じても続きから入れるように、1時間だけ端末に覚えておく（su）
@@ -587,12 +623,10 @@ function authGate(sess) {
           console.warn(e);
         }
       }
-      if (type === 'email') {
-        ls.set('pwNew', 1);
-        ls.set('su', null);
-        return go('new');
-      }
-      if (!(await done())) throw 'もう一度試してください';
+      // 登録の人もログインの人も、パスワードを決めてから入る。sign＝はじめて決める人
+      ls.set('pwNew', type === 'email' ? 1 : 'sign');
+      ls.set('su', null);
+      go('new');
     };
     const newGo = async () => {
       if (!(await setPw($('#npw').value, em, true))) return;
@@ -652,7 +686,7 @@ function authGate(sess) {
           pwGo
         ],
         new: [
-          '新しいパスワードを決めてください',
+          ls.get('pwNew', 0) === 'sign' ? 'パスワードを決めてください' : '新しいパスワードを決めてください',
           `${PW_IN}<input type="text" autocomplete="username" value="${esc(em)}" readonly hidden><p class="gl">${PW_FOOT}</p>`,
           '決める',
           '',
