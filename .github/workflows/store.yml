@@ -20,7 +20,9 @@ jobs:
         with:
           node-version: 24
       - run: sudo systemsetup -settimezone Asia/Tokyo || sudo ln -sf /usr/share/zoneinfo/Asia/Tokyo /etc/localtime
+      # tools/store/raw/ に写真があれば撮らずに組むだけ。撮り直すときは raw/ を消して push
       - name: Build
+        if: hashFiles('tools/store/raw/*.jpg') == ''
         timeout-minutes: 15 # ふだんは4分。止まったままのことがあった
         working-directory: app
         run: |
@@ -31,11 +33,12 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
       - name: Pictures
+        if: hashFiles('tools/store/raw/*.jpg') == ''
         working-directory: app
         run: sh ../tools/store/ios-shots.sh
       - name: Put together
         run: |
-          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright && npx playwright install chromium
+          xcrun simctl shutdown all; mkdir -p /tmp/pw /tmp/g/shots && cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright && npx playwright install chromium
           cd "$GITHUB_WORKSPACE" && NAT=1 NODE_PATH=/tmp/pw/node_modules node tools/store/frame.js
           for n in 1 2 3 4 5; do base64 -i /tmp/g/shots/store-$n.jpg | tr -d '\n' | fold -w 8000 | sed "s/^/PIC$n /"; echo; done
       # うまくいかないときも見られるように、撮れた画面も記録に出す

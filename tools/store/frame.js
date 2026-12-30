@@ -1,7 +1,9 @@
 const {chromium}=require('playwright'),fs=require('fs');process.env.PT=8291;const E=require('./env.js');(async()=>{const s=await E.serve(),b=await chromium.launch();const p=await b.newPage({viewport:{width:2200,height:956},deviceScaleFactor:3});
 await p.goto('http://localhost:8291/config.js');
 // NAT=1：シミュレーターの写真（時計から下のタブまで全部入り）。なければ、上の時計などを描き足す
-const NAT=!!process.env.NAT;const I=k=>'data:image/png;base64,'+fs.readFileSync('/tmp/g/shots/'+k+'.png').toString('base64');
+const NAT=!!process.env.NAT;
+// raw/ に撮れた写真があればそれを使う（言葉と配置だけ直すとき、撮り直さない）
+const I=k=>{const r=__dirname+'/raw/'+k+'.jpg',j=NAT&&fs.existsSync(r);return `data:image/${j?'jpeg':'png'};base64,`+fs.readFileSync(j?r:'/tmp/g/shots/'+k+'.png').toString('base64')};
 const bar=(t)=>`${NAT?'<b class="k"></b>':''}<span class="t">${t}</span><i class="i"></i><svg class="r" width="74" height="14" viewBox="0 0 74 14" fill="#f5f3ef"><rect x="0" y="9" width="3" height="4" rx="1"/><rect x="5" y="6.5" width="3" height="6.5" rx="1"/><rect x="10" y="3.5" width="3" height="9.5" rx="1"/><rect x="15" y=".5" width="3" height="12.5" rx="1"/><path d="M31 13l2.500-3a3.600 3.600 0 0 0-5 0zM25 6.300l1.600 1.800a6.300 6.300 0 0 1 8.800 0L37 6.300a8.800 8.800 0 0 0-12 0zM22 3l1.500 1.700a11 11 0 0 1 15 0L40 3a13.500 13.500 0 0 0-18 0z"/><rect x="46.5" y="1" width="23" height="11.5" rx="3.5" fill="none" stroke="#f5f3ef" opacity=".5"/><rect x="48" y="2.5" width="20" height="8.5" rx="2.2"/><rect x="71" y="5" width="1.6" height="4" rx=".8" opacity=".5"/></svg>`;
 // スマホ：x,y=左上 w=はば r=かたむき
 const ph=(k,t,x,y,w,r=0)=>`<div class="ph" style="left:${x}px;top:${y}px;transform:scale(${w/440}) rotate(${r}deg)">${bar(t)}<img src="${I(k)}"></div>`;
@@ -16,7 +18,7 @@ await p.setContent(`<style>${E.css}*{box-sizing:border-box}body{margin:0;width:2
 .ph{position:absolute;width:440px;height:956px;border-radius:68px;background:#0a0909;overflow:hidden;transform-origin:0 0;outline:9px solid #0a0909;box-shadow:0 0 0 11px #6a6263,0 40px 80px rgba(0,0,0,.5)}.ph>img{position:absolute;top:62px;left:0;width:440px;height:894px}
 ${NAT?'.ph>img{top:0;height:956px}.k{position:absolute;z-index:1;top:0;left:0;right:0;height:56px;background:#000}.ph .t,.ph .i,.ph .r{z-index:2}':''}.t{position:absolute;left:52px;top:21px;font-size:17px;font-weight:600}.i{position:absolute;left:157px;top:14px;width:126px;height:37px;border-radius:20px;background:#000}.r{position:absolute;right:34px;top:24px}
 .env{position:absolute;aspect-ratio:2;filter:drop-shadow(0 26px 30px rgba(0,0,0,.55))}.env img{position:absolute;left:0;top:0;width:100%}.env .eb{top:-1%}.env .fl,.env .fs{top:2.8%;height:62.5%}.env .fs{filter:brightness(0) blur(3px);opacity:.45;transform:translateY(4px)}.env svg{position:absolute;inset:0;width:100%;height:100%}.env .wx{width:27%;left:36.5%;top:33%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
-.em{position:absolute;line-height:1;z-index:4;font-family:'Apple Color Emoji','Noto Color Emoji'}.ph,.cut{z-index:2}.cut{z-index:3}.cut{position:absolute;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.5),0 4px 12px rgba(0,0,0,.3)}.cut img{position:absolute;max-width:none}</style>`+S.map((x,i)=>`<div class="s" style="left:${i*440}px;background:${x.bg}">${x.html}</div>`).join(''));
+.em{position:absolute;line-height:1;z-index:4;font-family:'Apple Color Emoji','Noto Color Emoji'}.ph,.cut{z-index:2}.cut{z-index:3}.cut{position:absolute;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.5),0 4px 12px rgba(0,0,0,.3)}.cut img{position:absolute;max-width:none}</style>`+S.map((x,i)=>`<div class="s" style="left:${i*440}px;background:${x.bg}">${x.html}</div>`).join(''),{timeout:180000});
 await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(800);
-for(let i=0;i<5;i++)await p.screenshot({path:`/tmp/g/shots/store-${i+1}.jpg`,quality:93,type:'jpeg',clip:{x:i*440,y:0,width:440,height:956}});
+for(let i=0;i<5;i++)await p.screenshot({path:`/tmp/g/shots/store-${i+1}.jpg`,quality:93,timeout:120000,type:'jpeg',clip:{x:i*440,y:0,width:440,height:956}});
 await b.close();process.exit()})()
