@@ -1,10 +1,20 @@
 name: iOS app check
 # 非公開のリポジトリでは Mac の無料分が少ない（月190分ほど）ので、app/ を変えたときに手で動かす
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      quick:
+        description: 出す版の組み立てを飛ばす（写真だけ）
+        type: boolean
+        default: false
+      plain:
+        description: 片づける行を入れない（くらべる用）
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.plain }}
   cancel-in-progress: true
 jobs:
   simulator:
@@ -23,8 +33,9 @@ jobs:
       # Mac は空きが少ないので、写真を撮るのと同じ1台で続けてする
       - run: node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
       - name: Archive for release
+        if: ${{ !inputs.quick }}
         run: sh archive.sh ABCDE12345 1 && rm -rf ios www build
-      - run: PROBE=1 node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
+      - run: rm -rf ios www && PROBE=1 PLAIN=${{ inputs.plain && '1' || '' }} node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
       - name: Build for the simulator
         run: |
           xcodebuild -version
@@ -46,7 +57,7 @@ jobs:
           for n in 2 3 4 5 6 7; do seen PROBE$n; sleep 3; xcrun simctl io "$ID" screenshot shots/$n.png; done
           # 写真は小さくして記録にも出す
           for n in 1 2 3 4 5 6 7; do sips -s format jpeg -s formatOptions 60 --resampleWidth 440 shots/$n.png --out shots/$n.jpg >/dev/null; echo "SHOT$n $(base64 -i shots/$n.jpg | tr -d '\n')"; done
-          grep PROBE shots/log.txt; grep -q 'PROBE7 {' shots/log.txt || { tail -50 shots/log.txt; ls ~/Library/Logs/DiagnosticReports | tail; xcrun simctl spawn "$ID" launchctl list | grep -i duari; exit 1; }
+          cut -c1-400 shots/log.txt | grep -v '^$' | tail -300; grep -q 'PROBE7 {' shots/log.txt || { tail -50 shots/log.txt; ls ~/Library/Logs/DiagnosticReports | tail; xcrun simctl spawn "$ID" launchctl list | grep -i duari; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

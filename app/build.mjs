@@ -18,7 +18,7 @@ writeFileSync(join(www, 'config.js'), cfg.replace("appUrl: ''", `appUrl: '${HOME
 // Apple純正のタブと丸いボタンは、ページを読みこみ直しても前のまま残る。ログアウトのあとの登録の画面や、説明書・規約に出たままにならないよう、
 // どのページも、ひらいたらまず片づける。出すのは js/ui.js の natTabs だけ
 const OFF = `<script>(N=>{if(!N)return;N.set({on:-1,dot:-1,show:false,dim:false});N.beads({list:[],dim:false})})(window.Capacitor?.Plugins?.DuariTabs)</script>`;
-for (const d of ['', 'legal'])
+for (const d of process.env.PLAIN ? [] : ['', 'legal'])
   for (const f of readdirSync(join(www, d)).filter(f => f.endsWith('.html'))) {
     const h = join(www, d, f), s = readFileSync(h, 'utf8');
     if (!s.includes('<body>')) throw new Error(f + ' の <body> が見つかりません');
