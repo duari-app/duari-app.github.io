@@ -7,14 +7,10 @@ on:
         description: 出す版の組み立てを飛ばす（写真だけ）
         type: boolean
         default: false
-      plain:
-        description: 片づける行を入れない（くらべる用）
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}-${{ inputs.plain }}
+  group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   simulator:
@@ -35,7 +31,7 @@ jobs:
       - name: Archive for release
         if: ${{ !inputs.quick }}
         run: sh archive.sh ABCDE12345 1 && rm -rf ios www build
-      - run: rm -rf ios www && PROBE=1 PLAIN=${{ inputs.plain && '1' || '' }} node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
+      - run: rm -rf ios www && PROBE=1 node build.mjs && npx cap add ios && sh ios-setup.sh && npx cap sync ios
       - name: Build for the simulator
         run: |
           xcodebuild -version
