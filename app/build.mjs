@@ -15,6 +15,16 @@ const cfg = readFileSync(join(www, 'config.js'), 'utf8');
 if (!cfg.includes("appUrl: ''")) throw new Error('config.js の appUrl が見つかりません');
 writeFileSync(join(www, 'config.js'), cfg.replace("appUrl: ''", `appUrl: '${HOME}'`));
 
+// Apple純正のタブと丸いボタンは、ページを読みこみ直しても前のまま残る。ログアウトのあとの登録の画面や、説明書・規約に出たままにならないよう、
+// どのページも、ひらいたらまず片づける。出すのは js/ui.js の natTabs だけ
+const OFF = `<script>(N=>{if(!N)return;N.set({on:-1,dot:-1,show:false,dim:false});N.beads({list:[],dim:false})})(window.Capacitor?.Plugins?.DuariTabs)</script>`;
+for (const d of ['', 'legal'])
+  for (const f of readdirSync(join(www, d)).filter(f => f.endsWith('.html'))) {
+    const h = join(www, d, f), s = readFileSync(h, 'utf8');
+    if (!s.includes('<body>')) throw new Error(f + ' の <body> が見つかりません');
+    writeFileSync(h, s.replace('<body>', '<body>' + OFF));
+  }
+
 // 組み立ての確かめのときだけ、調べる印を入れる
 if (process.env.PROBE) {
   cpSync(join(here, 'probe.js'), join(www, 'probe.js'));

@@ -33,7 +33,7 @@
 | `config.js` | つなぎ先など。秘密の値は入れない |
 | `sw.js` | 通知を受け取る・見た写真と、アプリの決まった絵や部品を端末に残す |
 | `vendor/` | ほかの人が作った部品 |
-| `app/` | iPhoneアプリ版の入れ物。画面は同じファイルを `app/build.mjs` が集めて使う。下のタブと上の丸いボタンは、Apple純正のガラス（`app/DuariTabs.swift`、`js/ui.js` の natTabs） |
+| `app/` | iPhoneアプリ版の入れ物。画面は同じファイルを `app/build.mjs` が集めて使う。下のタブと上の丸いボタンは、Apple純正のガラス（`app/DuariTabs.swift`、`js/ui.js` の natTabs。ページを移ると残るので、片づける行を `app/build.mjs` が全ページに入れる） |
 | `worker/`・`wrangler.jsonc` | Cloudflare の設定と、写真の出し入れ・場所の検索（`/geo`）・山の高さ（`/dem/`） |
 | `worker/seat.js` | テスト係（test1〜test7・zagros）の入口（下の「テスト係の入口」） |
 | `supabase/schema.sql` | データベースの設計書（本番と同じ内容） |

@@ -22,6 +22,9 @@ async function doDelete() {
     Object.keys(localStorage)
       .filter(k => k.startsWith('duari:'))
       .forEach(k => localStorage.removeItem(k));
+    // 物語と使い方は、もう見た人なので、消したあとに流さない（2027-01-01 ユーザー「アカウント消したのに物語来るのもおかしい」）。登録の画面へもどる
+    ls.set('stSeen', 1);
+    ls.set('tourSeen', 1);
   } catch (e) {}
   await forgetPhotos();
   try {
