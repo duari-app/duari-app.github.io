@@ -1,7 +1,22 @@
 // GitHubのMacで、アプリの中で何が使えるかを記録に出す（ストアに出す版には入らない）
 // js/base.js のすぐあとに読みこむ。はじめての人は物語（story.html）へ移って、この記録ごと消えるので、先に見たことにする
 ls.set('stSeen', 1);
+// 6・7枚目：タブとボタンを出したまま読みこみ直した登録の画面と、移った先の規約に、前のタブとボタンが残らないか
+const again = ls.get('again', 0);
+ls.set('again', 0);
+if (again)
+  setTimeout(async () => {
+    console.log('PROBE6 ' + JSON.stringify({ gate: !!document.querySelector('#gate') }));
+    await wait(30000);
+    document.querySelectorAll('#gate').forEach(e => e.remove());
+    app.innerHTML = topNav();
+    tabs('shelf');
+    await wait(3000);
+    console.log('PROBE7 {}');
+    location.href = 'terms.html';
+  }, 9000);
 setTimeout(async () => {
+  if (again) return;
   const has = {
     origin: location.origin, native: !!window.Capacitor?.isNativePlatform?.(), plugins: Object.keys(window.Capacitor?.Plugins || {}),
     sw: 'serviceWorker' in navigator, push: 'PushManager' in window, share: !!navigator.share, clip: !!navigator.clipboard?.writeText,
@@ -42,6 +57,12 @@ setTimeout(async () => {
   tabs('');
   await wait(2000);
   console.log('PROBE5 ' + JSON.stringify(nat()));
+  await wait(30000);
+  ls.set('again', 1);
+  app.innerHTML = topNav();
+  tabs('shelf');
+  await wait(3000);
+  location.replace(location.pathname);
 }, 9000);
 addEventListener('error', e => console.log('PROBE-ERR ' + e.message));
 addEventListener('unhandledrejection', e => console.log('PROBE-ERR ' + e.reason));

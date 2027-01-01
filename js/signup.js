@@ -528,7 +528,15 @@ function authGate(sess) {
     const by = !sess && guest,
       su = ls.get('su', null),
       on = su && Date.now() - su.at < 36e5 ? su : null;
-    let login = on ? !!on.login : !sess && (!!SEAT || !!ls.get('hadAcct', 0)),
+    // 年と同意の画面に入れたもの。規約を読みに行って戻ったときと、メールの画面から戻ったときに、そのまま出す（端末には残さない）
+    let ag = null;
+    try {
+      ag = JSON.parse(sessionStorage.getItem('duari:age'));
+      sessionStorage.removeItem('duari:age');
+    } catch (e) {}
+    const AG = ['gTm', 'gCk', 'gPar'],
+      keepAge = () => (ag = { y: $('#byY').value, m: $('#byM').value, c: AG.filter(k => $('#' + k).checked) });
+    let login = on ? !!on.login : !sess && !ag && (!!SEAT || !!ls.get('hadAcct', 0)),
       step = sess && !sess.user?.is_anonymous ? 'new' : on ? 'code' : login ? 'pw' : 'age',
       em = on?.em || sess?.user?.email || '',
       bv = on?.bv || null,
@@ -545,6 +553,7 @@ function authGate(sess) {
       if (!s || s.user?.is_anonymous) return false;
       ls.set('su', null);
       ls.set('pwNew', 0);
+      sessionStorage.removeItem('duari:age'); // 規約から前の画面のまま戻ったときは、まだ残っている
       el.classList.remove('on');
       setTimeout(() => el.remove(), 350);
       res(s);
@@ -650,6 +659,7 @@ function authGate(sess) {
     const ageGo = async () => {
       bv = birthVal();
       agreeVal();
+      keepAge();
       go('mail');
     };
     const emIn = () =>
@@ -697,12 +707,24 @@ function authGate(sess) {
       const back = step === 'code' ? 'mail' : step === 'mail' ? (login ? 'pw' : 'age') : '';
       el.innerHTML = `${back ? `<button type="button" class="gbk" id="gBk" aria-label="戻る">${IC.back}</button>` : ''}<form class="gw" novalidate><img class="gm" src="${LOGO_IMG}" alt=""><h1 tabindex="-1">${S[0]}</h1>${S[1]}<button class="btn" id="gGo">${S[2]}</button>${S[3]}</form>`;
       el.scrollTop = 0;
-      if (step === 'age' && bv) {
-        $('#byY').value = bv.p_y;
-        $('#byM').value = bv.p_m;
-        $('#gParL').hidden = ageOf(bv.p_y, bv.p_m) >= 18;
+      if (step === 'age') {
+        const a = ag || (bv && { y: bv.p_y, m: bv.p_m, c: [] });
+        if (a) {
+          $('#byY').value = a.y;
+          $('#byM').value = a.m;
+          AG.forEach(k => ($('#' + k).checked = a.c.includes(k)));
+          $('#gParL').hidden = !(a.y && a.m && ageOf(+a.y, +a.m) < 18);
+        }
+        birthSpin();
+        el.querySelectorAll('.gck a').forEach(
+          x =>
+            (x.onclick = () => {
+              try {
+                sessionStorage.setItem('duari:age', JSON.stringify(keepAge()));
+              } catch (e) {}
+            })
+        );
       }
-      if (step === 'age') birthSpin();
       const on = (id, fn) => $(id) && ($(id).onclick = fn);
       on('#gBk', () => go(back));
       on('#gIn', () => {

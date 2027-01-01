@@ -938,15 +938,18 @@ async function natTabs() {
   const N = NATIVE && Capacitor.Plugins.DuariTabs,
     bar = $('#tabbar');
   if (!N) return;
+  // 純正の部品は、ほかのページへ移っても残る。ページをひらくたびに片づける行は、app/build.mjs が入れる
   while (!bar.querySelector('a')) await wait(100);
   const links = [...bar.querySelectorAll('a')],
     items = await Promise.all(links.map(async a => ({ t: a.textContent, i: await svgPng(a.querySelector('svg')) })));
   if (!(await N.make({ items })).on) return;
   bar.classList.add('nat');
   // 重なりの見方：タブの4か所が、どれも画面のほうのタブなら出す。小窓やメニューのうしろの暗い所だけなら、出したまま押せなくする
+  // 暗い所の下が、タブではなく別の画面（友だちのプロフィール・手紙など）のときは出さない
   const at = (a, r = a.getBoundingClientRect()) => {
-    const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return a.contains(e) ? 'on' : e && (e.id === 'sheet' || e.id === 'dlg') ? 'dim' : '';
+    const L = document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+      e = L.find(x => x.id !== 'sheet' && x.id !== 'dlg');
+    return !e || !a.contains(e) ? '' : e === L[0] ? 'on' : 'dim';
   };
   let was = '',
     wasB = '';
@@ -1047,6 +1050,12 @@ async function natTabs() {
     attributeFilter: ['class', 'hidden', 'disabled']
   });
   for (const k of ['focusin', 'focusout', 'resize']) addEventListener(k, soon);
+  // 規約などから戻って、前の画面がそのまま出たときは、片づけた部品を出し直す
+  addEventListener('pageshow', e => {
+    if (!e.persisted) return;
+    was = wasB = '';
+    send();
+  });
   document.documentElement.classList.add('nat');
   bar.setAttribute('aria-hidden', 'true');
   hide();
